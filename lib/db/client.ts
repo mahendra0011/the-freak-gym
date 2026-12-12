@@ -1,0 +1,53 @@
+import { drizzle } from "drizzle-orm/postgres-js";
+import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
+import { sql } from "drizzle-orm";
+import postgres from "postgres";
+import * as schema from "./schema";
+
+export type Db = PostgresJsDatabase<typeof schema>;
+
+let client: ReturnType<typeof postgres> | null = null;
+let db: Db | null = null;
+
+export function isDbConfigured() {
+  return Boolean(process.env.DATABASE_URL);
+}
+
+/**
+ * Lazy singleton: nothing connects at import/build time.
+ * Returns null when DATABASE_URL is missing so pages can still build.
+ */
+export function getDb(): Db | null {
+  if (!process.env.DATABASE_URL) return null;
+  if (!db) {
+    client = postgres(process.env.DATABASE_URL, {
+      max: 5,
+      idle_timeout: 20,
+      prepare: false, // required for Supabase transaction pooler
+    });
+    db = drizzle(client, { schema });
+  }
+  return db;
+}
+
+/** Run a query inside a transaction with the tenant context set (for RLS). */
+export async function withTenant<T>(
+  gymId: string,
+  fn: (tx: Db) => Promise<T>
+): Promise<T> {
+  const database = getDb();
+  if (!database) throw new Error("DB_NOT_CONFIGURED");
+
+  return database.transaction(async (tx) => {
+    await tx.execute(sql`select set_config('app.gym_id', ${gymId}, true)`);
+    return fn(tx as unknown as Db);
+  });
+}
+
+export async function closeDb() {
+  await client?.end({ timeout: 5 });
+  client = null;
+  db = null;
+}
+
+export { schema };

@@ -1,0 +1,179 @@
+import { cache } from "react";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { and, eq, gt, isNull } from "drizzle-orm";
+import { getDb } from "@/lib/db/client";
+import { sessions, users } from "@/lib/db/schema";
+import { claimsForUser, type UserRow } from "./service";
+import type { Permission } from "./permissions";
+
+export const SESSION_COOKIE = "freak_session";
+
+/** Signed-cookie session payload (HMAC-SHA256, JWT-like). */
+export type SessionClaims = {
+  sub: string;
+  gym: string | null;
+  role: "owner" | "staff" | "member";
+  perms: Permission[];
+  name: string;
+  /** unix seconds */
+  exp: number;
+};
+
+function secret(): string {
+  const value = process.env.SESSION_SECRET;
+  if (value) return value;
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("SESSION_SECRET is required in production");
+  }
+  return "freak-os-dev-secret-change-me";
+}
+
+function sign(payload: string): string {
+  return createHmac("sha256", secret()).update(payload).digest("base64url");
+}
+
+export function createSessionToken(claims: SessionClaims): string {
+  const payload = Buffer.from(JSON.stringify(claims)).toString("base64url");
+  return `${payload}.${sign(payload)}`;
+}
+
+export function verifySessionToken(
+  token: string | undefined | null
+): SessionClaims | null {
+  if (!token) return null;
+
+  const [payload, signature] = token.split(".");
+  if (!payload || !signature) return null;
+
+  const expected = sign(payload);
+  const given = Buffer.from(signature);
+  const want = Buffer.from(expected);
+  if (given.length !== want.length || !timingSafeEqual(given, want)) {
+    return null;
+  }
+
+  try {
+    const claims = JSON.parse(
+      Buffer.from(payload, "base64url").toString("utf8")
+    ) as SessionClaims;
+    if (!claims.sub || typeof claims.exp !== "number") return null;
+    if (claims.exp * 1000 < Date.now()) return null;
+    return claims;
+  } catch {
+    return null;
+  }
+}
+
+/** Stable hash of the cookie token for the revocable `sessions` table. */
+export function hashToken(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+async function setSessionCookie(claims: SessionClaims): Promise<string> {
+  const token = createSessionToken(claims);
+  const store = await cookies();
+  store.set(SESSION_COOKIE, token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    expires: new Date(claims.exp * 1000),
+  });
+  return token;
+}
+
+export async function clearSessionCookie(): Promise<void> {
+  (await cookies()).delete(SESSION_COOKIE);
+}
+
+/** Signs the cookie and records the revocable session row. */
+export async function createSession(
+  userId: string,
+  meta?: { ip?: string; userAgent?: string }
+): Promise<void> {
+  const db = getDb();
+  if (!db) throw new Error("DB_NOT_CONFIGURED");
+
+  const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+  if (!user) throw new Error("USER_NOT_FOUND");
+
+  const claims = await claimsForUser(user);
+
+  const token = await setSessionCookie(claims);
+
+  await db.insert(sessions).values({
+    userId: user.id,
+    tokenHash: hashToken(token),
+    ip: meta?.ip,
+    userAgent: meta?.userAgent,
+    expiresAt: new Date(claims.exp * 1000),
+  });
+}
+
+/** Verified cookie claims (no DB roundtrip). */
+export async function getSession(): Promise<SessionClaims | null> {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  return verifySessionToken(token);
+}
+
+/**
+ * Current user for this request, or null.
+ * Checks the signed cookie AND that the session row is still valid (revocable).
+ */
+export const getSessionUser = cache(async (): Promise<UserRow | null> => {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  const claims = verifySessionToken(token);
+  if (!claims || !token) return null;
+
+  const db = getDb();
+  if (!db) return null;
+
+  const [row] = await db
+    .select({ user: users })
+    .from(sessions)
+    .innerJoin(users, eq(users.id, sessions.userId))
+    .where(
+      and(
+        eq(sessions.tokenHash, hashToken(token)),
+        gt(sessions.expiresAt, new Date()),
+        isNull(sessions.revokedAt)
+      )
+    )
+    .limit(1);
+
+  if (!row || !row.user.isActive) return null;
+  return row.user;
+});
+
+export async function destroySession(): Promise<void> {
+  const store = await cookies();
+  const token = store.get(SESSION_COOKIE)?.value;
+
+  if (token) {
+    const db = getDb();
+    if (db) {
+      await db
+        .update(sessions)
+        .set({ revokedAt: new Date() })
+        .where(eq(sessions.tokenHash, hashToken(token)));
+    }
+  }
+
+  await clearSessionCookie();
+}
+
+/** Page-level guard: redirects to /auth when not signed in. */
+export async function requireUser(): Promise<UserRow> {
+  const user = await getSessionUser();
+  if (!user) redirect("/auth");
+  return user;
+}
+
+/** Owner/staff guard: members are sent to their own dashboard. */
+export async function requireStaff(): Promise<UserRow> {
+  const user = await requireUser();
+  if (user.role === "member") redirect("/dashboard");
+  return user;
+}

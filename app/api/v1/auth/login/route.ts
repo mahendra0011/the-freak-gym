@@ -1,0 +1,52 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { apiError } from "@/lib/auth/guard";
+import { verifyPassword } from "@/lib/auth/password";
+import { findUserByEmail, permissionsForUser } from "@/lib/auth/service";
+import { createSession } from "@/lib/auth/session";
+import { isDbConfigured } from "@/lib/db/client";
+
+const bodySchema = z.object({
+  email: z.string().email("Sahi email daalo"),
+  password: z.string().min(1, "Password daalo"),
+});
+
+/** Owner/staff console login (email + password). */
+export async function POST(req: Request) {
+  let json: unknown;
+  try {
+    json = await req.json();
+  } catch {
+    return apiError(400, "INVALID_JSON", "JSON body bhejo");
+  }
+
+  const parsed = bodySchema.safeParse(json);
+  if (!parsed.success) {
+    return apiError(400, "INVALID_BODY", "Email aur password daalo", parsed.error.flatten());
+  }
+  if (!isDbConfigured()) {
+    return apiError(503, "DB_NOT_CONFIGURED", "Database configured nahi hai");
+  }
+
+  const user = await findUserByEmail(parsed.data.email.toLowerCase());
+  const ok = await verifyPassword(parsed.data.password, user?.passwordHash);
+  if (!user || !ok) {
+    return apiError(401, "INVALID_CREDENTIALS", "Email ya password galat hai");
+  }
+  if (!user.isActive) {
+    return apiError(403, "ACCOUNT_DISABLED", "Ye account band hai");
+  }
+  if (user.role === "member") {
+    return apiError(403, "MEMBER_USE_OTP", "Members phone OTP se login karte hain");
+  }
+
+  await createSession(user.id);
+  const perms = await permissionsForUser(user);
+
+  return NextResponse.json({
+    data: {
+      user: { id: user.id, name: user.name, role: user.role },
+      permissions: perms,
+    },
+  });
+}

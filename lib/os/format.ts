@@ -1,0 +1,33 @@
+/** FREAK OS · Formatting helpers (INR, IST dates). */
+
+export function formatINR(amount: number, opts?: { decimals?: boolean }): string {
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    minimumFractionDigits: opts?.decimals ? 2 : 0,
+    maximumFractionDigits: opts?.decimals ? 2 : 0,
+  }).format(amount);
+}
+
+/** "12 Jan 2027" */
+export function formatDateIST(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "Asia/Kolkata",
+  }).format(new Date(Date.UTC(y, (m ?? 1) - 1, d ?? 1)));
+}
+
+/** "12 Jan 2027, 7:30 pm" */
+export function formatDateTimeIST(iso: string): string {
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: "Asia/Kolkata",
+  }).format(new Date(iso));
+}
