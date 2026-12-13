@@ -8,6 +8,20 @@
       "when": 1797113895968,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797118622475,
+      "tag": "0001_os_p2_ops",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797120638142,
+      "tag": "0002_os_p2_full",
+      "breakpoints": true
     }
   ]
 }

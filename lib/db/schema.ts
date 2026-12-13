@@ -704,3 +704,455 @@ export const messageLogs = pgTable(
   },
   (t) => [index("message_logs_gym_idx").on(t.gymId, t.createdAt)]
 );
+
+/* ------------------------------------------------------------------ */
+/* Inventory & POS (I1-I5)                                             */
+/* ------------------------------------------------------------------ */
+
+export const equipment = pgTable(
+  "equipment",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    brand: text("brand"),
+    purchaseDate: date("purchase_date"),
+    cost: numeric("cost", { precision: 10, scale: 2 }),
+    warrantyEnd: date("warranty_end"),
+    serviceDue: date("service_due"),
+    status: text("status").notNull().default("ok"), // ok | repair | out_of_order
+    qrCode: text("qr_code"),
+    notes: text("notes"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("equipment_gym_idx").on(t.gymId)]
+);
+
+export const lockers = pgTable(
+  "lockers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    branchId: uuid("branch_id").references(() => branches.id, { onDelete: "set null" }),
+    number: text("number").notNull(),
+    memberId: uuid("member_id").references(() => members.id, { onDelete: "set null" }),
+    rent: numeric("rent", { precision: 10, scale: 2 }).notNull().default("0"),
+    dueDate: date("due_date"),
+    status: text("status").notNull().default("free"), // free | occupied
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("lockers_gym_idx").on(t.gymId)]
+);
+
+export const products = pgTable(
+  "products",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    sku: text("sku"),
+    mrp: numeric("mrp", { precision: 10, scale: 2 }).notNull().default("0"),
+    cost: numeric("cost", { precision: 10, scale: 2 }).notNull().default("0"),
+    gstPercent: numeric("gst_percent", { precision: 5, scale: 2 }).notNull().default("0"),
+    stock: integer("stock").notNull().default(0),
+    lowStockAt: integer("low_stock_at").notNull().default(5),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("products_gym_idx").on(t.gymId)]
+);
+
+/* ------------------------------------------------------------------ */
+/* Classes & booking (K1-K3)                                           */
+/* ------------------------------------------------------------------ */
+
+export const gymClasses = pgTable(
+  "classes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    trainerId: uuid("trainer_id").references(() => staff.id, { onDelete: "set null" }),
+    room: text("room"),
+    days: text("days").notNull(), // e.g. "Mon,Wed,Fri"
+    time: text("time").notNull(), // e.g. "18:00"
+    capacity: integer("capacity").notNull().default(20),
+    level: text("level").notNull().default("all"), // beginner | intermediate | all
+    active: boolean("active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("classes_gym_idx").on(t.gymId)]
+);
+
+export const classBookings = pgTable(
+  "class_bookings",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    classId: uuid("class_id")
+      .notNull()
+      .references(() => gymClasses.id, { onDelete: "cascade" }),
+    memberId: uuid("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    date: date("date").notNull(),
+    status: text("status").notNull().default("booked"), // booked | waitlist | cancelled | no_show | done
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("class_bookings_class_date_idx").on(t.classId, t.date)]
+);
+
+/* ------------------------------------------------------------------ */
+/* Communication credits (C4)                                          */
+/* ------------------------------------------------------------------ */
+
+export const creditWallet = pgTable(
+  "credit_wallet",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    channel: messageChannelEnum("channel").notNull(),
+    balance: numeric("balance", { precision: 12, scale: 2 }).notNull().default("0"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex("credit_wallet_gym_channel_uq").on(t.gymId, t.channel)]
+);
+
+export const creditTxns = pgTable(
+  "credit_txns",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    channel: messageChannelEnum("channel").notNull(),
+    amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+    type: text("type").notNull(), // topup | usage
+    note: text("note"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("credit_txns_gym_idx").on(t.gymId, t.createdAt)]
+);
+
+/* ------------------------------------------------------------------ */
+/* Chat, tasks, checklists, POS sales (P2)                             */
+/* ------------------------------------------------------------------ */
+
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id").references(() => gyms.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    body: text("body"),
+    read: boolean("read").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("notifications_user_idx").on(t.userId)]
+);
+
+export const chatThreads = pgTable(
+  "chat_threads",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    memberId: uuid("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex("chat_threads_gym_member_uq").on(t.gymId, t.memberId)]
+);
+
+export const chatMessages = pgTable(
+  "chat_messages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    threadId: uuid("thread_id")
+      .notNull()
+      .references(() => chatThreads.id, { onDelete: "cascade" }),
+    senderId: uuid("sender_id").references(() => users.id, { onDelete: "set null" }),
+    senderRole: text("sender_role").notNull(), // owner | staff | member
+    body: text("body").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("chat_messages_thread_idx").on(t.threadId, t.createdAt)]
+);
+
+export const tasks = pgTable(
+  "tasks",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    assigneeId: uuid("assignee_id").references(() => staff.id, { onDelete: "set null" }),
+    title: text("title").notNull(),
+    dueDate: date("due_date"),
+    status: text("status").notNull().default("open"), // open | done
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("tasks_gym_idx").on(t.gymId)]
+);
+
+export const checklistRuns = pgTable(
+  "checklist_runs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    date: date("date").notNull(),
+    doneJson: jsonb("done_json").notNull().default("{}"),
+    byUserId: uuid("by_user_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex("checklist_runs_gym_date_uq").on(t.gymId, t.date)]
+);
+
+export const sales = pgTable(
+  "sales",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    memberId: uuid("member_id").references(() => members.id, { onDelete: "set null" }),
+    total: numeric("total", { precision: 10, scale: 2 }).notNull(),
+    mode: paymentModeEnum("mode").notNull().default("cash"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("sales_gym_idx").on(t.gymId, t.createdAt)]
+);
+
+export const saleItems = pgTable("sale_items", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  saleId: uuid("sale_id")
+    .notNull()
+    .references(() => sales.id, { onDelete: "cascade" }),
+  productId: uuid("product_id")
+    .notNull()
+    .references(() => products.id, { onDelete: "cascade" }),
+  qty: integer("qty").notNull(),
+  price: numeric("price", { precision: 10, scale: 2 }).notNull(),
+});
+
+export const suppliers = pgTable("suppliers", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  gymId: uuid("gym_id")
+    .notNull()
+    .references(() => gyms.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  phone: text("phone"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const purchases = pgTable("purchases", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  gymId: uuid("gym_id")
+    .notNull()
+    .references(() => gyms.id, { onDelete: "cascade" }),
+  supplierId: uuid("supplier_id").references(() => suppliers.id, { onDelete: "set null" }),
+  productId: uuid("product_id").references(() => products.id, { onDelete: "set null" }),
+  qty: integer("qty").notNull(),
+  cost: numeric("cost", { precision: 10, scale: 2 }).notNull().default("0"),
+  date: date("date").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+/* ------------------------------------------------------------------ */
+/* Nutrition, diet, workout, progress (P2 · file 16)                   */
+/* ------------------------------------------------------------------ */
+
+export const memberGoals = pgTable(
+  "member_goals",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    memberId: uuid("member_id")
+      .notNull()
+      .unique()
+      .references(() => members.id, { onDelete: "cascade" }),
+    goal: text("goal").notNull(),
+    targetWeight: numeric("target_weight", { precision: 6, scale: 2 }),
+    targetDate: date("target_date"),
+    activityLevel: text("activity_level").notNull().default("moderate"),
+    dietType: text("diet_type").notNull().default("veg"),
+    allergies: text("allergies"),
+    budget: integer("budget"),
+    conditions: text("conditions"),
+    heightCm: numeric("height_cm", { precision: 6, scale: 2 }),
+    weightKg: numeric("weight_kg", { precision: 6, scale: 2 }),
+    bodyFatPct: numeric("body_fat_pct", { precision: 5, scale: 2 }),
+    daysPerWeek: integer("days_per_week").notNull().default(4),
+    equipment: text("equipment").notNull().default("gym"),
+    experience: text("experience").notNull().default("beginner"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("member_goals_member_idx").on(t.memberId)]
+);
+
+export const nutritionTargets = pgTable("nutrition_targets", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  memberId: uuid("member_id")
+    .notNull()
+    .references(() => members.id, { onDelete: "cascade" }),
+  bmr: integer("bmr").notNull(),
+  tdee: integer("tdee").notNull(),
+  calories: integer("calories").notNull(),
+  proteinG: integer("protein_g").notNull(),
+  carbsG: integer("carbs_g").notNull(),
+  fatG: integer("fat_g").notNull(),
+  fibreG: integer("fibre_g").notNull(),
+  waterL: numeric("water_l", { precision: 5, scale: 2 }).notNull(),
+  method: text("method").notNull().default("mifflin"),
+  validFrom: date("valid_from").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const bodyMetrics = pgTable(
+  "body_metrics",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    memberId: uuid("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    date: date("date").notNull(),
+    weightKg: numeric("weight_kg", { precision: 6, scale: 2 }),
+    waistCm: numeric("waist_cm", { precision: 6, scale: 2 }),
+    chestCm: numeric("chest_cm", { precision: 6, scale: 2 }),
+    armsCm: numeric("arms_cm", { precision: 6, scale: 2 }),
+    thighsCm: numeric("thighs_cm", { precision: 6, scale: 2 }),
+    photoUrls: jsonb("photo_urls"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("body_metrics_member_date_idx").on(t.memberId, t.date)]
+);
+
+export const foods = pgTable(
+  "foods",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull(),
+    nameHi: text("name_hi"),
+    region: text("region"),
+    category: text("category").notNull(), // breakfast | lunch | snack | dinner | drink
+    servingUnit: text("serving_unit").notNull().default("katori"),
+    gramsPerUnit: numeric("grams_per_unit", { precision: 8, scale: 2 }).notNull().default("100"),
+    kcal: integer("kcal").notNull(),
+    protein: numeric("protein", { precision: 6, scale: 2 }).notNull().default("0"),
+    carb: numeric("carb", { precision: 6, scale: 2 }).notNull().default("0"),
+    fat: numeric("fat", { precision: 6, scale: 2 }).notNull().default("0"),
+    fibre: numeric("fibre", { precision: 6, scale: 2 }).notNull().default("0"),
+    costEst: numeric("cost_est", { precision: 8, scale: 2 }),
+    dietType: text("diet_type").notNull().default("veg"), // veg | nonveg | egg | jain | vegan
+    verified: boolean("verified").notNull().default(false),
+    tags: jsonb("tags"),
+  },
+  (t) => [index("foods_category_idx").on(t.category)]
+);
+
+export const foodLogs = pgTable(
+  "food_logs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    memberId: uuid("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    foodId: uuid("food_id").references(() => foods.id, { onDelete: "set null" }),
+    label: text("label").notNull(),
+    qty: numeric("qty", { precision: 6, scale: 2 }).notNull().default("1"),
+    kcal: integer("kcal").notNull().default(0),
+    protein: numeric("protein", { precision: 6, scale: 2 }).notNull().default("0"),
+    source: text("source").notNull().default("search"), // search | voice | photo | text | barcode
+    loggedAt: timestamp("logged_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("food_logs_member_at_idx").on(t.memberId, t.loggedAt)]
+);
+
+export const dietPlans = pgTable(
+  "diet_plans",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    memberId: uuid("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    weekStart: date("week_start").notNull(),
+    status: text("status").notNull().default("draft"), // draft | approved | rejected
+    approvalMode: text("approval_mode").notNull().default("approve_first"),
+    aiVersion: text("ai_version").notNull().default("rule-v1"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("diet_plans_member_idx").on(t.memberId)]
+);
+
+export const dietPlanMeals = pgTable("diet_plan_meals", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  planId: uuid("plan_id")
+    .notNull()
+    .references(() => dietPlans.id, { onDelete: "cascade" }),
+  dayIndex: integer("day_index").notNull(), // 0-6
+  mealType: text("meal_type").notNull(), // breakfast | lunch | snack | dinner
+  foodName: text("food_name").notNull(),
+  foodId: uuid("food_id").references(() => foods.id, { onDelete: "set null" }),
+  qty: numeric("qty", { precision: 6, scale: 2 }).notNull().default("1"),
+  kcal: integer("kcal").notNull().default(0),
+  protein: numeric("protein", { precision: 6, scale: 2 }).notNull().default("0"),
+});
+
+export const exercises = pgTable(
+  "exercises",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull(),
+    musclePrimary: text("muscle_primary").notNull(),
+    muscleSecondary: text("muscle_secondary"),
+    equipment: text("equipment").notNull().default("gym"),
+    difficulty: text("difficulty").notNull().default("beginner"),
+    videoUrl: text("video_url"),
+    instructions: text("instructions"),
+    alternatives: jsonb("alternatives"),
+  },
+  (t) => [index("exercises_muscle_idx").on(t.musclePrimary)]
+);
+
+export const workoutSessions = pgTable(
+  "workout_sessions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    memberId: uuid("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    date: date("date").notNull(),
+    title: text("title").notNull(),
+    durationMin: integer("duration_min"),
+    rpe: integer("rpe"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("workout_sessions_member_date_idx").on(t.memberId, t.date)]
+);
+
+export const workoutSets = pgTable("workout_sets", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  sessionId: uuid("session_id")
+    .notNull()
+    .references(() => workoutSessions.id, { onDelete: "cascade" }),
+  exerciseId: uuid("exercise_id").references(() => exercises.id, { onDelete: "set null" }),
+  exerciseName: text("exercise_name").notNull(),
+  setNo: integer("set_no").notNull(),
+  weightKg: numeric("weight_kg", { precision: 8, scale: 2 }).notNull().default("0"),
+  reps: integer("reps").notNull().default(0),
+  rpe: integer("rpe"),
+  isPr: boolean("is_pr").notNull().default(false),
+});

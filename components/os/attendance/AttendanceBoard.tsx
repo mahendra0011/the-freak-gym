@@ -1,0 +1,291 @@
+"use client";
+
+import { useMemo, useState, useTransition } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  CalendarDays,
+  CheckCircle2,
+  LogIn,
+  LogOut,
+  MessageCircle,
+  MonitorSmartphone,
+  Search,
+  UserX,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { formatDateIST, formatTimeIST } from "@/lib/os/format";
+import { manualCheckInAction, checkOutAction } from "@/app/actions/attendance";
+import type {
+  AbsentRow,
+  AttendanceRow,
+  MemberOption,
+} from "@/lib/os/attendance";
+
+export default function AttendanceBoard({
+  today,
+  absent,
+  memberOptions,
+  demo = false,
+}: {
+  today: AttendanceRow[];
+  absent: AbsentRow[];
+  memberOptions: MemberOption[];
+  demo?: boolean;
+}) {
+  const router = useRouter();
+  const [query, setQuery] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  const results = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (q.length < 2) return [];
+    return memberOptions
+      .filter(
+        (m) =>
+          m.name.toLowerCase().includes(q) ||
+          (m.phone ?? "").includes(q) ||
+          m.memberCode.toLowerCase().includes(q)
+      )
+      .slice(0, 6);
+  }, [query, memberOptions]);
+
+  const run = (id: string, fn: () => Promise<{ ok: boolean; error?: string }>) => {
+    setError(null);
+    setBusyId(id);
+    startTransition(async () => {
+      const res = await fn();
+      setBusyId(null);
+      if (res.ok) router.refresh();
+      else setError(res.error ?? "Something went wrong. Please try again");
+    });
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap justify-end gap-2">
+        <Link
+          href="/owner/staff"
+          className="inline-flex items-center gap-2 rounded-lg border border-white/10 px-4 py-2.5 text-[12px] font-semibold text-white/70 transition hover:text-white"
+        >
+          <MonitorSmartphone className="h-4 w-4" /> Staff attendance & checklist
+        </Link>
+        <Link
+          href="/owner/attendance/gate"
+          className="inline-flex items-center gap-2 rounded-lg border border-[#00e676]/30 bg-[#00e676]/10 px-4 py-2.5 text-[12px] font-semibold text-[#7dffb8] transition hover:bg-[#00e676]/20"
+        >
+          <MonitorSmartphone className="h-4 w-4" /> Open gate screen (QR)
+        </Link>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+      {/* Manual check-in */}
+      <div className="rounded-xl border border-white/[0.07] bg-[#0a0e13] lg:col-span-1">
+        <div className="flex items-center gap-2 border-b border-white/[0.07] px-4 py-3.5">
+          <LogIn className="h-4 w-4 text-[#0a8cff]" />
+          <h2 className="font-accent text-[11px] font-bold tracking-[0.18em] text-white/70 uppercase">
+            Manual Check-in
+          </h2>
+        </div>
+
+        <div className="p-4">
+          <label className="relative flex items-center">
+            <Search className="pointer-events-none absolute left-3 h-4 w-4 text-white/30" />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              type="search"
+              placeholder="Naam, phone ya member ID…"
+              className="h-9 w-full rounded-lg border border-white/[0.08] bg-white/[0.03] pl-9 pr-3 text-[13px] text-white placeholder:text-white/30 focus:border-[#0a8cff]/50 focus:outline-none"
+            />
+          </label>
+
+          <div className="mt-3 space-y-1.5">
+            {query.trim().length < 2 ? (
+              <p className="px-1 py-3 text-[11px] text-white/30">
+                Kam se kam 2 letters type karo.
+              </p>
+            ) : results.length === 0 ? (
+              <p className="px-1 py-3 text-[11px] text-white/30">Koi member nahi mila.</p>
+            ) : (
+              results.map((m) => (
+                <div
+                  key={m.id}
+                  className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.06] px-3 py-2"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-[12px] font-semibold text-white">{m.name}</p>
+                    <p className="text-[10px] text-white/35">
+                      {m.memberCode}
+                      {m.phone ? ` · ${m.phone}` : ""}
+                    </p>
+                  </div>
+                  <Button
+                    size="sm"
+                    disabled={pending && busyId === m.id}
+                    onClick={() => run(m.id, () => manualCheckInAction(m.id))}
+                  >
+                    Check in
+                  </Button>
+                </div>
+              ))
+            )}
+          </div>
+
+          {error && (
+            <p className="mt-3 rounded-lg border border-[#ff4d4d]/30 bg-[#ff4d4d]/10 px-3 py-2 text-[11px] text-[#ff8a8a]">
+              {error}
+            </p>
+          )}
+
+          <p className="mt-4 text-[10px] leading-relaxed text-white/25">
+            Dynamic QR check-in (member app) next step me aayega. Abhi reception se
+            manual entry hoti hai.
+          </p>
+        </div>
+      </div>
+
+      {/* Today's list */}
+      <div className="rounded-xl border border-white/[0.07] bg-[#0a0e13] lg:col-span-2">
+        <div className="flex items-center justify-between border-b border-white/[0.07] px-4 py-3.5">
+          <div className="flex items-center gap-2">
+            <CalendarDays className="h-4 w-4 text-[#0a8cff]" />
+            <h2 className="font-accent text-[11px] font-bold tracking-[0.18em] text-white/70 uppercase">
+              Aaj Ki Attendance
+            </h2>
+          </div>
+          <span className="text-[10px] text-white/35">{today.length} entries</span>
+        </div>
+
+        {today.length === 0 ? (
+          <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
+            <CheckCircle2 className="h-6 w-6 text-white/20" />
+            <p className="mt-3 text-sm font-semibold text-white/55">Aaj koi check-in nahi</p>
+            <p className="mt-1 text-[11px] text-white/30">Left panel se member check in karo.</p>
+          </div>
+        ) : (
+          <ul className="divide-y divide-white/[0.05]">
+            {today.map((row) => (
+              <li key={row.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.03] text-[11px] font-bold text-white/55">
+                  {row.memberName
+                    .split(" ")
+                    .map((p) => p[0])
+                    .slice(0, 2)
+                    .join("")}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[13px] font-semibold text-white">
+                    {row.memberName}
+                  </p>
+                  <p className="text-[10px] text-white/35">
+                    {row.memberCode} · in {formatTimeIST(row.checkIn)}
+                    {row.checkOut ? ` · out ${formatTimeIST(row.checkOut)}` : ""}
+                  </p>
+                </div>
+
+                {row.checkOut ? (
+                  <span className="rounded-md border border-white/10 bg-white/[0.03] px-2 py-0.5 text-[10px] text-white/40">
+                    Done
+                  </span>
+                ) : (
+                  <>
+                    <span className="flex items-center gap-1 rounded-md border border-[#00e676]/25 bg-[#00e676]/10 px-2 py-0.5 text-[10px] font-semibold text-[#7dffb8]">
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#00e676]" /> Inside
+                    </span>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={pending && busyId === row.id}
+                      onClick={() => run(row.id, () => checkOutAction(row.id))}
+                    >
+                      <LogOut className="h-3.5 w-3.5" /> Check out
+                    </Button>
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {/* Absent list */}
+      <div className="rounded-xl border border-white/[0.07] bg-[#0a0e13] lg:col-span-3">
+        <div className="flex items-center justify-between border-b border-white/[0.07] px-4 py-3.5">
+          <div className="flex items-center gap-2">
+            <UserX className="h-4 w-4 text-amber-400" />
+            <h2 className="font-accent text-[11px] font-bold tracking-[0.18em] text-white/70 uppercase">
+              Absent 7+ Din
+            </h2>
+          </div>
+          <span className="text-[10px] text-white/35">{absent.length} members</span>
+        </div>
+
+        {absent.length === 0 ? (
+          <p className="px-4 py-8 text-center text-[12px] text-white/30">
+            Sab active members aate jaate hain 👍
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] text-left text-[13px]">
+              <thead className="text-[10px] tracking-wide text-white/35 uppercase">
+                <tr className="border-b border-white/[0.05]">
+                  <th className="px-4 py-2.5 font-medium">Member</th>
+                  <th className="px-4 py-2.5 font-medium">Last visit</th>
+                  <th className="px-4 py-2.5 font-medium">Gone</th>
+                  <th className="px-4 py-2.5 font-medium" />
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/[0.05]">
+                {absent.map((m) => (
+                  <tr key={m.id} className="transition-colors hover:bg-white/[0.02]">
+                    <td className="px-4 py-3">
+                      <p className="font-semibold text-white">{m.name}</p>
+                      <p className="text-[10px] text-white/35">
+                        {m.memberCode}
+                        {m.phone ? ` · +91 ${m.phone}` : ""}
+                      </p>
+                    </td>
+                    <td className="px-4 py-3 text-os-muted tabular-nums">
+                      {m.lastCheckIn ? formatDateIST(m.lastCheckIn.slice(0, 10)) : "Never"}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className="os-badge os-badge-warning tabular-nums">
+                        {m.daysSince === null ? "No visits" : `${m.daysSince} days`}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      {m.phone ? (
+                        <a
+                          href={`https://wa.me/91${m.phone}?text=${encodeURIComponent(
+                            `Hi ${m.name.split(" ")[0]}! Kaafi din se gym nahi aaye. Aaj aa jao, aapka plan ready hai 💪 — THE FREAK GYM`
+                          )}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 rounded-md border border-[#00e676]/30 bg-[#00e676]/10 px-2.5 py-1 text-[11px] font-semibold text-[#7dffb8] transition hover:bg-[#00e676]/20"
+                        >
+                          <MessageCircle className="h-3 w-3" /> WhatsApp
+                        </a>
+                      ) : (
+                        <span className="text-[10px] text-white/25">No phone</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {demo && (
+        <p className="text-[10px] text-white/30">
+          Demo data · DATABASE_URL connect hone par real attendance dikhegi.
+        </p>
+      )}
+      </div>
+    </div>
+  );
+}

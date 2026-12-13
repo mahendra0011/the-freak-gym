@@ -57,8 +57,26 @@ try {
     }
 
     await tx`update gyms set owner_id = ${ownerId}, name = ${gymName} where id = ${gym.id}`;
+
+    // Demo member account (demo@thefreakgym.in / Demo@1234) — one-tap demo login.
+    const demoEmail = "demo@thefreakgym.in";
+    const [demoExisting] = await tx`select id from users where email = ${demoEmail} limit 1`;
+    if (!demoExisting.length) {
+      await tx`insert into users (gym_id, email, phone, name, role, password_hash, phone_verified_at)
+                values (${gym.id}, ${demoEmail}, ${"9876543210"}, ${"Demo Member"}, 'member',
+                        ${hashPassword("Demo@1234")}, now())`;
+    }
+
+    // Demo owner account (demo-owner@thefreakgym.in / Demo@1234) — owner panel demo.
+    const demoOwnerEmail = "demo-owner@thefreakgym.in";
+    const [demoOwnerExisting] = await tx`select id from users where email = ${demoOwnerEmail} limit 1`;
+    if (!demoOwnerExisting.length) {
+      await tx`insert into users (gym_id, email, phone, name, role, password_hash, phone_verified_at)
+                values (${gym.id}, ${demoOwnerEmail}, ${"9630947917"}, ${"Demo Owner"}, 'owner',
+                        ${hashPassword("Demo@1234")}, now())`;
+    }
   });
-  console.log("✓ seed complete (gym, branch, owner)");
+  console.log("✓ seed complete (gym, branch, owner, demo member)");
 } finally {
   await sql.end();
 }

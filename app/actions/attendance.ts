@@ -1,0 +1,65 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { requireStaff } from "@/lib/auth/session";
+import { isDbConfigured } from "@/lib/db/client";
+import {
+  AttendanceError,
+  checkInMember,
+  checkOutMember,
+} from "@/lib/os/attendance";
+
+const idSchema = z.string().uuid("Invalid ID");
+
+type Result = { ok: boolean; error?: string };
+
+export async function manualCheckInAction(memberId: string): Promise<Result> {
+  const user = await requireStaff();
+  if (!user.gymId) return { ok: false, error: "No gym is assigned to this account" };
+  if (!isDbConfigured()) {
+    return { ok: false, error: "Database is not configured yet. Please try again later." };
+  }
+
+  const parsed = idSchema.safeParse(memberId);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message };
+
+  try {
+    await checkInMember(user.gymId, parsed.data, user.id);
+    revalidatePath("/owner/attendance");
+    return { ok: true };
+  } catch (error) {
+    return {
+      ok: false,
+      error:
+        error instanceof AttendanceError
+          ? error.message
+          : "Check-in failed. Please try again",
+    };
+  }
+}
+
+export async function checkOutAction(attendanceId: string): Promise<Result> {
+  const user = await requireStaff();
+  if (!user.gymId) return { ok: false, error: "No gym is assigned to this account" };
+  if (!isDbConfigured()) {
+    return { ok: false, error: "Database is not configured yet. Please try again later." };
+  }
+
+  const parsed = idSchema.safeParse(attendanceId);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message };
+
+  try {
+    await checkOutMember(user.gymId, parsed.data);
+    revalidatePath("/owner/attendance");
+    return { ok: true };
+  } catch (error) {
+    return {
+      ok: false,
+      error:
+        error instanceof AttendanceError
+          ? error.message
+          : "Check-out failed. Please try again",
+    };
+  }
+}

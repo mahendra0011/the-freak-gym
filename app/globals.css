@@ -90,8 +90,10 @@
   --color-emerald: var(--emerald);
   --color-emerald-foreground: var(--emerald-foreground);
 
-  --font-display: var(--font-display);
-  --font-sans: var(--font-sans);
+  --font-display: var(--font-anton), var(--font-devanagari), Impact, sans-serif;
+  --font-sans: var(--font-geist-sans), var(--font-devanagari), ui-sans-serif,
+    system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, "SFMono-Regular", monospace;
 }
 
 html {
@@ -103,8 +105,8 @@ html {
 body {
   background-color: var(--background);
   color: var(--foreground);
-  font-family: var(--font-sans), var(--font-devanagari), system-ui, -apple-system,
-    sans-serif;
+  font-family: var(--font-geist-sans), var(--font-devanagari), ui-sans-serif,
+    system-ui, -apple-system, sans-serif;
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -138,14 +140,23 @@ html.lenis body {
   outline-offset: 2px;
 }
 
+/* Marketing / brand display face (Anton). Product UI uses explicit Geist classes. */
 .font-display {
-  font-family: var(--font-display), var(--font-devanagari), system-ui, sans-serif;
-  font-weight: 700;
+  font-family: var(--font-anton), var(--font-devanagari), Impact, sans-serif;
+  font-weight: 400;
   letter-spacing: -0.01em;
 }
 
+/* Marketing-only display face (Anton) — use sparingly, never in product UI. */
+.font-anton {
+  font-family: var(--font-anton), var(--font-devanagari), Impact, sans-serif;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+}
+
 .font-accent {
-  font-family: var(--font-sans), var(--font-devanagari), system-ui, sans-serif;
+  font-family: var(--font-geist-sans), var(--font-devanagari), system-ui, sans-serif;
   letter-spacing: 0.04em;
 }
 
@@ -282,16 +293,20 @@ h3 {
 }
 
 /* Custom scrollbar */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+}
 ::-webkit-scrollbar {
   width: 6px;
+  height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: var(--background);
+  background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--muted-foreground);
-  opacity: 0.4;
-  border-radius: 3px;
+  background: rgba(148, 163, 184, 0.35);
+  border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
   background: var(--primary);
@@ -438,3 +453,1016 @@ h3 {
     animation: none;
   }
 }
+
+/* ==========================================================================
+   FREAK OS — UI Foundation tokens (file 18)
+   Surfaces, text, accents, semantic + motion. Dark is the default product
+   theme; light mirrors the same structure. Nothing in product UI should use
+   raw hex — use these utilities / Tailwind token colors.
+   ========================================================================== */
+
+:root {
+  /* Surfaces (Bridge CRM Light Palette) */
+  --os-bg: #f8fafc;
+  --os-bg-deep: #f4f7fb;
+  --os-surface: #ffffff;
+  --os-surface-raised: #ffffff;
+  --os-surface-inset: #f1f5f9;
+  --os-nav: #ffffff;
+
+  /* Text */
+  --os-text: #152237;
+  --os-text-secondary: #475569;
+  --os-text-muted: #64748b;
+
+  /* Accent + semantic */
+  --os-accent: #2c64ef;
+  --os-accent-strong: #1d4ed8;
+  --os-accent-soft: #edf3fe;
+  --os-success: #059669;
+  --os-success-soft: #ecfdf5;
+  --os-warning: #d97706;
+  --os-warning-soft: #fffbeb;
+  --os-danger: #e11d48;
+  --os-danger-soft: #fff1f2;
+  --os-info: #2c64ef;
+
+  /* Secondary accents for data viz */
+  --os-accent-2: #6d5efc;
+  --os-accent-3: #0f9f8f;
+  --os-accent-contrast: #ffffff;
+
+  /* Lines + shadows */
+  --os-border: #e2e8f0;
+  --os-border-strong: #cbd5e1;
+  --os-ring: rgba(44, 100, 239, 0.35);
+  --os-shadow-sm: 0 1px 2px rgba(11, 18, 32, 0.06);
+  --os-shadow-md: 0 8px 24px -12px rgba(11, 18, 32, 0.22);
+  --os-shadow-lg: 0 24px 60px -24px rgba(11, 18, 32, 0.3);
+
+  /* Radii */
+  --os-radius-sm: 8px;
+  --os-radius-md: 12px;
+  --os-radius-lg: 16px;
+  --os-radius-xl: 22px;
+
+  /* Sync shadcn aliases used by existing screens */
+  --background: var(--os-bg);
+  --foreground: var(--os-text);
+  --card: var(--os-surface);
+  --card-foreground: var(--os-text);
+  --popover: var(--os-surface-raised);
+  --popover-foreground: var(--os-text);
+  --secondary: var(--os-surface-inset);
+  --secondary-foreground: var(--os-text);
+  --muted: var(--os-surface-inset);
+  --muted-foreground: var(--os-text-muted);
+  --accent: var(--os-surface-inset);
+  --accent-foreground: var(--os-text);
+  --border: var(--os-border);
+  --input: var(--os-border-strong);
+  --ring: var(--os-accent);
+  --brand: var(--os-accent);
+}
+
+.dark {
+  --os-bg: #05070a;
+  --os-bg-deep: #03050a;
+  --os-surface: #0a0e13;
+  --os-surface-raised: #0d1219;
+  --os-surface-inset: #070b10;
+  --os-nav: #070a0f;
+
+  --os-text: #f3f7fd;
+  --os-text-secondary: #9fb0c4;
+  --os-text-muted: #62748a;
+
+  --os-accent: #0a8cff;
+  --os-accent-strong: #2ba0ff;
+  --os-accent-soft: rgba(10, 140, 255, 0.14);
+  --os-success: #00e676;
+  --os-success-soft: rgba(0, 230, 118, 0.12);
+  --os-warning: #ffb300;
+  --os-warning-soft: rgba(255, 179, 0, 0.13);
+  --os-danger: #ff3b5c;
+  --os-danger-soft: rgba(255, 59, 92, 0.13);
+  --os-info: #7cc4ff;
+
+  --os-accent-2: #8b7bff;
+  --os-accent-3: #2dd4bf;
+  --os-accent-contrast: #031018;
+
+  --os-border: rgba(255, 255, 255, 0.07);
+  --os-border-strong: rgba(255, 255, 255, 0.16);
+  --os-ring: rgba(10, 140, 255, 0.55);
+  --os-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --os-shadow-md: 0 12px 30px -16px rgba(0, 0, 0, 0.7);
+  --os-shadow-lg: 0 30px 80px -30px rgba(0, 0, 0, 0.85);
+
+  --background: var(--os-bg);
+  --foreground: var(--os-text);
+  --card: var(--os-surface);
+  --card-foreground: var(--os-text);
+  --popover: var(--os-surface-raised);
+  --popover-foreground: var(--os-text);
+  --secondary: var(--os-surface-raised);
+  --secondary-foreground: var(--os-text);
+  --muted: var(--os-surface-raised);
+  --muted-foreground: var(--os-text-secondary);
+  --accent: var(--os-surface-raised);
+  --accent-foreground: var(--os-text);
+  --border: var(--os-border);
+  --input: var(--os-border-strong);
+  --ring: var(--os-accent);
+}
+
+@theme inline {
+  --color-os-bg: var(--os-bg);
+  --color-os-bg-deep: var(--os-bg-deep);
+  --color-os-surface: var(--os-surface);
+  --color-os-raised: var(--os-surface-raised);
+  --color-os-inset: var(--os-surface-inset);
+  --color-os-nav: var(--os-nav);
+  --color-os-text: var(--os-text);
+  --color-os-secondary: var(--os-text-secondary);
+  --color-os-muted: var(--os-text-muted);
+  --color-os-accent: var(--os-accent);
+  --color-os-accent-strong: var(--os-accent-strong);
+  --color-os-success: var(--os-success);
+  --color-os-warning: var(--os-warning);
+  --color-os-danger: var(--os-danger);
+  --color-os-line: var(--os-border);
+  --color-os-line-strong: var(--os-border-strong);
+  --color-os-accent-soft: var(--os-accent-soft);
+  --color-os-success-soft: var(--os-success-soft);
+  --color-os-warning-soft: var(--os-warning-soft);
+  --color-os-danger-soft: var(--os-danger-soft);
+  --color-os-accent-2: var(--os-accent-2);
+  --color-os-accent-3: var(--os-accent-3);
+  --color-os-accent-contrast: var(--os-accent-contrast);
+}
+
+/* Product surfaces -------------------------------------------------------- */
+.os-card {
+  background-color: var(--os-surface);
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.045),
+    transparent 62%
+  );
+  border: 1px solid var(--os-border);
+  border-radius: var(--os-radius-lg);
+  box-shadow: var(--os-shadow-sm);
+}
+
+/* App canvas: soft ambient light instead of flat black. */
+.os-app-bg {
+  background-color: var(--os-bg);
+  background-image:
+    radial-gradient(
+      1000px 520px at 30% -8%,
+      color-mix(in srgb, var(--os-accent) 20%, transparent),
+      transparent 64%
+    ),
+    radial-gradient(
+      900px 480px at 100% -4%,
+      color-mix(in srgb, var(--os-accent-2) 15%, transparent),
+      transparent 62%
+    ),
+    radial-gradient(
+      980px 760px at 50% 110%,
+      color-mix(in srgb, var(--os-accent-3) 9%, transparent),
+      transparent 70%
+    );
+  background-attachment: fixed;
+}
+
+/* Sidebar: slightly raised, gradient-lit from the top. */
+.os-sidebar {
+  background-color: var(--os-nav);
+  background-image:
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--os-surface-raised) 62%, transparent),
+      transparent 44%
+    ),
+    radial-gradient(
+      420px 260px at 0% 0%,
+      color-mix(in srgb, var(--os-accent) 12%, transparent),
+      transparent 70%
+    );
+}
+
+.os-card-raised {
+  background-color: var(--os-surface-raised);
+  border: 1px solid var(--os-border);
+  border-radius: var(--os-radius-lg);
+  box-shadow: var(--os-shadow-md);
+}
+
+.os-inset {
+  background-color: var(--os-surface-inset);
+  border: 1px solid var(--os-border);
+  border-radius: var(--os-radius-md);
+}
+
+.os-glass {
+  background-color: color-mix(in srgb, var(--os-bg) 78%, transparent);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+}
+
+.os-hairline {
+  border-color: var(--os-border);
+}
+
+/* Numerals must never jitter — tabular everywhere in product UI. */
+.tabular-nums {
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "tnum" 1, "lnum" 1;
+}
+
+.os-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.os-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--os-text-muted);
+}
+
+.os-eyebrow {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--os-accent);
+}
+
+.os-gradient-text {
+  background: linear-gradient(
+    100deg,
+    var(--os-text) 20%,
+    var(--os-accent) 60%,
+    var(--os-text) 90%
+  );
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Focus ring tokenised for keyboard users */
+.os-focus:focus-visible {
+  outline: 2px solid var(--os-ring);
+  outline-offset: 2px;
+}
+
+/* ===== Motion primitives (file 20) ===== */
+@keyframes os-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes os-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes os-scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes os-slide-right {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes os-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.animate-rise {
+  animation: os-rise 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.animate-fade {
+  animation: os-fade 0.32s ease-out both;
+}
+.animate-scale-in {
+  animation: os-scale-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.animate-slide-right {
+  animation: os-slide-right 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.os-skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--os-surface-inset) 25%,
+    var(--os-surface-raised) 50%,
+    var(--os-surface-inset) 75%
+  );
+  background-size: 200% 100%;
+  animation: os-shimmer 1.4s ease-in-out infinite;
+}
+
+/* Stagger helper for lists/cards */
+.os-stagger > * {
+  animation: os-rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.os-stagger > *:nth-child(1) {
+  animation-delay: 0.02s;
+}
+.os-stagger > *:nth-child(2) {
+  animation-delay: 0.06s;
+}
+.os-stagger > *:nth-child(3) {
+  animation-delay: 0.1s;
+}
+.os-stagger > *:nth-child(4) {
+  animation-delay: 0.14s;
+}
+.os-stagger > *:nth-child(5) {
+  animation-delay: 0.18s;
+}
+.os-stagger > *:nth-child(6) {
+  animation-delay: 0.22s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-rise,
+  .animate-fade,
+  .animate-scale-in,
+  .animate-slide-right,
+  .os-skeleton,
+  .os-stagger > * {
+    animation: none !important;
+  }
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ==========================================================================
+   FREAK OS — Premium component layer (v2)
+   Reusable primitives consumed by components/os/ui and legacy screens.
+   ========================================================================== */
+
+/* Buttons ---------------------------------------------------------------- */
+.os-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  font-family: var(--font-geist-sans), var(--font-devanagari), system-ui, sans-serif;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease,
+    box-shadow 0.16s ease,
+    transform 0.12s ease;
+}
+.os-btn:active {
+  transform: translateY(0.5px) scale(0.99);
+}
+.os-btn:disabled,
+.os-btn[aria-disabled="true"] {
+  opacity: 0.5;
+  pointer-events: none;
+}
+.os-btn svg {
+  flex-shrink: 0;
+}
+
+.os-btn-primary {
+  background: var(--os-accent);
+  color: var(--os-accent-contrast);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 8px 20px -12px var(--os-accent);
+}
+.os-btn-primary:hover {
+  background: var(--os-accent-strong);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.25),
+    0 10px 24px -10px var(--os-accent);
+}
+
+.os-btn-secondary {
+  background: var(--os-surface-raised);
+  border-color: var(--os-border-strong);
+  color: var(--os-text);
+  box-shadow: var(--os-shadow-sm);
+}
+.os-btn-secondary:hover {
+  background: color-mix(in srgb, var(--os-surface-raised) 70%, var(--os-surface));
+  border-color: color-mix(in srgb, var(--os-border-strong) 70%, var(--os-text-muted));
+}
+
+.os-btn-ghost {
+  background: transparent;
+  color: var(--os-text-secondary);
+}
+.os-btn-ghost:hover {
+  background: var(--os-surface-raised);
+  color: var(--os-text);
+}
+
+.os-btn-danger {
+  background: var(--os-danger-soft);
+  border-color: color-mix(in srgb, var(--os-danger) 35%, transparent);
+  color: var(--os-danger);
+}
+.os-btn-danger:hover {
+  background: color-mix(in srgb, var(--os-danger) 18%, transparent);
+}
+
+.os-btn-success {
+  background: var(--os-success-soft);
+  border-color: color-mix(in srgb, var(--os-success) 35%, transparent);
+  color: var(--os-success);
+}
+.os-btn-success:hover {
+  background: color-mix(in srgb, var(--os-success) 18%, transparent);
+}
+
+.os-btn-sm {
+  height: 32px;
+  padding: 0 10px;
+  font-size: 11.5px;
+  border-radius: 8px;
+  gap: 5px;
+}
+.os-btn-lg {
+  height: 44px;
+  padding: 0 18px;
+  font-size: 13.5px;
+  border-radius: 12px;
+}
+.os-icon-btn {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+}
+.os-btn-sm.os-icon-btn {
+  width: 32px;
+  height: 32px;
+}
+
+/* Inputs ----------------------------------------------------------------- */
+.os-input,
+.os-select,
+.os-textarea {
+  width: 100%;
+  border-radius: 10px;
+  border: 1px solid var(--os-border-strong);
+  background: var(--os-surface-raised);
+  color: var(--os-text);
+  font-family: var(--font-geist-sans), var(--font-devanagari), system-ui, sans-serif;
+  font-size: 13px;
+  transition:
+    border-color 0.16s ease,
+    box-shadow 0.16s ease,
+    background-color 0.16s ease;
+}
+.os-input,
+.os-select {
+  height: 38px;
+  padding: 0 12px;
+}
+/* Icon-prefixed inputs (search) need utility padding to win over the base rule. */
+.os-input.pl-8 {
+  padding-left: 2rem;
+}
+.os-input.pl-9 {
+  padding-left: 2.25rem;
+}
+.os-input.pl-10 {
+  padding-left: 2.5rem;
+}
+.os-input.pr-14 {
+  padding-right: 3.5rem;
+}
+.os-textarea {
+  min-height: 88px;
+  padding: 10px 12px;
+  line-height: 1.55;
+  resize: vertical;
+}
+.os-input::placeholder,
+.os-textarea::placeholder {
+  color: var(--os-text-muted);
+}
+.os-input:hover,
+.os-select:hover,
+.os-textarea:hover {
+  border-color: color-mix(in srgb, var(--os-border-strong) 60%, var(--os-text-muted));
+}
+.os-input:focus,
+.os-select:focus,
+.os-textarea:focus {
+  outline: none;
+  border-color: var(--os-accent);
+  box-shadow: 0 0 0 3px var(--os-accent-soft);
+  background: var(--os-surface);
+}
+.os-input[aria-invalid="true"],
+.os-textarea[aria-invalid="true"] {
+  border-color: var(--os-danger);
+  box-shadow: 0 0 0 3px var(--os-danger-soft);
+}
+.os-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--os-text-secondary);
+}
+.os-help {
+  margin-top: 5px;
+  font-size: 11px;
+  color: var(--os-text-muted);
+}
+
+/* Legacy form controls inside product shells get the same treatment. */
+[data-os] input[type="checkbox"],
+[data-os] input[type="radio"] {
+  accent-color: var(--os-accent);
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+}
+[data-os]
+  :where(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(
+        [type="file"]
+      ):not([type="color"]):not([type="submit"]):not([type="button"]),
+    select,
+    textarea
+  ) {
+  border-radius: 10px;
+  border: 1px solid var(--os-border-strong);
+  background-color: var(--os-surface-raised);
+  color: var(--os-text);
+  font-size: 13px;
+  transition:
+    border-color 0.16s ease,
+    box-shadow 0.16s ease,
+    background-color 0.16s ease;
+}
+[data-os]
+  :where(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(
+        [type="file"]
+      ):not([type="color"]):not([type="submit"]):not([type="button"]),
+    select,
+    textarea
+  ):focus {
+  outline: none;
+  border-color: var(--os-accent);
+  box-shadow: 0 0 0 3px var(--os-accent-soft);
+}
+
+/* Badges ----------------------------------------------------------------- */
+.os-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--os-border);
+  background: var(--os-surface-raised);
+  color: var(--os-text-secondary);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+.os-badge-dot::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: currentColor;
+}
+.os-badge-accent {
+  border-color: color-mix(in srgb, var(--os-accent) 30%, transparent);
+  background: var(--os-accent-soft);
+  color: var(--os-accent);
+}
+.os-badge-success {
+  border-color: color-mix(in srgb, var(--os-success) 30%, transparent);
+  background: var(--os-success-soft);
+  color: var(--os-success);
+}
+.os-badge-warning {
+  border-color: color-mix(in srgb, var(--os-warning) 30%, transparent);
+  background: var(--os-warning-soft);
+  color: var(--os-warning);
+}
+.os-badge-danger {
+  border-color: color-mix(in srgb, var(--os-danger) 30%, transparent);
+  background: var(--os-danger-soft);
+  color: var(--os-danger);
+}
+.os-badge-muted {
+  border-color: var(--os-border);
+  background: var(--os-surface-raised);
+  color: var(--os-text-muted);
+}
+
+/* Segmented control ------------------------------------------------------ */
+.os-segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  border: 1px solid var(--os-border);
+  background: var(--os-surface-inset);
+}
+.os-segmented-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--os-text-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.os-segmented-item:hover {
+  color: var(--os-text);
+}
+.os-segmented-item:focus {
+  outline: none;
+}
+.os-segmented-item:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--os-accent-soft);
+}
+.os-segmented-item[data-active="true"],
+.os-segmented-item[data-state="active"],
+.os-segmented-item[aria-pressed="true"] {
+  background: var(--os-surface-raised);
+  border-color: var(--os-border);
+  color: var(--os-text);
+  box-shadow: var(--os-shadow-sm);
+}
+
+/* Tables ----------------------------------------------------------------- */
+.os-table-wrap {
+  overflow: hidden;
+  border-radius: var(--os-radius-lg);
+  border: 1px solid var(--os-border);
+  background: var(--os-surface);
+}
+.os-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: left;
+  font-size: 13px;
+}
+.os-table thead th {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--os-border);
+  background: color-mix(in srgb, var(--os-surface-inset) 55%, transparent);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--os-text-muted);
+  white-space: nowrap;
+}
+.os-table tbody td {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--os-border);
+  color: var(--os-text-secondary);
+  vertical-align: middle;
+}
+.os-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.os-table tbody tr {
+  transition: background-color 0.14s ease;
+}
+.os-table tbody tr:hover {
+  background: color-mix(in srgb, var(--os-surface-raised) 65%, transparent);
+}
+
+/* Legacy tables inside product shells */
+[data-os] table thead th {
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  font-size: 10px;
+  color: var(--os-text-muted);
+}
+[data-os] table tbody tr {
+  transition: background-color 0.14s ease;
+}
+[data-os] table tbody tr:hover {
+  background: color-mix(in srgb, var(--os-surface-raised) 55%, transparent);
+}
+
+/* Empty state ------------------------------------------------------------ */
+.os-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 24px;
+  text-align: center;
+}
+.os-empty-icon {
+  display: flex;
+  width: 44px;
+  height: 44px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  border: 1px solid var(--os-border);
+  background: var(--os-surface-raised);
+  color: var(--os-text-muted);
+}
+
+/* Toolbar ---------------------------------------------------------------- */
+.os-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--os-border);
+  background: color-mix(in srgb, var(--os-surface-inset) 35%, transparent);
+}
+
+/* Avatar ----------------------------------------------------------------- */
+.os-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  border: 1px solid var(--os-border);
+  background: var(--os-surface-raised);
+  color: var(--os-text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+}
+.os-avatar-accent {
+  border-color: color-mix(in srgb, var(--os-accent) 30%, transparent);
+  background: var(--os-accent-soft);
+  color: var(--os-accent);
+}
+
+/* Kbd -------------------------------------------------------------------- */
+.os-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 5px;
+  border: 1px solid var(--os-border);
+  border-bottom-width: 2px;
+  background: var(--os-surface-raised);
+  color: var(--os-text-muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1;
+}
+
+/* Section heading -------------------------------------------------------- */
+.os-section-title {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--os-text);
+}
+.os-section-sub {
+  font-size: 11px;
+  color: var(--os-text-muted);
+}
+
+/* Hero surface: subtle layered gradient, no glassmorphism overload. */
+.os-hero {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--os-border);
+  border-radius: var(--os-radius-xl);
+  background:
+    radial-gradient(
+      120% 140% at 100% 0%,
+      color-mix(in srgb, var(--os-accent) 12%, transparent) 0%,
+      transparent 55%
+    ),
+    var(--os-surface);
+}
+.os-hero-grid {
+  background-image: linear-gradient(
+      to right,
+      color-mix(in srgb, var(--os-border) 65%, transparent) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--os-border) 65%, transparent) 1px,
+      transparent 1px
+    );
+  background-size: 32px 32px;
+  mask-image: radial-gradient(80% 80% at 70% 0%, black, transparent 75%);
+}
+
+/* ==========================================================================
+   Legacy palette compatibility for pre-token screens.
+   Screens built during P1 used raw dark surfaces (bg-[#0a0e13], text-white/40).
+   Product shells carry [data-os]; both themes remap those raw utilities onto the
+   token palette so every screen shares one visual language without a risky
+   mass rewrite. New UI should always use os-* tokens and never need this layer.
+   ========================================================================== */
+[data-os] [class*="bg-[#05070a]"] {
+  background-color: var(--os-bg);
+}
+[data-os] [class*="bg-[#070b10]"] {
+  background-color: var(--os-nav);
+}
+[data-os] [class*="bg-[#0a0e13]"] {
+  background-color: var(--os-surface);
+}
+[data-os] [class*="bg-[#0d1219]"] {
+  background-color: var(--os-surface-raised);
+}
+[data-os] [class*="bg-white/[0.015]"]:not([class*="hover:bg-white"]),
+[data-os] [class*="bg-white/[0.02]"]:not([class*="hover:bg-white"]) {
+  background-color: var(--os-surface-inset);
+}
+[data-os] [class*="bg-white/[0.03]"]:not([class*="hover:bg-white"]),
+[data-os] [class*="bg-white/[0.04]"]:not([class*="hover:bg-white"]),
+[data-os] [class*="bg-white/[0.05]"]:not([class*="hover:bg-white"]),
+[data-os] [class*="bg-white/[0.06]"]:not([class*="hover:bg-white"]) {
+  background-color: var(--os-surface-raised);
+}
+
+[data-os] [class*="border-white/[0.07]"],
+[data-os] [class*="border-white/[0.08]"],
+[data-os] [class*="border-white/[0.09]"],
+[data-os] [class*="border-white/[0.1]"],
+[data-os] [class*="border-white/[0.12]"] {
+  border-color: var(--os-border);
+}
+[data-os] [class*="divide-white/"] > * + * {
+  border-color: var(--os-border);
+}
+
+[data-os] .text-white {
+  color: var(--os-text);
+}
+[data-os] [class*="text-white/80"],
+[data-os] [class*="text-white/70"] {
+  color: var(--os-text);
+}
+[data-os] [class*="text-white/65"],
+[data-os] [class*="text-white/60"],
+[data-os] [class*="text-white/55"] {
+  color: var(--os-text-secondary);
+}
+[data-os] [class*="text-white/50"],
+[data-os] [class*="text-white/45"],
+[data-os] [class*="text-white/40"],
+[data-os] [class*="text-white/35"] {
+  color: var(--os-text-muted);
+}
+[data-os] [class*="text-white/30"],
+[data-os] [class*="text-white/25"] {
+  color: color-mix(in srgb, var(--os-text-muted) 70%, transparent);
+}
+
+[data-os] [class*="text-[#7dffb8]"],
+[data-os] [class*="text-[#00e676]"] {
+  color: var(--os-success);
+}
+[data-os] [class*="text-[#7cc4ff]"],
+[data-os] [class*="text-[#0a8cff]"] {
+  color: var(--os-accent);
+}
+[data-os] [class*="text-[#ff8a8a]"],
+[data-os] [class*="text-[#ff4d4d]"] {
+  color: var(--os-danger);
+}
+[data-os] [class*="text-amber-300"],
+[data-os] [class*="text-amber-400"] {
+  color: var(--os-warning);
+}
+
+[data-os] .placeholder\:text-white\/30::placeholder,
+[data-os] [class*="placeholder:text-white"]::placeholder {
+  color: var(--os-text-muted);
+}
+
+/* Solid accent/status fills (buttons, dots, banners). Alpha variants excluded. */
+[data-os] [class*="bg-[#0a8cff]"]:not([class*="bg-[#0a8cff]/"]):not([class*="hover:bg-[#0a8cff]"]),
+[data-os] [class*="bg-[#2ba0ff]"]:not([class*="bg-[#2ba0ff]/"]):not([class*="hover:bg-[#2ba0ff]"]),
+[data-os] [class*="bg-[#7cc4ff]"]:not([class*="bg-[#7cc4ff]/"]):not([class*="hover:bg-[#7cc4ff]"]) {
+  background-color: var(--os-accent);
+}
+[data-os] [class*="bg-[#00e676]"]:not([class*="bg-[#00e676]/"]):not([class*="hover:bg-[#00e676]"]),
+[data-os] [class*="bg-[#33ff9a]"]:not([class*="bg-[#33ff9a]/"]):not([class*="hover:bg-[#33ff9a]"]) {
+  background-color: var(--os-success);
+}
+[data-os] [class*="bg-[#ff4d4d]"]:not([class*="bg-[#ff4d4d]/"]):not([class*="hover:bg-[#ff4d4d]"]) {
+  background-color: var(--os-danger);
+}
+[data-os] [class*="bg-[#0b0f14]"]:not([class*="bg-[#0b0f14]/"]) {
+  background-color: var(--os-surface);
+}
+
+/* Alpha tints collapse onto the matching soft token. */
+[data-os] [class*="bg-[#0a8cff]/"],
+[data-os] [class*="bg-[#7cc4ff]/"] {
+  background-color: var(--os-accent-soft);
+}
+[data-os] [class*="bg-[#00e676]/"],
+[data-os] [class*="bg-[#33ff9a]/"] {
+  background-color: var(--os-success-soft);
+}
+[data-os] [class*="bg-[#ff4d4d]/"] {
+  background-color: var(--os-danger-soft);
+}
+
+/* Hairline borders in legacy accent hues. */
+[data-os] [class*="border-[#0a8cff]"] {
+  border-color: color-mix(in srgb, var(--os-accent) 32%, transparent);
+}
+[data-os] [class*="border-[#00e676]"] {
+  border-color: color-mix(in srgb, var(--os-success) 32%, transparent);
+}
+[data-os] [class*="border-[#ff4d4d]"] {
+  border-color: color-mix(in srgb, var(--os-danger) 32%, transparent);
+}
+
+[data-os] [class*="text-[#ff4d4d]"] {
+  color: var(--os-danger);
+}
+[data-os] [class*="text-amber-"] {
+  color: var(--os-warning);
+}
+
+

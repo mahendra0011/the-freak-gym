@@ -21,109 +21,128 @@
 - [x] RBAC guard for API routes (`lib/auth/guard.ts`)
 - [ ] SMS provider (MSG91) + DLT templates
 - [x] Owner panel shell: sidebar, top bar, mobile bottom nav, dashboard + section placeholders (`app/(os)/owner`)
-- [ ] Owner panel modules with real data (members, billing, attendance, CRM…)
+- [x] Owner panel modules (members, billing, attendance, plans, classes, leads, messages, reports, expenses, inventory, staff, settings) — DB fallback demo data ke saath
 - [x] Seed script: gym + branch + owner (`scripts/seed.mjs`, `npm run db:seed`)
 
 
 ## Phase 1 · MVP (Core Gym)
 
 ### Members
-- [ ] M1 Admission form (photo, DOB, emergency contact)
-- [ ] M2 PAR-Q + medical notes
-- [ ] M3 Documents upload
-- [ ] M4 Status engine (Trial/Active/Expiring/Expired/Frozen/Inactive/Blocked/Cancelled)
-- [ ] M5 List: search, filters, expiring-first sort
-- [ ] M6 Batches / groups
-- [ ] M7 Custom member ID + custom fields
-- [ ] M8 Membership card (PDF + QR)
-- [ ] M9 Freeze / transfer / upgrade
-- [ ] M11 Excel import/export
-- [ ] M12 One-tap Call / WhatsApp / SMS
-- [ ] M13 Member timeline
+- [~] M1 Admission form (basic, photo URL, plan+payment, batch, backdated start, emergency, consent done)
+- [~] M2 PAR-Q (7 yes/no + conditions/injuries done; doctor-review flow pending)
+- [~] M3 Documents (link-based add + list done; file upload/storage pending)
+- [~] M4 Status engine (domain rules + block/unblock done; auto-update job pending)
+- [~] M5 List: search + status filters + expiring-first sort done; unpaid/batch filters pending
+- [x] M6 Batches / groups (create + assign in admission)
+- [~] M7 Custom member ID (FRK-#### auto) + custom fields (Settings-defined, admission/profile)
+- [~] M8 Membership card (printable card + QR done; PDF lib pending)
+- [~] M9 Freeze/unfreeze + transfer + upgrade (pro-rata) done
+- [ ] M10 Family / couple / corporate plans linking
+- [~] M11 Excel import/export (CSV import + export done; Excel/format-mapping pending)
+- [x] M12 One-tap Call / WhatsApp / SMS (profile header)
+- [~] M13 Member timeline (basic events on profile)
 
 ### Plans & Billing
-- [ ] B1 Plan catalogue
-- [ ] B2 PT packs + session balance
-- [ ] B3 Add-on services
-- [ ] B4 Admission fee, discount, coupon
-- [ ] B5 Payment modes + part payment
-- [ ] B8 GST invoice PDF + share
-- [ ] B9 Dues tracker + aging
-- [ ] B11 Daily cash book
-- [ ] B12 Renewal flow
-- [ ] B15 Backdated / pro-rata entry
+- [~] B1 Plan catalogue (list + add + edit + activate done; delete pending)
+- [~] B2 PT packs + session balance (packs + balance + session-done deduct done)
+- [~] B3 Add-on services (list + add done)
+- [~] B4 Admission fee (in plan), discount pending; coupons (list + add done)
+- [~] B5 Payment modes + part payment (modes + partial payments + admission pay-now done; installments pending)
+- [~] B8 GST invoice (auto-numbered invoice + printable invoice page + WhatsApp share done; PDF lib pending)
+- [~] B9 Dues tracker + aging (list, aging buckets, collect dialog done; installment-level partial pending)
+- [~] B11 Daily cash book (cash in/out auto + close-day with counted cash done)
+- [~] B12 Renewal flow (continue/today + invoice done; early bonus pending)
+- [x] B10 Refund + credit note (owner-only done)
+- [~] B15 Backdated / pro-rata entry (start date + upgrade pro-rata done)
 
 ### Attendance
-- [ ] A1 Dynamic QR check-in (30s token)
-- [ ] A2 Reception gate screen
-- [ ] A4 Manual check-in/out
-- [ ] A5 Expired/due alert at entry
-- [ ] A7 Attendance history + calendar
-- [ ] A8 Absent list
+- [x] A1 Dynamic QR check-in (30s HMAC token, member dashboard + gate verify)
+- [x] A2 Reception gate screen (full-screen kiosk: allow/warn/deny + beep)
+- [x] A4 Manual check-in/out
+- [~] A5 Expired/due alert at entry (gate decision done; auto-block toggle pending)
+- [~] A7 Attendance history + calendar (35-day calendar + list + streak done)
+- [x] A6 Live crowd meter (inside count on gate/attendance)
+- [x] A9 Peak-hour heatmap (reports)
+- [~] A11 Staff attendance (self check-in/out + team list done; shifts/payroll pending)
+- [x] A8 Absent list (7+ days, WhatsApp follow-up)
 
 ### CRM & Comms
-- [ ] E1 Enquiry log
-- [ ] E2 Pipeline + Hot/Warm/Cold
-- [ ] E3 Follow-up reminders
-- [ ] E4 Free trial pass
-- [ ] E6 WhatsApp templates
-- [ ] E9 Enquiry export
-- [ ] C1 Bulk SMS / WhatsApp
-- [ ] C2 Template manager
-- [ ] C3 Automation triggers
-- [ ] C4 Credit wallet
+- [~] E1 Enquiry log (lead create + list done; activity log UI pending)
+- [x] E2 Pipeline + Hot/Warm/Cold (kanban + stage moves)
+- [~] E3 Follow-up reminders (follow-up date + due highlight; auto reminders pending)
+- [~] E4 Free trial pass (start trial from lead: trial member + 3-day pass done; auto follow-up pending)
+- [~] E5 Website form -> CRM auto-capture done (`/api/lead` inserts lead); ad webhooks pending
+- [~] E7 Lead source ROI (source conversion in reports; ad-spend input pending)
+- [~] E8 Win-back campaigns (expired segment + attention list done)
+- [~] E6 WhatsApp templates (template manager + preview done; delivery provider pending)
+- [x] E9 Enquiry export (CSV)
+- [~] C1 Bulk SMS / WhatsApp (segment broadcast queue done; provider pending)
+- [x] C2 Template manager (variables + preview)
+- [~] C3 Automation triggers (engine queues expiry/expired/dues/absent/birthdays + manual run; cron + provider pending)
+- [~] C4 Credit wallet (balance + top-up done; provider billing pending)
 - [ ] C5 Push notifications
-- [ ] C6 Broadcast
+- [~] C7 In-app chat Owner <-> Member (member dashboard chat + owner Chat tab done)
+- [~] C6 Broadcast (queued messages; provider pending)
 
 ### Staff & Ops
-- [ ] S1 Staff accounts + RBAC
-- [ ] S2 Per-staff report visibility
-- [ ] S4 Audit log
-- [ ] X1 Expense log
+- [x] S1 Staff accounts + RBAC (add staff, preset + access level)
+- [x] S2 Per-staff report visibility (revenueVisible toggle)
+- [x] S4 Audit log (list on staff page)
+- [x] X1 Expense log (add + category summary + CSV export)
 
 ### Reports
-- [ ] R1 Dashboard buckets
-- [ ] R2 Sales / Collection / Admission / Trend
-- [ ] R3 Plan due / PT due
-- [ ] R4 Revenue + dues aging
+- [x] R1 Dashboard buckets (wired to real data on owner home)
+- [x] R2 Sales / Collection / Admission / Trend (reports page)
+- [x] R3 Plan due / PT due
+- [~] R4 Revenue + dues aging (by-mode revenue done; aging in billing)
+- [~] R5 Retention (rate on reports done; churn reasons pending)
+- [x] R6 Attendance heatmap
+- [x] R7 Lead conversion
+- [x] R8 P&L (reports)
+- [~] R10 Export (CSV gst/collection/expenses done)
+- [~] R11 GST report export (CSV done)
 
 ### Settings
-- [ ] G2 Languages + currency
-- [ ] G3 Invoice templates + branding
-- [ ] G4 App lock
-- [ ] G5 Backup / export
-- [ ] G7 Gym hours, holidays, rules
+- [~] G2 Languages + currency (INR fixed; Hinglish UI pending)
+- [~] G3 Invoice templates + branding (gym profile/GST done; templates pending)
+- [ ] G4 App lock (member PIN lock done)
+- [~] G5 Backup / export (JSON backup + CSV + PDF invoice/card done; scheduled/cloud pending)
+- [~] G1 Multi-branch (branches CRUD done; branch-wise data switching pending)
+- [~] G7 Gym hours, holidays, rules (branches + hours + holidays/rules fields done)
 
 ### Member PWA
-- [ ] U1 Phone OTP / gym code join
-- [ ] U4 My membership + pay dues
-- [ ] U5 QR + attendance history
-- [ ] U8 Units, language, privacy
+- [x] U1 Phone OTP / gym code join (phone OTP + gym-code join card done)
+- [~] U4 My membership + pay dues (plan card, days left, dues view done; online pay pending)
+- [~] U5 QR + attendance history (dynamic QR + history done)
+- [~] U6 Class + PT booking (member class booking done; locker status pending)
+- [~] U8 Units, language, privacy (account basics done; units/lang settings pending)
 
 ## Phase 2 · Coaching + Nutrition
 
-- [ ] N1-N7 Calorie calc, AI diet v1, katori food DB, logging
-- [ ] W1-W3, W5-W6, W12 Exercise library, programs, AI workout, set logging, progress
-- [ ] T1-T4 Assign plans, approvals, progress card, Needs Attention
-- [ ] K1-K3 Classes, booking, PT
-- [ ] A6, A9 Crowd meter + heatmap
-- [ ] B7, B10, B14 Online pay, refunds, referral
-- [ ] E5, E7, E8 Lead capture, ROI, win-back
-- [ ] X2-X3, I1-I4 Recurring expenses, P&L, equipment, lockers, POS
-- [ ] R5-R8, R10-R11 Retention, heatmap, leads, P&L, GST
-- [ ] U2-U3, U6-U7 Onboarding, dashboard, booking, chat
+- [~] N1-N3 Calorie calc + goal timeline done (`lib/os/nutrition.ts`); N2 free calculators live at `/tools/calculators` (BMI/IBW/body-fat Navy/water/1RM/HR zones/MET)
+- [~] N4-N7 Rule-based 7-day diet generation (foods seed DB, katori units, owner approve-first) + food logging (search/text/voice/photo/barcode sources) done; photo-AI/optimizer/LLM pending
+- [~] W1-W3, W5-W6, W12 Exercise seed library + rule-based workout generator + set logging with PR detection + recovery map done; videos/progressive-overload suggestions pending
+- [~] T1-T4 Needs Attention page (rules engine) + diet generate/approve from member profile done
+- [~] K1-K3 Classes + booking/waitlist + PT packs done (basic); trainer calendar pending
+- [~] A6, A9 Crowd meter (inside count) + heatmap done; equipment queue pending
+- [x] B10 Refunds (owner-only + credit note)
+- [ ] B7 Online pay (Razorpay), B14 Referral rewards
+- [~] E5/E7/E8 Website->CRM done; ROI ad-spend + win-back campaigns partial (expired segment)
+- [~] X2-X3, I1-I5 Recurring flag + P&L + equipment/lockers (assign/release)/POS (sell + stock)/suppliers/purchases done (basic)
+- [x] R5-R8, R10-R11 Retention + heatmap + lead conversion + P&L + CSV exports done
+- [~] U2-U3, U6-U7 Onboarding (goal/targets) + member dashboard (diet/workout/recovery) + booking + chat done
 - [ ] M10, M14-M17 Family plans, tags, merge, self-signup, win-back
 
 ## Phase 3 · Smart
 
-- [ ] N8-N12 Adaptive TDEE, gym-synced diet, festival/fasting, medical modes
-- [ ] W4, W7-W9 Plan import, recovery map, home/rehab plans, injury mode
+- [ ] N8 Adaptive TDEE done; N9-N12 gym-synced diet, festival/fasting, medical modes pending
+- [~] W7 Recovery map done; W4 Plan import, W8/W9 modes pending
 - [ ] Q1-Q3, Q5, Q7 AI coach, gamification, wearables, voice
 - [ ] T5, R9 Owner copilot, churn prediction
 - [ ] B6, B13 AutoPay, smart renewal
 - [ ] A3, A10, A12 Biometric, equipment queue, geo-fence
 - [ ] K4-K5 Calendar sync, trainer commission
-- [ ] S3, S5-S6 Payroll, checklists, tasks
+- [~] S3 Staff attendance done (shifts/payroll pending); S5 Daily checklist done; S6 Tasks done
 - [ ] G1 Multi-branch
 - [ ] Expo member + owner apps
 
@@ -142,3 +161,8 @@
 - Schema starts with P1 tables; P2+ tables add karte jayenge.
 - Auth queries (users/otp/sessions) run before a tenant is known. In production the DB role needs a controlled bypass (service role) or dedicated auth policies.
 - SMS provider pending: OTP is logged server-side and shown in the UI only in development.
+- Roles: owner / staff (4 presets + access levels) / member. Owner panel nav is permission-filtered and every owner page is permission-guarded (`requirePermission`). Demo accounts: member + owner (dev/seed).
+- Admission with a plan auto-creates invoice (FRK/FY/seq) + due, and records pay-now if given.
+- QR gate: member dashboard QR (qrcode lib) rotates every 30s; verify at `/owner/attendance/gate`.
+- P2 tables added (migration `0001_os_p2_ops`): equipment, lockers, products, classes, class_bookings, credit_wallet, credit_txns.
+- Client components must import pure types/constants from `lib/os/*-types.ts`, never DAL files directly (DB code in browser bundle breaks Turbopack build).

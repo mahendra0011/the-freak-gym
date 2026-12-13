@@ -1,0 +1,54 @@
+import type { Metadata } from "next";
+import { requirePermission } from "@/lib/auth/session";
+import { isDbConfigured } from "@/lib/db/client";
+import { getGymSettings, listBranches, type BranchRow, type GymSettings } from "@/lib/os/settings";
+import SettingsPanel from "@/components/os/settings/SettingsPanel";
+
+export const metadata: Metadata = { title: "Settings" };
+
+const DEMO_GYM: GymSettings = {
+  id: "demo-gym",
+  name: "THE FREAK GYM",
+  gstNo: null,
+  address: "3rd Floor, above Woodland Showroom, Sadar Main Road, Cantt, Jabalpur",
+  timezone: "Asia/Kolkata",
+  plan: "internal",
+  holidays: "",
+  rules: "",
+  customDefs: [],
+  autoBlockExpired: false,
+};
+
+const DEMO_BRANCHES: BranchRow[] = [
+  {
+    id: "demo-br-1",
+    name: "Sadar Main",
+    address: "Sadar Main Road, Jabalpur",
+    hoursJson: { monSat: "6 AM – 10 PM", sun: "9 AM – 12 PM" },
+  },
+];
+
+export default async function SettingsPage() {
+  const user = await requirePermission("settings.manage");
+
+  let gym = DEMO_GYM;
+  let branches = DEMO_BRANCHES;
+  let demo = true;
+
+  if (user.gymId && isDbConfigured()) {
+    try {
+      const [g, b] = await Promise.all([getGymSettings(user.gymId), listBranches(user.gymId)]);
+      if (g) gym = g;
+      branches = b;
+      demo = false;
+    } catch {
+      // demo fallback
+    }
+  }
+
+  return (
+    <div className="mx-auto max-w-7xl">
+      <SettingsPanel gym={gym} branches={branches} demo={demo} />
+    </div>
+  );
+}

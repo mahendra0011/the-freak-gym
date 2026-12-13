@@ -5,14 +5,18 @@ import { motion, useReducedMotion } from "motion/react";
 import { useRouter } from "next/navigation";
 import { EASE } from "./types";
 
-export default function SuccessScreen() {
+export default function SuccessScreen({
+  target = "/dashboard",
+}: {
+  target?: string;
+}) {
   const router = useRouter();
   const reduce = useReducedMotion();
 
   useEffect(() => {
-    const t = setTimeout(() => router.push("/dashboard"), 1600);
+    const t = setTimeout(() => router.push(target), 1600);
     return () => clearTimeout(t);
-  }, [router]);
+  }, [router, target]);
 
   return (
     <motion.div

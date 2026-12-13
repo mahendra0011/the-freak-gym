@@ -2,34 +2,34 @@ import { z } from "zod";
 
 const phoneField = z
   .string()
-  .regex(/^[6-9]\d{9}$/, "Sahi 10 digit mobile number daalo");
+  .regex(/^[6-9]\d{9}$/, "Enter a valid 10-digit mobile number");
 
 const strongPassword = z
   .string()
-  .min(8, "Kam se kam 8 characters")
-  .regex(/[A-Z]/, "Ek capital letter chahiye")
-  .regex(/\d/, "Ek number chahiye");
+  .min(8, "At least 8 characters")
+  .regex(/[A-Z]/, "One capital letter required")
+  .regex(/\d/, "One number required");
 
 export const loginEmailSchema = z.object({
-  email: z.string().email("Sahi email daalo"),
-  password: z.string().min(1, "Password daalo"),
+  email: z.string().email("Enter a valid email"),
+  password: z.string().min(1, "Enter your password"),
 });
 
 export const signupEmailSchema = z.object({
-  name: z.string().min(2, "Naam likho"),
-  email: z.string().email("Sahi email daalo"),
+  name: z.string().min(2, "Enter your name"),
+  email: z.string().email("Enter a valid email"),
   password: strongPassword,
 });
 
 export const loginPhoneSchema = z.object({ phone: phoneField });
 
 export const signupPhoneSchema = z.object({
-  name: z.string().min(2, "Naam likho"),
+  name: z.string().min(2, "Enter your name"),
   phone: phoneField,
 });
 
 export const otpSchema = z.object({
-  otp: z.string().length(6, "6 digit OTP daalo"),
+  otp: z.string().length(6, "Enter the 6-digit OTP"),
 });
 
 export type LoginEmail = z.infer<typeof loginEmailSchema>;

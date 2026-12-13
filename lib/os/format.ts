@@ -31,3 +31,12 @@ export function formatDateTimeIST(iso: string): string {
     timeZone: "Asia/Kolkata",
   }).format(new Date(iso));
 }
+
+/** "7:30 pm" */
+export function formatTimeIST(iso: string): string {
+  return new Intl.DateTimeFormat("en-IN", {
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: "Asia/Kolkata",
+  }).format(new Date(iso));
+}

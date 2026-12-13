@@ -1,0 +1,126 @@
+import type { Metadata } from "next";
+import { requireStaff } from "@/lib/auth/session";
+import { isDbConfigured } from "@/lib/db/client";
+import { listAuditLogs, listStaff, type AuditRow, type StaffRow } from "@/lib/os/staff";
+import {
+  getTodayChecklist,
+  listTasks,
+  listTodayStaffAttendance,
+  staffIdForUser,
+  CHECKLIST_ITEMS,
+} from "@/lib/os/ops";
+import type { StaffAttendanceRow, TaskRow } from "@/lib/os/ops-types";
+import StaffBoard from "@/components/os/staff/StaffBoard";
+import StaffOps from "@/components/os/staff/StaffOps";
+
+export const metadata: Metadata = { title: "Staff" };
+
+const DEMO_STAFF: StaffRow[] = [
+  {
+    id: "demo-st-1",
+    name: "Anshul Prajapati",
+    phone: "9630947917",
+    email: "owner@thefreakgym.in",
+    preset: "manager",
+    accessLevel: "full",
+    permissions: ["members.view", "members.create", "billing.collect", "reports.view"],
+    revenueVisible: true,
+    isActive: true,
+    salaryAmount: null,
+    hoursThisMonth: 0,
+  },
+  {
+    id: "demo-st-2",
+    name: "Ramesh Lodhi (Reception)",
+    phone: "9876501234",
+    email: null,
+    preset: "receptionist",
+    accessLevel: "no_delete",
+    permissions: ["members.view", "members.create", "billing.collect", "attendance.manage", "crm.manage"],
+    revenueVisible: false,
+    isActive: true,
+    salaryAmount: 18000,
+    hoursThisMonth: 96.5,
+  },
+  {
+    id: "demo-st-3",
+    name: "Coach Vikram",
+    phone: "9123409876",
+    email: null,
+    preset: "trainer",
+    accessLevel: "no_delete",
+    permissions: ["members.view", "attendance.manage", "training.assign"],
+    revenueVisible: false,
+    isActive: true,
+    salaryAmount: 22000,
+    hoursThisMonth: 112,
+  },
+];
+
+const DEMO_AUDIT: AuditRow[] = [
+  { id: "demo-au-1", action: "created member", entity: "members", actorName: "Anshul Prajapati", at: "2026-12-13T05:00:00.000Z" },
+  { id: "demo-au-2", action: "collected ₹3,000", entity: "FRK/25-26/0007", actorName: "Ramesh Lodhi (Reception)", at: "2026-12-13T06:30:00.000Z" },
+];
+
+const DEMO_CHECKLIST: Record<string, boolean> = Object.fromEntries(
+  CHECKLIST_ITEMS.map((i) => [i.key, false])
+);
+
+export default async function StaffPage() {
+  const user = await requireStaff();
+
+  let staffRows = DEMO_STAFF;
+  let audit = DEMO_AUDIT;
+  let attendance: StaffAttendanceRow[] = DEMO_STAFF.map((s) => ({
+    staffId: s.id,
+    name: s.name,
+    inAt: s.id === "demo-st-2" ? "2026-12-13T03:30:00.000Z" : null,
+    outAt: null,
+  }));
+  let checklist: Record<string, boolean> = DEMO_CHECKLIST;
+  let tasks: TaskRow[] = [
+    { id: "demo-task-1", title: "Treadmill #3 service book karo", assigneeName: "Ramesh Lodhi (Reception)", dueDate: "2026-12-15", status: "open" },
+  ];
+  let myStaffId: string | null = null;
+  let demo = true;
+
+  if (user.gymId && isDbConfigured()) {
+    try {
+      const [s, a, att, cl, tk, myId] = await Promise.all([
+        listStaff(user.gymId),
+        listAuditLogs(user.gymId),
+        listTodayStaffAttendance(user.gymId),
+        getTodayChecklist(user.gymId),
+        listTasks(user.gymId),
+        staffIdForUser(user.gymId, user.id),
+      ]);
+      staffRows = s;
+      audit = a;
+      attendance = att;
+      checklist = cl;
+      tasks = tk;
+      myStaffId = myId;
+      demo = false;
+    } catch {
+      // demo fallback
+    }
+  }
+
+  return (
+    <div className="mx-auto max-w-7xl">
+      <StaffBoard staffRows={staffRows} audit={audit} demo={demo} />
+      <StaffOps
+        attendance={attendance}
+        checklist={checklist}
+        tasks={tasks}
+        staffOptions={staffRows.map((s) => ({ id: s.id, name: s.name }))}
+        myStaffId={myStaffId}
+      />
+      {demo && (
+        <p className="mt-3 text-[10px] text-white/30">
+          Demo ops data · DATABASE_URL connect hone par real attendance/checklist/tasks dikhenge.
+        </p>
+      )}
+    </div>
+  );
+}

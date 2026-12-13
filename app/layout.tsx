@@ -1,29 +1,11 @@
 import type { Metadata } from "next";
 import Script from "next/script";
-import { Barlow_Condensed, Inter, Noto_Sans_Devanagari } from "next/font/google";
 import "./globals.css";
 import SmoothScroll from "@/components/layout/SmoothScroll";
+import ThemeProvider from "@/components/providers/ThemeProvider";
+import { fontClassNames } from "./fonts";
 import { LanguageProvider } from "@/lib/i18n";
 import { faqs } from "@/data/faq";
-
-const barlowCondensed = Barlow_Condensed({
-  subsets: ["latin"],
-  weight: ["600", "700", "800"],
-  variable: "--font-display",
-  display: "swap",
-});
-
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-sans",
-  display: "swap",
-});
-
-const notoSansDevanagari = Noto_Sans_Devanagari({
-  subsets: ["devanagari"],
-  variable: "--font-devanagari",
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://thefreakgym.in"),
@@ -129,41 +111,43 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`dark ${barlowCondensed.variable} ${inter.variable} ${notoSansDevanagari.variable}`}
+      className={`dark ${fontClassNames}`}
     >
       <body className="min-h-screen bg-background text-foreground font-sans antialiased">
-        <div className="ambient-glow">
-          <div className="ambient-glow-orb ambient-glow-orb-1" />
-          <div className="ambient-glow-orb ambient-glow-orb-2" />
-          <div className="ambient-glow-orb ambient-glow-orb-3" />
-        </div>
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-        />
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
-        />
+        <ThemeProvider>
+          <div className="ambient-glow">
+            <div className="ambient-glow-orb ambient-glow-orb-1" />
+            <div className="ambient-glow-orb ambient-glow-orb-2" />
+            <div className="ambient-glow-orb ambient-glow-orb-3" />
+          </div>
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+          />
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
+          />
 
-        {gaId && (
-          <>
-            <Script
-              src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`}
-              strategy="afterInteractive"
-            />
-            <Script id="ga-init" strategy="afterInteractive">
-              {`window.dataLayer = window.dataLayer || [];
+          {gaId && (
+            <>
+              <Script
+                src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`}
+                strategy="afterInteractive"
+              />
+              <Script id="ga-init" strategy="afterInteractive">
+                {`window.dataLayer = window.dataLayer || [];
 function gtag(){dataLayer.push(arguments);}
 gtag('js', new Date());
 gtag('config', '${gaId}');`}
-            </Script>
-          </>
-        )}
+              </Script>
+            </>
+          )}
 
-        <LanguageProvider>
-          <SmoothScroll>{children}</SmoothScroll>
-        </LanguageProvider>
+          <LanguageProvider>
+            <SmoothScroll>{children}</SmoothScroll>
+          </LanguageProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

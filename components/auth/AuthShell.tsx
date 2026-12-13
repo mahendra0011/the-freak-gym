@@ -2,21 +2,40 @@
 
 import { useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { ArrowLeft, Star } from "lucide-react";
+import { ArrowLeft, PlayCircle, Star } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import MethodTabs from "./MethodTabs";
 import EmailForm from "./EmailForm";
 import PhoneForm from "./PhoneForm";
 import SuccessScreen from "./SuccessScreen";
+import { demoLogin } from "@/app/actions/auth";
 import type { Method, Mode } from "./types";
 import { EASE } from "./types";
 
-export default function AuthShell() {
+export default function AuthShell({
+  demoEnabled = false,
+}: {
+  demoEnabled?: boolean;
+}) {
   const [mode, setMode] = useState<Mode>("login");
   const [method, setMethod] = useState<Method>("email");
   const [done, setDone] = useState(false);
+  const [demoBusy, setDemoBusy] = useState(false);
+  const [demoError, setDemoError] = useState<string | null>(null);
+  const [successTarget, setSuccessTarget] = useState("/dashboard");
   const reduce = useReducedMotion();
+
+  const tryDemo = async (role: "member" | "owner") => {
+    setDemoError(null);
+    setDemoBusy(true);
+    const res = await demoLogin(role);
+    setDemoBusy(false);
+    if (res.ok) {
+      setSuccessTarget(role === "owner" ? "/owner" : "/dashboard");
+      setDone(true);
+    } else setDemoError(res.error ?? "Demo login failed. Please try again");
+  };
 
   const swap = {
     initial: { opacity: 0, y: reduce ? 0 : 8 },
@@ -97,7 +116,7 @@ export default function AuthShell() {
         <div className="flex flex-1 items-center justify-center px-5 pb-12 sm:px-8 lg:py-12">
           <div className="w-full max-w-[380px]">
             {done ? (
-              <SuccessScreen />
+              <SuccessScreen target={successTarget} />
             ) : (
               <motion.div
                 initial={{ opacity: 0, y: 12 }}
@@ -129,9 +148,21 @@ export default function AuthShell() {
                 <AnimatePresence mode="wait">
                   <motion.div key={`${mode}-${method}`} {...swap} className="mt-5">
                     {method === "email" ? (
-                      <EmailForm mode={mode} onSuccess={() => setDone(true)} />
+                      <EmailForm
+                        mode={mode}
+                        onSuccess={(role) => {
+                          setSuccessTarget(role && role !== "member" ? "/owner" : "/dashboard");
+                          setDone(true);
+                        }}
+                      />
                     ) : (
-                      <PhoneForm mode={mode} onSuccess={() => setDone(true)} />
+                      <PhoneForm
+                        mode={mode}
+                        onSuccess={(role) => {
+                          setSuccessTarget(role && role !== "member" ? "/owner" : "/dashboard");
+                          setDone(true);
+                        }}
+                      />
                     )}
                   </motion.div>
                 </AnimatePresence>
@@ -168,6 +199,42 @@ export default function AuthShell() {
                   </svg>
                   Continue with Google
                 </button>
+
+                {demoEnabled && (
+                  <>
+                    <div className="mt-3 grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => tryDemo("member")}
+                        disabled={demoBusy}
+                        className="flex h-11 items-center justify-center gap-2 rounded-lg border border-dashed border-[#00e676]/35 bg-[#00e676]/[0.06] text-[12px] font-semibold text-[#7dffb8] transition hover:bg-[#00e676]/[0.12] disabled:opacity-50"
+                      >
+                        <PlayCircle className="h-4 w-4 shrink-0" />
+                        Demo member
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => tryDemo("owner")}
+                        disabled={demoBusy}
+                        className="flex h-11 items-center justify-center gap-2 rounded-lg border border-dashed border-[#0a8cff]/40 bg-[#0a8cff]/[0.08] text-[12px] font-semibold text-[#7cc4ff] transition hover:bg-[#0a8cff]/[0.16] disabled:opacity-50"
+                      >
+                        <PlayCircle className="h-4 w-4 shrink-0" />
+                        Demo owner
+                      </button>
+                    </div>
+                    <p className="mt-2 text-center text-[10px] text-white/30">
+                      demo@thefreakgym.in (member) · demo-owner@thefreakgym.in (owner) · dev only
+                    </p>
+                    {demoError && (
+                      <p
+                        role="alert"
+                        className="mt-2 rounded-lg border border-[#ff4d4d]/30 bg-[#ff4d4d]/10 px-3 py-2 text-center text-[11px] text-[#ff8a8a]"
+                      >
+                        {demoError}
+                      </p>
+                    )}
+                  </>
+                )}
 
                 <p className="mt-7 text-center text-[13px] text-white/45">
                   {mode === "login" ? "New here?" : "Already a member?"}{" "}

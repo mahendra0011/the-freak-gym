@@ -1,0 +1,442 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import {
+  ArrowLeft,
+  CalendarDays,
+  Clock,
+  CreditCard,
+  Database,
+  ExternalLink,
+  FileText,
+  Mail,
+  MessageCircle,
+  MessageSquareText,
+  Phone,
+  ShieldAlert,
+  UserRound,
+} from "lucide-react";
+import { requirePermission } from "@/lib/auth/session";
+import { isDbConfigured } from "@/lib/db/client";
+import {
+  getMember,
+  getMemberAttendance,
+  listMemberDocuments,
+  listPlans,
+} from "@/lib/os/members";
+import { listMemberOptions } from "@/lib/os/attendance";
+import { getCoaching } from "@/lib/os/coaching";
+import CoachingPanel from "@/components/os/members/CoachingPanel";
+import { addDays, todayIST } from "@/lib/os/membership";
+import { formatDateIST } from "@/lib/os/format";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import MemberActions from "@/components/os/members/MemberActions";
+import MemberDocForm from "@/components/os/members/MemberDocForm";
+
+export const metadata: Metadata = { title: "Member Profile" };
+
+const STATUS: Record<string, { label: string; className: string }> = {
+  active: { label: "Active", className: "border-[#00e676]/25 bg-[#00e676]/10 text-[#7dffb8]" },
+  expiring_soon: { label: "Expiring", className: "border-amber-400/25 bg-amber-400/10 text-amber-300" },
+  expired: { label: "Expired", className: "border-[#ff4d4d]/25 bg-[#ff4d4d]/10 text-[#ff8a8a]" },
+  frozen: { label: "Frozen", className: "border-[#0a8cff]/25 bg-[#0a8cff]/10 text-[#7cc4ff]" },
+  trial: { label: "Trial", className: "border-purple-400/25 bg-purple-400/10 text-purple-300" },
+};
+
+function DbPending() {
+  return (
+    <div className="mx-auto flex max-w-3xl flex-col items-center justify-center rounded-xl border border-dashed border-white/[0.12] bg-white/[0.015] px-6 py-20 text-center">
+      <Database className="h-7 w-7 text-white/25" />
+      <p className="mt-3 font-display text-xl uppercase text-white/75">Database pending</p>
+      <p className="mt-1.5 max-w-sm text-xs leading-relaxed text-white/35">
+        Member profile ke liye DATABASE_URL chahiye. Migration + seed ke baad ye page
+        real data dikhayega.
+      </p>
+      <Link
+        href="/owner/members"
+        className="mt-5 rounded-lg border border-white/10 px-4 py-2 text-[11px] font-semibold text-white/60 transition hover:border-[#0a8cff]/40 hover:text-white"
+      >
+        Wapas members par
+      </Link>
+    </div>
+  );
+}
+
+function Empty({ icon: Icon, title, hint }: { icon: typeof Clock; title: string; hint: string }) {
+  return (
+    <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-white/[0.1] px-6 py-12 text-center">
+      <Icon className="h-6 w-6 text-white/20" />
+      <p className="mt-3 text-sm font-semibold text-white/55">{title}</p>
+      <p className="mt-1 text-[11px] text-white/30">{hint}</p>
+    </div>
+  );
+}
+
+function Detail({
+  icon: Icon,
+  label,
+  value,
+}: {
+  icon: typeof Clock;
+  label: string;
+  value: string;
+}) {
+  return (
+    <div className="flex items-start gap-3 rounded-lg border border-white/[0.06] bg-white/[0.02] px-4 py-3">
+      <Icon className="mt-0.5 h-4 w-4 shrink-0 text-[#0a8cff]" />
+      <div className="min-w-0">
+        <p className="text-[10px] font-semibold tracking-wide text-white/35 uppercase">
+          {label}
+        </p>
+        <p className="mt-0.5 truncate text-[13px] text-white/80">{value}</p>
+      </div>
+    </div>
+  );
+}
+
+export default async function MemberProfilePage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const user = await requirePermission("members.view");
+  const { id } = await params;
+
+  if (!user.gymId || !isDbConfigured()) return <DbPending />;
+
+  let member: Awaited<ReturnType<typeof getMember>> = null;
+  let documents: Awaited<ReturnType<typeof listMemberDocuments>> = [];
+  let visits: Awaited<ReturnType<typeof getMemberAttendance>> = [];
+  let plans: Awaited<ReturnType<typeof listPlans>> = [];
+  let memberOptions: Awaited<ReturnType<typeof listMemberOptions>> = [];
+  let coaching: Awaited<ReturnType<typeof getCoaching>> | null = null;
+  try {
+    [member, documents, visits, plans, memberOptions, coaching] = await Promise.all([
+      getMember(user.gymId, id),
+      listMemberDocuments(user.gymId, id),
+      getMemberAttendance(user.gymId, id),
+      listPlans(user.gymId),
+      listMemberOptions(user.gymId),
+      getCoaching(user.gymId, id).catch(() => null),
+    ]);
+  } catch {
+    return <DbPending />;
+  }
+  if (!member) notFound();
+
+  const today = todayIST();
+  const visited = new Set(
+    visits.map(
+      (v) =>
+        new Intl.DateTimeFormat("en-CA", {
+          timeZone: "Asia/Kolkata",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+        }).format(new Date(v.checkIn))
+    )
+  );
+  const last35 = Array.from({ length: 35 }, (_, i) => addDays(today, -(34 - i)));
+
+  const status = STATUS[member.status] ?? {
+    label: member.status,
+    className: "border-white/10 bg-white/[0.03] text-white/45",
+  };
+  const initials = member.name
+    .split(" ")
+    .map((p) => p[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+  const emergency = (member.emergencyContactJson ?? {}) as Record<string, string | null>;
+  const medical = (member.medicalFlagsJson ?? {}) as Record<string, string | null>;
+  const custom = (member.customFieldsJson ?? {}) as Record<string, string>;
+  const parqYes = Object.entries(custom)
+    .filter(([k, v]) => k.startsWith("parq_") && v === "yes")
+    .map(([k]) => k.replace("parq_", ""));
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-5">
+      <Link
+        href="/owner/members"
+        className="inline-flex items-center gap-1 text-[11px] text-white/35 transition hover:text-white/70"
+      >
+        <ArrowLeft className="h-3 w-3" /> Members
+      </Link>
+
+      {/* Header */}
+      <div className="flex flex-wrap items-center gap-4 rounded-xl border border-white/[0.07] bg-[#0a0e13] p-5">
+        <span className="flex h-14 w-14 items-center justify-center rounded-full border border-[#0a8cff]/30 bg-[#0a8cff]/10 font-display text-lg text-[#7cc4ff]">
+          {initials}
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="font-display text-2xl uppercase">{member.name}</h1>
+            <span className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold ${status.className}`}>
+              {status.label}
+            </span>
+          </div>
+          <p className="mt-0.5 text-[11px] text-white/35">
+            {member.memberCode} · joined {formatDateIST(member.joinedOn)}
+          </p>
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-white/50">
+            {member.phone && (
+              <>
+                <a href={`tel:${member.phone}`} className="inline-flex items-center gap-1.5 hover:text-white">
+                  <Phone className="h-3 w-3 text-[#0a8cff]" /> +91 {member.phone}
+                </a>
+                <a
+                  href={`https://wa.me/91${member.phone}?text=${encodeURIComponent(
+                    `Hi ${member.name.split(" ")[0]}! THE FREAK GYM se message — aapka plan ${member.subscriptions[0] ? `valid till ${formatDateIST(member.subscriptions[0].end)}` : "confirm karne ke liye call karo"}.`
+                  )}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-[#7dffb8] hover:text-white"
+                >
+                  <MessageCircle className="h-3 w-3" /> WhatsApp
+                </a>
+                <a
+                  href={`sms:+91${member.phone}`}
+                  className="inline-flex items-center gap-1.5 hover:text-white"
+                >
+                  <MessageSquareText className="h-3 w-3 text-[#0a8cff]" /> SMS
+                </a>
+              </>
+            )}
+            {member.email && (
+              <a href={`mailto:${member.email}`} className="inline-flex items-center gap-1.5 hover:text-white">
+                <Mail className="h-3 w-3 text-[#0a8cff]" /> {member.email}
+              </a>
+            )}
+          </div>
+        </div>
+
+        <MemberActions
+          memberId={member.id}
+          status={member.status}
+          subscriptions={member.subscriptions.map((s) => ({
+            id: s.id,
+            start: s.start,
+            end: s.end,
+            status: s.status,
+          }))}
+          plans={plans}
+          memberOptions={memberOptions}
+        />
+      </div>
+
+      <Tabs defaultValue="overview">
+        <TabsList className="flex w-full flex-wrap">
+          <TabsTrigger value="overview">Overview</TabsTrigger>
+          <TabsTrigger value="membership">Membership ({member.subscriptions.length})</TabsTrigger>
+          <TabsTrigger value="attendance">Attendance</TabsTrigger>
+          <TabsTrigger value="coaching">Diet & Workout</TabsTrigger>
+          <TabsTrigger value="documents">Documents</TabsTrigger>
+          <TabsTrigger value="timeline">Timeline</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="overview" className="mt-4 space-y-4">
+          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+            <Detail icon={UserRound} label="Gender" value={member.gender ?? "—"} />
+            <Detail icon={CalendarDays} label="Date of birth" value={member.dob ?? "—"} />
+            <Detail icon={Phone} label="Phone" value={member.phone ? `+91 ${member.phone}` : "—"} />
+            <Detail icon={Mail} label="Email" value={member.email ?? "—"} />
+            <Detail icon={CreditCard} label="Member ID" value={member.memberCode} />
+            <Detail icon={CalendarDays} label="Joined" value={formatDateIST(member.joinedOn)} />
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="rounded-xl border border-white/[0.07] bg-[#0a0e13] p-5">
+              <h2 className="font-accent text-[10px] font-bold tracking-[0.18em] text-[#0a8cff] uppercase">
+                Emergency Contact
+              </h2>
+              <p className="mt-3 text-sm text-white/75">{emergency.name ?? "—"}</p>
+              <p className="text-[12px] text-white/40">
+                {emergency.phone ? `+91 ${emergency.phone}` : "Phone nahi"}
+                {emergency.relation ? ` · ${emergency.relation}` : ""}
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-white/[0.07] bg-[#0a0e13] p-5">
+              <h2 className="flex items-center gap-1.5 font-accent text-[10px] font-bold tracking-[0.18em] text-amber-400 uppercase">
+                <ShieldAlert className="h-3.5 w-3.5" /> Health Flags
+              </h2>
+              <p className="mt-3 text-[12px] text-white/60">
+                Conditions: {medical.conditions ?? "None"}
+              </p>
+              <p className="mt-1 text-[12px] text-white/60">
+                Injuries: {medical.injuries ?? "None"}
+              </p>
+              <p className="mt-1 text-[12px] text-white/60">
+                PAR-Q flags: {parqYes.length ? parqYes.join(", ") : "All No"}
+              </p>
+            </div>
+          </div>
+
+          {Object.entries(custom).filter(([k]) => !k.startsWith("parq_")).length > 0 && (
+            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              {Object.entries(custom)
+                .filter(([k]) => !k.startsWith("parq_"))
+                .map(([k, v]) => (
+                  <Detail key={k} icon={UserRound} label={k} value={v || "—"} />
+                ))}
+            </div>
+          )}
+
+          {member.notes && (
+            <div className="rounded-xl border border-white/[0.07] bg-[#0a0e13] p-5">
+              <h2 className="font-accent text-[10px] font-bold tracking-[0.18em] text-white/40 uppercase">
+                Owner Notes
+              </h2>
+              <p className="mt-2 text-[13px] leading-relaxed text-white/65">{member.notes}</p>
+            </div>
+          )}
+        </TabsContent>
+
+        <TabsContent value="membership" className="mt-4">
+          {member.subscriptions.length === 0 ? (
+            <Empty icon={CreditCard} title="Koi membership nahi" hint="Billing se plan assign karo." />
+          ) : (
+            <ul className="space-y-2.5">
+              {member.subscriptions.map((sub) => (
+                <li
+                  key={sub.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.07] bg-[#0a0e13] px-5 py-4"
+                >
+                  <div>
+                    <p className="text-[13px] font-semibold text-white">
+                      {formatDateIST(sub.start)} → {formatDateIST(sub.end)}
+                    </p>
+                    <p className="mt-0.5 text-[10px] text-white/35 uppercase">{sub.status}</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Link
+                      href={`/owner/members/${member.id}/card`}
+                      className="rounded-md border border-[#0a8cff]/30 bg-[#0a8cff]/10 px-2.5 py-1 text-[10px] font-semibold text-[#7cc4ff] transition hover:bg-[#0a8cff]/20"
+                    >
+                      Membership card
+                    </Link>
+                    <span className="rounded-md border border-white/10 px-2.5 py-1 text-[10px] text-white/45">
+                      {sub.autoRenew ? "Auto-renew on" : "Manual renewal"}
+                    </span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </TabsContent>
+
+        <TabsContent value="attendance" className="mt-4 space-y-4">
+          <div className="rounded-xl border border-white/[0.07] bg-[#0a0e13] p-5">
+            <div className="flex items-center justify-between">
+              <h3 className="font-accent text-[11px] font-bold tracking-[0.18em] text-white/60 uppercase">
+                Last 35 days
+              </h3>
+              <span className="text-[11px] text-white/40 tabular-nums">
+                Visited {last35.filter((d) => visited.has(d)).length} / 35 days
+              </span>
+            </div>
+            <div className="mt-4 grid grid-cols-7 gap-1.5 sm:grid-cols-10 lg:grid-cols-12">
+              {last35.map((d) => {
+                const on = visited.has(d);
+                const isToday = d === today;
+                return (
+                  <div
+                    key={d}
+                    title={`${formatDateIST(d)}${on ? " · visited" : ""}`}
+                    className={`flex h-9 items-center justify-center rounded-lg border text-[10px] tabular-nums ${
+                      on
+                        ? "border-[#00e676]/35 bg-[#00e676]/15 font-bold text-[#7dffb8]"
+                        : isToday
+                          ? "border-[#0a8cff]/50 text-[#7cc4ff]"
+                          : "border-white/[0.06] text-white/30"
+                    }`}
+                  >
+                    {Number(d.slice(8))}
+                  </div>
+                );
+              })}
+            </div>
+            <p className="mt-3 text-[10px] text-white/30">Green = check-in hua tha. Aaj = blue outline.</p>
+          </div>
+
+          {visits.length === 0 ? (
+            <Empty icon={CalendarDays} title="No visits yet" hint="Gate screen ya manual check-in se history banegi." />
+          ) : (
+            <ul className="divide-y divide-white/[0.05] rounded-xl border border-white/[0.07] bg-[#0a0e13]">
+              {visits.slice(0, 15).map((v, i) => (
+                <li key={i} className="flex items-center justify-between px-5 py-2.5 text-[12px]">
+                  <span className="text-white/70">{formatDateIST(v.date)}</span>
+                  <span className="flex items-center gap-1.5 text-white/40 tabular-nums">
+                    <Clock className="h-3 w-3 text-[#0a8cff]" />
+                    {new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }).format(new Date(v.checkIn))}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </TabsContent>
+
+        <TabsContent value="coaching" className="mt-4">
+          {coaching ? (
+            <CoachingPanel memberId={member.id} coaching={coaching} />
+          ) : (
+            <Empty icon={FileText} title="Coaching data unavailable" hint="Member onboarding ke baad diet/workout yahan dikhega." />
+          )}
+        </TabsContent>
+
+        <TabsContent value="documents" className="mt-4 space-y-4">
+          <MemberDocForm memberId={member.id} />
+          {documents.length === 0 ? (
+            <Empty icon={FileText} title="No documents yet" hint="Upar se ID proof / medical / agreement link add karo." />
+          ) : (
+            <ul className="divide-y divide-white/[0.05] overflow-hidden rounded-xl border border-white/[0.07] bg-[#0a0e13]">
+              {documents.map((d) => (
+                <li key={d.id} className="flex flex-wrap items-center gap-2 px-5 py-3 text-[12px]">
+                  <FileText className="h-4 w-4 text-[#0a8cff]" />
+                  <span className="font-medium text-white capitalize">{d.type}</span>
+                  <span
+                    className={`rounded border px-1.5 py-0.5 text-[9px] font-bold uppercase ${
+                      d.verified
+                        ? "border-[#00e676]/25 bg-[#00e676]/10 text-[#7dffb8]"
+                        : "border-amber-400/25 bg-amber-400/10 text-amber-300"
+                    }`}
+                  >
+                    {d.verified ? "Verified" : "Pending"}
+                  </span>
+                  <a
+                    href={d.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="ml-auto inline-flex items-center gap-1 text-[#7cc4ff] hover:text-white"
+                  >
+                    Open <ExternalLink className="h-3 w-3" />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+        </TabsContent>
+
+        <TabsContent value="timeline" className="mt-4">
+          <ul className="space-y-3 border-l border-white/[0.08] pl-5">
+            <li className="relative">
+              <span className="absolute -left-[26px] top-1 h-2.5 w-2.5 rounded-full bg-[#0a8cff]" />
+              <p className="text-[13px] text-white/75">Member joined</p>
+              <p className="text-[10px] text-white/35">{formatDateIST(member.joinedOn)}</p>
+            </li>
+            {member.subscriptions.map((sub) => (
+              <li key={sub.id} className="relative">
+                <span className="absolute -left-[26px] top-1 h-2.5 w-2.5 rounded-full bg-[#00e676]" />
+                <p className="text-[13px] text-white/75">Membership assigned</p>
+                <p className="text-[10px] text-white/35">
+                  {formatDateIST(sub.start)} → {formatDateIST(sub.end)}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}

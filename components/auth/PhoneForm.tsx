@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -21,13 +21,14 @@ export default function PhoneForm({
   onSuccess,
 }: {
   mode: Mode;
-  onSuccess: () => void;
+  onSuccess: (role?: string) => void;
 }) {
   const [step, setStep] = useState<"number" | "otp">("number");
   const [phone, setPhone] = useState("");
   const [name, setName] = useState("");
   const [devCode, setDevCode] = useState<string | undefined>(undefined);
   const [serverError, setServerError] = useState<string | null>(null);
+  const verifiedRoleRef = useRef<string | undefined>(undefined);
 
   const {
     register,
@@ -48,7 +49,7 @@ export default function PhoneForm({
       name: data.name,
     });
     if (!res.ok) {
-      setServerError(res.error ?? "OTP send nahi hua, dobara try karo");
+      setServerError(res.error ?? "Could not send the OTP. Please try again");
       return;
     }
     setPhone(data.phone ?? "");
@@ -151,10 +152,11 @@ export default function PhoneForm({
             onVerify={async (code) => {
               setServerError(null);
               const res = await verifyPhoneOtp({ phone, code, mode, name });
-              if (!res.ok) setServerError(res.error ?? "OTP verify nahi hua");
+              if (!res.ok) setServerError(res.error ?? "Could not verify the OTP. Please try again");
+              else verifiedRoleRef.current = res.role;
               return res.ok;
             }}
-            onSuccess={onSuccess}
+            onSuccess={() => onSuccess(verifiedRoleRef.current)}
           />
 
           {devCode && (

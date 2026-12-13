@@ -1,0 +1,543 @@
+import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { withTenant } from "@/lib/db/client";
+import {
+  cashBook,
+  chatMessages,
+  chatThreads,
+  checklistRuns,
+  creditNotes,
+  invoices,
+  lockers,
+  members,
+  payments,
+  products,
+  purchases,
+  saleItems,
+  sales,
+  staff,
+  staffAttendance,
+  suppliers,
+  tasks,
+  users,
+} from "@/lib/db/schema";
+import { todayIST } from "./membership";
+import { CHECKLIST_ITEMS } from "./ops-types";
+import type { StaffAttendanceRow, TaskRow } from "./ops-types";
+
+export { CHECKLIST_ITEMS };
+export type { StaffAttendanceRow, TaskRow };
+
+export class OpsError extends Error {}
+
+/* ------------------------------------------------------------------ */
+/* Chat (C7)                                                           */
+/* ------------------------------------------------------------------ */
+
+export type ChatMessageRow = {
+  id: string;
+  senderRole: string;
+  body: string;
+  createdAt: string;
+  mine: boolean;
+};
+
+export async function getOrCreateThread(
+  gymId: string,
+  memberId: string
+): Promise<string> {
+  return withTenant(gymId, async (tx) => {
+    const [existing] = await tx
+      .select({ id: chatThreads.id })
+      .from(chatThreads)
+      .where(and(eq(chatThreads.gymId, gymId), eq(chatThreads.memberId, memberId)))
+      .limit(1);
+    if (existing) return existing.id;
+
+    const [row] = await tx
+      .insert(chatThreads)
+      .values({ gymId, memberId })
+      .returning({ id: chatThreads.id });
+    return row.id;
+  });
+}
+
+export async function listThreadMessages(
+  gymId: string,
+  threadId: string,
+  viewerUserId: string
+): Promise<ChatMessageRow[]> {
+  return withTenant(gymId, async (tx) => {
+    const rows = await tx
+      .select()
+      .from(chatMessages)
+      .where(eq(chatMessages.threadId, threadId))
+      .orderBy(asc(chatMessages.createdAt))
+      .limit(100);
+    return rows.map((r) => ({
+      id: r.id,
+      senderRole: r.senderRole,
+      body: r.body,
+      createdAt: r.createdAt.toISOString(),
+      mine: r.senderId === viewerUserId,
+    }));
+  });
+}
+
+export async function sendChatMessage(
+  gymId: string,
+  threadId: string,
+  senderId: string,
+  senderRole: string,
+  body: string
+): Promise<void> {
+  if (!body.trim()) throw new OpsError("Message cannot be empty");
+  await withTenant(gymId, async (tx) => {
+    await tx.insert(chatMessages).values({
+      threadId,
+      senderId,
+      senderRole,
+      body: body.trim().slice(0, 2000),
+    });
+  });
+}
+
+export type ThreadSummary = {
+  threadId: string;
+  memberId: string;
+  memberName: string;
+  lastBody: string | null;
+  lastAt: string | null;
+};
+
+export async function listThreadsForOwner(gymId: string): Promise<ThreadSummary[]> {
+  return withTenant(gymId, async (tx) => {
+    const threads = await tx
+      .select({ id: chatThreads.id, memberId: chatThreads.memberId, name: users.name })
+      .from(chatThreads)
+      .innerJoin(members, eq(members.id, chatThreads.memberId))
+      .innerJoin(users, eq(users.id, members.userId))
+      .orderBy(desc(chatThreads.createdAt));
+
+    const out: ThreadSummary[] = [];
+    for (const t of threads) {
+      const [last] = await tx
+        .select()
+        .from(chatMessages)
+        .where(eq(chatMessages.threadId, t.id))
+        .orderBy(desc(chatMessages.createdAt))
+        .limit(1);
+      out.push({
+        threadId: t.id,
+        memberId: t.memberId,
+        memberName: t.name,
+        lastBody: last?.body ?? null,
+        lastAt: last ? last.createdAt.toISOString() : null,
+      });
+    }
+    return out;
+  });
+}
+
+export async function threadForMember(
+  gymId: string,
+  memberId: string
+): Promise<string | null> {
+  return withTenant(gymId, async (tx) => {
+    const [row] = await tx
+      .select({ id: chatThreads.id })
+      .from(chatThreads)
+      .where(and(eq(chatThreads.gymId, gymId), eq(chatThreads.memberId, memberId)))
+      .limit(1);
+    return row?.id ?? null;
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Tasks (S6) + daily checklist (S5)                                   */
+/* ------------------------------------------------------------------ */
+
+export async function listTasks(gymId: string): Promise<TaskRow[]> {
+  return withTenant(gymId, async (tx) => {
+    return tx
+      .select({
+        id: tasks.id,
+        title: tasks.title,
+        assigneeName: users.name,
+        dueDate: tasks.dueDate,
+        status: tasks.status,
+      })
+      .from(tasks)
+      .leftJoin(staff, eq(staff.id, tasks.assigneeId))
+      .leftJoin(users, eq(users.id, staff.userId))
+      .orderBy(asc(tasks.dueDate), desc(tasks.createdAt));
+  });
+}
+
+export async function createTask(
+  gymId: string,
+  input: { title: string; assigneeId?: string; dueDate?: string }
+): Promise<void> {
+  await withTenant(gymId, async (tx) => {
+    await tx.insert(tasks).values({
+      gymId,
+      title: input.title.trim(),
+      assigneeId: input.assigneeId || null,
+      dueDate: input.dueDate || null,
+    });
+  });
+}
+
+export async function completeTask(gymId: string, taskId: string): Promise<void> {
+  await withTenant(gymId, async (tx) => {
+    await tx.update(tasks).set({ status: "done" }).where(eq(tasks.id, taskId));
+  });
+}
+
+export async function getTodayChecklist(
+  gymId: string
+): Promise<Record<string, boolean>> {
+  return withTenant(gymId, async (tx) => {
+    const [row] = await tx
+      .select({ doneJson: checklistRuns.doneJson })
+      .from(checklistRuns)
+      .where(eq(checklistRuns.date, todayIST()))
+      .limit(1);
+    const done = (row?.doneJson ?? {}) as Record<string, unknown>;
+    const out: Record<string, boolean> = {};
+    for (const item of CHECKLIST_ITEMS) out[item.key] = done[item.key] === true;
+    return out;
+  });
+}
+
+export async function saveChecklist(
+  gymId: string,
+  userId: string,
+  done: Record<string, boolean>
+): Promise<void> {
+  await withTenant(gymId, async (tx) => {
+    const today = todayIST();
+    const [existing] = await tx
+      .select({ id: checklistRuns.id })
+      .from(checklistRuns)
+      .where(eq(checklistRuns.date, today))
+      .limit(1);
+
+    if (existing) {
+      await tx
+        .update(checklistRuns)
+        .set({ doneJson: done, byUserId: userId })
+        .where(eq(checklistRuns.id, existing.id));
+    } else {
+      await tx.insert(checklistRuns).values({ gymId, date: today, doneJson: done, byUserId: userId });
+    }
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Staff attendance (A11)                                              */
+/* ------------------------------------------------------------------ */
+
+export async function listTodayStaffAttendance(gymId: string): Promise<StaffAttendanceRow[]> {
+  return withTenant(gymId, async (tx) => {
+    const today = todayIST();
+    const rows = await tx
+      .select({ staffId: staff.id, name: users.name })
+      .from(staff)
+      .innerJoin(users, eq(users.id, staff.userId));
+
+    const out: StaffAttendanceRow[] = [];
+    for (const r of rows) {
+      const [att] = await tx
+        .select()
+        .from(staffAttendance)
+        .where(
+          and(
+            eq(staffAttendance.staffId, r.staffId),
+            sql`${staffAttendance.inAt}::date = ${today}::date`
+          )
+        )
+        .orderBy(desc(staffAttendance.inAt))
+        .limit(1);
+      out.push({
+        staffId: r.staffId,
+        name: r.name,
+        inAt: att ? att.inAt.toISOString() : null,
+        outAt: att?.outAt ? att.outAt.toISOString() : null,
+      });
+    }
+    return out;
+  });
+}
+
+export async function staffCheckIn(gymId: string, staffId: string): Promise<void> {
+  await withTenant(gymId, async (tx) => {
+    const today = todayIST();
+    const [open] = await tx
+      .select({ id: staffAttendance.id })
+      .from(staffAttendance)
+      .where(
+        and(
+          eq(staffAttendance.staffId, staffId),
+          sql`${staffAttendance.inAt}::date = ${today}::date`,
+          sql`${staffAttendance.outAt} is null`
+        )
+      )
+      .limit(1);
+    if (open) throw new OpsError("Already checked in");
+    await tx.insert(staffAttendance).values({ staffId });
+  });
+}
+
+export async function staffCheckOut(gymId: string, staffId: string): Promise<void> {
+  await withTenant(gymId, async (tx) => {
+    const today = todayIST();
+    const [open] = await tx
+      .select({ id: staffAttendance.id })
+      .from(staffAttendance)
+      .where(
+        and(
+          eq(staffAttendance.staffId, staffId),
+          sql`${staffAttendance.inAt}::date = ${today}::date`,
+          sql`${staffAttendance.outAt} is null`
+        )
+      )
+      .limit(1);
+    if (!open) throw new OpsError("No open check-in found");
+    await tx
+      .update(staffAttendance)
+      .set({ outAt: new Date() })
+      .where(eq(staffAttendance.id, open.id));
+  });
+}
+
+export async function staffIdForUser(gymId: string, userId: string): Promise<string | null> {
+  return withTenant(gymId, async (tx) => {
+    const [row] = await tx
+      .select({ id: staff.id })
+      .from(staff)
+      .where(and(eq(staff.gymId, gymId), eq(staff.userId, userId)))
+      .limit(1);
+    return row?.id ?? null;
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Lockers assign/release (I3) + POS sale (I4) + purchases (I5)        */
+/* ------------------------------------------------------------------ */
+
+export async function assignLocker(
+  gymId: string,
+  lockerId: string,
+  memberId: string,
+  dueDate?: string
+): Promise<void> {
+  await withTenant(gymId, async (tx) => {
+    await tx
+      .update(lockers)
+      .set({ memberId, status: "occupied", dueDate: dueDate || null })
+      .where(eq(lockers.id, lockerId));
+  });
+}
+
+export async function releaseLocker(gymId: string, lockerId: string): Promise<void> {
+  await withTenant(gymId, async (tx) => {
+    await tx
+      .update(lockers)
+      .set({ memberId: null, status: "free", dueDate: null })
+      .where(eq(lockers.id, lockerId));
+  });
+}
+
+export async function sellProduct(
+  gymId: string,
+  staffUserId: string,
+  input: { productId: string; qty: number; mode: "cash" | "upi" | "card"; memberId?: string }
+): Promise<{ total: number }> {
+  return withTenant(gymId, async (tx) => {
+    const [product] = await tx.select().from(products).where(eq(products.id, input.productId)).limit(1);
+    if (!product) throw new OpsError("Product not found");
+    if (product.stock < input.qty) throw new OpsError("Insufficient stock");
+
+    const total = Number(product.mrp) * input.qty;
+    const [sale] = await tx
+      .insert(sales)
+      .values({
+        gymId,
+        memberId: input.memberId || null,
+        total: total.toFixed(2),
+        mode: input.mode,
+        createdBy: staffUserId,
+      })
+      .returning({ id: sales.id });
+
+    await tx.insert(saleItems).values({
+      saleId: sale.id,
+      productId: product.id,
+      qty: input.qty,
+      price: product.mrp,
+    });
+
+    await tx
+      .update(products)
+      .set({ stock: product.stock - input.qty })
+      .where(eq(products.id, product.id));
+
+    return { total };
+  });
+}
+
+export type SupplierRow = { id: string; name: string; phone: string | null };
+
+export async function listSuppliers(gymId: string): Promise<SupplierRow[]> {
+  return withTenant(gymId, async (tx) => {
+    return tx.select().from(suppliers).orderBy(asc(suppliers.name));
+  });
+}
+
+export async function createSupplier(
+  gymId: string,
+  input: { name: string; phone?: string }
+): Promise<void> {
+  await withTenant(gymId, async (tx) => {
+    await tx.insert(suppliers).values({ gymId, name: input.name.trim(), phone: input.phone?.trim() || null });
+  });
+}
+
+export async function recordPurchase(
+  gymId: string,
+  input: { supplierId?: string; productId: string; qty: number; cost: number; date?: string }
+): Promise<void> {
+  await withTenant(gymId, async (tx) => {
+    const [product] = await tx.select().from(products).where(eq(products.id, input.productId)).limit(1);
+    if (!product) throw new OpsError("Product not found");
+
+    await tx.insert(purchases).values({
+      gymId,
+      supplierId: input.supplierId || null,
+      productId: input.productId,
+      qty: input.qty,
+      cost: input.cost.toFixed(2),
+      date: input.date || todayIST(),
+    });
+
+    await tx
+      .update(products)
+      .set({ stock: product.stock + input.qty, cost: input.cost.toFixed(2) })
+      .where(eq(products.id, product.id));
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Cash book (B11) + refund (B10)                                      */
+/* ------------------------------------------------------------------ */
+
+export type CashBookView = {
+  date: string;
+  opening: number;
+  closing: number;
+  difference: number;
+  closed: boolean;
+};
+
+export async function getTodayCashBook(gymId: string): Promise<CashBookView> {
+  return withTenant(gymId, async (tx) => {
+    const today = todayIST();
+    const [book] = await tx
+      .select()
+      .from(cashBook)
+      .where(and(eq(cashBook.gymId, gymId), eq(cashBook.date, today)))
+      .limit(1);
+
+    if (!book) {
+      return { date: today, opening: 0, closing: 0, difference: 0, closed: false };
+    }
+    return {
+      date: book.date,
+      opening: Number(book.opening),
+      closing: Number(book.closing),
+      difference: Number(book.difference),
+      closed: book.closedAt != null,
+    };
+  });
+}
+
+export async function closeCashBook(
+  gymId: string,
+  userId: string,
+  countedCash: number
+): Promise<CashBookView> {
+  return withTenant(gymId, async (tx) => {
+    const today = todayIST();
+    const [book] = await tx
+      .select()
+      .from(cashBook)
+      .where(and(eq(cashBook.gymId, gymId), eq(cashBook.date, today)))
+      .limit(1);
+
+    const closing = book ? Number(book.closing) : 0;
+    const difference = Math.round((countedCash - closing) * 100) / 100;
+
+    if (book) {
+      await tx
+        .update(cashBook)
+        .set({ closing: countedCash.toFixed(2), difference: difference.toFixed(2), closedBy: userId, closedAt: new Date() })
+        .where(eq(cashBook.id, book.id));
+    } else {
+      await tx.insert(cashBook).values({
+        gymId,
+        date: today,
+        opening: "0",
+        closing: countedCash.toFixed(2),
+        difference: countedCash.toFixed(2),
+        closedBy: userId,
+        closedAt: new Date(),
+      });
+    }
+
+    return { date: today, opening: book ? Number(book.opening) : 0, closing: countedCash, difference, closed: true };
+  });
+}
+
+export async function refundInvoice(
+  gymId: string,
+  staffUserId: string,
+  invoiceId: string,
+  amount: number,
+  reason?: string
+): Promise<void> {
+  await withTenant(gymId, async (tx) => {
+    const [invoice] = await tx.select().from(invoices).where(eq(invoices.id, invoiceId)).limit(1);
+    if (!invoice) throw new OpsError("Invoice not found");
+
+    const [paidRow] = await tx
+      .select({ v: sql<string>`coalesce(sum(${payments.amount}), 0)::text` })
+      .from(payments)
+      .where(and(eq(payments.invoiceId, invoiceId), eq(payments.status, "paid")));
+    const paid = Number(paidRow?.v ?? 0);
+    if (amount > paid) throw new OpsError("Refund amount exceeds the paid amount");
+
+    await tx.insert(creditNotes).values({
+      paymentId: null,
+      invoiceId,
+      amount: amount.toFixed(2),
+      reason: reason || null,
+      createdBy: staffUserId,
+    });
+
+    await tx.insert(payments).values({
+      invoiceId,
+      memberId: invoice.memberId,
+      amount: (-amount).toFixed(2),
+      mode: "cash",
+      status: "refunded",
+      receivedBy: staffUserId,
+    });
+
+    const remaining = paid - amount;
+    await tx
+      .update(invoices)
+      .set({ status: remaining <= 0 ? "void" : "partially_paid" })
+      .where(eq(invoices.id, invoiceId));
+  });
+}
+

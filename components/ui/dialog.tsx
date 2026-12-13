@@ -65,7 +65,7 @@ const DialogModalContent = React.forwardRef<
       ref={ref}
       data-lenis-prevent
       className={cn(
-        "fixed top-1/2 left-1/2 z-[90] max-h-[90vh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-border bg-card p-6 shadow-2xl data-[state=closed]:animate-[dialog-out_.2s_ease] data-[state=open]:animate-[dialog-in_.25s_ease] md:p-8",
+        "fixed top-1/2 left-1/2 z-[90] max-h-[90vh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-os-line bg-os-surface p-6 text-os-text shadow-2xl data-[state=closed]:animate-[dialog-out_.2s_ease] data-[state=open]:animate-[dialog-in_.25s_ease] md:p-7",
         className
       )}
       {...props}
@@ -73,7 +73,7 @@ const DialogModalContent = React.forwardRef<
       {children}
       <DialogPrimitive.Close
         aria-label="Close modal"
-        className="absolute top-4 right-4 flex h-9 w-9 items-center justify-center rounded-lg border border-border text-muted-foreground transition hover:border-white/25 hover:text-foreground"
+        className="os-btn os-btn-ghost os-icon-btn absolute top-4 right-4"
       >
         <X className="h-4 w-4" />
       </DialogPrimitive.Close>

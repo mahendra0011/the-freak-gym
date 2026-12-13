@@ -1,0 +1,76 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { requireStaff } from "@/lib/auth/session";
+import { isDbConfigured } from "@/lib/db/client";
+import {
+  createBranch,
+  updateGymSettings,
+} from "@/lib/os/settings";
+
+type Result = { ok: boolean; error?: string };
+
+export async function updateSettingsAction(input: {
+  name: string;
+  gstNo?: string;
+  address?: string;
+  holidays?: string;
+  rules?: string;
+  customFields?: string;
+  autoBlockExpired?: boolean;
+}): Promise<Result> {
+  const user = await requireStaff();
+  if (!user.gymId) return { ok: false, error: "No gym is assigned to this account" };
+  if (!isDbConfigured()) return { ok: false, error: "Database is not configured yet. Please try again later." };
+
+  const parsed = z
+    .object({
+      name: z.string().min(2, "Enter the gym name"),
+      gstNo: z.string().optional(),
+      address: z.string().optional(),
+      holidays: z.string().optional(),
+      rules: z.string().optional(),
+      customFields: z.string().optional(),
+      autoBlockExpired: z.boolean().optional(),
+    })
+    .safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message };
+
+  try {
+    await updateGymSettings(user.gymId, parsed.data);
+    revalidatePath("/owner/settings");
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "Settings could not be saved. Please try again" };
+  }
+}
+
+export async function createBranchAction(input: {
+  name: string;
+  address?: string;
+  monSat?: string;
+  sun?: string;
+}): Promise<Result> {
+  const user = await requireStaff();
+  if (!user.gymId) return { ok: false, error: "No gym is assigned to this account" };
+  if (!isDbConfigured()) return { ok: false, error: "Database is not configured yet. Please try again later." };
+
+  const parsed = z
+    .object({
+      name: z.string().min(2, "Enter the branch name"),
+      address: z.string().optional(),
+      monSat: z.string().optional(),
+      sun: z.string().optional(),
+    })
+    .safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message };
+
+  try {
+    await createBranch(user.gymId, parsed.data);
+    revalidatePath("/owner/settings");
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "Branch could not be saved. Please try again" };
+  }
+}

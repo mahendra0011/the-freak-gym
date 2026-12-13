@@ -1,0 +1,268 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useForm, type Resolver } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { MapPin, Plus, Settings2 } from "lucide-react";
+import { Dialog, DialogModalContent, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import PageHeader from "@/components/os/PageHeader";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { updateSettingsAction, createBranchAction } from "@/app/actions/settings";
+import type { BranchRow, GymSettings } from "@/lib/os/settings";
+
+const gymSchema = z.object({
+  name: z.string().min(2, "Enter the gym name"),
+  gstNo: z.string().optional(),
+  address: z.string().optional(),
+  holidays: z.string().optional(),
+  rules: z.string().optional(),
+  customFields: z.string().optional(),
+  autoBlockExpired: z.boolean().optional(),
+});
+
+const branchSchema = z.object({
+  name: z.string().min(2, "Enter the branch name"),
+  address: z.string().optional(),
+  monSat: z.string().optional(),
+  sun: z.string().optional(),
+});
+
+function hoursText(v: unknown): string {
+  if (!v || typeof v !== "object") return "—";
+  const o = v as Record<string, string | null>;
+  const parts = [
+    o.monSat ? `Mon–Sat ${o.monSat}` : null,
+    o.sun ? `Sun ${o.sun}` : null,
+  ].filter(Boolean);
+  return parts.length ? parts.join(" · ") : "—";
+}
+
+export default function SettingsPanel({
+  gym,
+  branches,
+  demo = false,
+}: {
+  gym: GymSettings;
+  branches: BranchRow[];
+  demo?: boolean;
+}) {
+  const router = useRouter();
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [branchOpen, setBranchOpen] = useState(false);
+
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm<z.infer<typeof gymSchema>>({
+    resolver: zodResolver(gymSchema) as unknown as Resolver<z.infer<typeof gymSchema>>,
+    values: {
+      name: gym.name,
+      gstNo: gym.gstNo ?? "",
+      address: gym.address ?? "",
+      holidays: gym.holidays ?? "",
+      rules: gym.rules ?? "",
+      customFields: (gym.customDefs ?? []).join(", "),
+      autoBlockExpired: gym.autoBlockExpired ?? false,
+    },
+  });
+
+  const {
+    register: registerBranch,
+    handleSubmit: handleBranch,
+    reset: resetBranch,
+    formState: { errors: bErrors, isSubmitting: bSubmitting },
+  } = useForm<z.infer<typeof branchSchema>>({
+    resolver: zodResolver(branchSchema) as unknown as Resolver<z.infer<typeof branchSchema>>,
+    defaultValues: { name: "", address: "", monSat: "", sun: "" },
+  });
+
+  const submitGym = async (data: z.infer<typeof gymSchema>) => {
+    setError(null);
+    setSaved(false);
+    const res = await updateSettingsAction(data);
+    if (res.ok) {
+      setSaved(true);
+      router.refresh();
+    } else setError(res.error ?? "Settings could not be saved. Please try again");
+  };
+
+  const submitBranch = async (data: z.infer<typeof branchSchema>) => {
+    setError(null);
+    const res = await createBranchAction(data);
+    if (res.ok) {
+      setBranchOpen(false);
+      resetBranch();
+      router.refresh();
+    } else setError(res.error ?? "Branch could not be saved. Please try again");
+  };
+
+  return (
+    <>
+      <PageHeader
+        eyebrow="Setup"
+        title="Settings"
+        subtitle="Gym profile, GST, branches, timing, holidays aur rules."
+      />
+
+      {error && (
+        <p className="mt-4 rounded-lg border border-[#ff4d4d]/30 bg-[#ff4d4d]/10 px-3.5 py-2.5 text-xs text-[#ff8a8a]">{error}</p>
+      )}
+      {saved && (
+        <p className="mt-4 rounded-lg border border-[#00e676]/25 bg-[#00e676]/10 px-3.5 py-2.5 text-xs text-[#7dffb8]">Settings save ho gaye ✓</p>
+      )}
+
+      <div className="mt-5 grid gap-4 lg:grid-cols-2">
+        <form onSubmit={handleSubmit(submitGym)} className="rounded-xl border border-white/[0.07] bg-[#0a0e13] p-5">
+          <h2 className="flex items-center gap-2 font-accent text-[11px] font-bold tracking-[0.18em] text-white/60 uppercase">
+            <Settings2 className="h-4 w-4 text-[#0a8cff]" /> Gym profile
+          </h2>
+          <div className="mt-4 space-y-4">
+            <div>
+              <Label htmlFor="set-name">Gym name</Label>
+              <Input id="set-name" {...register("name")} />
+              {errors.name && <p className="mt-1 text-[11px] text-[#ff8a8a]">{errors.name.message}</p>}
+            </div>
+            <div>
+              <Label htmlFor="set-gst">GST number</Label>
+              <Input id="set-gst" placeholder="23ABCDE1234F1Z5" {...register("gstNo")} />
+            </div>
+            <div>
+              <Label htmlFor="set-address">Address</Label>
+              <Textarea id="set-address" rows={3} placeholder="3rd Floor, above Woodland Showroom, Sadar Main Road…" {...register("address")} />
+            </div>
+            <div>
+              <Label htmlFor="set-holidays">Holidays (comma-separated dates)</Label>
+              <Input id="set-holidays" placeholder="2026-12-25, 2027-01-01" {...register("holidays")} />
+            </div>
+            <div>
+              <Label htmlFor="set-rules">Gym rules / terms</Label>
+              <Textarea id="set-rules" rows={3} placeholder="Towel laana compulsory hai. Workout shoes…" {...register("rules")} />
+            </div>
+            <div>
+              <Label htmlFor="set-custom">Custom admission fields (comma-separated)</Label>
+              <Input id="set-custom" placeholder="Blood group, Occupation, Referral name" {...register("customFields")} />
+            </div>
+            <div className="rounded-lg border border-white/[0.07] px-3 py-2.5 text-[12px] text-white/45">
+              Gym join code{" "}
+              <span className="font-mono font-semibold text-white">
+                {gym.id.replace(/-/g, "").slice(0, 8).toUpperCase()}
+              </span>
+              <span className="block text-[10px] text-white/30">
+                Member onboarding me ye code daalke gym join karega (poster/QR par lagao).
+              </span>
+            </div>
+            <label className="flex items-start gap-2.5 rounded-xl border border-os-line bg-os-inset/40 px-3.5 py-3 text-[12px] leading-relaxed text-os-secondary">
+              <input
+                type="checkbox"
+                className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded border-os-line accent-[#0a8cff]"
+                {...register("autoBlockExpired")}
+              />
+              <span>
+                Auto-block entry on pending dues — dues wala member gate se deny hoga jab tak payment nahi karta.
+              </span>
+            </label>
+            <div className="grid grid-cols-2 gap-2.5 text-[12px]">
+              <div className="rounded-xl border border-os-line bg-os-inset/40 px-3.5 py-2.5">
+                <span className="text-[10px] tracking-wide text-os-muted uppercase">Timezone</span>
+                <span className="mt-0.5 block font-semibold text-os-text">{gym.timezone}</span>
+              </div>
+              <div className="rounded-xl border border-os-line bg-os-inset/40 px-3.5 py-2.5">
+                <span className="text-[10px] tracking-wide text-os-muted uppercase">Plan</span>
+                <span className="mt-0.5 block font-semibold text-os-text capitalize">{gym.plan}</span>
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2 border-t border-os-line pt-4">
+              <Button type="submit" disabled={isSubmitting} size="lg">
+                {isSubmitting ? "Saving…" : "Save profile"}
+              </Button>
+            </div>
+          </div>
+        </form>
+
+        <div className="rounded-xl border border-white/[0.07] bg-[#0a0e13] p-5">
+          <div className="flex items-center justify-between">
+            <h2 className="flex items-center gap-2 font-accent text-[11px] font-bold tracking-[0.18em] text-white/60 uppercase">
+              <MapPin className="h-4 w-4 text-[#0a8cff]" /> Branches ({branches.length})
+            </h2>
+            <Button size="sm" variant="secondary" onClick={() => setBranchOpen(true)}>
+              <Plus className="h-3.5 w-3.5" /> Add branch
+            </Button>
+          </div>
+
+          <ul className="mt-4 space-y-2.5">
+            {branches.length === 0 ? (
+              <li className="rounded-lg border border-dashed border-white/[0.1] px-4 py-8 text-center text-[12px] text-white/30">
+                Koi branch nahi. Pehli branch (Sadar) add karo.
+              </li>
+            ) : (
+              branches.map((b) => (
+                <li key={b.id} className="rounded-lg border border-white/[0.07] bg-white/[0.02] px-4 py-3">
+                  <p className="text-[13px] font-semibold text-white">{b.name}</p>
+                  <p className="mt-0.5 text-[11px] text-white/40">{b.address ?? "Address —"}</p>
+                  <p className="mt-0.5 text-[11px] text-white/30">{hoursText(b.hoursJson)}</p>
+                </li>
+              ))
+            )}
+          </ul>
+
+          <div className="mt-4 rounded-lg border border-white/[0.06] bg-white/[0.02] p-3.5 text-[11px] leading-relaxed text-white/35">
+            Invoice template, branding colours aur white-label app (G6) P4 me aayega.
+            Currency INR fixed hai; language Hindi/English/Hinglish member app me milegi.
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-os-line bg-os-inset/40 p-3.5">
+            <div>
+              <p className="text-[12px] font-semibold text-os-text">Backup (owner only)</p>
+              <p className="mt-0.5 text-[10px] text-os-muted">Poora data JSON download karo — members, plans, invoices, payments, expenses, leads.</p>
+            </div>
+            <a
+              href="/api/v1/export"
+              className="os-btn os-btn-secondary os-btn-sm"
+            >
+              Download backup (.json)
+            </a>
+          </div>
+        </div>
+      </div>
+
+      {demo && <p className="mt-3 text-[10px] text-white/30">Demo data · DATABASE_URL connect hone par real settings dikhenge.</p>}
+
+      <Dialog open={branchOpen} onOpenChange={setBranchOpen}>
+        <DialogModalContent>
+          <DialogTitle className="text-[19px] font-semibold tracking-[-0.02em]">New Branch</DialogTitle>
+          <form onSubmit={handleBranch(submitBranch)} className="mt-5 space-y-4">
+            <div>
+              <Label htmlFor="br-name">Branch name</Label>
+              <Input id="br-name" placeholder="Sadar Main" {...registerBranch("name")} />
+              {bErrors.name && <p className="mt-1 text-[11px] text-[#ff8a8a]">{bErrors.name.message}</p>}
+            </div>
+            <div>
+              <Label htmlFor="br-address">Address</Label>
+              <Textarea id="br-address" rows={2} {...registerBranch("address")} />
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <Label htmlFor="br-monsat">Mon–Sat hours</Label>
+                <Input id="br-monsat" placeholder="6 AM – 10 PM" {...registerBranch("monSat")} />
+              </div>
+              <div>
+                <Label htmlFor="br-sun">Sunday hours</Label>
+                <Input id="br-sun" placeholder="9 AM – 12 PM" {...registerBranch("sun")} />
+              </div>
+            </div>
+            <Button type="submit" disabled={bSubmitting} className="w-full" size="lg">
+              {bSubmitting ? "Saving…" : "Save branch"}
+            </Button>
+          </form>
+        </DialogModalContent>
+      </Dialog>
+    </>
+  );
+}

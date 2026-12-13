@@ -5,7 +5,14 @@ import { redirect } from "next/navigation";
 import { getDb } from "@/lib/db/client";
 import { users } from "@/lib/db/schema";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
-import { createSession, destroySession } from "@/lib/auth/session";
+import {
+  createDemoSession,
+  createSession,
+  demoLoginEnabled,
+  DEMO_EMAIL,
+  DEMO_OWNER_EMAIL,
+  destroySession,
+} from "@/lib/auth/session";
 import { checkOtp, issueOtp } from "@/lib/auth/otp";
 import { normalizePhone } from "@/lib/auth/phone";
 import {
@@ -19,11 +26,11 @@ import {
   signupPhoneSchema,
 } from "@/lib/auth-schema";
 
-type Result = { ok: boolean; error?: string; devCode?: string };
+type Result = { ok: boolean; error?: string; devCode?: string; role?: string };
 
 const NO_DB: Result = {
   ok: false,
-  error: "Database configured nahi hai (DATABASE_URL missing)",
+  error: "Database is not configured yet. Please try again later.",
 };
 
 /* ------------------------------------------------------------------ */
@@ -35,18 +42,18 @@ export async function emailLogin(input: {
   password: string;
 }): Promise<Result> {
   const parsed = loginEmailSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: "Email aur password sahi daalo" };
+  if (!parsed.success) return { ok: false, error: "Please enter a valid email and password" };
 
   if (!getDb()) return NO_DB;
 
   const user = await findUserByEmail(parsed.data.email);
   const valid = await verifyPassword(parsed.data.password, user?.passwordHash);
 
-  if (!user || !valid) return { ok: false, error: "Email ya password galat hai" };
-  if (!user.isActive) return { ok: false, error: "Ye account band hai, gym se baat karo" };
+  if (!user || !valid) return { ok: false, error: "Invalid email or password" };
+  if (!user.isActive) return { ok: false, error: "This account is disabled. Please contact the gym" };
 
   await createSession(user.id);
-  return { ok: true };
+  return { ok: true, role: user.role };
 }
 
 export async function emailSignup(input: {
@@ -56,7 +63,7 @@ export async function emailSignup(input: {
 }): Promise<Result> {
   const parsed = signupEmailSchema.safeParse(input);
   if (!parsed.success) {
-    return { ok: false, error: parsed.error.issues[0]?.message ?? "Form sahi nahi hai" };
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Please check the form and try again" };
   }
 
   const db = getDb();
@@ -69,7 +76,7 @@ export async function emailSignup(input: {
     .where(eq(users.email, email))
     .limit(1);
 
-  if (existing) return { ok: false, error: "Ye email pehle se registered hai" };
+  if (existing) return { ok: false, error: "This email is already registered" };
 
   const passwordHash = await hashPassword(parsed.data.password);
   const [created] = await db
@@ -82,7 +89,7 @@ export async function emailSignup(input: {
     })
     .returning({ id: users.id });
 
-  if (!created) return { ok: false, error: "Account ban nahi paya, dobara try karo" };
+  if (!created) return { ok: false, error: "Could not create your account. Please try again" };
 
   await createSession(created.id);
   return { ok: true };
@@ -101,17 +108,17 @@ export async function sendPhoneOtp(input: {
   const schema = input.mode === "login" ? loginPhoneSchema : signupPhoneSchema;
   const parsed = schema.safeParse({ phone, name: input.name ?? "" });
   if (!parsed.success) {
-    return { ok: false, error: parsed.error.issues[0]?.message ?? "Number sahi daalo" };
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Please enter a valid mobile number" };
   }
 
   if (!getDb()) return NO_DB;
 
   const existing = await findUserByPhone(phone);
   if (input.mode === "login" && !existing) {
-    return { ok: false, error: "Is number par account nahi hai, pehle sign up karo" };
+    return { ok: false, error: "No account found for this number. Please sign up first" };
   }
   if (input.mode === "signup" && existing) {
-    return { ok: false, error: "Ye number pehle se registered hai, sign in karo" };
+    return { ok: false, error: "This number is already registered. Please sign in" };
   }
 
   const otp = await issueOtp(phone);
@@ -122,7 +129,7 @@ export async function sendPhoneOtp(input: {
   console.log(`[FREAK OTP] +91 ${phone} → ${otp.code}`);
 
   if (!smsConfigured && process.env.NODE_ENV === "production") {
-    return { ok: false, error: "SMS service abhi configured nahi hai" };
+    return { ok: false, error: "SMS service is not configured yet" };
   }
 
   return { ok: true, devCode: smsConfigured ? undefined : otp.code };
@@ -146,7 +153,7 @@ export async function verifyPhoneOtp(input: {
 
   if (!user) {
     if (input.mode === "login") {
-      return { ok: false, error: "Account nahi mila, pehle sign up karo" };
+      return { ok: false, error: "Account not found. Please sign up first" };
     }
 
     [user] = await db
@@ -160,13 +167,45 @@ export async function verifyPhoneOtp(input: {
       .returning();
   }
 
-  if (!user) return { ok: false, error: "Account ban nahi paya" };
+  if (!user) return { ok: false, error: "Could not create your account" };
   if (!user.isActive) {
-    return { ok: false, error: "Account blocked hai, gym se contact karo" };
+    return { ok: false, error: "This account is disabled. Please contact the gym" };
   }
 
   await createSession(user.id);
-  return { ok: true };
+  return { ok: true, role: user.role };
+}
+
+/* ------------------------------------------------------------------ */
+/* Demo account                                                        */
+/* ------------------------------------------------------------------ */
+
+/**
+ * One-tap demo login.
+ * - With a database: logs in as the seeded demo member
+ *   (demo@thefreakgym.in, created by `npm run db:seed`).
+ * - Without a database (local UI testing): dev signed-cookie session.
+ * Enabled by default; set DEMO_LOGIN_ENABLED=false to disable.
+ */
+export async function demoLogin(
+  demoRole: "member" | "owner" = "member"
+): Promise<Result> {
+  if (!demoLoginEnabled()) {
+    return { ok: false, error: "Demo login is disabled" };
+  }
+
+  const db = getDb();
+  if (db) {
+    const email = demoRole === "owner" ? DEMO_OWNER_EMAIL : DEMO_EMAIL;
+    const demoUser = await findUserByEmail(email);
+    if (demoUser?.isActive) {
+      await createSession(demoUser.id);
+      return { ok: true, role: demoUser.role };
+    }
+  }
+
+  await createDemoSession(demoRole);
+  return { ok: true, role: demoRole };
 }
 
 /* ------------------------------------------------------------------ */

@@ -1,5 +1,10 @@
 import type { Metadata } from "next";
-import { requireStaff } from "@/lib/auth/session";
+import {
+  currentPermissions,
+  requireStaff,
+} from "@/lib/auth/session";
+import { isDbConfigured } from "@/lib/db/client";
+import { listBranches } from "@/lib/os/settings";
 import OwnerShell from "@/components/os/owner/OwnerShell";
 
 export const metadata: Metadata = {
@@ -13,8 +18,21 @@ export default async function OwnerLayout({
   children: React.ReactNode;
 }) {
   const user = await requireStaff();
+  const perms = await currentPermissions(user);
+
+  let branches: { id: string; name: string }[] = [{ id: "demo", name: "Sadar Main" }];
+  if (user.gymId && isDbConfigured()) {
+    try {
+      const rows = await listBranches(user.gymId);
+      if (rows.length) branches = rows.map((b) => ({ id: b.id, name: b.name }));
+    } catch {
+      // keep demo branch label
+    }
+  }
 
   return (
-    <OwnerShell user={{ name: user.name, role: user.role }}>{children}</OwnerShell>
+    <OwnerShell user={{ name: user.name, role: user.role }} perms={perms} branches={branches}>
+      {children}
+    </OwnerShell>
   );
 }

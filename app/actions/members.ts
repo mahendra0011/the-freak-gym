@@ -1,0 +1,331 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { requireStaff } from "@/lib/auth/session";
+import { isDbConfigured } from "@/lib/db/client";
+import {
+  addMemberDocument,
+  createBatch,
+  createMember,
+  freezeSubscription,
+  MemberError,
+  renewSubscription,
+  setMemberStatus,
+  unfreezeSubscription,
+} from "@/lib/os/members";
+import { z } from "zod";
+import { newMemberSchema, type NewMemberValues } from "@/lib/os/member-schema";
+
+export async function createMemberAction(
+  input: NewMemberValues
+): Promise<{ ok: boolean; error?: string }> {
+  const user = await requireStaff();
+
+  if (!user.gymId) return { ok: false, error: "No gym is assigned to this account" };
+  if (!isDbConfigured()) {
+    return { ok: false, error: "Database is not configured yet. Please try again later." };
+  }
+
+  const parsed = newMemberSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Please check the form and try again",
+    };
+  }
+
+  let memberId: string;
+  try {
+    const result = await createMember(user.gymId, parsed.data);
+    memberId = result.memberId;
+  } catch (error) {
+    return {
+      ok: false,
+      error:
+        error instanceof MemberError
+          ? error.message
+          : "Member could not be created. Please try again",
+    };
+  }
+
+  revalidatePath("/owner/members");
+  redirect(`/owner/members/${memberId}`);
+}
+
+type MemberResult = { ok: boolean; error?: string; invoiceNo?: string };
+
+async function memberGuard() {
+  const user = await requireStaff();
+  if (!user.gymId) return { error: "No gym is assigned to this account" } as const;
+  if (!isDbConfigured()) {
+    return { error: "Database is not configured yet. Please try again later." } as const;
+  }
+  return { gymId: user.gymId } as const;
+}
+
+export async function freezeAction(input: {
+  subscriptionId: string;
+  days: number;
+  reason?: string;
+}): Promise<MemberResult> {
+  const g = await memberGuard();
+  if ("error" in g) return { ok: false, error: g.error };
+
+  const parsed = z
+    .object({
+      subscriptionId: z.string().uuid("Invalid subscription"),
+      days: z.coerce.number().int().min(1).max(365),
+      reason: z.string().optional(),
+    })
+    .safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message };
+
+  try {
+    await freezeSubscription(g.gymId, parsed.data.subscriptionId, parsed.data.days, parsed.data.reason);
+    revalidatePath("/owner/members");
+    return { ok: true };
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof MemberError ? error.message : "Freeze failed. Please try again",
+    };
+  }
+}
+
+export async function unfreezeAction(subscriptionId: string): Promise<MemberResult> {
+  const g = await memberGuard();
+  if ("error" in g) return { ok: false, error: g.error };
+
+  const parsed = z.string().uuid().safeParse(subscriptionId);
+  if (!parsed.success) return { ok: false, error: "Invalid subscription" };
+
+  try {
+    await unfreezeSubscription(g.gymId, parsed.data);
+    revalidatePath("/owner/members");
+    return { ok: true };
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof MemberError ? error.message : "Unfreeze failed. Please try again",
+    };
+  }
+}
+
+export async function renewAction(input: {
+  memberId: string;
+  planId: string;
+  mode: "continue" | "today";
+}): Promise<MemberResult> {
+  const g = await memberGuard();
+  if ("error" in g) return { ok: false, error: g.error };
+
+  const parsed = z
+    .object({
+      memberId: z.string().uuid("Invalid member"),
+      planId: z.string().uuid("Please select a plan"),
+      mode: z.enum(["continue", "today"]),
+    })
+    .safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message };
+
+  try {
+    const res = await renewSubscription(g.gymId, parsed.data.memberId, parsed.data.planId, parsed.data.mode);
+    revalidatePath("/owner/members");
+    revalidatePath("/owner/billing");
+    return { ok: true, invoiceNo: res.invoiceNo };
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof MemberError ? error.message : "Renewal failed. Please try again",
+    };
+  }
+}
+
+export async function addDocumentAction(input: {
+  memberId: string;
+  type: string;
+  url: string;
+}): Promise<MemberResult> {
+  const g = await memberGuard();
+  if ("error" in g) return { ok: false, error: g.error };
+
+  const parsed = z
+    .object({
+      memberId: z.string().uuid("Invalid member"),
+      type: z.string().min(1),
+      url: z.string().url("Enter a valid URL (Drive/Docs link)"),
+    })
+    .safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message };
+
+  try {
+    await addMemberDocument(g.gymId, parsed.data.memberId, parsed.data);
+    revalidatePath("/owner/members");
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "Document could not be added. Please try again" };
+  }
+}
+
+export async function createBatchAction(input: {
+  name: string;
+  timing?: string;
+}): Promise<MemberResult> {
+  const g = await memberGuard();
+  if ("error" in g) return { ok: false, error: g.error };
+
+  const parsed = z
+    .object({
+      name: z.string().min(2, "Enter batch name"),
+      timing: z.string().optional(),
+    })
+    .safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message };
+
+  try {
+    await createBatch(g.gymId, parsed.data);
+    revalidatePath("/owner/members");
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "Batch could not be created. Please try again" };
+  }
+}
+
+export async function setMemberStatusAction(input: {
+  memberId: string;
+  status: "blocked" | "active";
+}): Promise<MemberResult> {
+  const g = await memberGuard();
+  if ("error" in g) return { ok: false, error: g.error };
+
+  const parsed = z
+    .object({
+      memberId: z.string().uuid("Invalid member"),
+      status: z.enum(["blocked", "active"]),
+    })
+    .safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message };
+
+  try {
+    await setMemberStatus(g.gymId, parsed.data.memberId, parsed.data.status);
+    revalidatePath("/owner/members");
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "Status could not be updated. Please try again" };
+  }
+}
+
+export async function importMembersAction(input: {
+  rows: { name: string; phone: string; email?: string; gender?: string; dob?: string }[];
+}): Promise<{ ok: boolean; error?: string; imported?: number; skipped?: number }> {
+  const g = await memberGuard();
+  if ("error" in g) return { ok: false, error: g.error };
+
+  const rows = (input.rows ?? []).slice(0, 500);
+  let imported = 0;
+  let skipped = 0;
+
+  for (const row of rows) {
+    const parsed = newMemberSchema.safeParse({
+      name: row.name?.trim() ?? "",
+      phone: row.phone ?? "",
+      email: row.email?.trim() ?? "",
+      gender: row.gender && ["male", "female", "other"].includes(row.gender) ? row.gender : "",
+      dob: row.dob?.trim() ? row.dob.trim().slice(0, 10) : "",
+      consent: true,
+    });
+    if (!parsed.success) {
+      skipped++;
+      continue;
+    }
+    try {
+      await createMember(g.gymId, parsed.data);
+      imported++;
+    } catch {
+      skipped++;
+    }
+  }
+
+  revalidatePath("/owner/members");
+  return { ok: true, imported, skipped };
+}
+
+export async function transferAction(input: {
+  subscriptionId: string;
+  toMemberId: string;
+}): Promise<MemberResult> {
+  const g = await memberGuard();
+  if ("error" in g) return { ok: false, error: g.error };
+
+  const parsed = z
+    .object({
+      subscriptionId: z.string().uuid("Invalid subscription"),
+      toMemberId: z.string().uuid("Please select a member"),
+    })
+    .safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message };
+
+  try {
+    const { transferSubscription } = await import("@/lib/os/members");
+    await transferSubscription(g.gymId, parsed.data.subscriptionId, parsed.data.toMemberId);
+    revalidatePath("/owner/members");
+    return { ok: true };
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof MemberError ? error.message : "Transfer failed. Please try again",
+    };
+  }
+}
+
+export async function upgradeAction(input: {
+  memberId: string;
+  newPlanId: string;
+}): Promise<MemberResult> {
+  const g = await memberGuard();
+  if ("error" in g) return { ok: false, error: g.error };
+
+  const parsed = z
+    .object({
+      memberId: z.string().uuid("Invalid member"),
+      newPlanId: z.string().uuid("Please select a plan"),
+    })
+    .safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message };
+
+  try {
+    const { upgradeSubscription } = await import("@/lib/os/members");
+    const res = await upgradeSubscription(g.gymId, parsed.data.memberId, parsed.data.newPlanId);
+    revalidatePath("/owner/members");
+    revalidatePath("/owner/billing");
+    return { ok: true, invoiceNo: res.invoiceNo };
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof MemberError ? error.message : "Upgrade failed. Please try again",
+    };
+  }
+}
+
+export async function searchMembersAction(query: string): Promise<
+  { id: string; name: string; phone: string | null; memberCode: string }[]
+> {
+  const g = await memberGuard();
+  if ("error" in g) return [];
+
+  const q = query.trim().toLowerCase();
+  if (q.length < 2) return [];
+
+  const { listMembers } = await import("@/lib/os/members");
+  const rows = await listMembers(g.gymId);
+  return rows
+    .filter(
+      (r) =>
+        r.name.toLowerCase().includes(q) ||
+        (r.phone ?? "").includes(q) ||
+        r.memberCode.toLowerCase().includes(q)
+    )
+    .slice(0, 6)
+    .map((r) => ({ id: r.id, name: r.name, phone: r.phone, memberCode: r.memberCode }));
+}

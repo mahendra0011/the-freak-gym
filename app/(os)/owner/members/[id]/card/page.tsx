@@ -1,0 +1,138 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import Image from "next/image";
+import QRCode from "qrcode";
+import { ArrowLeft, IdCard } from "lucide-react";
+import { requirePermission } from "@/lib/auth/session";
+import { isDbConfigured } from "@/lib/db/client";
+import { getMember } from "@/lib/os/members";
+import { createQrToken } from "@/lib/os/qr";
+import { formatDateIST } from "@/lib/os/format";
+import PrintButton from "@/components/os/billing/PrintButton";
+import { site } from "@/data/site";
+
+export const metadata: Metadata = { title: "Membership Card" };
+
+export default async function MemberCardPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const user = await requirePermission("members.view");
+  const { id } = await params;
+
+  if (!user.gymId || !isDbConfigured()) notFound();
+
+  const member = await getMember(user.gymId, id).catch(() => null);
+  if (!member) notFound();
+
+  const current =
+    member.subscriptions.find((s) => s.status === "active") ??
+    member.subscriptions[0] ??
+    null;
+
+  let qrDataUrl: string | null = null;
+  try {
+    // Static fallback token: memberId.gymId.window signature still verifies
+    // through the gate when scanned shortly after printing; the app QR rotates.
+    const token = createQrToken(member.id, user.gymId);
+    qrDataUrl = await QRCode.toDataURL(token, { margin: 1, width: 320 });
+  } catch {
+    qrDataUrl = null;
+  }
+
+  return (
+    <div className="mx-auto max-w-3xl">
+      <style>{`@media print { aside, header, nav { display: none !important; } }`}</style>
+
+      <div className="mb-4 flex items-center justify-between print:hidden">
+        <Link href={`/owner/members/${member.id}`} className="inline-flex items-center gap-1 text-[11px] text-white/40 transition hover:text-white">
+          <ArrowLeft className="h-3.5 w-3.5" /> Member profile
+        </Link>
+        <div className="flex gap-2">
+          <a
+            href={`/api/v1/members/${member.id}/card-pdf`}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#0a8cff]/30 bg-[#0a8cff]/10 px-3.5 py-2 text-[11px] font-semibold text-[#7cc4ff] transition hover:bg-[#0a8cff]/20"
+          >
+            Download PDF card
+          </a>
+          <PrintButton />
+        </div>
+      </div>
+
+      <div className="overflow-hidden rounded-2xl border border-[#0a8cff]/30 bg-gradient-to-br from-[#0a0e13] via-[#081018] to-[#0a0e13] p-6 shadow-[0_30px_80px_-40px_rgba(10,140,255,.5)]">
+        <div className="flex items-start justify-between">
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#0a8cff] font-display text-xl text-[#031018]">
+              F
+            </span>
+            <div>
+              <p className="font-display text-xl leading-none uppercase">
+                THE FREAK <span className="text-[#0a8cff]">GYM</span>
+              </p>
+              <p className="mt-1 text-[10px] tracking-wide text-white/40 uppercase">
+                Membership Card · Sadar, Jabalpur
+              </p>
+            </div>
+          </div>
+          <IdCard className="h-6 w-6 text-[#0a8cff]/60" />
+        </div>
+
+        <div className="mt-6 flex flex-wrap items-center gap-5">
+          <div className="relative h-28 w-28 shrink-0 overflow-hidden rounded-xl border border-white/15 bg-white/[0.04]">
+            {member.photoUrl ? (
+              <Image src={member.photoUrl} alt={member.name} fill sizes="112px" className="object-cover" unoptimized />
+            ) : (
+              <span className="flex h-full items-center justify-center font-display text-3xl text-white/50">
+                {member.name.split(" ").map((p) => p[0]).slice(0, 2).join("")}
+              </span>
+            )}
+          </div>
+
+          <div className="min-w-0 flex-1">
+            <p className="font-display text-3xl uppercase">{member.name}</p>
+            <p className="mt-1 text-[12px] text-white/45 tabular-nums">
+              {member.memberCode}
+              {member.phone ? ` · +91 ${member.phone}` : ""}
+            </p>
+            <div className="mt-3 grid grid-cols-2 gap-x-6 gap-y-1.5 text-[12px]">
+              <p className="text-white/40">
+                Status <span className="ml-1 font-semibold text-white capitalize">{member.status}</span>
+              </p>
+              <p className="text-white/40">
+                Joined <span className="ml-1 font-semibold text-white tabular-nums">{formatDateIST(member.joinedOn)}</span>
+              </p>
+              {current && (
+                <>
+                  <p className="text-white/40">
+                    Plan valid till{" "}
+                    <span className="ml-1 font-semibold text-white tabular-nums">{formatDateIST(current.end)}</span>
+                  </p>
+                  <p className="text-white/40">
+                    Status <span className="ml-1 font-semibold text-white capitalize">{current.status}</span>
+                  </p>
+                </>
+              )}
+            </div>
+          </div>
+
+          {qrDataUrl && (
+            <div className="shrink-0 rounded-xl bg-white p-2.5">
+              <Image src={qrDataUrl} alt="Entry QR" width={120} height={120} unoptimized className="h-[120px] w-[120px]" />
+            </div>
+          )}
+        </div>
+
+        <p className="mt-5 border-t border-white/[0.08] pt-3 text-[10px] leading-relaxed text-white/35">
+          {site.address} · {site.phone} · Entry par reception gate par QR scan karo.
+          Ye card kisi aur ko transfer nahi ho sakta.
+        </p>
+      </div>
+
+      <p className="mt-3 text-center text-[10px] text-white/30 print:hidden">
+        Print karke laminate kar do — physical card. App wala QR har 30 sec me badalta hai, gate par wahi prefer karo.
+      </p>
+    </div>
+  );
+}

@@ -114,6 +114,9 @@ export default function Footer() {
             <Link href="/blog" className="transition-colors hover:text-foreground">
               Blog
             </Link>
+            <Link href="/tools/calculators" className="transition-colors hover:text-foreground">
+              Calculators
+            </Link>
             <Link
               href="/privacy"
               className="transition-colors hover:text-foreground"

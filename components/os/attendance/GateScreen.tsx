@@ -1,0 +1,288 @@
+"use client";
+
+import { useMemo, useRef, useState, useTransition } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  ArrowLeft,
+  Ban,
+  CheckCircle2,
+  QrCode,
+  ScanLine,
+  Search,
+  ShieldAlert,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { formatDateIST, formatINR } from "@/lib/os/format";
+import {
+  gateAllowAction,
+  gateLookupAction,
+  verifyGateQrAction,
+  type GateResult,
+} from "@/app/actions/gate";
+import type { MemberOption } from "@/lib/os/attendance";
+import { cn } from "@/lib/utils";
+
+function beep(ok: boolean) {
+  try {
+    const ctx = new AudioContext();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.frequency.value = ok ? 880 : 180;
+    gain.gain.value = 0.12;
+    osc.start();
+    osc.stop(ctx.currentTime + (ok ? 0.18 : 0.35));
+  } catch {
+    // sound unavailable (autoplay policy) — visual feedback is enough
+  }
+}
+
+export default function GateScreen({
+  memberOptions,
+  insideCount,
+}: {
+  memberOptions: MemberOption[];
+  insideCount: number;
+}) {
+  const router = useRouter();
+  const [token, setToken] = useState("");
+  const [query, setQuery] = useState("");
+  const [result, setResult] = useState<GateResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [allowedNow, setAllowedNow] = useState(false);
+  const [pending, startTransition] = useTransition();
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const matches = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (q.length < 2) return [];
+    return memberOptions
+      .filter(
+        (m) =>
+          m.name.toLowerCase().includes(q) ||
+          (m.phone ?? "").includes(q) ||
+          m.memberCode.toLowerCase().includes(q)
+      )
+      .slice(0, 5);
+  }, [query, memberOptions]);
+
+  const show = (res: GateResult) => {
+    setResult(res);
+    setAllowedNow(false);
+    if (res.ok) beep(res.decision !== "deny");
+    else beep(false);
+  };
+
+  const verify = () => {
+    setError(null);
+    startTransition(async () => {
+      const res = await verifyGateQrAction(token);
+      show(res);
+      inputRef.current?.focus();
+    });
+  };
+
+  const lookup = (memberId: string) => {
+    setError(null);
+    startTransition(async () => {
+      show(await gateLookupAction(memberId));
+    });
+  };
+
+  const allow = () => {
+    if (!result?.ok) return;
+    setError(null);
+    startTransition(async () => {
+      const res = await gateAllowAction(result.member.id);
+      if (res.ok) {
+        setAllowedNow(true);
+        setResult(null);
+        setToken("");
+        router.refresh();
+      } else setError(res.error ?? "Check-in failed");
+    });
+  };
+
+  const m = result?.ok ? result.member : null;
+  const decision = result?.ok ? result.decision : null;
+
+  return (
+    <div className="mx-auto max-w-6xl">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="font-accent text-[10px] font-bold tracking-[0.22em] text-[#0a8cff] uppercase">
+            Reception · Gate
+          </p>
+          <h1 className="mt-1 text-[26px] font-semibold tracking-[-0.03em] sm:text-4xl">Entry Screen</h1>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="rounded-full border border-[#00e676]/25 bg-[#00e676]/10 px-3 py-1.5 text-[11px] font-semibold text-[#7dffb8] tabular-nums">
+            Inside now: {insideCount}
+          </span>
+          <Link
+            href="/owner/attendance"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-[11px] text-white/60 transition hover:text-white"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" /> Attendance
+          </Link>
+        </div>
+      </div>
+
+      <div className="mt-5 grid gap-4 lg:grid-cols-5">
+        {/* Scan panel */}
+        <div className="rounded-2xl border border-white/[0.08] bg-[#0a0e13] p-5 lg:col-span-2">
+          <div className="flex items-center gap-2">
+            <ScanLine className="h-5 w-5 text-[#0a8cff]" />
+            <h2 className="text-[16px] font-semibold tracking-[-0.02em]">Scan QR</h2>
+          </div>
+          <p className="mt-1 text-[11px] leading-relaxed text-white/40">
+            Member app ka dynamic QR scanner se scan karo — ya token yahan paste karo
+            (test ke liye). Token har 30 second me badalta hai.
+          </p>
+
+          <div className="mt-4 flex gap-2">
+            <Input
+              ref={inputRef}
+              value={token}
+              onChange={(e) => setToken(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && verify()}
+              placeholder="Paste QR token…"
+              autoFocus
+              className="font-mono text-[11px]"
+            />
+            <Button onClick={verify} disabled={pending || !token.trim()}>
+              <QrCode className="h-4 w-4" /> Verify
+            </Button>
+          </div>
+
+          <div className="my-5 flex items-center gap-3">
+            <span className="h-px flex-1 bg-white/[0.08]" />
+            <span className="text-[10px] tracking-wide text-white/30 uppercase">or manual search</span>
+            <span className="h-px flex-1 bg-white/[0.08]" />
+          </div>
+
+          <label className="relative flex items-center">
+            <Search className="pointer-events-none absolute left-3 h-4 w-4 text-white/30" />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              type="search"
+              placeholder="Naam, phone ya member ID…"
+              className="h-9 w-full rounded-lg border border-white/[0.08] bg-white/[0.03] pl-9 pr-3 text-[13px] text-white placeholder:text-white/30 focus:border-[#0a8cff]/50 focus:outline-none"
+            />
+          </label>
+
+          <div className="mt-3 space-y-1.5">
+            {matches.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => lookup(opt.id)}
+                className="flex w-full items-center justify-between gap-2 rounded-lg border border-white/[0.06] px-3 py-2 text-left transition hover:border-[#0a8cff]/40"
+              >
+                <span>
+                  <span className="block text-[12px] font-semibold text-white">{opt.name}</span>
+                  <span className="block text-[10px] text-white/35">
+                    {opt.memberCode}
+                    {opt.phone ? ` · +91 ${opt.phone}` : ""}
+                  </span>
+                </span>
+                <QrCode className="h-4 w-4 shrink-0 text-white/30" />
+              </button>
+            ))}
+          </div>
+
+          {error && (
+            <p className="mt-4 rounded-lg border border-[#ff4d4d]/30 bg-[#ff4d4d]/10 px-3 py-2 text-[11px] text-[#ff8a8a]">
+              {error}
+            </p>
+          )}
+          {allowedNow && (
+            <p className="mt-4 flex items-center gap-2 rounded-lg border border-[#00e676]/25 bg-[#00e676]/10 px-3 py-2 text-[11px] text-[#7dffb8]">
+              <CheckCircle2 className="h-4 w-4" /> Check-in recorded. Welcome!
+            </p>
+          )}
+        </div>
+
+        {/* Result panel */}
+        <div
+          className={cn(
+            "flex min-h-[380px] flex-col items-center justify-center rounded-2xl border p-6 text-center transition-colors lg:col-span-3",
+            !m && "border-dashed border-white/[0.12] bg-white/[0.015]",
+            decision === "allow" && "border-[#00e676]/40 bg-[#00e676]/[0.07]",
+            decision === "warn" && "border-amber-400/40 bg-amber-400/[0.07]",
+            decision === "deny" && "border-[#ff4d4d]/40 bg-[#ff4d4d]/[0.07]"
+          )}
+        >
+          {!m ? (
+            <>
+              <QrCode className="h-10 w-10 text-white/20" />
+              <p className="mt-3 text-[16px] font-semibold tracking-[-0.02em] text-white/50">Waiting for scan…</p>
+              <p className="mt-1 max-w-xs text-[11px] leading-relaxed text-white/30">
+                Member ka QR scan karo ya left panel se manual search karo.
+              </p>
+            </>
+          ) : (
+            <>
+              <span className="flex h-20 w-20 items-center justify-center rounded-full border border-white/15 bg-white/[0.04] text-[19px] font-semibold tracking-[-0.02em] text-white/70">
+                {m.name.split(" ").map((p) => p[0]).slice(0, 2).join("")}
+              </span>
+              <h2 className="mt-4 text-[26px] font-semibold tracking-[-0.03em]">{m.name}</h2>
+              <p className="mt-1 text-[12px] text-white/45">
+                {m.memberCode}
+                {m.phone ? ` · +91 ${m.phone}` : ""}
+              </p>
+
+              <div
+                className={cn(
+                  "mt-4 inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-[12px] font-bold tracking-wide uppercase",
+                  decision === "allow" && "border-[#00e676]/40 bg-[#00e676]/15 text-[#7dffb8]",
+                  decision === "warn" && "border-amber-400/40 bg-amber-400/15 text-amber-300",
+                  decision === "deny" && "border-[#ff4d4d]/40 bg-[#ff4d4d]/15 text-[#ff8a8a]"
+                )}
+              >
+                {decision === "allow" ? (
+                  <CheckCircle2 className="h-4 w-4" />
+                ) : decision === "warn" ? (
+                  <ShieldAlert className="h-4 w-4" />
+                ) : (
+                  <Ban className="h-4 w-4" />
+                )}
+                {decision === "allow" ? "Allowed" : decision === "warn" ? "Warning" : "Denied"}
+              </div>
+
+              <p className="mt-2 text-[13px] text-white/65">{result?.ok ? result.reason : ""}</p>
+
+              <p className="mt-1 text-[11px] text-white/35">
+                Plan valid till: {m.planEnd ? formatDateIST(m.planEnd) : "—"} · Dues:{" "}
+                {m.duesPending > 0 ? formatINR(m.duesPending) : "₹0"}
+              </p>
+
+              <div className="mt-5 flex flex-wrap justify-center gap-2">
+                {decision !== "deny" && (
+                  <Button onClick={allow} disabled={pending} size="lg" className="bg-[#00e676] text-[#031018] hover:bg-[#33ff9a]">
+                    <CheckCircle2 className="h-4 w-4" /> Allow entry
+                  </Button>
+                )}
+                <Button variant="secondary" size="lg" onClick={() => setResult(null)}>
+                  Next member
+                </Button>
+                {m.duesPending > 0 && (
+                  <Link
+                    href="/owner/billing"
+                    className="inline-flex h-11 items-center rounded-lg border border-white/10 px-4 text-[12px] font-semibold text-white/70 transition hover:text-white"
+                  >
+                    Collect payment
+                  </Link>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

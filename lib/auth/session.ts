@@ -5,8 +5,8 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { and, eq, gt, isNull } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { sessions, users } from "@/lib/db/schema";
-import { claimsForUser, type UserRow } from "./service";
-import type { Permission } from "./permissions";
+import { claimsForUser, permissionsForUser, type UserRow } from "./service";
+import { hasPermission as hasPerm, type Permission } from "./permissions";
 
 export const SESSION_COOKIE = "freak_session";
 
@@ -19,7 +19,14 @@ export type SessionClaims = {
   name: string;
   /** unix seconds */
   exp: number;
+  /** dev-only demo session (no DB row) */
+  dev?: boolean;
 };
+
+export const DEMO_USER_ID = "demo-member";
+export const DEMO_EMAIL = "demo@thefreakgym.in";
+export const DEMO_OWNER_ID = "demo-owner";
+export const DEMO_OWNER_EMAIL = "demo-owner@thefreakgym.in";
 
 function secret(): string {
   const value = process.env.SESSION_SECRET;
@@ -88,6 +95,28 @@ export async function clearSessionCookie(): Promise<void> {
   (await cookies()).delete(SESSION_COOKIE);
 }
 
+/** Dev/demo login: signed cookie only, no DB session row. */
+export async function createDemoSession(
+  demoRole: "member" | "owner" = "member"
+): Promise<void> {
+  const claims: SessionClaims = {
+    sub: demoRole === "owner" ? DEMO_OWNER_ID : DEMO_USER_ID,
+    gym: null,
+    role: demoRole,
+    perms: [],
+    name: demoRole === "owner" ? "Demo Owner" : "Demo Member",
+    exp: Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 7,
+    dev: true,
+  };
+  await setSessionCookie(claims);
+}
+
+export function demoLoginEnabled(): boolean {
+  // On by default (including production builds) so the demo accounts are
+  // always reachable for testing. Set DEMO_LOGIN_ENABLED=false to disable.
+  return process.env.DEMO_LOGIN_ENABLED !== "false";
+}
+
 /** Signs the cookie and records the revocable session row. */
 export async function createSession(
   userId: string,
@@ -126,6 +155,29 @@ export const getSessionUser = cache(async (): Promise<UserRow | null> => {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   const claims = verifySessionToken(token);
   if (!claims || !token) return null;
+
+  // Demo session: no DB row, synthesize the user.
+  if (claims.dev) {
+    const now = new Date();
+    return {
+      id: claims.sub,
+      gymId: null,
+      phone: "9876543210",
+      email: claims.role === "owner" ? DEMO_OWNER_EMAIL : DEMO_EMAIL,
+      name: claims.name,
+      role: claims.role,
+      gender: null,
+      dob: null,
+      photoUrl: null,
+      passwordHash: null,
+      language: "en",
+      unitsJson: null,
+      phoneVerifiedAt: null,
+      isActive: true,
+      createdAt: now,
+      updatedAt: now,
+    } as UserRow;
+  }
 
   const db = getDb();
   if (!db) return null;
@@ -175,5 +227,27 @@ export async function requireUser(): Promise<UserRow> {
 export async function requireStaff(): Promise<UserRow> {
   const user = await requireUser();
   if (user.role === "member") redirect("/dashboard");
+  return user;
+}
+
+/** Effective permissions for the current user (owner = all). */
+export async function currentPermissions(
+  user: Pick<UserRow, "id" | "role">
+): Promise<Permission[]> {
+  return permissionsForUser(user);
+}
+
+/**
+ * Staff + permission guard for owner-panel pages.
+ * Owner always passes; staff without the permission go back to /owner.
+ */
+export async function requirePermission(
+  permission: Permission
+): Promise<UserRow> {
+  const user = await requireStaff();
+  const perms = await permissionsForUser(user);
+  if (!hasPerm({ role: user.role, perms }, permission)) {
+    redirect("/owner");
+  }
   return user;
 }

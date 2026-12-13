@@ -26,13 +26,13 @@ export async function requireApi(
 ): Promise<{ user: SessionUser; perms: Permission[] } | { response: NextResponse }> {
   const user = await getSessionUser();
   if (!user) {
-    return { response: apiError(401, "UNAUTHENTICATED", "Login zaroori hai") };
+    return { response: apiError(401, "UNAUTHENTICATED", "Login required") };
   }
 
   const perms = await permissionsForUser(user);
   if (permission && !hasPermission({ role: user.role, perms }, permission)) {
     return {
-      response: apiError(403, "FORBIDDEN", "Is kaam ki permission nahi hai"),
+      response: apiError(403, "FORBIDDEN", "You do not have permission for this action"),
     };
   }
   return { user, perms };

@@ -1,0 +1,160 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import { ArrowUpRight, Search, Users } from "lucide-react";
+import { formatDateIST } from "@/lib/os/format";
+import type { MemberListRow } from "@/lib/os/members";
+import {
+  Avatar,
+  Badge,
+  EmptyState,
+  Segmented,
+  type BadgeTone,
+} from "@/components/os/ui";
+
+const STATUS: Record<string, { label: string; tone: BadgeTone }> = {
+  active: { label: "Active", tone: "success" },
+  expiring_soon: { label: "Expiring", tone: "warning" },
+  expired: { label: "Expired", tone: "danger" },
+  frozen: { label: "Frozen", tone: "accent" },
+  trial: { label: "Trial", tone: "accent" },
+  blocked: { label: "Blocked", tone: "danger" },
+  inactive: { label: "Inactive", tone: "muted" },
+  cancelled: { label: "Cancelled", tone: "muted" },
+};
+
+type Filter = "all" | "active" | "expiring_soon" | "expired" | "frozen";
+
+const FILTERS: { value: Filter; label: string }[] = [
+  { value: "all", label: "All" },
+  { value: "active", label: "Active" },
+  { value: "expiring_soon", label: "Expiring" },
+  { value: "expired", label: "Expired" },
+  { value: "frozen", label: "Frozen" },
+];
+
+export default function MembersTable({
+  rows,
+  demo = false,
+}: {
+  rows: MemberListRow[];
+  demo?: boolean;
+}) {
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState<Filter>("all");
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return rows.filter((row) => {
+      const matchStatus = status === "all" || row.status === status;
+      const matchQuery =
+        !q ||
+        row.name.toLowerCase().includes(q) ||
+        (row.phone ?? "").includes(q) ||
+        row.memberCode.toLowerCase().includes(q);
+      return matchStatus && matchQuery;
+    });
+  }, [rows, query, status]);
+
+  return (
+    <div className="overflow-hidden rounded-2xl border border-os-line bg-os-surface">
+      <div className="flex flex-col gap-3 border-b border-os-line px-4 py-3.5 lg:flex-row lg:items-center lg:justify-between">
+        <label className="relative flex w-full items-center lg:max-w-xs">
+          <Search className="pointer-events-none absolute left-3 h-4 w-4 text-os-muted" />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            type="search"
+            placeholder="Naam, phone ya member ID…"
+            className="os-input pl-9"
+          />
+        </label>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Segmented options={FILTERS} value={status} onChange={setStatus} />
+          <Badge tone="muted" className="tabular-nums">
+            {filtered.length} / {rows.length}
+          </Badge>
+        </div>
+      </div>
+
+      {filtered.length === 0 ? (
+        <EmptyState
+          icon={Users}
+          title="Koi member nahi mila"
+          hint="Search ya filter badlo, ya naya member add karo."
+          action={
+            <Link href="/owner/members/new" className="os-btn os-btn-primary os-btn-sm">
+              Add member
+            </Link>
+          }
+        />
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="os-table min-w-[760px]">
+            <thead>
+              <tr>
+                <th>Member</th>
+                <th>Phone</th>
+                <th>Status</th>
+                <th>Joined</th>
+                <th>Plan ends</th>
+                <th className="text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((row) => {
+                const s = STATUS[row.status] ?? STATUS.inactive;
+                return (
+                  <tr key={row.id}>
+                    <td>
+                      <div className="flex items-center gap-2.5">
+                        <Avatar name={row.name} accent={row.status === "active"} />
+                        <div className="min-w-0">
+                          <p className="truncate text-[13px] font-semibold text-os-text">
+                            {row.name}
+                          </p>
+                          <p className="text-[10px] text-os-muted tabular-nums">
+                            {row.memberCode}
+                            {row.batchName ? ` · ${row.batchName}` : ""}
+                          </p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="tabular-nums">
+                      {row.phone ? `+91 ${row.phone}` : "—"}
+                    </td>
+                    <td>
+                      <Badge tone={s.tone} dot>
+                        {s.label}
+                      </Badge>
+                    </td>
+                    <td className="tabular-nums">{formatDateIST(row.joinedOn)}</td>
+                    <td className="tabular-nums">
+                      {row.planEnd ? formatDateIST(row.planEnd) : "—"}
+                    </td>
+                    <td className="text-right">
+                      <Link
+                        href={`/owner/members/${row.id}`}
+                        className="os-btn os-btn-secondary os-btn-sm inline-flex"
+                      >
+                        View <ArrowUpRight className="h-3 w-3" />
+                      </Link>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {demo && (
+        <p className="border-t border-os-line px-4 py-2.5 text-[10px] text-os-muted">
+          Demo rows · DATABASE_URL connect hone par real members dikhenge.
+        </p>
+      )}
+    </div>
+  );
+}

@@ -1,55 +1,32 @@
 "use client";
 
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
-  BarChart3,
   Bell,
-  CalendarDays,
   ChevronDown,
-  IndianRupee,
-  LayoutDashboard,
+  ChevronRight,
+  Keyboard,
+  LifeBuoy,
   LogOut,
   MapPin,
-  MessageSquare,
-  Package,
+  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
   Search,
   Settings,
-  Tags,
-  Target,
-  UserCog,
-  Users,
-  Wallet,
-  QrCode,
-  Home,
+  X,
 } from "lucide-react";
 import { logout } from "@/app/actions/auth";
+import { searchMembersAction } from "@/app/actions/members";
 import { cn } from "@/lib/utils";
+import { OWNER_NAV, MOBILE_NAV, QUICK_ADD, ownerCanSee } from "@/lib/os/nav";
+import CommandPalette from "@/components/os/CommandPalette";
+import ThemeToggle from "@/components/os/ThemeToggle";
 
-const NAV = [
-  { href: "/owner", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/owner/members", label: "Members", icon: Users },
-  { href: "/owner/attendance", label: "Attendance", icon: QrCode },
-  { href: "/owner/billing", label: "Billing", icon: IndianRupee },
-  { href: "/owner/plans", label: "Plans", icon: Tags },
-  { href: "/owner/classes", label: "Classes / PT", icon: CalendarDays },
-  { href: "/owner/leads", label: "Leads", icon: Target },
-  { href: "/owner/messages", label: "Messages", icon: MessageSquare },
-  { href: "/owner/reports", label: "Reports", icon: BarChart3 },
-  { href: "/owner/expenses", label: "Expenses", icon: Wallet },
-  { href: "/owner/inventory", label: "Inventory", icon: Package },
-  { href: "/owner/staff", label: "Staff", icon: UserCog },
-  { href: "/owner/settings", label: "Settings", icon: Settings },
-] as const;
-
-const MOBILE_NAV = [
-  { href: "/owner", label: "Home", icon: Home },
-  { href: "/owner/members", label: "Members", icon: Users },
-  { href: "/owner/attendance", label: "Check-in", icon: QrCode },
-  { href: "/owner/billing", label: "Collect", icon: IndianRupee },
-  { href: "/owner/settings", label: "More", icon: Settings },
-] as const;
+type SearchHit = { id: string; name: string; phone: string | null; memberCode: string };
 
 function isActive(pathname: string, href: string) {
   return href === "/owner" ? pathname === "/owner" : pathname.startsWith(href);
@@ -57,12 +34,44 @@ function isActive(pathname: string, href: string) {
 
 export default function OwnerShell({
   user,
+  perms = [],
+  branches = [{ id: "demo", name: "Sadar Main" }],
   children,
 }: {
   user: { name: string; role: string };
+  perms?: readonly string[];
+  branches?: { id: string; name: string }[];
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
+
+  const [collapsed, setCollapsed] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [branchOpen, setBranchOpen] = useState(false);
+  const [branchLabel, setBranchLabel] = useState(branches[0]?.name ?? "Sadar Main");
+  const [query, setQuery] = useState("");
+  const [hits, setHits] = useState<SearchHit[]>([]);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const gRef = useRef(0);
+
+  const canSee = (perm: string | null) => ownerCanSee(user.role, perm, perms);
+
+  const groups = useMemo(
+    () =>
+      OWNER_NAV.map((g) => ({
+        ...g,
+        items: g.items.filter((i) => ownerCanSee(user.role, i.perm, perms)),
+      })).filter((g) => g.items.length > 0),
+    [perms, user.role]
+  );
+
+  const visibleQuick = QUICK_ADD.filter((q) => canSee(q.perm));
+
   const initials = user.name
     .split(" ")
     .map((p) => p[0])
@@ -70,134 +79,532 @@ export default function OwnerShell({
     .join("")
     .toUpperCase();
 
-  return (
-    <div className="min-h-dvh bg-[#05070a] text-white">
-      {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col border-r border-white/[0.07] bg-[#070b10] lg:flex">
-        <div className="flex h-16 items-center gap-2.5 border-b border-white/[0.07] px-5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-md bg-[#0a8cff] font-display text-lg leading-none text-[#031018]">
-            F
-          </span>
-          <span className="leading-none">
-            <span className="block font-display text-[15px] tracking-tight text-white">
-              FREAK <span className="text-[#0a8cff]">OS</span>
-            </span>
-            <span className="mt-1 block font-accent text-[9px] tracking-[0.16em] text-white/40 uppercase">
-              Owner Panel
-            </span>
-          </span>
+  const crumb = useMemo(() => {
+    const flat = OWNER_NAV.flatMap((g) => g.items);
+    const match = flat
+      .filter((i) => isActive(pathname, i.href))
+      .sort((a, b) => b.href.length - a.href.length)[0];
+    return match?.label ?? "Dashboard";
+  }, [pathname]);
+
+  // Highlight only the most specific matching destination (e.g. gate, not
+  // both Attendance and Gate Screen).
+  const activeHref = useMemo(() => {
+    const items = groups.flatMap((g) => g.items);
+    return items
+      .filter((i) => isActive(pathname, i.href))
+      .sort((a, b) => b.href.length - a.href.length)[0]?.href;
+  }, [groups, pathname]);
+
+  // Restore collapse preference
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (localStorage.getItem("freak:rail") === "collapsed") setCollapsed(true);
+  }, []);
+  useEffect(() => {
+    localStorage.setItem("freak:rail", collapsed ? "collapsed" : "expanded");
+  }, [collapsed]);
+
+  // Keyboard: "/" focus search, "[" toggle rail
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const typing =
+        target?.tagName === "INPUT" ||
+        target?.tagName === "TEXTAREA" ||
+        target?.tagName === "SELECT" ||
+        target?.isContentEditable;
+      if (e.key === "/" && !typing) {
+        e.preventDefault();
+        searchRef.current?.focus();
+      }
+      if (e.key === "[" && !typing && !e.metaKey && !e.ctrlKey) {
+        setCollapsed((c) => !c);
+      }
+      if (e.key === "?" && !typing) {
+        e.preventDefault();
+        setShortcutsOpen((o) => !o);
+      }
+      // "g then x" navigation chords
+      if (e.key.toLowerCase() === "g" && !typing && !e.metaKey && !e.ctrlKey) {
+        gRef.current = Date.now();
+        return;
+      }
+      if (!typing && Date.now() - gRef.current < 900) {
+        const GO: Record<string, string> = {
+          d: "/owner",
+          m: "/owner/members",
+          b: "/owner/billing",
+          a: "/owner/attendance",
+          l: "/owner/leads",
+          r: "/owner/reports",
+          s: "/owner/settings",
+        };
+        const dest = GO[e.key.toLowerCase()];
+        if (dest) {
+          e.preventDefault();
+          gRef.current = 0;
+          router.push(dest);
+        }
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [router]);
+
+  // Debounced member search
+  useEffect(() => {
+    if (query.trim().length < 2) return;
+    let cancelled = false;
+    const t = setTimeout(async () => {
+      const res = await searchMembersAction(query);
+      if (!cancelled) {
+        setHits(res);
+        setSearchOpen(true);
+      }
+    }, 250);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
+  }, [query]);
+
+  // Close overlays on route change
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setDrawerOpen(false);
+    setQuickOpen(false);
+    setBranchOpen(false);
+    setSearchOpen(false);
+    setProfileOpen(false);
+  }, [pathname]);
+
+  const logo = (
+    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-os-accent text-[16px] leading-none font-bold tracking-tight text-[#031018] shadow-[0_6px_18px_-8px_var(--os-accent)]">
+      F
+    </span>
+  );
+
+  const navContent = (opts?: { mobile?: boolean }) => {
+    const rail = collapsed && !opts?.mobile;
+    return (
+      <>
+        <div
+          className={cn(
+            "flex h-16 items-center border-b border-os-line",
+            rail ? "justify-center px-2" : "gap-2.5 px-4"
+          )}
+        >
+          <Link href="/owner" className="flex items-center gap-2.5">
+            {logo}
+            {!rail && (
+              <span className="leading-none">
+                <span className="block text-[15px] font-bold tracking-[-0.02em] text-os-text">
+                  FREAK <span className="text-os-accent">OS</span>
+                </span>
+                <span className="mt-1 block text-[9px] font-semibold tracking-[0.18em] text-os-muted uppercase">
+                  Owner Panel
+                </span>
+              </span>
+            )}
+          </Link>
+          {opts?.mobile ? (
+            <button
+              type="button"
+              aria-label="Close menu"
+              onClick={() => setDrawerOpen(false)}
+              className="ml-auto rounded-md p-1.5 text-os-muted transition hover:text-os-text"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setCollapsed((c) => !c)}
+              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              title={`${collapsed ? "Expand" : "Collapse"} sidebar  [ ]`}
+              className={cn(
+                "os-focus ml-auto hidden rounded-md p-1.5 text-os-muted transition hover:bg-os-raised hover:text-os-text lg:block",
+                rail && "ml-0 mt-1"
+              )}
+            >
+              {collapsed ? (
+                <PanelLeftOpen className="h-4 w-4" />
+              ) : (
+                <PanelLeftClose className="h-4 w-4" />
+              )}
+            </button>
+          )}
         </div>
 
-        <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 py-4">
-          {NAV.map(({ href, label, icon: Icon }) => {
-            const active = isActive(pathname, href);
-            return (
-              <Link
-                key={href}
-                href={href}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "group flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] font-medium transition-colors",
-                  active
-                    ? "bg-[#0a8cff]/12 text-white"
-                    : "text-white/55 hover:bg-white/[0.04] hover:text-white"
-                )}
-              >
-                <Icon
-                  className={cn(
-                    "h-4 w-4 shrink-0",
-                    active ? "text-[#0a8cff]" : "text-white/40 group-hover:text-white/70"
-                  )}
-                />
-                {label}
-                {active && (
-                  <span className="ml-auto h-1.5 w-1.5 rounded-full bg-[#0a8cff] shadow-[0_0_10px_2px_rgba(10,140,255,.7)]" />
-                )}
-              </Link>
-            );
-          })}
+        <nav className="flex-1 overflow-y-auto overflow-x-hidden px-2 py-3">
+          {groups.map((group, gi) => (
+            <div key={group.label} className={cn(gi > 0 && "mt-1")}>
+              {rail ? (
+                gi > 0 && <div className="mx-2 my-2 border-t border-os-line" />
+              ) : (
+                <p className="px-2 pt-3 pb-1.5 text-[10px] font-bold tracking-[0.18em] text-os-muted uppercase">
+                  {group.label}
+                </p>
+              )}
+              <div className="space-y-0.5">
+                {group.items.map(({ href, label, icon: Icon, badge }) => {
+                  const active = activeHref === href;
+                  const row = (
+                    <Link
+                      href={href}
+                      aria-current={active ? "page" : undefined}
+                      title={rail ? label : undefined}
+                      className={cn(
+                        "group relative flex items-center rounded-lg text-[13px] font-medium transition-colors",
+                        rail ? "justify-center px-0 py-2.5" : "gap-3 px-2.5 py-2",
+                        active
+                          ? "bg-os-accent/12 text-os-text"
+                          : "text-os-secondary hover:bg-os-raised hover:text-os-text"
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "absolute left-0 top-1/2 h-4 w-0.5 -translate-y-1/2 rounded-full bg-os-accent transition-opacity",
+                          active ? "opacity-100" : "opacity-0"
+                        )}
+                      />
+                      <Icon
+                        className={cn(
+                          "h-4 w-4 shrink-0",
+                          active
+                            ? "text-os-accent"
+                            : "text-os-muted group-hover:text-os-secondary"
+                        )}
+                      />
+                      {!rail && <span className="truncate">{label}</span>}
+                      {!rail && badge === "live" && (
+                        <span className="ml-auto rounded-full bg-os-warning/15 px-1.5 py-0.5 text-[9px] font-bold text-os-warning">
+                          LIVE
+                        </span>
+                      )}
+                      {rail && badge === "live" && (
+                        <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-os-warning" />
+                      )}
+                    </Link>
+                  );
+                  return <div key={href}>{row}</div>;
+                })}
+              </div>
+            </div>
+          ))}
         </nav>
 
-        <div className="border-t border-white/[0.07] p-4">
-          <div className="flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-full border border-[#0a8cff]/30 bg-[#0a8cff]/10 text-xs font-bold text-[#7cc4ff]">
-              {initials}
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-[13px] font-semibold text-white">{user.name}</p>
-              <p className="text-[10px] tracking-wide text-white/40 uppercase">{user.role}</p>
-            </div>
-            <form action={logout}>
+        <div className={cn("border-t border-os-line p-3", rail && "px-2")}>
+          {rail ? (
+            <form action={logout} className="flex justify-center">
               <button
                 type="submit"
                 aria-label="Logout"
-                className="rounded-md p-2 text-white/40 transition hover:bg-white/5 hover:text-white"
+                title="Logout"
+                className="rounded-md p-2 text-os-muted transition hover:bg-os-raised hover:text-os-text"
               >
                 <LogOut className="h-4 w-4" />
               </button>
             </form>
-          </div>
-        </div>
-      </aside>
-
-      <div className="lg:pl-64">
-        {/* Top bar */}
-        <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-[#05070a]/85 backdrop-blur-xl">
-          <div className="flex h-16 items-center gap-3 px-4 sm:px-6 lg:px-8">
-            <div className="flex items-center gap-2 lg:hidden">
-              <span className="flex h-7 w-7 items-center justify-center rounded-md bg-[#0a8cff] font-display text-base leading-none text-[#031018]">
-                F
+          ) : (
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-os-accent/30 bg-os-accent/10 text-xs font-bold text-os-accent">
+                {initials}
               </span>
-              <span className="font-display text-sm text-white">
-                FREAK <span className="text-[#0a8cff]">OS</span>
-              </span>
-            </div>
-
-            <label className="relative hidden max-w-sm flex-1 items-center md:flex">
-              <Search className="pointer-events-none absolute left-3 h-4 w-4 text-white/30" />
-              <input
-                type="search"
-                placeholder="Search member, phone, invoice…"
-                className="h-9 w-full rounded-lg border border-white/[0.08] bg-white/[0.03] pl-9 pr-3 text-[13px] text-white placeholder:text-white/30 focus:border-[#0a8cff]/50 focus:outline-none"
-              />
-            </label>
-
-            <div className="ml-auto flex items-center gap-2">
-              <button
-                type="button"
-                className="hidden items-center gap-2 rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-[12px] text-white/60 transition hover:text-white sm:flex"
-              >
-                <MapPin className="h-3.5 w-3.5 text-[#0a8cff]" />
-                Sadar Main
-                <ChevronDown className="h-3 w-3 text-white/30" />
-              </button>
-
-              <Link
-                href="/owner/members"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#0a8cff] px-3 py-2 text-[12px] font-semibold text-[#031018] transition hover:bg-[#2ba0ff]"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Quick Add</span>
-              </Link>
-
-              <button
-                type="button"
-                aria-label="Notifications"
-                className="relative rounded-lg border border-white/[0.08] bg-white/[0.03] p-2 text-white/60 transition hover:text-white"
-              >
-                <Bell className="h-4 w-4" />
-                <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[#00e676]" />
-              </button>
-
-              <form action={logout} className="lg:hidden">
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[13px] font-semibold text-os-text">{user.name}</p>
+                <p className="text-[10px] tracking-wide text-os-muted uppercase">{user.role}</p>
+              </div>
+              <form action={logout}>
                 <button
                   type="submit"
                   aria-label="Logout"
-                  className="rounded-lg border border-white/[0.08] bg-white/[0.03] p-2 text-white/60 transition hover:text-white"
+                  title="Logout"
+                  className="rounded-md p-2 text-os-muted transition hover:bg-os-raised hover:text-os-text"
                 >
                   <LogOut className="h-4 w-4" />
                 </button>
               </form>
+            </div>
+          )}
+        </div>
+      </>
+    );
+  };
+
+  return (
+    <div data-os className="os-app-bg min-h-dvh text-os-text">
+      <CommandPalette role={user.role} perms={perms} />
+
+      {/* Desktop rail */}
+      <aside
+        className={cn(
+          "os-sidebar fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-os-line transition-[width] duration-300 lg:flex",
+          collapsed ? "w-[72px]" : "w-[264px]"
+        )}
+      >
+        {navContent()}
+      </aside>
+
+      {/* Mobile drawer */}
+      {drawerOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden">
+          <button
+            type="button"
+            aria-label="Close menu"
+            onClick={() => setDrawerOpen(false)}
+            className="absolute inset-0 bg-black/70 backdrop-blur-sm"
+          />
+          <aside className="os-sidebar animate-slide-right absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col border-r border-os-line shadow-2xl">
+            {navContent({ mobile: true })}
+          </aside>
+        </div>
+      )}
+
+      <div
+        className={cn(
+          "transition-[padding] duration-300",
+          collapsed ? "lg:pl-[72px]" : "lg:pl-[264px]"
+        )}
+      >
+        <header className="os-glass sticky top-0 z-30 border-b border-os-line">
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-os-accent/45 to-transparent"
+          />
+          <div className="flex h-16 items-center gap-3 px-4 sm:px-6 lg:px-8">
+            <button
+              type="button"
+              aria-label="Open menu"
+              onClick={() => setDrawerOpen(true)}
+              className="rounded-lg border border-os-line bg-os-raised/60 p-2 text-os-secondary lg:hidden"
+            >
+              <Menu className="h-4 w-4" />
+            </button>
+
+            <span className="truncate text-[13px] font-semibold text-os-text sm:hidden">
+              {crumb}
+            </span>
+
+            {/* Breadcrumb */}
+            <div className="hidden min-w-0 items-center gap-1.5 text-[12px] md:flex">
+              <span className="text-os-muted">FREAK OS</span>
+              <ChevronRight className="h-3 w-3 text-os-muted" />
+              <span className="truncate font-semibold text-os-text">{crumb}</span>
+            </div>
+
+            {/* Global search */}
+            <div className="relative hidden flex-1 sm:block md:mx-2 md:max-w-sm">
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-os-muted" />
+              <input
+                ref={searchRef}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onFocus={() => hits.length && setSearchOpen(true)}
+                onBlur={() => setTimeout(() => setSearchOpen(false), 150)}
+                type="search"
+                placeholder="Search members…  ( / )"
+                className="os-focus h-9 w-full rounded-lg border border-os-line bg-os-raised/60 pl-9 pr-14 text-[13px] text-os-text placeholder:text-os-muted"
+              />
+              <kbd className="pointer-events-none absolute top-1/2 right-2 hidden -translate-y-1/2 rounded border border-os-line px-1.5 py-0.5 text-[10px] text-os-muted sm:block">
+                ⌘K
+              </kbd>
+              {searchOpen && query.trim().length >= 2 && (
+                <div className="absolute top-full right-0 left-0 z-50 mt-2 overflow-hidden rounded-xl border border-os-line bg-os-surface shadow-2xl">
+                  {hits.length === 0 ? (
+                    <p className="px-4 py-3 text-[12px] text-os-muted">Koi member nahi mila</p>
+                  ) : (
+                    hits.map((h) => (
+                      <button
+                        key={h.id}
+                        type="button"
+                        onMouseDown={() => {
+                          setSearchOpen(false);
+                          setQuery("");
+                          router.push(`/owner/members/${h.id}`);
+                        }}
+                        className="flex w-full items-center justify-between gap-2 px-4 py-2.5 text-left transition hover:bg-os-raised"
+                      >
+                        <span>
+                          <span className="block text-[12px] font-semibold text-os-text">{h.name}</span>
+                          <span className="block text-[10px] text-os-muted">
+                            {h.memberCode}
+                            {h.phone ? ` · +91 ${h.phone}` : ""}
+                          </span>
+                        </span>
+                        <Search className="h-3.5 w-3.5 text-os-muted" />
+                      </button>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="ml-auto flex items-center gap-2">
+              {/* Branch switch */}
+              <div className="relative hidden sm:block">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBranchOpen((o) => !o);
+                    setQuickOpen(false);
+                  }}
+                  className="flex items-center gap-2 rounded-lg border border-os-line bg-os-raised/60 px-3 py-2 text-[12px] text-os-secondary transition hover:text-os-text"
+                >
+                  <MapPin className="h-3.5 w-3.5 text-os-accent" />
+                  <span className="max-w-24 truncate">{branchLabel}</span>
+                  <ChevronDown className="h-3 w-3 text-os-muted" />
+                </button>
+                {branchOpen && (
+                  <div className="absolute top-full right-0 z-50 mt-2 w-44 overflow-hidden rounded-xl border border-os-line bg-os-surface shadow-2xl">
+                    {branches.map((b) => (
+                      <button
+                        key={b.id}
+                        type="button"
+                        onClick={() => {
+                          setBranchLabel(b.name);
+                          setBranchOpen(false);
+                        }}
+                        className={cn(
+                          "flex w-full items-center justify-between px-4 py-2.5 text-left text-[12px] transition hover:bg-os-raised",
+                          b.name === branchLabel ? "text-os-text" : "text-os-secondary"
+                        )}
+                      >
+                        {b.name}
+                        {b.name === branchLabel && (
+                          <span className="h-1.5 w-1.5 rounded-full bg-os-accent" />
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <ThemeToggle />
+
+              {/* Quick Add */}
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuickOpen((o) => !o);
+                    setBranchOpen(false);
+                  }}
+                  className="os-focus inline-flex items-center gap-1.5 rounded-lg bg-os-accent px-3 py-2 text-[12px] font-semibold text-[#031018] transition hover:bg-os-accent-strong"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Quick Add</span>
+                  <ChevronDown className="h-3 w-3" />
+                </button>
+                {quickOpen && (
+                  <div className="absolute top-full right-0 z-50 mt-2 w-52 overflow-hidden rounded-xl border border-os-line bg-os-surface shadow-2xl">
+                    {visibleQuick.length === 0 ? (
+                      <p className="px-4 py-3 text-[12px] text-os-muted">
+                        No quick actions for your role
+                      </p>
+                    ) : (
+                      visibleQuick.map(({ href, label, icon: Icon }) => (
+                        <Link
+                          key={href}
+                          href={href}
+                          onClick={() => setQuickOpen(false)}
+                          className="flex items-center gap-2.5 px-4 py-2.5 text-[12px] text-os-secondary transition hover:bg-os-raised hover:text-os-text"
+                        >
+                          <Icon className="h-3.5 w-3.5 text-os-accent" /> {label}
+                        </Link>
+                      ))
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <Link
+                href="/owner/attention"
+                aria-label="Needs attention"
+                className="relative rounded-lg border border-os-line bg-os-raised/60 p-2 text-os-secondary transition hover:text-os-text"
+              >
+                <Bell className="h-4 w-4" />
+                <span className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-os-warning" />
+              </Link>
+
+              {/* Profile menu */}
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProfileOpen((o) => !o);
+                    setQuickOpen(false);
+                    setBranchOpen(false);
+                  }}
+                  aria-haspopup="menu"
+                  aria-expanded={profileOpen}
+                  className="flex items-center gap-2 rounded-full border border-os-line bg-os-raised/60 p-1 transition hover:border-os-line-strong sm:pr-2.5"
+                >
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full border border-os-accent/30 bg-os-accent/10 text-[11px] font-bold text-os-accent">
+                    {initials}
+                  </span>
+                  <span className="hidden text-[12px] font-medium text-os-secondary sm:block">
+                    {user.name.split(" ")[0]}
+                  </span>
+                  <ChevronDown className="hidden h-3 w-3 text-os-muted sm:block" />
+                </button>
+
+                {profileOpen && (
+                  <>
+                    <button
+                      type="button"
+                      aria-label="Close profile menu"
+                      onClick={() => setProfileOpen(false)}
+                      className="fixed inset-0 z-40 cursor-default"
+                    />
+                    <div className="absolute top-full right-0 z-50 mt-2 w-60 overflow-hidden rounded-xl border border-os-line bg-os-surface shadow-2xl">
+                      <div className="flex items-center gap-2.5 border-b border-os-line px-4 py-3">
+                        <span className="flex h-9 w-9 items-center justify-center rounded-full border border-os-accent/30 bg-os-accent/10 text-[11px] font-bold text-os-accent">
+                          {initials}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate text-[12.5px] font-semibold text-os-text">{user.name}</p>
+                          <p className="text-[10px] tracking-wide text-os-muted uppercase">{user.role}</p>
+                        </div>
+                      </div>
+                      <div className="p-1.5">
+                        {[
+                          { href: "/owner/settings", label: "Settings", icon: Settings },
+                          { href: "/owner/help", label: "Help & support", icon: LifeBuoy },
+                        ].map(({ href, label, icon: Icon }) => (
+                          <Link
+                            key={href}
+                            href={href}
+                            onClick={() => setProfileOpen(false)}
+                            className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[12px] text-os-secondary transition hover:bg-os-raised hover:text-os-text"
+                          >
+                            <Icon className="h-3.5 w-3.5 text-os-muted" /> {label}
+                          </Link>
+                        ))}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setProfileOpen(false);
+                            setShortcutsOpen(true);
+                          }}
+                          className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[12px] text-os-secondary transition hover:bg-os-raised hover:text-os-text"
+                        >
+                          <Keyboard className="h-3.5 w-3.5 text-os-muted" /> Keyboard shortcuts
+                        </button>
+                      </div>
+                      <form action={logout} className="border-t border-os-line p-1.5">
+                        <button
+                          type="submit"
+                          className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[12px] text-os-secondary transition hover:bg-os-danger-soft hover:text-os-danger"
+                        >
+                          <LogOut className="h-3.5 w-3.5" /> Log out
+                        </button>
+                      </form>
+                    </div>
+                  </>
+                )}
+              </div>
             </div>
           </div>
         </header>
@@ -205,9 +612,55 @@ export default function OwnerShell({
         <main className="px-4 pb-24 pt-5 sm:px-6 lg:px-8 lg:pb-10">{children}</main>
       </div>
 
+      {/* Keyboard shortcuts sheet */}
+      {shortcutsOpen && (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
+          <button
+            type="button"
+            aria-label="Close shortcuts"
+            onClick={() => setShortcutsOpen(false)}
+            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+          />
+          <div className="animate-scale-in relative w-full max-w-md rounded-2xl border border-os-line bg-os-surface p-5 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <h2 className="text-[17px] font-semibold tracking-[-0.02em] text-os-text">Keyboard shortcuts</h2>
+              <button
+                type="button"
+                onClick={() => setShortcutsOpen(false)}
+                aria-label="Close"
+                className="rounded-md p-1.5 text-os-muted hover:text-os-text"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <ul className="mt-4 space-y-2 text-[12px] text-os-secondary">
+              {[
+                ["Ctrl / ⌘ + K", "Command palette"],
+                ["/", "Search members"],
+                ["[", "Collapse / expand sidebar"],
+                ["g then d", "Dashboard"],
+                ["g then m", "Members"],
+                ["g then b", "Billing"],
+                ["g then a", "Attendance"],
+                ["g then l", "Leads"],
+                ["g then r", "Reports"],
+                ["?", "This shortcuts sheet"],
+              ].map(([keys, label]) => (
+                <li key={label} className="flex items-center justify-between gap-3">
+                  <span>{label}</span>
+                  <kbd className="rounded border border-os-line bg-os-inset px-2 py-0.5 font-mono text-[10px] text-os-text">
+                    {keys}
+                  </kbd>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
+
       {/* Mobile bottom nav */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.07] bg-[#070b10]/95 backdrop-blur-xl lg:hidden">
-        <div className="grid grid-cols-5">
+      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-os-line bg-os-nav/95 backdrop-blur-xl lg:hidden">
+        <div className="grid grid-cols-6">
           {MOBILE_NAV.map(({ href, label, icon: Icon }) => {
             const active = isActive(pathname, href);
             return (
@@ -217,7 +670,7 @@ export default function OwnerShell({
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "flex flex-col items-center gap-1 py-2.5 text-[10px] font-medium transition-colors",
-                  active ? "text-[#0a8cff]" : "text-white/40"
+                  active ? "text-os-accent" : "text-os-muted"
                 )}
               >
                 <Icon className="h-[18px] w-[18px]" />
@@ -225,6 +678,14 @@ export default function OwnerShell({
               </Link>
             );
           })}
+          <button
+            type="button"
+            onClick={() => setDrawerOpen(true)}
+            className="flex flex-col items-center gap-1 py-2.5 text-[10px] font-medium text-os-muted"
+          >
+            <Menu className="h-[18px] w-[18px]" />
+            Menu
+          </button>
         </div>
       </nav>
     </div>

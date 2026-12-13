@@ -1,0 +1,163 @@
+import {
+  Activity,
+  AlertTriangle,
+  Apple,
+  BarChart3,
+  BookOpen,
+  Boxes,
+  CalendarDays,
+  CheckCheck,
+  ClipboardList,
+  DoorOpen,
+  Dumbbell,
+  Gift,
+  Globe,
+  HeartPulse,
+  IndianRupee,
+  LayoutDashboard,
+  LifeBuoy,
+  LineChart,
+  Lock,
+  Megaphone,
+  MessageSquare,
+  Package,
+  Plug,
+  QrCode,
+  Receipt,
+  Salad,
+  ScrollText,
+  Settings,
+  Sparkles,
+  Tags,
+  Target,
+  TrendingDown,
+  Trophy,
+  Truck,
+  UserCog,
+  UserPlus,
+  Users,
+  Wallet,
+} from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import type { Permission } from "@/lib/auth/permissions";
+
+export type NavItem = {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  perm: Permission | null;
+  badge?: "live" | "soon";
+  keywords?: string[];
+};
+
+export type NavGroup = { label: string; items: NavItem[] };
+
+/**
+ * Owner IA — file 18. Every destination resolves either to a real page or the
+ * `[section]` module placeholder, so nothing 404s while features land.
+ */
+export const OWNER_NAV: NavGroup[] = [
+  {
+    label: "Home",
+    items: [
+      { href: "/owner", label: "Dashboard", icon: LayoutDashboard, perm: null, keywords: ["home", "overview", "aaj"] },
+      { href: "/owner/attention", label: "Needs Attention", icon: AlertTriangle, perm: null, badge: "live", keywords: ["alerts", "dues", "expiring"] },
+      { href: "/owner/approvals", label: "Approvals", icon: CheckCheck, perm: null, keywords: ["requests", "leave", "refund"] },
+    ],
+  },
+  {
+    label: "People",
+    items: [
+      { href: "/owner/members", label: "Members", icon: Users, perm: "members.view", keywords: ["member", "list", "admission"] },
+      { href: "/owner/members/new", label: "New Admission", icon: UserPlus, perm: "members.create", keywords: ["add", "join", "naya"] },
+      { href: "/owner/batches", label: "Batches", icon: ClipboardList, perm: "members.view", keywords: ["group", "slot"] },
+      { href: "/owner/leads", label: "Leads", icon: Target, perm: "crm.manage", keywords: ["enquiry", "follow up", "pipeline"] },
+      { href: "/owner/staff", label: "Staff", icon: UserCog, perm: "staff.manage", keywords: ["team", "trainer", "salary"] },
+    ],
+  },
+  {
+    label: "Gym Floor",
+    items: [
+      { href: "/owner/attendance", label: "Attendance", icon: QrCode, perm: "attendance.manage", keywords: ["check in", "hazri"] },
+      { href: "/owner/attendance/gate", label: "Gate Screen", icon: DoorOpen, perm: "attendance.manage", keywords: ["qr", "scan", "reception"] },
+      { href: "/owner/classes", label: "Classes & PT", icon: CalendarDays, perm: "training.assign", keywords: ["schedule", "slot", "batch"] },
+      { href: "/owner/pt", label: "Personal Training", icon: Dumbbell, perm: "training.assign", keywords: ["pt", "trainer", "pack"] },
+      { href: "/owner/equipment", label: "Equipment", icon: Package, perm: "inventory.manage", keywords: ["machine", "maintenance"] },
+      { href: "/owner/lockers", label: "Lockers", icon: Lock, perm: "inventory.manage", keywords: ["locker", "allot"] },
+    ],
+  },
+  {
+    label: "Money",
+    items: [
+      { href: "/owner/billing", label: "Billing", icon: IndianRupee, perm: "billing.collect", keywords: ["payment", "invoice", "paisa"] },
+      { href: "/owner/dues", label: "Dues", icon: Receipt, perm: "billing.collect", keywords: ["pending", "overdue", "bakaya"] },
+      { href: "/owner/cash-book", label: "Cash Book", icon: BookOpen, perm: "reports.view", keywords: ["cash", "day book", "hisab"] },
+      { href: "/owner/plans", label: "Plans & Pricing", icon: Tags, perm: "plans.manage", keywords: ["membership", "price", "coupon"] },
+      { href: "/owner/expenses", label: "Expenses", icon: Wallet, perm: "reports.view", keywords: ["kharcha", "spend"] },
+      { href: "/owner/inventory", label: "Inventory / POS", icon: Boxes, perm: "inventory.manage", keywords: ["stock", "supplement", "sell"] },
+      { href: "/owner/suppliers", label: "Suppliers", icon: Truck, perm: "inventory.manage", keywords: ["vendor", "purchase"] },
+    ],
+  },
+  {
+    label: "Coaching",
+    items: [
+      { href: "/owner/diet", label: "Diet Plans", icon: Salad, perm: "training.assign", keywords: ["nutrition", "khana"] },
+      { href: "/owner/workouts", label: "Workout Plans", icon: Activity, perm: "training.assign", keywords: ["training", "program"] },
+      { href: "/owner/exercises", label: "Exercise Library", icon: Dumbbell, perm: "training.assign", keywords: ["library", "movement"] },
+      { href: "/owner/foods", label: "Food Database", icon: Apple, perm: "training.assign", keywords: ["calories", "macro"] },
+      { href: "/owner/form-checks", label: "Form Checks", icon: HeartPulse, perm: "training.assign", keywords: ["video", "technique"] },
+    ],
+  },
+  {
+    label: "Growth",
+    items: [
+      { href: "/owner/messages", label: "Messages", icon: MessageSquare, perm: "crm.manage", keywords: ["whatsapp", "sms", "chat"] },
+      { href: "/owner/campaigns", label: "Campaigns", icon: Megaphone, perm: "crm.manage", keywords: ["broadcast", "offer"] },
+      { href: "/owner/referrals", label: "Referrals", icon: Gift, perm: "crm.manage", keywords: ["refer", "reward"] },
+      { href: "/owner/challenges", label: "Challenges", icon: Trophy, perm: "crm.manage", keywords: ["contest", "leaderboard"] },
+      { href: "/owner/website", label: "Website", icon: Globe, perm: "settings.manage", keywords: ["site", "seo", "landing"] },
+    ],
+  },
+  {
+    label: "Insights",
+    items: [
+      { href: "/owner/reports", label: "Reports", icon: BarChart3, perm: "reports.view", keywords: ["collection", "p&l", "gst"] },
+      { href: "/owner/progress", label: "Progress", icon: LineChart, perm: "reports.view", keywords: ["transformation", "weight"] },
+      { href: "/owner/retention", label: "Retention", icon: HeartPulse, perm: "reports.view", keywords: ["churn", "renewal"] },
+      { href: "/owner/churn", label: "Churn Risk", icon: TrendingDown, perm: "reports.view", keywords: ["risk", "inactive", "lost"] },
+      { href: "/owner/copilot", label: "AI Copilot", icon: Sparkles, perm: null, keywords: ["ai", "insights", "ask"] },
+    ],
+  },
+  {
+    label: "System",
+    items: [
+      { href: "/owner/settings", label: "Settings", icon: Settings, perm: "settings.manage", keywords: ["profile", "branch", "config"] },
+      { href: "/owner/integrations", label: "Integrations", icon: Plug, perm: "settings.manage", keywords: ["razorpay", "whatsapp", "api"] },
+      { href: "/owner/audit", label: "Audit Log", icon: ScrollText, perm: "audit.view", keywords: ["history", "activity"] },
+      { href: "/owner/help", label: "Help", icon: LifeBuoy, perm: null, keywords: ["support", "guide", "faq"] },
+    ],
+  },
+];
+
+export const MOBILE_NAV = [
+  { href: "/owner", label: "Home", icon: LayoutDashboard },
+  { href: "/owner/members", label: "Members", icon: Users },
+  { href: "/owner/attendance", label: "Check-in", icon: QrCode },
+  { href: "/owner/billing", label: "Collect", icon: IndianRupee },
+  { href: "/owner/settings", label: "More", icon: Settings },
+] as const;
+
+export const QUICK_ADD = [
+  { href: "/owner/members/new", label: "New member", icon: UserPlus, perm: "members.create" },
+  { href: "/owner/billing", label: "Collect payment", icon: IndianRupee, perm: "billing.collect" },
+  { href: "/owner/leads", label: "New enquiry", icon: Target, perm: "crm.manage" },
+  { href: "/owner/expenses", label: "Add expense", icon: Wallet, perm: "reports.view" },
+] as const;
+
+export function ownerCanSee(
+  role: string,
+  perm: string | null,
+  perms: readonly string[]
+) {
+  return role === "owner" || perm === null || perms.includes(perm);
+}

@@ -1,0 +1,700 @@
+import { asc, count, desc, eq, sql } from "drizzle-orm";
+import { withTenant } from "@/lib/db/client";
+import {
+  attendance,
+  batches,
+  coupons,
+  dues,
+  freezes,
+  invoices,
+  memberDocuments,
+  members,
+  membershipPlans,
+  payments,
+  subscriptions,
+  users,
+} from "@/lib/db/schema";
+import {
+  addDays,
+  renewalStartDate,
+  todayIST,
+  type RenewalMode,
+} from "./membership";
+import { financialYearLabel, type NewMemberValues } from "./member-schema";
+
+export class MemberError extends Error {}
+
+export type MemberListRow = {
+  id: string;
+  memberCode: string;
+  name: string;
+  phone: string | null;
+  status: string;
+  joinedOn: string;
+  planEnd: string | null;
+  batchName: string | null;
+  hasDues: boolean;
+};
+
+export async function listMembers(gymId: string): Promise<MemberListRow[]> {
+  return withTenant(gymId, async (tx) => {
+    const rows = await tx
+      .select({
+        id: members.id,
+        memberCode: members.memberCode,
+        name: users.name,
+        phone: users.phone,
+        status: members.status,
+        joinedOn: members.joinedOn,
+        planEnd: sql<
+          string | null
+        >`(select to_char(max(${subscriptions.end}), 'YYYY-MM-DD') from ${subscriptions} where ${subscriptions.memberId} = ${members.id} and ${subscriptions.status} = 'active')`,
+        batchName: sql<
+          string | null
+        >`(select b.name from batches b where b.id = ${members.batchId})`,
+        hasDues: sql<boolean>`exists (
+          select 1 from invoices i
+          where i.member_id = ${members.id} and i.status in ('issued','partially_paid')
+        )`,
+      })
+      .from(members)
+      .innerJoin(users, eq(users.id, members.userId))
+      // Expiring first (M5): soonest plan end first, no-plan members last
+      .orderBy(
+        sql`(select max(${subscriptions.end}) from ${subscriptions} where ${subscriptions.memberId} = ${members.id} and ${subscriptions.status} = 'active') asc nulls last`,
+        desc(members.createdAt)
+      );
+
+    return rows.map((r) => ({ ...r, hasDues: Boolean(r.hasDues) }));
+  });
+}
+
+export async function listPlans(gymId: string) {
+  return withTenant(gymId, async (tx) => {
+    return tx
+      .select({
+        id: membershipPlans.id,
+        name: membershipPlans.name,
+        price: membershipPlans.price,
+        durationDays: membershipPlans.durationDays,
+        bonusDays: membershipPlans.bonusDays,
+      })
+      .from(membershipPlans)
+      .where(eq(membershipPlans.active, true))
+      .orderBy(asc(membershipPlans.sortOrder));
+  });
+}
+
+export async function getMember(gymId: string, memberId: string) {
+  return withTenant(gymId, async (tx) => {
+    const [row] = await tx
+      .select({
+        id: members.id,
+        memberCode: members.memberCode,
+        status: members.status,
+        joinedOn: members.joinedOn,
+        notes: members.notes,
+        customFieldsJson: members.customFieldsJson,
+        batchId: members.batchId,
+        medicalFlagsJson: members.medicalFlagsJson,
+        emergencyContactJson: members.emergencyContactJson,
+        name: users.name,
+        phone: users.phone,
+        email: users.email,
+        gender: users.gender,
+        dob: users.dob,
+        photoUrl: users.photoUrl,
+        userId: users.id,
+      })
+      .from(members)
+      .innerJoin(users, eq(users.id, members.userId))
+      .where(eq(members.id, memberId))
+      .limit(1);
+
+    if (!row) return null;
+
+    const subs = await tx
+      .select()
+      .from(subscriptions)
+      .where(eq(subscriptions.memberId, memberId))
+      .orderBy(desc(subscriptions.start));
+
+    return { ...row, subscriptions: subs };
+  });
+}
+
+export async function createMember(
+  gymId: string,
+  input: NewMemberValues
+): Promise<{ memberId: string; memberCode: string }> {
+  return withTenant(gymId, async (tx) => {
+    const [dup] = await tx
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.phone, input.phone))
+      .limit(1);
+
+    if (dup) throw new MemberError("This phone number is already registered");
+
+    const [countRow] = await tx.select({ n: count() }).from(members);
+    const memberCode = `FRK-${String(Number(countRow?.n ?? 0) + 1).padStart(4, "0")}`;
+
+    const [createdUser] = await tx
+      .insert(users)
+      .values({
+        gymId,
+        name: input.name.trim(),
+        phone: input.phone,
+        email: input.email?.trim().toLowerCase() || null,
+        gender: input.gender || null,
+        dob: input.dob || null,
+        photoUrl: input.photoUrl?.trim() || null,
+        role: "member",
+      })
+      .returning({ id: users.id });
+
+    const [member] = await tx
+      .insert(members)
+      .values({
+        userId: createdUser.id,
+        gymId,
+        memberCode,
+        status: "active",
+        joinedOn: input.startDate || todayIST(),
+        batchId: input.batchId || null,
+        source: input.source || "walk-in",
+        customFieldsJson: input.customFields ?? {},
+        notes: input.notes || null,
+        emergencyContactJson: {
+          name: input.emergencyName || null,
+          phone: input.emergencyPhone || null,
+          relation: input.emergencyRelation || null,
+        },
+        medicalFlagsJson: {
+          conditions: input.conditions || null,
+          injuries: input.injuries || null,
+        },
+      })
+      .returning({ id: members.id });
+
+    if (input.planId) {
+      const [plan] = await tx
+        .select()
+        .from(membershipPlans)
+        .where(eq(membershipPlans.id, input.planId))
+        .limit(1);
+
+      if (plan) {
+        const start = input.startDate || todayIST();
+        // Coupon (B4): percent / flat / free_days
+        let discount = 0;
+        let extraDays = 0;
+        if (input.couponCode?.trim()) {
+          const codeU = input.couponCode.trim().toUpperCase();
+          const [coupon] = await tx
+            .select()
+            .from(coupons)
+            .where(eq(coupons.code, codeU))
+            .limit(1);
+          if (coupon) {
+            const base = Number(plan.price) + Number(plan.joiningFee);
+            if (coupon.type === "percent") discount = Math.round(base * (Number(coupon.value) / 100) * 100) / 100;
+            else if (coupon.type === "flat") discount = Math.min(base, Number(coupon.value));
+            else if (coupon.type === "free_days") extraDays = Math.round(Number(coupon.value));
+          }
+        }
+
+        const end = addDays(start, plan.durationDays + plan.bonusDays + extraDays);
+        await tx.insert(subscriptions).values({
+          memberId: member.id,
+          planId: plan.id,
+          start,
+          end,
+          status: "active",
+        });
+
+        // Admission invoice (B8): price + joining fee - discount, GST on discounted base.
+        const price = Number(plan.price);
+        const joining = Number(plan.joiningFee);
+        const gstPct = Number(plan.gstPercent);
+        const subtotal = price + joining;
+        const gst = Math.round(Math.max(0, subtotal - discount) * (gstPct / 100) * 100) / 100;
+        const total = Math.max(0, subtotal - discount + gst);
+
+        const [invCount] = await tx.select({ n: count() }).from(invoices);
+        const invoiceNo = `FRK/${financialYearLabel(todayIST())}/${String(
+          Number(invCount?.n ?? 0) + 1
+        ).padStart(4, "0")}`;
+
+        const payNow = Math.min(total, Math.max(0, input.payNow ?? 0));
+        const [invoice] = await tx
+          .insert(invoices)
+          .values({
+            gymId,
+            memberId: member.id,
+            invoiceNo,
+            itemsJson: [
+              { desc: plan.name, amount: price },
+              ...(joining > 0 ? [{ desc: "Admission fee", amount: joining }] : []),
+            ],
+            subtotal: subtotal.toFixed(2),
+            discount: discount.toFixed(2),
+            gst: gst.toFixed(2),
+            total: total.toFixed(2),
+            status: payNow >= total ? "paid" : payNow > 0 ? "partially_paid" : "issued",
+          })
+          .returning({ id: invoices.id });
+
+        if (payNow > 0) {
+          await tx.insert(payments).values({
+            invoiceId: invoice.id,
+            memberId: member.id,
+            amount: payNow.toFixed(2),
+            mode: (input.payMode || "cash") as
+              | "cash"
+              | "upi"
+              | "card"
+              | "netbanking"
+              | "cheque"
+              | "online",
+            status: "paid",
+          });
+        }
+
+        if (payNow < total) {
+          // Installments (B5): split remaining into N dues rows.
+          const n = Math.max(1, Math.min(12, input.installments ?? 1));
+          const remainingAmt = total - payNow;
+          const per = Math.round((remainingAmt / n) * 100) / 100;
+          const duesRows = Array.from({ length: n }, (_, i) => ({
+            invoiceId: invoice.id,
+            dueDate: addDays(todayIST(), 7 * (i + 1)),
+            amount: (i === n - 1 ? remainingAmt - per * (n - 1) : per).toFixed(2),
+            status: "pending",
+          }));
+          await tx.insert(dues).values(duesRows);
+        }
+      }
+    }
+
+    return { memberId: member.id, memberCode };
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Batches (M6)                                                        */
+/* ------------------------------------------------------------------ */
+
+export async function listBatches(gymId: string) {
+  return withTenant(gymId, async (tx) => {
+    return tx
+      .select({
+        id: batches.id,
+        name: batches.name,
+        timing: batches.timing,
+        trainerName: sql<string | null>`(select u.name from staff s join users u on u.id = s.user_id where s.id = ${batches.trainerId})`,
+      })
+      .from(batches)
+      .orderBy(asc(batches.name));
+  });
+}
+
+export async function createBatch(
+  gymId: string,
+  input: { name: string; timing?: string }
+): Promise<{ id: string }> {
+  return withTenant(gymId, async (tx) => {
+    const [row] = await tx
+      .insert(batches)
+      .values({ gymId, name: input.name.trim(), timing: input.timing?.trim() || null })
+      .returning({ id: batches.id });
+    return { id: row.id };
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Freeze / unfreeze (M9)                                              */
+/* ------------------------------------------------------------------ */
+
+export async function freezeSubscription(
+  gymId: string,
+  subscriptionId: string,
+  days: number,
+  reason?: string
+): Promise<void> {
+  if (!(days >= 1 && days <= 365)) throw new MemberError("Freeze days must be between 1 and 365");
+
+  await withTenant(gymId, async (tx) => {
+    const [sub] = await tx
+      .select()
+      .from(subscriptions)
+      .where(eq(subscriptions.id, subscriptionId))
+      .limit(1);
+    if (!sub) throw new MemberError("Subscription not found");
+    if (sub.status !== "active") throw new MemberError("Only an active subscription can be frozen");
+
+    const from = todayIST();
+    const to = addDays(from, days - 1);
+
+    await tx.insert(freezes).values({
+      subscriptionId,
+      fromDate: from,
+      toDate: to,
+      reason: reason || null,
+    });
+
+    await tx
+      .update(subscriptions)
+      .set({
+        end: addDays(sub.end, days),
+        frozenDays: sub.frozenDays + days,
+        status: "frozen",
+      })
+      .where(eq(subscriptions.id, subscriptionId));
+
+    await tx
+      .update(members)
+      .set({ status: "frozen" })
+      .where(eq(members.id, sub.memberId));
+  });
+}
+
+export async function unfreezeSubscription(
+  gymId: string,
+  subscriptionId: string
+): Promise<void> {
+  await withTenant(gymId, async (tx) => {
+    const [sub] = await tx
+      .select()
+      .from(subscriptions)
+      .where(eq(subscriptions.id, subscriptionId))
+      .limit(1);
+    if (!sub) throw new MemberError("Subscription not found");
+
+    await tx
+      .update(subscriptions)
+      .set({ status: "active" })
+      .where(eq(subscriptions.id, subscriptionId));
+
+    await tx
+      .update(members)
+      .set({ status: "active" })
+      .where(eq(members.id, sub.memberId));
+  });
+}
+
+/* Block / unblock (M4 manual status) */
+export async function setMemberStatus(
+  gymId: string,
+  memberId: string,
+  status: "blocked" | "active"
+): Promise<void> {
+  await withTenant(gymId, async (tx) => {
+    await tx.update(members).set({ status }).where(eq(members.id, memberId));
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Renewal (B12)                                                       */
+/* ------------------------------------------------------------------ */
+
+export async function renewSubscription(
+  gymId: string,
+  memberId: string,
+  planId: string,
+  mode: RenewalMode = "continue"
+): Promise<{ invoiceNo: string; start: string; end: string }> {
+  return withTenant(gymId, async (tx) => {
+    const [plan] = await tx
+      .select()
+      .from(membershipPlans)
+      .where(eq(membershipPlans.id, planId))
+      .limit(1);
+    if (!plan) throw new MemberError("Plan not found");
+
+    const subs = await tx
+      .select({ end: subscriptions.end })
+      .from(subscriptions)
+      .where(eq(subscriptions.memberId, memberId))
+      .orderBy(desc(subscriptions.end))
+      .limit(1);
+
+    const start = renewalStartDate(subs[0]?.end ?? null, todayIST(), mode);
+    // Early renewal bonus (B12): renewing before expiry earns plan bonus days;
+    // renewing after expiry starts today without bonus.
+    const renewingEarly = subs[0] ? subs[0].end >= todayIST() : false;
+    const end = addDays(
+      start,
+      plan.durationDays + (renewingEarly ? plan.bonusDays : 0)
+    );
+
+    await tx.insert(subscriptions).values({
+      memberId,
+      planId: plan.id,
+      start,
+      end,
+      status: "active",
+    });
+
+    const price = Number(plan.price);
+    const joining = Number(plan.joiningFee);
+    const gstPct = Number(plan.gstPercent);
+    const subtotal = price + joining;
+    const gst = Math.round(subtotal * (gstPct / 100) * 100) / 100;
+    const total = subtotal + gst;
+
+    const [invCount] = await tx.select({ n: count() }).from(invoices);
+    const invoiceNo = `FRK/${financialYearLabel(todayIST())}/${String(
+      Number(invCount?.n ?? 0) + 1
+    ).padStart(4, "0")}`;
+
+    const [invoice] = await tx
+      .insert(invoices)
+      .values({
+        gymId,
+        memberId,
+        invoiceNo,
+        itemsJson: [
+          { desc: `${plan.name} (renewal)`, amount: price },
+          ...(joining > 0 ? [{ desc: "Admission fee", amount: joining }] : []),
+        ],
+        subtotal: subtotal.toFixed(2),
+        discount: "0",
+        gst: gst.toFixed(2),
+        total: total.toFixed(2),
+        status: "issued",
+      })
+      .returning({ id: invoices.id });
+
+    await tx.insert(dues).values({
+      invoiceId: invoice.id,
+      dueDate: start,
+      amount: total.toFixed(2),
+      status: "pending",
+    });
+
+    await tx.update(members).set({ status: "active" }).where(eq(members.id, memberId));
+
+    return { invoiceNo, start, end };
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Documents (M3)                                                      */
+/* ------------------------------------------------------------------ */
+
+export type MemberDocumentRow = {
+  id: string;
+  type: string;
+  url: string;
+  verified: boolean;
+  createdAt: string;
+};
+
+export async function listMemberDocuments(
+  gymId: string,
+  memberId: string
+): Promise<MemberDocumentRow[]> {
+  void gymId;
+  return withTenant(gymId, async (tx) => {
+    const rows = await tx
+      .select()
+      .from(memberDocuments)
+      .where(eq(memberDocuments.memberId, memberId))
+      .orderBy(desc(memberDocuments.createdAt));
+
+    return rows.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() }));
+  });
+}
+
+export async function addMemberDocument(
+  gymId: string,
+  memberId: string,
+  input: { type: string; url: string }
+): Promise<void> {
+  await withTenant(gymId, async (tx) => {
+    await tx.insert(memberDocuments).values({
+      memberId,
+      type: input.type,
+      url: input.url.trim(),
+    });
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Attendance history (A7)                                             */
+/* ------------------------------------------------------------------ */
+
+export async function getMemberAttendance(
+  gymId: string,
+  memberId: string,
+  limit = 60
+): Promise<{ date: string; checkIn: string }[]> {
+  return withTenant(gymId, async (tx) => {
+    const rows = await tx
+      .select({ checkIn: attendance.checkIn })
+      .from(attendance)
+      .where(eq(attendance.memberId, memberId))
+      .orderBy(desc(attendance.checkIn))
+      .limit(limit);
+
+    return rows.map((r) => ({
+      checkIn: r.checkIn.toISOString(),
+      date: r.checkIn.toISOString().slice(0, 10),
+    }));
+  });
+}
+
+export async function getMemberIdByUserId(
+  gymId: string,
+  userId: string
+): Promise<string | null> {
+  return withTenant(gymId, async (tx) => {
+    const [row] = await tx
+      .select({ id: members.id })
+      .from(members)
+      .where(eq(members.userId, userId))
+      .limit(1);
+    return row?.id ?? null;
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Transfer & upgrade (M9)                                             */
+/* ------------------------------------------------------------------ */
+
+export async function transferSubscription(
+  gymId: string,
+  subscriptionId: string,
+  toMemberId: string
+): Promise<void> {
+  await withTenant(gymId, async (tx) => {
+    const [sub] = await tx
+      .select()
+      .from(subscriptions)
+      .where(eq(subscriptions.id, subscriptionId))
+      .limit(1);
+    if (!sub) throw new MemberError("Subscription not found");
+
+    const [target] = await tx
+      .select({ id: members.id })
+      .from(members)
+      .where(eq(members.id, toMemberId))
+      .limit(1);
+    if (!target) throw new MemberError("Target member not found");
+    if (target.id === sub.memberId) throw new MemberError("Cannot transfer to the same member");
+
+    const [newSub] = await tx
+      .insert(subscriptions)
+      .values({
+        memberId: toMemberId,
+        planId: sub.planId,
+        start: sub.start,
+        end: sub.end,
+        status: sub.status,
+        frozenDays: sub.frozenDays,
+      })
+      .returning({ id: subscriptions.id });
+
+    void newSub;
+    await tx
+      .update(subscriptions)
+      .set({ status: "cancelled" })
+      .where(eq(subscriptions.id, subscriptionId));
+
+    await tx
+      .update(members)
+      .set({ status: "cancelled" })
+      .where(eq(members.id, sub.memberId));
+    await tx
+      .update(members)
+      .set({ status: "active" })
+      .where(eq(members.id, toMemberId));
+  });
+}
+
+export async function upgradeSubscription(
+  gymId: string,
+  memberId: string,
+  newPlanId: string
+): Promise<{ invoiceNo: string; difference: number }> {
+  const { upgradeDifference, daysBetween } = await import("./membership");
+  return withTenant(gymId, async (tx) => {
+    const [newPlan] = await tx
+      .select()
+      .from(membershipPlans)
+      .where(eq(membershipPlans.id, newPlanId))
+      .limit(1);
+    if (!newPlan) throw new MemberError("Plan not found");
+
+    const subs = await tx
+      .select()
+      .from(subscriptions)
+      .where(eq(subscriptions.memberId, memberId))
+      .orderBy(desc(subscriptions.end))
+      .limit(1);
+    const current = subs[0];
+    if (!current) throw new MemberError("No current subscription to upgrade");
+
+    const [oldPlan] = await tx
+      .select()
+      .from(membershipPlans)
+      .where(eq(membershipPlans.id, current.planId))
+      .limit(1);
+
+    const today = todayIST();
+    const remaining = Math.max(0, daysBetween(today, current.end));
+    const diff = oldPlan
+      ? upgradeDifference({
+          oldPrice: Number(oldPlan.price),
+          oldPlanDays: oldPlan.durationDays,
+          newPrice: Number(newPlan.price),
+          newPlanDays: newPlan.durationDays,
+          remainingDays: remaining,
+        })
+      : Number(newPlan.price);
+
+    const [invCount] = await tx.select({ n: count() }).from(invoices);
+    const invoiceNo = `FRK/${financialYearLabel(today)}/${String(Number(invCount?.n ?? 0) + 1).padStart(4, "0")}`;
+
+    const [invoice] = await tx
+      .insert(invoices)
+      .values({
+        gymId,
+        memberId,
+        invoiceNo,
+        itemsJson: [{ desc: `${newPlan.name} (upgrade)`, amount: diff }],
+        subtotal: diff.toFixed(2),
+        discount: "0",
+        gst: "0",
+        total: diff.toFixed(2),
+        status: diff > 0 ? "issued" : "paid",
+      })
+      .returning({ id: invoices.id });
+
+    if (diff > 0) {
+      await tx.insert(dues).values({
+        invoiceId: invoice.id,
+        dueDate: today,
+        amount: diff.toFixed(2),
+        status: "pending",
+      });
+    }
+
+    await tx
+      .update(subscriptions)
+      .set({ status: "cancelled" })
+      .where(eq(subscriptions.id, current.id));
+
+    await tx.insert(subscriptions).values({
+      memberId,
+      planId: newPlan.id,
+      start: today,
+      end: addDays(today, newPlan.durationDays + newPlan.bonusDays),
+      status: "active",
+      parentSubId: current.id,
+    });
+
+    return { invoiceNo, difference: diff };
+  });
+}

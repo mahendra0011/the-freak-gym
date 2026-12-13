@@ -20,7 +20,7 @@ export default function EmailForm({
   onSuccess,
 }: {
   mode: Mode;
-  onSuccess: () => void;
+  onSuccess: (role?: string) => void;
 }) {
   const [resetSent, setResetSent] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -52,8 +52,8 @@ export default function EmailForm({
             password: data.password ?? "",
           });
 
-    if (res.ok) onSuccess();
-    else setServerError(res.error ?? "Kuch galat ho gaya, dobara try karo");
+    if (res.ok) onSuccess(res.role);
+    else setServerError(res.error ?? "Something went wrong. Please try again");
   };
 
   return (
