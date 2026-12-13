@@ -37,7 +37,7 @@ export default function Process() {
   return (
     <section
       id="process"
-      className="relative border-y border-border bg-white py-20 md:py-28 dark:bg-card/30"
+      className="relative border-y border-border bg-card/40 py-20 md:py-28"
     >
       <div className="mx-auto max-w-7xl px-5 md:px-10">
         <div className="mb-12 flex flex-col justify-between gap-4 md:flex-row md:items-end">

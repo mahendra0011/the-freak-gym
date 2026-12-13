@@ -68,10 +68,14 @@ export default function Navbar({ onOpenTrial }: { onOpenTrial: () => void }) {
     >
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-5 md:px-10">
         {/* Brand */}
-        <a href="#hero" className="flex items-center gap-2.5">
-          <Dumbbell className="h-7 w-7 text-primary" />
-          <span className="leading-none">
-            <span className="block font-display text-xl tracking-wide text-foreground uppercase">
+        <a href="#hero" className="flex shrink-0 items-center gap-2.5">
+          <img
+            src="/images/logo.jpg"
+            alt="The Freak Gym"
+            className="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-border"
+          />
+          <span className="leading-none whitespace-nowrap">
+            <span className="block font-display text-lg tracking-wide text-foreground uppercase sm:text-xl">
               THE <span className="text-primary">FREAK</span> GYM
             </span>
             <span className="mt-0.5 block text-[10px] font-medium tracking-wider text-muted-foreground">

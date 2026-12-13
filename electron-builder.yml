@@ -1,0 +1,23 @@
+appId: com.thefreakgym.desktop
+productName: The Freak Gym OS
+directories:
+  output: dist-installer
+  buildResources: public
+files:
+  - electron/**/*
+  - package.json
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: The Freak Gym OS
+mac:
+  target: dmg
+linux:
+  target: AppImage

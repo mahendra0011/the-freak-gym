@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -7,8 +8,10 @@ import {
   Home,
   IndianRupee,
   LogOut,
+  Menu,
   QrCode,
   User,
+  X,
 } from "lucide-react";
 import { logout } from "@/app/actions/auth";
 import { cn } from "@/lib/utils";
@@ -17,7 +20,7 @@ import ThemeToggle from "@/components/os/ThemeToggle";
 const NAV = [
   { href: "/member/dashboard", label: "Home", icon: Home },
   { href: "/member/membership", label: "Membership", icon: IndianRupee },
-  { href: "/member/qr", label: "Check-in", icon: QrCode },
+  { href: "/member/qr", label: "Check-in QR", icon: QrCode },
   { href: "/member/attendance", label: "Attendance", icon: CalendarClock },
   { href: "/member/profile", label: "Profile", icon: User },
 ] as const;
@@ -30,6 +33,7 @@ export default function MemberChrome({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const initials = userName
     .split(" ")
     .map((p) => p[0])
@@ -37,69 +41,216 @@ export default function MemberChrome({
     .join("")
     .toUpperCase();
 
-  return (
-    <div data-os className="os-app-bg min-h-dvh text-os-text">
-      <header className="os-glass sticky top-0 z-30 border-b border-os-line">
-        <div className="flex items-center justify-between px-4 py-3 sm:px-6">
-          <Link href="/member/dashboard" className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-os-accent text-[11px] font-bold tracking-tight text-[#031018] shadow-[0_6px_16px_-8px_var(--os-accent)]">
-              FG
-            </span>
-            <span className="text-[14px] font-semibold tracking-[-0.02em]">
-              FREAK <span className="text-os-accent">GYM</span>
-            </span>
-          </Link>
+  const activeItem =
+    NAV.find(
+      (item) => pathname === item.href || pathname.startsWith(`${item.href}/`)
+    ) ?? NAV[0];
 
-          <div className="flex items-center gap-2">
-            <span className="hidden items-center gap-2 rounded-lg border border-os-line bg-os-raised/60 px-3 py-1.5 text-xs text-os-secondary sm:flex">
-              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-os-accent/20 text-[9px] font-bold text-os-accent">
-                {initials}
-              </span>
-              {userName}
-            </span>
-            <ThemeToggle />
-            <form action={logout}>
-              <button
-                type="submit"
-                className="flex items-center gap-2 rounded-lg border border-os-line bg-os-raised/60 px-2.5 py-1.5 text-xs text-os-danger transition hover:border-os-danger/40 hover:bg-os-danger/10"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Logout</span>
-              </button>
-            </form>
-          </div>
-        </div>
-      </header>
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setDrawerOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = "";
+    };
+  }, [drawerOpen]);
 
-      <main className="mx-auto max-w-3xl px-4 pb-28 pt-5 sm:px-6">{children}</main>
+  const sidebarContent = (mobile = false) => (
+    <>
+      {/* Brand */}
+      <div className="flex items-center gap-2.5 border-b border-os-line px-4 py-4">
+        <img
+          src="/images/logo.jpg"
+          alt="The Freak Gym"
+          className="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-os-line"
+        />
+        <span className="min-w-0">
+          <span className="block truncate text-[14px] font-semibold tracking-[-0.02em] text-os-text">
+            FREAK <span className="text-os-accent">GYM</span>
+          </span>
+          <span className="block text-[9px] font-semibold tracking-[0.18em] text-os-muted uppercase">
+            Member app
+          </span>
+        </span>
+        {mobile && (
+          <button
+            type="button"
+            aria-label="Close menu"
+            onClick={() => setDrawerOpen(false)}
+            className="ml-auto rounded-lg border border-os-line bg-os-raised/60 p-2 text-os-secondary"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        )}
+      </div>
 
-      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-os-line bg-os-nav/95 backdrop-blur-xl lg:hidden">
-        <div className="flex items-center justify-around px-2 py-1.5">
+      {/* Nav */}
+      <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="Member">
+        <p className="px-2 pb-2 text-[10px] font-bold tracking-[0.18em] text-os-muted uppercase">
+          Menu
+        </p>
+        <div className="space-y-1">
           {NAV.map((item) => {
-            const isActive = pathname === item.href;
+            const isActive =
+              pathname === item.href || pathname.startsWith(`${item.href}/`);
             return (
               <Link
                 key={item.href}
                 href={item.href}
                 aria-current={isActive ? "page" : undefined}
+                onClick={() => setDrawerOpen(false)}
                 className={cn(
-                  "relative flex flex-col items-center gap-1 px-3 py-2 text-[10px] transition-colors",
-                  isActive ? "text-os-accent" : "text-os-muted hover:text-os-text"
+                  "group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium transition-colors",
+                  isActive
+                    ? "bg-os-accent/12 text-os-text"
+                    : "text-os-secondary hover:bg-os-raised hover:text-os-text"
                 )}
               >
                 <span
                   className={cn(
-                    "absolute -top-1.5 h-0.5 w-6 rounded-full bg-os-accent transition-opacity",
+                    "absolute top-1/2 left-0 h-4 w-0.5 -translate-y-1/2 rounded-full bg-os-accent transition-opacity",
                     isActive ? "opacity-100" : "opacity-0"
                   )}
                 />
-                <item.icon className="h-[18px] w-[18px]" />
-                <span className="font-medium">{item.label}</span>
+                <item.icon
+                  className={cn(
+                    "h-4 w-4 shrink-0",
+                    isActive
+                      ? "text-os-accent"
+                      : "text-os-muted group-hover:text-os-secondary"
+                  )}
+                />
+                <span className="truncate">{item.label}</span>
+                {isActive && (
+                  <span className="ml-auto h-1.5 w-1.5 rounded-full bg-os-accent" />
+                )}
               </Link>
             );
           })}
         </div>
+
+        <div className="mt-6 rounded-2xl border border-os-line bg-gradient-to-br from-os-accent-soft to-transparent p-4">
+          <p className="text-[12px] font-semibold text-os-text">Gate pe QR dikhao</p>
+          <p className="mt-1 text-[11px] leading-relaxed text-os-muted">
+            Check-in page se QR scan karke entry lo — attendance auto lag jayega.
+          </p>
+          <Link
+            href="/member/qr"
+            onClick={() => setDrawerOpen(false)}
+            className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-os-accent px-3 py-1.5 text-[11px] font-semibold text-[#031018] transition hover:bg-os-accent-strong"
+          >
+            <QrCode className="h-3.5 w-3.5" /> Mera QR
+          </Link>
+        </div>
       </nav>
+
+      {/* User footer */}
+      <div className="border-t border-os-line p-3">
+        <div className="flex items-center gap-2.5 px-1 py-1">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-os-accent/30 bg-os-accent/10 text-[11px] font-bold text-os-accent">
+            {initials}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[13px] font-semibold text-os-text">{userName}</p>
+            <p className="text-[10px] tracking-wide text-os-muted uppercase">Member</p>
+          </div>
+          <form action={logout}>
+            <button
+              type="submit"
+              aria-label="Logout"
+              title="Logout"
+              className="rounded-lg p-2 text-os-muted transition hover:bg-os-danger-soft hover:text-os-danger"
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
+          </form>
+        </div>
+      </div>
+    </>
+  );
+
+  return (
+    <div data-os className="os-app-bg min-h-dvh text-os-text">
+      {/* Desktop sidebar */}
+      <aside className="os-sidebar fixed inset-y-0 left-0 z-40 hidden w-[264px] flex-col border-r border-os-line lg:flex">
+        {sidebarContent()}
+      </aside>
+
+      {/* Mobile drawer */}
+      {drawerOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden">
+          <button
+            type="button"
+            aria-label="Close menu"
+            onClick={() => setDrawerOpen(false)}
+            className="absolute inset-0 bg-black/70 backdrop-blur-sm"
+          />
+          <aside className="os-sidebar animate-slide-right absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col border-r border-os-line shadow-2xl">
+            {sidebarContent(true)}
+          </aside>
+        </div>
+      )}
+
+      <div className="lg:pl-[264px]">
+        <header className="os-glass sticky top-0 z-30 border-b border-os-line">
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-os-accent/45 to-transparent"
+          />
+          <div className="flex h-14 items-center gap-3 px-4 sm:px-6">
+            <button
+              type="button"
+              aria-label="Open menu"
+              onClick={() => setDrawerOpen(true)}
+              className="rounded-lg border border-os-line bg-os-raised/60 p-2 text-os-secondary lg:hidden"
+            >
+              <Menu className="h-4 w-4" />
+            </button>
+
+            <Link href="/member/dashboard" className="flex items-center gap-2.5 lg:hidden">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-os-accent text-[11px] font-bold tracking-tight text-[#031018]">
+                FG
+              </span>
+              <span className="text-[14px] font-semibold tracking-[-0.02em]">
+                FREAK <span className="text-os-accent">GYM</span>
+              </span>
+            </Link>
+
+            <div className="hidden min-w-0 items-center gap-1.5 text-[12px] lg:flex">
+              <span className="text-os-muted">Member app</span>
+              <span className="text-os-muted">›</span>
+              <span className="truncate font-semibold text-os-text">{activeItem.label}</span>
+            </div>
+
+            <div className="ml-auto flex items-center gap-2">
+              <span className="hidden items-center gap-2 rounded-lg border border-os-line bg-os-raised/60 px-3 py-1.5 text-xs text-os-secondary md:flex">
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-os-accent/20 text-[9px] font-bold text-os-accent">
+                  {initials}
+                </span>
+                <span className="max-w-32 truncate">{userName}</span>
+              </span>
+              <ThemeToggle />
+              <form action={logout} className="lg:hidden">
+                <button
+                  type="submit"
+                  aria-label="Logout"
+                  className="flex items-center gap-2 rounded-lg border border-os-line bg-os-raised/60 px-2.5 py-1.5 text-xs text-os-danger transition hover:border-os-danger/40 hover:bg-os-danger/10"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                </button>
+              </form>
+            </div>
+          </div>
+        </header>
+
+        <main className="mx-auto w-full max-w-3xl px-4 pb-10 pt-5 sm:px-6">
+          {children}
+        </main>
+      </div>
     </div>
   );
 }

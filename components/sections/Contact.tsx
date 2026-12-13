@@ -49,7 +49,7 @@ export default function Contact() {
   return (
     <section
       id="contact"
-      className="relative border-t border-border bg-white py-20 md:py-28 dark:bg-card/20"
+      className="relative border-t border-border bg-card/20 py-20 md:py-28"
     >
       <div className="mx-auto max-w-7xl px-5 md:px-10">
         <div className="mb-12">

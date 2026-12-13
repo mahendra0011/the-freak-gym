@@ -48,11 +48,11 @@ export default function CashBookCard({ book }: { book: CashBookView }) {
         )}
       </div>
 
-      <div className="mt-4 grid grid-cols-3 gap-3 text-center">
+      <div className="mt-4 grid grid-cols-3 gap-2 text-center sm:gap-3">
         {stats.map((s) => (
-          <div key={s.label} className="rounded-xl border border-os-line bg-os-inset/50 px-3 py-3">
+          <div key={s.label} className="rounded-xl border border-os-line bg-os-inset/50 px-2 py-3 sm:px-3">
             <p className="text-[10px] tracking-wide text-os-muted uppercase">{s.label}</p>
-            <p className={`mt-1 text-[15px] font-semibold tracking-[-0.02em] tabular-nums ${s.tone}`}>
+            <p className={`mt-1 text-[13px] font-semibold tracking-[-0.02em] tabular-nums sm:text-[15px] ${s.tone}`}>
               {formatINR(s.value)}
             </p>
           </div>

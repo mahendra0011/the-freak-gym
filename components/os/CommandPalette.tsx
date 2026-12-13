@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Command } from "cmdk";
-import { useTheme } from "next-themes";
+import { useTheme } from "@/components/providers/ThemeProvider";
 import { CornerDownLeft, Search, SunMoon } from "lucide-react";
 import { OWNER_NAV, QUICK_ADD, ownerCanSee } from "@/lib/os/nav";
 

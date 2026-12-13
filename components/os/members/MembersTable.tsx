@@ -92,14 +92,14 @@ export default function MembersTable({
         />
       ) : (
         <div className="overflow-x-auto">
-          <table className="os-table min-w-[760px]">
+          <table className="os-table md:min-w-[760px]">
             <thead>
               <tr>
                 <th>Member</th>
-                <th>Phone</th>
+                <th className="hidden md:table-cell">Phone</th>
                 <th>Status</th>
-                <th>Joined</th>
-                <th>Plan ends</th>
+                <th className="hidden lg:table-cell">Joined</th>
+                <th className="hidden sm:table-cell">Plan ends</th>
                 <th className="text-right">Action</th>
               </tr>
             </thead>
@@ -122,7 +122,7 @@ export default function MembersTable({
                         </div>
                       </div>
                     </td>
-                    <td className="tabular-nums">
+                    <td className="hidden tabular-nums md:table-cell">
                       {row.phone ? `+91 ${row.phone}` : "—"}
                     </td>
                     <td>
@@ -130,8 +130,8 @@ export default function MembersTable({
                         {s.label}
                       </Badge>
                     </td>
-                    <td className="tabular-nums">{formatDateIST(row.joinedOn)}</td>
-                    <td className="tabular-nums">
+                    <td className="hidden tabular-nums lg:table-cell">{formatDateIST(row.joinedOn)}</td>
+                    <td className="hidden tabular-nums sm:table-cell">
                       {row.planEnd ? formatDateIST(row.planEnd) : "—"}
                     </td>
                     <td className="text-right">

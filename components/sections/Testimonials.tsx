@@ -13,7 +13,7 @@ export default function Testimonials() {
   return (
     <section
       id="testimonials"
-      className="relative border-t border-border bg-white py-20 md:py-28 dark:bg-card/20"
+      className="relative border-t border-border bg-card/20 py-20 md:py-28"
     >
       <div className="mx-auto max-w-7xl px-5 md:px-10">
         <div className="mb-12 flex flex-col justify-between gap-6 md:flex-row md:items-end">
@@ -73,12 +73,26 @@ export default function Testimonials() {
                       &ldquo;{t.quote}&rdquo;
                     </p>
                   </div>
-                  <div className="mt-6 border-t border-border pt-4">
-                    <span className="block font-display text-xl text-foreground uppercase">
-                      {t.name}
-                    </span>
-                    <span className="block text-xs text-muted-foreground">
-                      {t.tag}
+                  <div className="mt-6 flex items-center justify-between gap-3 border-t border-border pt-4">
+                    <div className="flex items-center gap-3">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-bold text-primary ring-1 ring-primary/25">
+                        {t.name
+                          .split(" ")
+                          .map((p) => p[0])
+                          .join("")
+                          .slice(0, 2)}
+                      </span>
+                      <div>
+                        <span className="block font-display text-lg leading-tight text-foreground uppercase">
+                          {t.name}
+                        </span>
+                        <span className="block text-xs text-muted-foreground">
+                          {t.tag}
+                        </span>
+                      </div>
+                    </div>
+                    <span className="rounded-full border border-border bg-background/60 px-2.5 py-0.5 text-[10px] font-semibold text-muted-foreground">
+                      Verified
                     </span>
                   </div>
                 </CardContent>

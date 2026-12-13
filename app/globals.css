@@ -462,12 +462,12 @@ h3 {
    ========================================================================== */
 
 :root {
-  /* Surfaces (Bridge CRM Light Palette) */
-  --os-bg: #f8fafc;
-  --os-bg-deep: #f4f7fb;
+  /* Surfaces (Refined Cool Slate Light Shade) */
+  --os-bg: #eef2f6;
+  --os-bg-deep: #e2e8f0;
   --os-surface: #ffffff;
-  --os-surface-raised: #ffffff;
-  --os-surface-inset: #f1f5f9;
+  --os-surface-raised: #f8fafc;
+  --os-surface-inset: #e6ebf2;
   --os-nav: #ffffff;
 
   /* Text */
@@ -496,8 +496,8 @@ h3 {
   --os-border: #e2e8f0;
   --os-border-strong: #cbd5e1;
   --os-ring: rgba(44, 100, 239, 0.35);
-  --os-shadow-sm: 0 1px 2px rgba(11, 18, 32, 0.06);
-  --os-shadow-md: 0 8px 24px -12px rgba(11, 18, 32, 0.22);
+  --os-shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.08);
+  --os-shadow-md: 0 10px 28px -12px rgba(15, 23, 42, 0.16);
   --os-shadow-lg: 0 24px 60px -24px rgba(11, 18, 32, 0.3);
 
   /* Radii */
@@ -523,6 +523,11 @@ h3 {
   --input: var(--os-border-strong);
   --ring: var(--os-accent);
   --brand: var(--os-accent);
+}
+
+html.light {
+  --background: #ffffff;
+  --foreground: #0f172a;
 }
 
 .dark {
@@ -574,6 +579,111 @@ h3 {
   --border: var(--os-border);
   --input: var(--os-border-strong);
   --ring: var(--os-accent);
+}
+
+.obsidian {
+  --os-bg: #020305;
+  --os-bg-deep: #000000;
+  --os-surface: #07090d;
+  --os-surface-raised: #0c1017;
+  --os-surface-inset: #040608;
+  --os-nav: #030407;
+  --os-text: #f8fafc;
+  --os-text-secondary: #94a3b8;
+  --os-text-muted: #64748b;
+  --os-accent: #0a8cff;
+  --os-accent-strong: #2ba0ff;
+  --os-accent-soft: rgba(10, 140, 255, 0.16);
+  --os-border: transparent;
+  --os-border-strong: rgba(255, 255, 255, 0.04);
+  --os-shadow-sm: none;
+  --os-shadow-md: none;
+  --os-shadow-lg: none;
+  --background: var(--os-bg);
+  --card: var(--os-surface);
+}
+
+.obsidian .os-card::before,
+.obsidian .os-card::after {
+  display: none;
+}
+
+html.obsidian,
+html.obsidian body {
+  background-color: #020305 !important;
+  color: #f8fafc;
+}
+
+.midnight {
+  --os-bg: #05070a;
+  --os-bg-deep: #03050a;
+  --os-surface: #0a0e13;
+  --os-surface-raised: #0d1219;
+  --os-surface-inset: #070b10;
+  --os-nav: #070a0f;
+  --os-text: #f3f7fd;
+  --os-text-secondary: #9fb0c4;
+  --os-text-muted: #62748a;
+  --os-accent: #6366f1;
+  --os-accent-strong: #818cf8;
+  --os-accent-soft: rgba(99, 102, 241, 0.14);
+  --os-border: rgba(255, 255, 255, 0.07);
+  --background: var(--os-bg);
+  --card: var(--os-surface);
+}
+
+.emerald {
+  --os-bg: #05070a;
+  --os-bg-deep: #03050a;
+  --os-surface: #0a0e13;
+  --os-surface-raised: #0d1219;
+  --os-surface-inset: #070b10;
+  --os-nav: #070a0f;
+  --os-text: #f3f7fd;
+  --os-text-secondary: #9fb0c4;
+  --os-text-muted: #62748a;
+  --os-accent: #10b981;
+  --os-accent-strong: #34d399;
+  --os-accent-soft: rgba(16, 185, 129, 0.14);
+  --os-border: rgba(255, 255, 255, 0.07);
+  --background: var(--os-bg);
+  --card: var(--os-surface);
+}
+
+.crimson {
+  --os-bg: #05070a;
+  --os-bg-deep: #03050a;
+  --os-surface: #0a0e13;
+  --os-surface-raised: #0d1219;
+  --os-surface-inset: #070b10;
+  --os-nav: #070a0f;
+  --os-text: #f3f7fd;
+  --os-text-secondary: #9fb0c4;
+  --os-text-muted: #62748a;
+  --os-accent: #f43f5e;
+  --os-accent-strong: #fb7185;
+  --os-accent-soft: rgba(244, 63, 94, 0.14);
+  --os-border: rgba(255, 255, 255, 0.07);
+  --background: var(--os-bg);
+  --card: var(--os-surface);
+}
+
+.sand {
+  --os-bg: #faf8f5;
+  --os-bg-deep: #f3efe8;
+  --os-surface: #ffffff;
+  --os-surface-raised: #ffffff;
+  --os-surface-inset: #f5f0e8;
+  --os-nav: #ffffff;
+  --os-text: #1c1917;
+  --os-text-secondary: #57534e;
+  --os-text-muted: #78716c;
+  --os-accent: #d97706;
+  --os-accent-strong: #b45309;
+  --os-accent-soft: #fef3c7;
+  --os-border: #e7e5e4;
+  --background: var(--os-bg);
+  --card: var(--os-surface);
 }
 
 @theme inline {
@@ -1463,6 +1573,90 @@ h3 {
 }
 [data-os] [class*="text-amber-"] {
   color: var(--os-warning);
+}
+
+/* ==========================================================================
+   Android / small-screen responsive layer (product shells only)
+   ========================================================================== */
+
+/* Never let any stray wide element push the whole page sideways. `clip`
+   keeps position: sticky working (unlike overflow-x: hidden). */
+html {
+  overflow-x: clip;
+}
+body {
+  overflow-x: clip;
+}
+
+/* Table scroll containers get momentum scrolling + a subtle edge fade. */
+[data-os] .overflow-x-auto {
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: var(--os-border-strong) transparent;
+}
+
+@media (max-width: 767px) {
+  /* 16px form text stops Android/iOS auto-zoom on focus. */
+  [data-os] .os-input,
+  [data-os] .os-textarea,
+  [data-os] select.os-input,
+  [data-os] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  [data-os] textarea,
+  [data-os] select {
+    font-size: 16px;
+  }
+
+  /* Comfortable touch targets for primary actions. */
+  [data-os] .os-btn {
+    min-height: 40px;
+  }
+  [data-os] .os-btn-sm {
+    min-height: 36px;
+  }
+
+  /* Segmented filters scroll sideways instead of wrapping/overflowing. */
+  [data-os] .os-segmented {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  [data-os] .os-segmented::-webkit-scrollbar {
+    display: none;
+  }
+  [data-os] .os-segmented-item {
+    flex-shrink: 0;
+    min-height: 34px;
+  }
+
+  /* Denser tables on phones — same columns, tighter padding. */
+  [data-os] .os-table {
+    font-size: 12.5px;
+  }
+  [data-os] .os-table thead th {
+    padding: 9px 12px;
+  }
+  [data-os] .os-table tbody td {
+    padding: 10px 12px;
+  }
+  [data-os] table thead th,
+  [data-os] table tbody td {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  /* Dialogs/sheets keep a safe margin on narrow screens. */
+  [data-os] [role="dialog"] {
+    max-width: calc(100vw - 24px);
+  }
+
+}
+
+/* Very small phones (~360px): trim hero/stat type a touch. */
+@media (max-width: 400px) {
+  [data-os] .os-card {
+    border-radius: 14px;
+  }
 }
 
 

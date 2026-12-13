@@ -1,49 +1,80 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
-import { useTheme } from "next-themes";
-import { Monitor, Moon, Sun } from "lucide-react";
+import { useState, useSyncExternalStore } from "react";
+import { useTheme } from "@/components/providers/ThemeProvider";
+import { Palette } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const emptySubscribe = () => () => {};
 
-const ORDER = ["light", "dark", "system"] as const;
-type Mode = (typeof ORDER)[number];
+const THEMES = [
+  { id: "obsidian", label: "Obsidian (Ultra Dark)", dot: "#0a8cff" },
+  { id: "light", label: "Light", dot: "#2c64ef" },
+  { id: "dark", label: "Dark", dot: "#4b7cf5" },
+  { id: "midnight", label: "Midnight Indigo", dot: "#6366f1" },
+  { id: "emerald", label: "Emerald Matrix", dot: "#10b981" },
+  { id: "crimson", label: "Crimson Power", dot: "#f43f5e" },
+  { id: "sand", label: "Warm Sand", dot: "#d97706" },
+] as const;
 
-const META: Record<Mode, { icon: typeof Sun; label: string }> = {
-  light: { icon: Sun, label: "Light" },
-  dark: { icon: Moon, label: "Dark" },
-  system: { icon: Monitor, label: "System" },
-};
-
-/** Cycles Light → Dark → System. Renders a stable placeholder until mounted. */
 export default function ThemeToggle({ className }: { className?: string }) {
   const { theme, setTheme } = useTheme();
-  // Hydration-safe "mounted" flag without setState-in-effect.
+  const [open, setOpen] = useState(false);
   const mounted = useSyncExternalStore(
     emptySubscribe,
     () => true,
     () => false
   );
 
-  const current = (mounted && (theme as Mode)) || "dark";
-  const { icon: Icon, label } = META[current] ?? META.dark;
+  const current = (mounted && theme) || "obsidian";
 
   return (
-    <button
-      type="button"
-      aria-label={`Theme: ${label}. Click to change.`}
-      title={`Theme · ${label}`}
-      onClick={() => {
-        const next = ORDER[(ORDER.indexOf(current) + 1) % ORDER.length];
-        setTheme(next);
-      }}
-      className={cn(
-        "os-focus inline-flex h-8 w-8 items-center justify-center rounded-lg border border-os-line bg-os-raised/60 text-os-muted transition hover:text-os-text",
-        className
+    <div className="relative">
+      <button
+        type="button"
+        aria-label="Switch theme"
+        title="Switch theme (7 themes)"
+        onClick={() => setOpen((v) => !v)}
+        className={cn(
+          "os-focus inline-flex h-8 w-8 items-center justify-center rounded-lg border border-os-line bg-os-raised/60 text-os-muted transition hover:text-os-text",
+          className
+        )}
+      >
+        <Palette className="h-4 w-4" />
+      </button>
+
+      {open && (
+        <div
+          className="absolute right-0 z-50 mt-2 w-52 rounded-xl border border-os-line bg-os-surface p-1.5 shadow-xl"
+          onMouseLeave={() => setOpen(false)}
+        >
+          {THEMES.map((t) => {
+            const active = current === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => {
+                  setTheme(t.id);
+                  setOpen(false);
+                }}
+                className={cn(
+                  "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium transition",
+                  active
+                    ? "bg-os-accent-soft text-os-text font-semibold"
+                    : "text-os-secondary hover:bg-os-raised"
+                )}
+              >
+                <span
+                  className="h-2.5 w-2.5 shrink-0 rounded-full"
+                  style={{ backgroundColor: t.dot }}
+                />
+                <span className="truncate">{t.label}</span>
+              </button>
+            );
+          })}
+        </div>
       )}
-    >
-      <Icon className="h-4 w-4" />
-    </button>
+    </div>
   );
 }

@@ -10,6 +10,8 @@ import {
   Phone,
   Plus,
   QrCode,
+  Target,
+  Timer,
   TrendingUp,
   UserPlus,
   Users,
@@ -27,7 +29,8 @@ import { formatINR, formatDateIST } from "@/lib/os/format";
 import { daysBetween, todayIST } from "@/lib/os/membership";
 import PageHeader, { LiveBadge } from "@/components/os/PageHeader";
 import StatCard from "@/components/os/StatCard";
-import { TrendArea, SplitRing } from "@/components/os/charts";
+import { LEAD_STAGE_LABEL, LEAD_STAGES } from "@/lib/os/lead-schema";
+import { TrendArea, SplitRing, TrendBars } from "@/components/os/charts";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -55,10 +58,10 @@ const DEMO_MODE = [
 ];
 
 const DEMO_ATTENTION = [
-  { name: "Rahul Verma", reason: "5 din se absent", action: "WhatsApp nudge", tone: "amber", href: "/owner/attendance" },
-  { name: "Priya Singh", reason: "Weight 2 hafte se same (plateau)", action: "Calories −100", tone: "blue", href: "/owner/members" },
-  { name: "Amit Kumar", reason: "₹2,500 dues · 12 din overdue", action: "Call / Collect", tone: "red", href: "/owner/billing" },
-  { name: "Neha Sahu", reason: "Plan 3 din me expire", action: "Renewal offer", tone: "green", href: "/owner/billing" },
+  { name: "Rahul Verma", reason: "Absent for 5 days", action: "WhatsApp nudge", tone: "amber", href: "/owner/attendance" },
+  { name: "Priya Singh", reason: "Weight plateau for 2 weeks", action: "Calories −100", tone: "blue", href: "/owner/members" },
+  { name: "Amit Kumar", reason: "₹2,500 dues · 12 days overdue", action: "Call / Collect", tone: "red", href: "/owner/billing" },
+  { name: "Neha Sahu", reason: "Plan expires in 3 days", action: "Renewal offer", tone: "green", href: "/owner/billing" },
 ];
 
 const DEMO_EXPIRING = [
@@ -74,6 +77,52 @@ const MODE_DOT = [
   "bg-os-warning",
   "bg-os-danger",
 ];
+
+const BAR_COLORS = [
+  "var(--os-accent)",
+  "var(--os-success)",
+  "var(--os-warning)",
+  "var(--os-accent-2)",
+  "var(--os-danger)",
+  "var(--os-accent-3)",
+];
+
+const DEMO_EXPENSES_MONTH = 96500;
+
+const DEMO_LEAD_STAGE_COUNTS: Record<string, number> = {
+  new: 10,
+  contacted: 5,
+  trial_booked: 1,
+  trial_done: 2,
+  negotiation: 3,
+  joined: 41,
+  lost: 2,
+};
+
+const DEMO_SOURCE = [
+  { source: "walk-in", joins: 88 },
+  { source: "Instagram", joins: 52 },
+  { source: "referral", joins: 31 },
+  { source: "Google", joins: 15 },
+];
+
+const DEMO_HEATMAP = [
+  { day: "Mon", hour: 7, count: 28 }, { day: "Mon", hour: 8, count: 34 }, { day: "Mon", hour: 17, count: 30 }, { day: "Mon", hour: 18, count: 42 }, { day: "Mon", hour: 19, count: 38 }, { day: "Mon", hour: 20, count: 24 },
+  { day: "Tue", hour: 7, count: 25 }, { day: "Tue", hour: 8, count: 30 }, { day: "Tue", hour: 17, count: 26 }, { day: "Tue", hour: 18, count: 35 }, { day: "Tue", hour: 19, count: 31 }, { day: "Tue", hour: 20, count: 20 },
+  { day: "Wed", hour: 7, count: 24 }, { day: "Wed", hour: 8, count: 29 }, { day: "Wed", hour: 17, count: 28 }, { day: "Wed", hour: 18, count: 33 }, { day: "Wed", hour: 19, count: 44 }, { day: "Wed", hour: 20, count: 26 },
+  { day: "Thu", hour: 7, count: 22 }, { day: "Thu", hour: 8, count: 27 }, { day: "Thu", hour: 17, count: 24 }, { day: "Thu", hour: 18, count: 30 }, { day: "Thu", hour: 19, count: 29 }, { day: "Thu", hour: 20, count: 18 },
+  { day: "Fri", hour: 7, count: 26 }, { day: "Fri", hour: 8, count: 32 }, { day: "Fri", hour: 17, count: 34 }, { day: "Fri", hour: 18, count: 47 }, { day: "Fri", hour: 19, count: 41 }, { day: "Fri", hour: 20, count: 27 },
+  { day: "Sat", hour: 8, count: 24 }, { day: "Sat", hour: 9, count: 26 }, { day: "Sat", hour: 10, count: 30 }, { day: "Sat", hour: 17, count: 35 }, { day: "Sat", hour: 18, count: 40 }, { day: "Sat", hour: 19, count: 33 },
+  { day: "Sun", hour: 8, count: 14 }, { day: "Sun", hour: 9, count: 18 }, { day: "Sun", hour: 10, count: 20 }, { day: "Sun", hour: 11, count: 12 },
+];
+
+const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+function hourLabel(hour: number) {
+  const suffix = hour >= 12 ? "PM" : "AM";
+  const h12 = hour % 12 === 0 ? 12 : hour % 12;
+  return `${h12}–${h12 + 1} ${suffix}`;
+}
 
 const CARD = "os-card overflow-hidden";
 const CARD_HEAD =
@@ -102,6 +151,18 @@ export default async function OwnerDashboardPage() {
   let trialsBooked = 1;
   let trend = DEMO_TREND;
   let byMode = DEMO_MODE;
+  let expensesMonth = DEMO_EXPENSES_MONTH;
+  let leadStageCounts: Record<string, number> = { ...DEMO_LEAD_STAGE_COUNTS };
+  let leadTotal = 64;
+  let leadJoined = 41;
+  let leadConversion = 64;
+  let sourceBreakdown = DEMO_SOURCE;
+  let heatmap = DEMO_HEATMAP;
+  let retention: number | null = 72;
+  let newJoinsMonth = 23;
+  let ptPacksCount = 2;
+  let ptSessionsLeft = 10;
+  let memberStatusCounts: Record<string, number> | null = null;
   let birthdays: BirthdayRow[] = [];
   let demo = true;
 
@@ -139,7 +200,7 @@ export default async function OwnerDashboardPage() {
       absent.slice(0, 2).forEach((a) =>
         items.push({
           name: a.name,
-          reason: a.daysSince === null ? "Kabhi check-in nahi kiya" : `${a.daysSince} din se absent`,
+          reason: a.daysSince === null ? "No check-ins recorded" : `${a.daysSince} days absent`,
           action: "WhatsApp nudge",
           tone: "amber",
           href: "/owner/attendance",
@@ -148,7 +209,7 @@ export default async function OwnerDashboardPage() {
       urgentDues.slice(0, 2).forEach((d) =>
         items.push({
           name: d.memberName,
-          reason: `${formatINR(Number(d.total) - Number(d.paid))} dues · ${daysBetween(d.dueDate, today)} din overdue`,
+          reason: `${formatINR(Number(d.total) - Number(d.paid))} dues · ${daysBetween(d.dueDate, today)} days overdue`,
           action: "Call / Collect",
           tone: "red",
           href: "/owner/billing",
@@ -157,7 +218,7 @@ export default async function OwnerDashboardPage() {
       in7.slice(0, 2).forEach((m) =>
         items.push({
           name: m.name,
-          reason: `Plan ${daysBetween(today, m.planEnd!)} din me expire`,
+          reason: `Plan ${daysBetween(today, m.planEnd!)} days left`,
           action: "Renewal offer",
           tone: "green",
           href: "/owner/billing",
@@ -181,9 +242,36 @@ export default async function OwnerDashboardPage() {
 
       followUps = leadSum.followUps;
       trialsBooked = leadSum.byStage["trial_booked"] ?? 0;
+      leadStageCounts = {};
+      for (const stage of LEAD_STAGES) {
+        leadStageCounts[stage] = leadSum.byStage[stage] ?? 0;
+      }
+      leadTotal = leadSum.total;
+      leadJoined = leadSum.byStage["joined"] ?? 0;
+      leadConversion =
+        leadTotal > 0 ? Math.round((leadJoined / leadTotal) * 100) : 0;
+
+      // Member health split (active / trial / frozen / ...)
+      const statusCounts: Record<string, number> = {};
+      for (const m of memberRows) {
+        const key = (m.status || "active").toLowerCase();
+        statusCounts[key] = (statusCounts[key] ?? 0) + 1;
+      }
+      memberStatusCounts = statusCounts;
+
       if (reports) {
         trend = reports.trend;
         byMode = reports.byMode;
+        expensesMonth = reports.expensesMonth;
+        sourceBreakdown = reports.sourceBreakdown;
+        heatmap = reports.heatmap;
+        retention = reports.retention;
+        newJoinsMonth = reports.newJoinsMonth;
+        ptPacksCount = reports.ptDue.length;
+        ptSessionsLeft = reports.ptDue.reduce((s, p) => s + p.balance, 0);
+        leadTotal = reports.leadTotal;
+        leadJoined = reports.leadJoined;
+        leadConversion = reports.leadConversion;
       }
       birthdays = bdays;
       demo = false;
@@ -192,11 +280,60 @@ export default async function OwnerDashboardPage() {
     }
   }
 
+  // ---- Derived dashboard insights (from existing queries, no extra calls) ----
+  const profitMonth = monthCollection - expensesMonth;
+  const profitMargin =
+    monthCollection > 0 ? Math.round((profitMonth / monthCollection) * 100) : 0;
+  const expenseRatio =
+    monthCollection > 0
+      ? Math.min(100, Math.round((expensesMonth / monthCollection) * 100))
+      : 0;
+
+  const trendTotal = trend.reduce((s, t) => s + t.amount, 0);
+  const monthlyAvg = Math.round(trendTotal / Math.max(1, trend.length));
+  const bestTrendMonth = trend.reduce(
+    (best, t) => (t.amount > best.amount ? t : best),
+    trend[0] ?? { label: "", amount: 0 }
+  );
+  const lastTrend = trend[trend.length - 1]?.amount ?? 0;
+  const prevTrend = trend[trend.length - 2]?.amount ?? 0;
+  const momGrowth = prevTrend > 0 ? Math.round(((lastTrend - prevTrend) / prevTrend) * 100) : 0;
+
+  const modeTotal = byMode.reduce((s, m) => s + m.amount, 0);
+
+  const leadPipeline = LEAD_STAGES.map((stage) => ({
+    stage,
+    label: LEAD_STAGE_LABEL[stage],
+    count: leadStageCounts[stage] ?? 0,
+  })).filter((s) => s.count > 0);
+  const maxLeadStage = Math.max(1, ...leadPipeline.map((s) => s.count));
+
+  const sourceTotal = sourceBreakdown.reduce((s, r) => s + r.joins, 0) || 1;
+  const maxSource = Math.max(1, ...sourceBreakdown.map((r) => r.joins));
+
+  const weekdayFootfall = WEEKDAYS.map((day) => ({
+    label: day,
+    count: heatmap.filter((h) => h.day === day).reduce((s, h) => s + h.count, 0),
+  }));
+  const totalVisits28d = weekdayFootfall.reduce((s, d) => s + d.count, 0);
+  const busiestSlots = [...heatmap].sort((a, b) => b.count - a.count).slice(0, 4);
+  const heatMax = Math.max(1, ...heatmap.map((h) => h.count));
+
+  const memberStatusRows = memberStatusCounts
+    ? Object.entries(memberStatusCounts)
+        .map(([status, count]) => ({ status, count }))
+        .sort((a, b) => b.count - a.count)
+    : [
+        { status: "active", count: totalMembers - 11 },
+        { status: "trial", count: 7 },
+        { status: "frozen", count: 4 },
+      ].filter((r) => r.count > 0);
+
   const QUICK_ACTIONS = [
     { href: "/owner/members/new", label: "New member", desc: "Admission + invoice", icon: UserPlus },
     { href: "/owner/billing", label: "Collect payment", desc: "Dues & cash book", icon: IndianRupee },
     { href: "/owner/attendance/gate", label: "Gate screen", desc: "QR check-in", icon: QrCode },
-    { href: "/owner/leads", label: "New enquiry", desc: "Pipeline me add karo", icon: Phone },
+    { href: "/owner/leads", label: "New enquiry", desc: "Add to pipeline", icon: Phone },
     { href: "/owner/messages", label: "Broadcast", desc: "WhatsApp/SMS queue", icon: MessageCircle },
     { href: "/owner/reports", label: "Reports", desc: "Collection & P&L", icon: TrendingUp },
   ];
@@ -247,7 +384,7 @@ export default async function OwnerDashboardPage() {
         <StatCard
           label="Check-ins today"
           value={String(checkinsToday)}
-          hint={`${insideNow} abhi inside`}
+          hint={`${insideNow} currently inside`}
           icon={QrCode}
           accent="text-os-accent"
           href="/owner/attendance"
@@ -333,21 +470,45 @@ export default async function OwnerDashboardPage() {
           </div>
         </div>
 
-        <div className={cn(CARD, "lg:col-span-7")}>
+        <div className={cn(CARD, "flex flex-col lg:col-span-7")}>
           <div className={CARD_HEAD}>
             <div>
               <h2 className={CARD_TITLE}>Collection trend</h2>
               <p className="text-[11px] text-os-muted">Last 6 months · {formatINR(monthCollection)} this month</p>
             </div>
-            <Link
-              href="/owner/reports"
-              className="inline-flex items-center gap-1 text-[12px] font-medium text-os-accent hover:underline"
-            >
-              Full reports <ArrowUpRight className="h-3.5 w-3.5" />
-            </Link>
+            <div className="flex items-center gap-3">
+              <span
+                className={cn(
+                  "rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums",
+                  momGrowth >= 0
+                    ? "bg-os-success-soft text-os-success"
+                    : "bg-os-danger-soft text-os-danger"
+                )}
+              >
+                {momGrowth >= 0 ? "▲" : "▼"} {Math.abs(momGrowth)}% MoM
+              </span>
+              <Link
+                href="/owner/reports"
+                className="inline-flex items-center gap-1 text-[12px] font-medium text-os-accent hover:underline"
+              >
+                Full reports <ArrowUpRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
           </div>
-          <div className="p-5">
-            <TrendArea data={trend} />
+          <div className="px-2 pt-3 pb-1">
+            <TrendArea data={trend} format="inr" height={200} />
+          </div>
+          <div className="mt-auto grid grid-cols-3 gap-2 border-t border-os-line px-4 py-3.5 sm:gap-3 sm:px-5">
+            {[
+              { label: "6-month total", value: formatINR(trendTotal) },
+              { label: "Monthly avg", value: formatINR(monthlyAvg) },
+              { label: "Best month", value: formatINR(bestTrendMonth.amount) },
+            ].map((s) => (
+              <div key={s.label} className="min-w-0">
+                <p className="text-[9px] tracking-wide text-os-muted uppercase sm:text-[10px]">{s.label}</p>
+                <p className="mt-0.5 truncate text-[12px] font-semibold text-os-text tabular-nums sm:text-[14px]">{s.value}</p>
+              </div>
+            ))}
           </div>
         </div>
       </div>
@@ -368,7 +529,7 @@ export default async function OwnerDashboardPage() {
                 Nudge all
               </Link>
               <Link href="/owner/attention" className="text-[12px] font-medium text-os-muted hover:text-os-text">
-                Saari list →
+                View all →
               </Link>
             </div>
           </div>
@@ -477,6 +638,9 @@ export default async function OwnerDashboardPage() {
                   <div className="flex items-center gap-2">
                     <span className={cn("h-2 w-2 rounded-full", MODE_DOT[i % MODE_DOT.length])} />
                     <span className="uppercase text-os-secondary">{m.label}</span>
+                    <span className="text-[10px] text-os-muted tabular-nums">
+                      {modeTotal > 0 ? `${Math.round((m.amount / modeTotal) * 100)}%` : "0%"}
+                    </span>
                   </div>
                   <span className="font-semibold tabular-nums text-os-text">{formatINR(m.amount)}</span>
                 </div>
@@ -511,7 +675,7 @@ export default async function OwnerDashboardPage() {
                   <tr>
                     <td colSpan={5} className="px-5 py-8 text-center text-os-muted">
                       <CheckCircle2 className="mx-auto mb-1.5 h-5 w-5 text-os-success" />
-                      Agle 7 din me koi plan expire nahi ho raha.
+                      No plans expiring in the next 7 days.
                     </td>
                   </tr>
                 ) : (
@@ -554,6 +718,274 @@ export default async function OwnerDashboardPage() {
               </span>
             </div>
           )}
+        </div>
+      </div>
+
+      {/* Money · Leads · Sources */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        {/* P&L snapshot */}
+        <div className={cn(CARD, "flex flex-col lg:col-span-4")}>
+          <div className={CARD_HEAD}>
+            <div className="flex items-center gap-2">
+              <Wallet className="h-4 w-4 text-os-success" />
+              <div>
+                <h2 className={CARD_TITLE}>Money snapshot</h2>
+                <p className="text-[11px] text-os-muted">This month P&L</p>
+              </div>
+            </div>
+            <span
+              className={cn(
+                "rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums",
+                profitMargin >= 0
+                  ? "bg-os-success-soft text-os-success"
+                  : "bg-os-danger-soft text-os-danger"
+              )}
+            >
+              {profitMargin >= 0 ? "+" : ""}{profitMargin}% margin
+            </span>
+          </div>
+          <div className="flex flex-1 flex-col justify-center gap-4 p-5">
+            {[
+              { label: "Collection", value: monthCollection, bar: "bg-os-success", width: 100 },
+              { label: "Expenses", value: expensesMonth, bar: "bg-os-danger", width: expenseRatio },
+              { label: "Profit", value: profitMonth, bar: "bg-os-accent", width: Math.max(0, profitMargin) },
+            ].map((row) => (
+              <div key={row.label}>
+                <div className="flex items-center justify-between text-[12px]">
+                  <span className="text-os-secondary">{row.label}</span>
+                  <span className="font-semibold text-os-text tabular-nums">{formatINR(row.value)}</span>
+                </div>
+                <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-os-inset">
+                  <div
+                    className={cn("h-full rounded-full transition-[width] duration-700", row.bar)}
+                    style={{ width: `${Math.min(100, Math.max(2, row.width))}%` }}
+                  />
+                </div>
+              </div>
+            ))}
+            <div className="grid grid-cols-2 gap-3 pt-1">
+              <div className="rounded-xl border border-os-line bg-os-inset/50 px-3 py-2.5">
+                <p className="text-[10px] tracking-wide text-os-muted uppercase">Expense ratio</p>
+                <p className="mt-0.5 text-[16px] font-semibold text-os-text tabular-nums">{expenseRatio}%</p>
+              </div>
+              <div className="rounded-xl border border-os-line bg-os-inset/50 px-3 py-2.5">
+                <p className="text-[10px] tracking-wide text-os-muted uppercase">Dues pending</p>
+                <p className="mt-0.5 text-[16px] font-semibold text-os-warning tabular-nums">{formatINR(duesPending)}</p>
+              </div>
+            </div>
+          </div>
+          <Link
+            href="/owner/reports"
+            className="flex items-center justify-between border-t border-os-line px-5 py-3 text-[11px] font-medium text-os-accent hover:bg-os-raised/40"
+          >
+            Full P&L &amp; expenses
+            <ArrowUpRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+
+        {/* Lead pipeline */}
+        <div className={cn(CARD, "flex flex-col lg:col-span-4")}>
+          <div className={CARD_HEAD}>
+            <div className="flex items-center gap-2">
+              <Target className="h-4 w-4 text-os-accent" />
+              <div>
+                <h2 className={CARD_TITLE}>Lead pipeline</h2>
+                <p className="text-[11px] text-os-muted">Enquiry se joined tak</p>
+              </div>
+            </div>
+            <span className="rounded-full bg-os-success-soft px-2 py-0.5 text-[11px] font-semibold text-os-success tabular-nums">
+              {leadConversion}%
+            </span>
+          </div>
+          <div className="flex flex-1 flex-col justify-center gap-2.5 p-5">
+            {leadPipeline.length === 0 ? (
+              <p className="text-center text-[12px] text-os-muted">Abhi koi lead nahi.</p>
+            ) : (
+              leadPipeline.map((s, i) => (
+                <div key={s.stage}>
+                  <div className="flex items-center justify-between text-[12px]">
+                    <span className="text-os-secondary">{s.label}</span>
+                    <span className="font-semibold text-os-text tabular-nums">{s.count}</span>
+                  </div>
+                  <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-os-inset">
+                    <div
+                      className="h-full rounded-full transition-[width] duration-700"
+                      style={{
+                        width: `${Math.max(3, Math.round((s.count / maxLeadStage) * 100))}%`,
+                        backgroundColor: BAR_COLORS[i % BAR_COLORS.length],
+                      }}
+                    />
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+          <Link
+            href="/owner/leads"
+            className="flex items-center justify-between border-t border-os-line px-5 py-3 text-[11px] font-medium text-os-accent hover:bg-os-raised/40"
+          >
+            <span>
+              {leadJoined} joined / {leadTotal} total
+            </span>
+            <span className="inline-flex items-center gap-1">
+              Pipeline <ArrowUpRight className="h-3.5 w-3.5" />
+            </span>
+          </Link>
+        </div>
+
+        {/* Admission source + member health */}
+        <div className={cn(CARD, "flex flex-col lg:col-span-4")}>
+          <div className={CARD_HEAD}>
+            <div className="flex items-center gap-2">
+              <UserPlus className="h-4 w-4 text-os-accent-3" />
+              <div>
+                <h2 className={CARD_TITLE}>Admission source</h2>
+                <p className="text-[11px] text-os-muted">Members kahan se aate hain</p>
+              </div>
+            </div>
+            <span className="rounded-full bg-os-raised px-2 py-0.5 text-[11px] font-medium text-os-muted tabular-nums">
+              {sourceTotal} joins
+            </span>
+          </div>
+          <div className="flex flex-1 flex-col justify-center gap-3 p-5">
+            {sourceBreakdown.length === 0 ? (
+              <p className="text-center text-[12px] text-os-muted">No source data</p>
+            ) : (
+              sourceBreakdown.slice(0, 4).map((s, i) => (
+                <div key={s.source}>
+                  <div className="flex items-center justify-between text-[12px]">
+                    <span className="capitalize text-os-secondary">{s.source}</span>
+                    <span className="text-os-muted tabular-nums">
+                      {s.joins} · {Math.round((s.joins / sourceTotal) * 100)}%
+                    </span>
+                  </div>
+                  <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-os-inset">
+                    <div
+                      className="h-full rounded-full transition-[width] duration-700"
+                      style={{
+                        width: `${Math.max(3, Math.round((s.joins / maxSource) * 100))}%`,
+                        backgroundColor: BAR_COLORS[i % BAR_COLORS.length],
+                      }}
+                    />
+                  </div>
+                </div>
+              ))
+            )}
+            <div className="mt-1 flex flex-wrap gap-1.5 border-t border-os-line pt-3">
+              {memberStatusRows.map((r) => (
+                <span
+                  key={r.status}
+                  className="rounded-full border border-os-line bg-os-inset/50 px-2 py-0.5 text-[10px] font-medium text-os-secondary capitalize tabular-nums"
+                >
+                  {r.status} · {r.count}
+                </span>
+              ))}
+              <span className="rounded-full border border-os-line bg-os-inset/50 px-2 py-0.5 text-[10px] font-medium text-os-secondary tabular-nums">
+                {newJoinsMonth} new joins (month)
+              </span>
+            </div>
+          </div>
+          <Link
+            href="/owner/reports"
+            className="flex items-center justify-between border-t border-os-line px-5 py-3 text-[11px] font-medium text-os-accent hover:bg-os-raised/40"
+          >
+            Source &amp; retention detail
+            <ArrowUpRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+      </div>
+
+      {/* Footfall + peak slots / retention */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <div className={cn(CARD, "flex flex-col lg:col-span-7")}>
+          <div className={CARD_HEAD}>
+            <div className="flex items-center gap-2">
+              <Users className="h-4 w-4 text-os-accent" />
+              <div>
+                <h2 className={CARD_TITLE}>Weekday footfall</h2>
+                <p className="text-[11px] text-os-muted">Check-ins · pichle 28 din</p>
+              </div>
+            </div>
+            <span className="rounded-full bg-os-raised px-2 py-0.5 text-[11px] font-medium text-os-muted tabular-nums">
+              {totalVisits28d} visits
+            </span>
+          </div>
+          <div className="p-4">
+            <TrendBars data={weekdayFootfall} dataKey="count" height={190} color="var(--os-accent)" />
+          </div>
+          <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-os-line px-5 py-3 text-[11px] text-os-muted">
+            <span>
+              Best day{" "}
+              <span className="font-semibold text-os-text">
+                {weekdayFootfall.reduce((a, b) => (b.count > a.count ? b : a), weekdayFootfall[0]).label}
+              </span>
+            </span>
+            <Link href="/owner/attendance" className="font-medium text-os-accent hover:underline">
+              Attendance →
+            </Link>
+          </div>
+        </div>
+
+        <div className={cn(CARD, "flex flex-col lg:col-span-5")}>
+          <div className={CARD_HEAD}>
+            <div className="flex items-center gap-2">
+              <Timer className="h-4 w-4 text-os-warning" />
+              <div>
+                <h2 className={CARD_TITLE}>Peak slots &amp; retention</h2>
+                <p className="text-[11px] text-os-muted">Rush windows · is mahine</p>
+              </div>
+            </div>
+            {retention != null && (
+              <span className="rounded-full bg-os-success-soft px-2 py-0.5 text-[11px] font-semibold text-os-success tabular-nums">
+                {retention}% retained
+              </span>
+            )}
+          </div>
+          <div className="flex flex-1 flex-col justify-center gap-2.5 p-5">
+            {busiestSlots.length === 0 ? (
+              <p className="text-center text-[12px] text-os-muted">Check-in data abhi nahi hai.</p>
+            ) : (
+              busiestSlots.map((slot, i) => (
+                <div key={`${slot.day}-${slot.hour}`} className="flex items-center gap-3">
+                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-os-raised text-[10px] font-semibold text-os-muted tabular-nums">
+                    {i + 1}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between text-[12px]">
+                      <span className="font-medium text-os-text">
+                        {slot.day} · {hourLabel(slot.hour)}
+                      </span>
+                      <span className="text-os-muted tabular-nums">{slot.count}</span>
+                    </div>
+                    <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-os-inset">
+                      <div
+                        className="h-full rounded-full bg-os-accent transition-[width] duration-700"
+                        style={{ width: `${Math.max(4, Math.round((slot.count / heatMax) * 100))}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              ))
+            )}
+            <div className="mt-1 flex flex-wrap gap-1.5 border-t border-os-line pt-3 text-[10px]">
+              <span className="rounded-full bg-os-success-soft px-2 py-0.5 font-medium text-os-success">
+                {totalMembers} members
+              </span>
+              <span className="rounded-full bg-os-raised px-2 py-0.5 font-medium text-os-secondary tabular-nums">
+                {ptPacksCount} PT packs · {ptSessionsLeft} sessions left
+              </span>
+              <span className="rounded-full bg-os-warning-soft px-2 py-0.5 font-medium text-os-warning tabular-nums">
+                {expiringCount} expiring (7d)
+              </span>
+            </div>
+          </div>
+          <Link
+            href="/owner/reports"
+            className="flex items-center justify-between border-t border-os-line px-5 py-3 text-[11px] font-medium text-os-accent hover:bg-os-raised/40"
+          >
+            Heatmap &amp; best-time suggestion
+            <ArrowUpRight className="h-3.5 w-3.5" />
+          </Link>
         </div>
       </div>
 

@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Desktop wrapper (CommonJS) — not part of the web app lint.
+    "electron/**",
   ]),
 ]);
 

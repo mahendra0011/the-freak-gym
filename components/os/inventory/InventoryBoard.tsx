@@ -202,13 +202,13 @@ export default function InventoryBoard({
               <p className="px-4 py-10 text-center text-[12px] text-white/30">Koi equipment register nahi hai.</p>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[760px] text-left text-[13px]">
+                <table className="w-full text-left text-[13px] md:min-w-[760px]">
                   <thead className="text-[10px] tracking-wide text-white/35 uppercase">
                     <tr className="border-b border-white/[0.05]">
                       <th className="px-4 py-2.5 font-medium">Equipment</th>
-                      <th className="px-4 py-2.5 font-medium">Warranty</th>
+                      <th className="hidden px-4 py-2.5 font-medium md:table-cell">Warranty</th>
                       <th className="px-4 py-2.5 font-medium">Service due</th>
-                      <th className="px-4 py-2.5 font-medium">Cost</th>
+                      <th className="hidden px-4 py-2.5 font-medium sm:table-cell">Cost</th>
                       <th className="px-4 py-2.5 font-medium">Status</th>
                     </tr>
                   </thead>
@@ -221,7 +221,7 @@ export default function InventoryBoard({
                             <p className="font-medium text-white">{e.name}</p>
                             {e.brand && <p className="text-[10px] text-white/35">{e.brand}</p>}
                           </td>
-                          <td className="px-4 py-3 text-white/50 tabular-nums">{e.warrantyEnd ? formatDateIST(e.warrantyEnd) : "—"}</td>
+                          <td className="hidden px-4 py-3 text-white/50 tabular-nums md:table-cell">{e.warrantyEnd ? formatDateIST(e.warrantyEnd) : "—"}</td>
                           <td className="px-4 py-3 tabular-nums">
                             {e.serviceDue ? (
                               <span className={e.serviceInDays != null && e.serviceInDays <= 15 ? "text-amber-300" : "text-white/50"}>
@@ -234,7 +234,7 @@ export default function InventoryBoard({
                               "—"
                             )}
                           </td>
-                          <td className="px-4 py-3 text-white/60 tabular-nums">{e.cost ? formatINR(Number(e.cost)) : "—"}</td>
+                          <td className="hidden px-4 py-3 text-white/60 tabular-nums sm:table-cell">{e.cost ? formatINR(Number(e.cost)) : "—"}</td>
                           <td className="px-4 py-3">
                             <select
                               value={e.status}
@@ -336,12 +336,12 @@ export default function InventoryBoard({
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[700px] text-left text-[13px]">
+                <table className="w-full text-left text-[13px] md:min-w-[700px]">
                   <thead className="text-[10px] tracking-wide text-white/35 uppercase">
                     <tr className="border-b border-white/[0.05]">
                       <th className="px-4 py-2.5 font-medium">Product</th>
-                      <th className="px-4 py-2.5 font-medium">MRP</th>
-                      <th className="px-4 py-2.5 font-medium">Cost</th>
+                      <th className="hidden px-4 py-2.5 font-medium sm:table-cell">MRP</th>
+                      <th className="hidden px-4 py-2.5 font-medium md:table-cell">Cost</th>
                       <th className="px-4 py-2.5 font-medium">Stock</th>
                     </tr>
                   </thead>
@@ -352,8 +352,8 @@ export default function InventoryBoard({
                           <p className="font-medium text-white">{p.name}</p>
                           {p.sku && <p className="text-[10px] text-white/35">{p.sku}</p>}
                         </td>
-                        <td className="px-4 py-3 text-white/60 tabular-nums">{formatINR(Number(p.mrp))}</td>
-                        <td className="px-4 py-3 text-white/60 tabular-nums">{formatINR(Number(p.cost))}</td>
+                        <td className="hidden px-4 py-3 text-white/60 tabular-nums sm:table-cell">{formatINR(Number(p.mrp))}</td>
+                        <td className="hidden px-4 py-3 text-white/60 tabular-nums md:table-cell">{formatINR(Number(p.cost))}</td>
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-2">
                             <button

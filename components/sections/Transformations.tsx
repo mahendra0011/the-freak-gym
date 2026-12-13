@@ -13,7 +13,7 @@ export default function Transformations() {
   return (
     <section
       id="inside"
-      className="relative border-y border-border bg-white py-20 md:py-28 dark:bg-card/30"
+      className="relative border-y border-border bg-card/30 py-20 md:py-28"
     >
       <div className="mx-auto grid max-w-7xl items-center gap-12 px-5 md:px-10 lg:grid-cols-12">
         <div className="relative lg:col-span-7">

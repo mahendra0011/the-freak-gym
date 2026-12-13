@@ -107,7 +107,7 @@ export default function StatCard({
                 value
               )}
             </div>
-            <div className="mt-1.5 truncate text-[11px] font-medium text-os-muted">
+            <div className="mt-1.5 text-[11px] leading-snug font-medium text-os-muted">
               {label}
             </div>
             {hint && (

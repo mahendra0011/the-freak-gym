@@ -22,7 +22,7 @@ import {
 import { logout } from "@/app/actions/auth";
 import { searchMembersAction } from "@/app/actions/members";
 import { cn } from "@/lib/utils";
-import { OWNER_NAV, MOBILE_NAV, QUICK_ADD, ownerCanSee } from "@/lib/os/nav";
+import { OWNER_NAV, QUICK_ADD, ownerCanSee } from "@/lib/os/nav";
 import CommandPalette from "@/components/os/CommandPalette";
 import ThemeToggle from "@/components/os/ThemeToggle";
 
@@ -196,7 +196,11 @@ export default function OwnerShell({
           )}
         >
           <Link href="/owner" className="flex items-center gap-2.5">
-            {logo}
+            <img
+              src="/images/logo.jpg"
+              alt="The Freak Gym"
+              className="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-os-line"
+            />
             {!rail && (
               <span className="leading-none">
                 <span className="block text-[15px] font-bold tracking-[-0.02em] text-os-text">
@@ -609,7 +613,7 @@ export default function OwnerShell({
           </div>
         </header>
 
-        <main className="px-4 pb-24 pt-5 sm:px-6 lg:px-8 lg:pb-10">{children}</main>
+        <main className="px-4 pb-10 pt-5 sm:px-6 lg:px-8">{children}</main>
       </div>
 
       {/* Keyboard shortcuts sheet */}
@@ -658,36 +662,6 @@ export default function OwnerShell({
         </div>
       )}
 
-      {/* Mobile bottom nav */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-os-line bg-os-nav/95 backdrop-blur-xl lg:hidden">
-        <div className="grid grid-cols-6">
-          {MOBILE_NAV.map(({ href, label, icon: Icon }) => {
-            const active = isActive(pathname, href);
-            return (
-              <Link
-                key={href}
-                href={href}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "flex flex-col items-center gap-1 py-2.5 text-[10px] font-medium transition-colors",
-                  active ? "text-os-accent" : "text-os-muted"
-                )}
-              >
-                <Icon className="h-[18px] w-[18px]" />
-                {label}
-              </Link>
-            );
-          })}
-          <button
-            type="button"
-            onClick={() => setDrawerOpen(true)}
-            className="flex flex-col items-center gap-1 py-2.5 text-[10px] font-medium text-os-muted"
-          >
-            <Menu className="h-[18px] w-[18px]" />
-            Menu
-          </button>
-        </div>
-      </nav>
     </div>
   );
 }

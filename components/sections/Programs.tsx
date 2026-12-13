@@ -37,22 +37,22 @@ export default function Programs({
           </div>
 
           <TabsContent value="cards" className="mt-0">
-            <GsapStagger className="grid gap-6 md:grid-cols-2" stagger={0.1}>
+            <GsapStagger className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3" stagger={0.08}>
               {programs.map((prog) => (
                 <SpotlightCard key={prog.id} className="h-full">
-                  <Card className="group flex h-full flex-col overflow-hidden border-border bg-card transition-colors hover:border-foreground/20">
-                    <div className="relative aspect-[16/9] w-full overflow-hidden">
+                  <Card className="group flex h-full flex-col overflow-hidden rounded-2xl border-border bg-card transition-all duration-300 hover:-translate-y-1 hover:border-primary/40 hover:shadow-xl">
+                    <div className="relative aspect-[16/10] w-full overflow-hidden">
                       <Image
                         src={prog.image}
                         alt={prog.title}
                         fill
-                        sizes="(max-width: 768px) 100vw, 50vw"
+                        sizes="(max-width: 768px) 100vw, 33vw"
                         className="object-cover transition-transform duration-500 group-hover:scale-105"
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent dark:from-card dark:via-card/20" />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />
                       <Badge
                         variant="secondary"
-                        className="absolute top-4 left-4 bg-black/70 text-white backdrop-blur-md"
+                        className="absolute top-3.5 left-3.5 border-white/15 bg-black/70 text-[11px] font-semibold text-white backdrop-blur-md"
                       >
                         {prog.subtitle}
                       </Badge>

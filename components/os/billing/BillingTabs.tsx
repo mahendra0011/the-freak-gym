@@ -106,13 +106,13 @@ export default function BillingTabs({
               <Empty icon={Wallet} title="Koi dues pending nahi" hint="Sab payments up to date hain." />
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[760px] text-left text-[13px]">
+                <table className="w-full text-left text-[13px] md:min-w-[760px]">
                   <thead className="text-[10px] tracking-wide text-white/35 uppercase">
                     <tr className="border-b border-white/[0.05]">
                       <th className="px-4 py-2.5 font-medium">Member</th>
-                      <th className="px-4 py-2.5 font-medium">Invoice</th>
+                      <th className="hidden px-4 py-2.5 font-medium md:table-cell">Invoice</th>
                       <th className="px-4 py-2.5 font-medium">Due</th>
-                      <th className="px-4 py-2.5 font-medium">Due date</th>
+                      <th className="hidden px-4 py-2.5 font-medium sm:table-cell">Due date</th>
                       <th className="px-4 py-2.5 font-medium">Aging</th>
                       <th className="px-4 py-2.5 font-medium" />
                     </tr>
@@ -130,14 +130,14 @@ export default function BillingTabs({
                               {row.phone ? `+91 ${row.phone}` : "—"}
                             </p>
                           </td>
-                          <td className="px-4 py-3 text-white/50">{row.invoiceNo}</td>
+                          <td className="hidden px-4 py-3 text-white/50 md:table-cell">{row.invoiceNo}</td>
                           <td className="px-4 py-3 tabular-nums">
                             <span className="font-semibold text-white">{formatINR(remaining)}</span>
                             <span className="ml-1 text-[10px] text-white/30">
                               / {formatINR(Number(row.total))}
                             </span>
                           </td>
-                          <td className="px-4 py-3 text-white/45 tabular-nums">
+                          <td className="hidden px-4 py-3 text-white/45 tabular-nums sm:table-cell">
                             {formatDateIST(row.dueDate)}
                           </td>
                           <td className="px-4 py-3">
@@ -169,30 +169,30 @@ export default function BillingTabs({
               <Empty icon={Banknote} title="Koi payment nahi" hint="Collect karte hi yahan entry aayegi." />
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[640px] text-left text-[13px]">
+                <table className="w-full text-left text-[13px] md:min-w-[640px]">
                   <thead className="text-[10px] tracking-wide text-white/35 uppercase">
                     <tr className="border-b border-white/[0.05]">
                       <th className="px-4 py-2.5 font-medium">Member</th>
-                      <th className="px-4 py-2.5 font-medium">Invoice</th>
+                      <th className="hidden px-4 py-2.5 font-medium md:table-cell">Invoice</th>
                       <th className="px-4 py-2.5 font-medium">Mode</th>
                       <th className="px-4 py-2.5 font-medium">Amount</th>
-                      <th className="px-4 py-2.5 font-medium">Date</th>
+                      <th className="hidden px-4 py-2.5 font-medium sm:table-cell">Date</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/[0.05]">
                     {payments.map((p) => (
                       <tr key={p.id} className="transition-colors hover:bg-white/[0.02]">
                         <td className="px-4 py-3 font-medium text-white">{p.memberName}</td>
-                        <td className="px-4 py-3 text-white/45">{p.invoiceNo ?? "Ad-hoc"}</td>
+                        <td className="hidden px-4 py-3 text-white/45 md:table-cell">{p.invoiceNo ?? "Ad-hoc"}</td>
                         <td className="px-4 py-3">
                           <span className="rounded-md border border-white/10 px-2 py-0.5 text-[10px] text-white/55 uppercase">
                             {p.mode}
                           </span>
                         </td>
-                        <td className="px-4 py-3 font-semibold text-[#7dffb8] tabular-nums">
+                        <td className="whitespace-nowrap px-4 py-3 font-semibold text-[#7dffb8] tabular-nums">
                           +{formatINR(Number(p.amount))}
                         </td>
-                        <td className="px-4 py-3 text-white/45">
+                        <td className="hidden px-4 py-3 text-white/45 sm:table-cell">
                           {formatDateTimeIST(p.paidAt)}
                         </td>
                       </tr>
@@ -211,15 +211,15 @@ export default function BillingTabs({
               <Empty icon={FileText} title="Koi invoice nahi" hint="Admission ya renewal par invoice generate hoga." />
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[680px] text-left text-[13px]">
+                <table className="w-full text-left text-[13px] md:min-w-[680px]">
                   <thead className="text-[10px] tracking-wide text-white/35 uppercase">
                     <tr className="border-b border-white/[0.05]">
                       <th className="px-4 py-2.5 font-medium">Invoice</th>
                       <th className="px-4 py-2.5 font-medium">Member</th>
                       <th className="px-4 py-2.5 font-medium">Total</th>
-                      <th className="px-4 py-2.5 font-medium">Paid</th>
+                      <th className="hidden px-4 py-2.5 font-medium sm:table-cell">Paid</th>
                       <th className="px-4 py-2.5 font-medium">Status</th>
-                      <th className="px-4 py-2.5 font-medium">Issued</th>
+                      <th className="hidden px-4 py-2.5 font-medium lg:table-cell">Issued</th>
                       <th className="px-4 py-2.5 font-medium" />
                     </tr>
                   </thead>
@@ -231,7 +231,7 @@ export default function BillingTabs({
                         <td className="px-4 py-3 text-white/70 tabular-nums">
                           {formatINR(Number(inv.total))}
                         </td>
-                        <td className="px-4 py-3 text-white/70 tabular-nums">
+                        <td className="hidden px-4 py-3 text-white/70 tabular-nums sm:table-cell">
                           {formatINR(Number(inv.paid))}
                         </td>
                         <td className="px-4 py-3">
@@ -247,7 +247,7 @@ export default function BillingTabs({
                             {inv.status.replace("_", " ")}
                           </span>
                         </td>
-                        <td className="px-4 py-3 text-white/45">
+                        <td className="hidden px-4 py-3 text-white/45 lg:table-cell">
                           {formatDateIST(inv.issuedAt.slice(0, 10))}
                         </td>
                         <td className="px-4 py-3">

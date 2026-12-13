@@ -173,15 +173,15 @@ export default function ReportsView({
           <div className="px-2 pt-4 pb-1">
             <TrendArea data={trend} format="inr" height={230} />
           </div>
-          <div className="mt-auto grid grid-cols-3 gap-3 border-t border-os-line px-5 py-4">
+          <div className="mt-auto grid grid-cols-3 gap-2 border-t border-os-line px-4 py-4 sm:gap-3 sm:px-5">
             {[
               { label: "6-month total", value: formatINR(trendTotal) },
               { label: "Monthly avg", value: formatINR(monthlyAvg) },
               { label: "Best month", value: formatINR(bestMonth.amount) },
             ].map((s) => (
-              <div key={s.label}>
-                <p className="text-[10px] tracking-wide text-os-muted uppercase">{s.label}</p>
-                <p className="mt-0.5 text-[14px] font-semibold text-os-text tabular-nums">{s.value}</p>
+              <div key={s.label} className="min-w-0">
+                <p className="text-[9px] tracking-wide text-os-muted uppercase sm:text-[10px]">{s.label}</p>
+                <p className="mt-0.5 truncate text-[12px] font-semibold text-os-text tabular-nums sm:text-[14px]">{s.value}</p>
               </div>
             ))}
           </div>

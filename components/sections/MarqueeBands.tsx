@@ -11,7 +11,7 @@ export default function MarqueeBands() {
   const track = [...facts, ...facts];
 
   return (
-    <div className="relative overflow-hidden border-y border-border bg-white dark:bg-card/50">
+    <div className="relative overflow-hidden border-y border-border bg-card/50">
       <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-12 bg-gradient-to-r from-white to-transparent dark:from-background" />
       <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-12 bg-gradient-to-l from-white to-transparent dark:from-background" />
 
