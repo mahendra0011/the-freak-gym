@@ -962,6 +962,18 @@ a,
   animation: os-slide-right 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* Route transition (template.tsx remounts per navigation) — short & GPU-only. */
+.page-enter {
+  animation: os-rise 0.18s ease-out both;
+  will-change: opacity, transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-enter {
+    animation: none;
+  }
+}
+
 .os-skeleton {
   background: linear-gradient(
     90deg,

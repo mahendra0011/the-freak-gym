@@ -197,7 +197,7 @@ export default function OwnerShell({
         >
           <Link href="/owner" className="flex items-center gap-2.5">
             <img
-              src="/images/logo.jpg"
+              src="/images/logo-thumb.webp"
               alt="The Freak Gym"
               className="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-os-line"
             />
@@ -575,6 +575,7 @@ export default function OwnerShell({
                       <div className="p-1.5">
                         {[
                           { href: "/owner/apps", label: "Apps & Software", icon: Settings },
+                          { href: "/owner/website", label: "Website CMS", icon: Settings },
                           { href: "/owner/approvals", label: "Approvals", icon: Settings },
                           { href: "/owner/settings", label: "Settings", icon: Settings },
                           { href: "/owner/help", label: "Help & support", icon: LifeBuoy },

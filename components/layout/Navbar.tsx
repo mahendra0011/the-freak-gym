@@ -73,7 +73,7 @@ export default function Navbar({ onOpenTrial }: { onOpenTrial: () => void }) {
         {/* Brand */}
         <a href="#hero" className="flex shrink-0 items-center gap-2.5">
           <img
-            src="/images/logo.jpg"
+            src="/images/logo-thumb.webp"
             alt="The Freak Gym"
             className="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-border"
           />

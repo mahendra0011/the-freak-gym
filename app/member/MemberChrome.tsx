@@ -89,7 +89,7 @@ export default function MemberChrome({
       {/* Brand */}
       <div className="flex items-center gap-2.5 border-b border-os-line px-4 py-4">
         <img
-          src="/images/logo.jpg"
+          src="/images/logo-thumb.webp"
           alt="The Freak Gym"
           className="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-os-line"
         />
