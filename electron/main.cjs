@@ -2,8 +2,9 @@ const { app, BrowserWindow, shell } = require("electron");
 const path = require("path");
 
 const DEV_URL = process.env.ELECTRON_START_URL || "http://localhost:3000";
-// Packaged app (installed on any PC) loads the live production site.
-const PROD_URL = process.env.FREAK_GYM_URL || "https://the-freak-gym.onrender.com";
+// Packaged app (installed on any PC) opens the auth page directly — no landing page.
+// /auth routes signed-in users to the CRM (/owner) or member dashboard automatically.
+const PROD_URL = process.env.FREAK_GYM_URL || "https://the-freak-gym.onrender.com/auth";
 const START_URL = process.env.ELECTRON_START_URL || (app.isPackaged ? PROD_URL : DEV_URL);
 
 function createWindow() {
