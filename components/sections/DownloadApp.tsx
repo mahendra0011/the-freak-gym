@@ -22,8 +22,8 @@ function PhoneMockup() {
           <div className="space-y-3 px-4 pb-5 pt-3 text-left">
             <div>
               <p className="text-[9px] font-bold tracking-[0.18em] text-[#0a8cff] uppercase">FREAK GYM</p>
-              <p className="text-[15px] font-semibold text-white">Namaste, Rahul 👋</p>
-              <p className="text-[10px] text-white/45">Plan valid till 20 Dec 2026 · 24 days left</p>
+              <p className="text-[15px] font-semibold text-white">Hi, Rahul</p>
+              <p className="text-[10px] text-white/45">Plan valid until 20 Dec 2026 · 24 days left</p>
             </div>
             <div className="rounded-2xl border border-[#0a8cff]/25 bg-gradient-to-br from-[#0a8cff]/15 to-transparent p-3">
               <div className="flex items-center justify-between">
@@ -76,13 +76,13 @@ export default function DownloadApp() {
         >
           <p className="text-[11px] font-bold tracking-[0.22em] text-[#0a8cff] uppercase">Download the app</p>
           <h2 className="mt-3 text-4xl font-bold leading-tight text-white sm:text-5xl">
-            Gym ab phone me —
+            Your gym, now in
             <br />
-            <span className="text-[#0a8cff]">Android app download karo</span>
+            <span className="text-[#0a8cff]">your pocket — download the app</span>
           </h2>
           <p className="mt-4 max-w-md text-[15px] leading-relaxed text-white/55">
-            Diet plan, workout log, QR check-in, AI coach aur progress — sab ek app me.
-            Members ke liye Android APK, owners ke liye Windows software.
+            Diet plans, workout logging, QR check-in, AI coach and progress tracking — all in one app.
+            Android APK for members, Windows software for owners.
           </p>
 
           <div className="mt-8 flex flex-wrap gap-3">
@@ -104,8 +104,8 @@ export default function DownloadApp() {
             {[
               "Member APK — diet, workout, QR check-in, AI coach, XP rewards",
               "Windows software — owner panel desktop app (billing, attendance)",
-              "Pehli baar install pe \"unknown sources\" allow karna padega",
-              "iPhone users: browser se \"Add to Home Screen\" (PWA) use karo",
+              "First install: allow \"unknown sources\" in your browser settings",
+              "iPhone users: use \"Add to Home Screen\" from your browser (PWA)",
             ].map((t) => (
               <li key={t} className="flex items-start gap-2">
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#00e676]" />
@@ -116,7 +116,7 @@ export default function DownloadApp() {
 
           <p className="mt-6 flex items-center gap-2 text-[11px] text-white/35">
             <Download className="h-3.5 w-3.5" />
-            Files GitHub Releases se aati hain — hamesha latest version milega.
+            Files are served from GitHub Releases — you always get the latest version.
             <Apple className="ml-2 h-3.5 w-3.5" />
           </p>
         </motion.div>

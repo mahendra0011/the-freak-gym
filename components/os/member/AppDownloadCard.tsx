@@ -15,11 +15,11 @@ export default function AppDownloadCard() {
             Android App
           </p>
           <p className="mt-1 text-[16px] font-semibold text-os-text">
-            Phone me app install karo 📱
+            Install the app on your phone 📱
           </p>
           <p className="mt-1 max-w-md text-[11.5px] leading-relaxed text-os-muted">
-            Diet, workout, QR check-in aur AI coach seedha phone pe — tez aur offline-friendly.
-            Pehli baar install pe "unknown sources" allow karna padega.
+            Diet plans, workouts, QR check-in and the AI coach — right on your phone, faster and offline-friendly.
+            On first install, allow "unknown sources" in your browser.
           </p>
         </div>
         <Smartphone className="h-6 w-6 shrink-0 text-os-accent" />
@@ -29,7 +29,7 @@ export default function AppDownloadCard() {
           href={APK_URL}
           className="inline-flex items-center gap-1.5 rounded-xl bg-os-accent px-4 py-2.5 text-[12px] font-bold text-[#031018] transition hover:bg-os-accent-strong"
         >
-          <Download className="h-3.5 w-3.5" /> APK Download Karo
+          <Download className="h-3.5 w-3.5" /> Download APK
         </a>
         <span className="inline-flex items-center text-[10.5px] text-os-muted">
           iPhone: browser menu → "Add to Home Screen"

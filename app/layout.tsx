@@ -33,7 +33,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "THE FREAK GYM | Best Gym in Jabalpur",
     description:
-      "Jabalpur ka Sabse Bada FREAK. Strength, bodybuilding, fat loss & certified personal training in Sadar, Cantt.",
+      "The Biggest Gym in Jabalpur. Strength, bodybuilding, fat loss & certified personal training in Sadar, Cantt.",
     locale: "en_IN",
     type: "website",
   },
