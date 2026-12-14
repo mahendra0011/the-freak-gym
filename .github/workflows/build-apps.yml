@@ -30,11 +30,17 @@ jobs:
           echo '<!doctype html><html><head><meta http-equiv="refresh" content="0;url=https://thefreakgym.in"></head><body>Loading...</body></html>' > out/index.html
           npm run cap:sync
 
+      - name: Verify Java version
+        run: |
+          java -version
+          echo "JAVA_HOME=$JAVA_HOME"
+          javac -version
+
       - name: Build Debug APK
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug --no-daemon -Dorg.gradle.java.home="$JAVA_HOME"
 
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
