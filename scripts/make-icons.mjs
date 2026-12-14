@@ -51,8 +51,9 @@ fs.writeFileSync("public/icon-512.png", await squarePng(512));
 console.log("pwa icons done");
 
 // --- Electron / Windows .ico (buildResources = public) ---
+// NSIS rejects icons with >256px entries, so use standard 16..256 sizes.
 const icoInputs = [];
-for (const s of [256, 512]) {
+for (const s of [16, 32, 48, 64, 128, 256]) {
   const p = `public/_ico-${s}.png`;
   fs.writeFileSync(p, await squarePng(s));
   icoInputs.push(p);
