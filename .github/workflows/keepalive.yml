@@ -1,0 +1,22 @@
+name: Keep Render Awake
+
+# Render free web services spin down after ~15 min idle. Pinging the site
+# every 10 minutes keeps the instance warm so the APK/web loads instantly.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    name: Ping site
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping production site
+        run: |
+          code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 120 https://the-freak-gym.onrender.com/api/v1/status || echo "000")
+          echo "status endpoint -> $code"
+          # Also warm the homepage render path if status was cold.
+          curl -s -o /dev/null --max-time 120 https://the-freak-gym.onrender.com/ || true
+          echo "warm-up ping done"
