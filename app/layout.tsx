@@ -9,7 +9,7 @@ import ServiceWorkerRegister from "@/components/os/ServiceWorkerRegister";
 import { faqs } from "@/data/faq";
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://thefreakgym.in"),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://the-freak-gym.onrender.com"),
   title: {
     default: "THE FREAK GYM | Best Gym in Sadar, Jabalpur",
     template: "%s | THE FREAK GYM",

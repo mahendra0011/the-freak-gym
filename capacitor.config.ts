@@ -4,7 +4,9 @@ const config = {
   webDir: "out",
   server: {
     androidScheme: "https",
-    // For local Android emulator testing, point to your dev machine:
+    // Live site — APK on any phone loads production directly.
+    url: "https://the-freak-gym.onrender.com",
+    // For local Android emulator testing, override with your dev machine:
     // url: "http://10.0.2.2:3000",
     // cleartext: true,
   },

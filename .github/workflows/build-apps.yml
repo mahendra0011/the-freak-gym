@@ -27,7 +27,7 @@ jobs:
         run: |
           npm install --no-audit
           mkdir -p out
-          echo '<!doctype html><html><head><meta http-equiv="refresh" content="0;url=https://thefreakgym.in"></head><body>Loading...</body></html>' > out/index.html
+          echo '<!doctype html><html><head><meta http-equiv="refresh" content="0;url=https://the-freak-gym.onrender.com"></head><body>Loading...</body></html>' > out/index.html
           npm run cap:sync
 
       - name: Verify Java version
