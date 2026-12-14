@@ -59,6 +59,7 @@ export async function listMembers(gymId: string): Promise<MemberListRow[]> {
       })
       .from(members)
       .innerJoin(users, eq(users.id, members.userId))
+      .where(sql`${members.deletedAt} is null`)
       // Expiring first (M5): soonest plan end first, no-plan members last
       .orderBy(
         sql`(select max(${subscriptions.end}) from ${subscriptions} where ${subscriptions.memberId} = ${members.id} and ${subscriptions.status} = 'active') asc nulls last`,
@@ -696,5 +697,204 @@ export async function upgradeSubscription(
     });
 
     return { invoiceNo, difference: diff };
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Birthdays + duplicate detection                                     */
+/* ------------------------------------------------------------------ */
+export type BirthdayRow = {
+  memberId: string;
+  name: string;
+  memberCode: string;
+  phone: string | null;
+  dob: string;
+  daysUntil: number;
+  turns: number;
+};
+
+export async function listUpcomingBirthdays(gymId: string, days = 14): Promise<BirthdayRow[]> {
+  return withTenant(gymId, async (tx) => {
+    const rows = await tx
+      .select({
+        memberId: members.id,
+        memberCode: members.memberCode,
+        name: users.name,
+        phone: users.phone,
+        dob: users.dob,
+      })
+      .from(members)
+      .innerJoin(users, eq(users.id, members.userId))
+      .where(sql`${users.dob} is not null`);
+
+    const today = todayIST();
+    const [ty, tm, td] = today.split("-").map(Number);
+    const todayUtc = Date.UTC(ty, tm - 1, td);
+
+    const out: BirthdayRow[] = [];
+    for (const r of rows) {
+      if (!r.dob) continue;
+      const [, bm, bd] = r.dob.split("-").map(Number);
+      if (!bm || !bd) continue;
+      // Birthday in the current year (handle Feb 29 gracefully).
+      let year = ty;
+      let next = Date.UTC(year, bm - 1, bd);
+      if (Number.isNaN(next)) continue;
+      if (next < todayUtc) next = Date.UTC(year + 1, bm - 1, bd);
+      const diff = Math.round((next - todayUtc) / 86400000);
+      if (diff > days) continue;
+      const byear = Number(r.dob.slice(0, 4));
+      const turns = Number.isNaN(byear) ? 0 : (next === Date.UTC(ty, bm - 1, bd) ? ty : ty + 1) - byear;
+      out.push({
+        memberId: r.memberId,
+        name: r.name,
+        memberCode: r.memberCode,
+        phone: r.phone,
+        dob: r.dob,
+        daysUntil: diff,
+        turns,
+      });
+    }
+    return out.sort((a, b) => a.daysUntil - b.daysUntil);
+  });
+}
+
+export type DuplicateGroup = {
+  key: string;
+  members: { id: string; memberCode: string; name: string; phone: string | null }[];
+};
+
+/** Same normalised name (and/or same last-6 phone) appearing twice. */
+export async function listDuplicateSuspects(gymId: string): Promise<DuplicateGroup[]> {
+  return withTenant(gymId, async (tx) => {
+    const rows = await tx
+      .select({
+        id: members.id,
+        memberCode: members.memberCode,
+        name: users.name,
+        phone: users.phone,
+      })
+      .from(members)
+      .leftJoin(users, eq(users.id, members.userId));
+
+    const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+    const groups = new Map<string, DuplicateGroup["members"]>();
+
+    for (const raw of rows) {
+      const r = { ...raw, name: raw.name ?? "Unknown" };
+      const nameKey = norm(r.name ?? "");
+      if (nameKey.length >= 4) {
+        const key = `name:${nameKey}`;
+        groups.set(key, [...(groups.get(key) ?? []), r]);
+      }
+      const phoneTail = (r.phone ?? "").replace(/\D/g, "").slice(-6);
+      if (phoneTail.length === 6) {
+        const key = `phone:${phoneTail}`;
+        groups.set(key, [...(groups.get(key) ?? []), r]);
+      }
+    }
+
+    return Array.from(groups.entries())
+      .filter(([, list]) => new Set(list.map((m) => m.id)).size > 1)
+      .map(([key, list]) => {
+        const seen = new Set<string>();
+        return {
+          key,
+          members: list.filter((m) => (seen.has(m.id) ? false : (seen.add(m.id), true))),
+        };
+      })
+      .slice(0, 10);
+  });
+}
+
+/** Save the owner's private notes + custom tags on a member. */
+export async function setMemberNotes(
+  gymId: string,
+  memberId: string,
+  notes: string
+): Promise<void> {
+  await withTenant(gymId, async (tx) => {
+    await tx
+      .update(members)
+      .set({ notes: notes.trim().slice(0, 4000), updatedAt: new Date() })
+      .where(eq(members.id, memberId));
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Trash (soft delete / restore)                                       */
+/* ------------------------------------------------------------------ */
+
+export type DeletedMemberRow = {
+  id: string;
+  memberCode: string;
+  name: string;
+  phone: string | null;
+  status: string;
+  deletedAt: string;
+};
+
+export async function deleteMember(gymId: string, memberId: string): Promise<void> {
+  await withTenant(gymId, async (tx) => {
+    const [row] = await tx
+      .select({ id: members.id, deletedAt: members.deletedAt })
+      .from(members)
+      .where(eq(members.id, memberId))
+      .limit(1);
+    if (!row) throw new MemberError("Member not found");
+    if (row.deletedAt) throw new MemberError("Member pehle se trash me hai");
+    await tx
+      .update(members)
+      .set({ deletedAt: new Date(), updatedAt: new Date() })
+      .where(eq(members.id, memberId));
+  });
+}
+
+export async function restoreMember(gymId: string, memberId: string): Promise<void> {
+  await withTenant(gymId, async (tx) => {
+    const [row] = await tx
+      .select({ id: members.id, deletedAt: members.deletedAt, status: members.status })
+      .from(members)
+      .where(eq(members.id, memberId))
+      .limit(1);
+    if (!row) throw new MemberError("Member not found");
+    if (!row.deletedAt) throw new MemberError("Member trash me nahi hai");
+    await tx
+      .update(members)
+      .set({
+        deletedAt: null,
+        status: row.status === "blocked" ? "blocked" : "inactive",
+        updatedAt: new Date(),
+      })
+      .where(eq(members.id, memberId));
+  });
+}
+
+export async function listDeletedMembers(gymId: string): Promise<DeletedMemberRow[]> {
+  return withTenant(gymId, async (tx) => {
+    const rows = await tx
+      .select({
+        id: members.id,
+        memberCode: members.memberCode,
+        name: users.name,
+        phone: users.phone,
+        status: members.status,
+        deletedAt: members.deletedAt,
+      })
+      .from(members)
+      .leftJoin(users, eq(users.id, members.userId))
+      .where(sql`${members.deletedAt} is not null`)
+      .orderBy(desc(members.deletedAt))
+      .limit(100);
+    return rows
+      .filter((r) => r.deletedAt != null)
+      .map((r) => ({
+        id: r.id,
+        memberCode: r.memberCode,
+        name: r.name ?? "Unknown",
+        phone: r.phone,
+        status: r.status,
+        deletedAt: (r.deletedAt as Date).toISOString(),
+      }));
   });
 }

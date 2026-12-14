@@ -11,6 +11,7 @@ import {
   freezeSubscription,
   MemberError,
   renewSubscription,
+  setMemberNotes,
   setMemberStatus,
   unfreezeSubscription,
 } from "@/lib/os/members";
@@ -328,4 +329,61 @@ export async function searchMembersAction(query: string): Promise<
     )
     .slice(0, 6)
     .map((r) => ({ id: r.id, name: r.name, phone: r.phone, memberCode: r.memberCode }));
+}
+
+export async function saveMemberNotesAction(input: {
+  memberId: string;
+  notes: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  const g = await memberGuard();
+  if ("error" in g) return { ok: false, error: g.error };
+
+  const parsed = z
+    .object({ memberId: z.string().uuid(), notes: z.string().max(4000) })
+    .safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Invalid notes" };
+
+  try {
+    await setMemberNotes(g.gymId, parsed.data.memberId, parsed.data.notes);
+    revalidatePath(`/owner/members/${parsed.data.memberId}`);
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "Notes save nahi hue. Try again." };
+  }
+}
+
+export async function deleteMemberAction(memberId: string): Promise<{ ok: boolean; error?: string }> {
+  const g = await memberGuard();
+  if ("error" in g) return { ok: false, error: g.error };
+  const parsed = z.string().uuid().safeParse(memberId);
+  if (!parsed.success) return { ok: false, error: "Invalid member" };
+  try {
+    const { deleteMember } = await import("@/lib/os/members");
+    await deleteMember(g.gymId, parsed.data);
+    revalidatePath("/owner/members");
+    return { ok: true };
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof MemberError ? error.message : "Member delete nahi hua. Try again.",
+    };
+  }
+}
+
+export async function restoreMemberAction(memberId: string): Promise<{ ok: boolean; error?: string }> {
+  const g = await memberGuard();
+  if ("error" in g) return { ok: false, error: g.error };
+  const parsed = z.string().uuid().safeParse(memberId);
+  if (!parsed.success) return { ok: false, error: "Invalid member" };
+  try {
+    const { restoreMember } = await import("@/lib/os/members");
+    await restoreMember(g.gymId, parsed.data);
+    revalidatePath("/owner/members");
+    return { ok: true };
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof MemberError ? error.message : "Member restore nahi hua. Try again.",
+    };
+  }
 }

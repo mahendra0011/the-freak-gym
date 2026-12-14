@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gte, ilike, lte } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ilike, inArray, lte, sql } from "drizzle-orm";
 import { withTenant } from "@/lib/db/client";
 import {
   bodyMetrics,
@@ -23,10 +23,14 @@ export class CoachingError extends Error {}
 
 export async function ensureSeeds(gymId: string): Promise<void> {
   await withTenant(gymId, async (tx) => {
-    const [foodCount] = await tx.select({ n: count() }).from(foods);
-    if (Number(foodCount?.n ?? 0) === 0) {
+    // Idempotent by name: insert only seed rows not already in the DB, so an
+    // expanded library (seeds.ts) reaches existing gyms without duplicates.
+    const existingFoods = await tx.select({ name: foods.name }).from(foods);
+    const foodNames = new Set(existingFoods.map((r) => r.name.toLowerCase()));
+    const missingFoods = FOODS_SEED.filter((f) => !foodNames.has(f.name.toLowerCase()));
+    if (missingFoods.length > 0) {
       await tx.insert(foods).values(
-        FOODS_SEED.map((f) => ({
+        missingFoods.map((f) => ({
           name: f.name,
           category: f.category,
           servingUnit: f.servingUnit,
@@ -43,10 +47,12 @@ export async function ensureSeeds(gymId: string): Promise<void> {
       );
     }
 
-    const [exCount] = await tx.select({ n: count() }).from(exercises);
-    if (Number(exCount?.n ?? 0) === 0) {
+    const existingEx = await tx.select({ name: exercises.name }).from(exercises);
+    const exNames = new Set(existingEx.map((r) => r.name.toLowerCase()));
+    const missingEx = EXERCISES_SEED.filter((e) => !exNames.has(e.name.toLowerCase()));
+    if (missingEx.length > 0) {
       await tx.insert(exercises).values(
-        EXERCISES_SEED.map((e) => ({
+        missingEx.map((e) => ({
           name: e.name,
           musclePrimary: e.musclePrimary,
           muscleSecondary: e.muscleSecondary ?? null,
@@ -333,6 +339,281 @@ export async function searchFoods(gymId: string, query: string) {
   });
 }
 
+/* ------------------------------------------------------------------ */
+/* Library & plan queries (owner + member screens)                     */
+/* ------------------------------------------------------------------ */
+
+export type FoodRow = {
+  id: string;
+  name: string;
+  nameHi: string | null;
+  category: string;
+  servingUnit: string;
+  kcal: number;
+  protein: string;
+  carb: string;
+  fat: string;
+  fibre: string;
+  costEst: string | null;
+  dietType: string;
+  verified: boolean;
+};
+
+export async function listFoods(gymId: string, query?: string): Promise<FoodRow[]> {
+  await ensureSeeds(gymId);
+  const q = query?.trim() ?? "";
+  return withTenant(gymId, async (tx) => {
+    const base = tx
+      .select({
+        id: foods.id,
+        name: foods.name,
+        nameHi: foods.nameHi,
+        category: foods.category,
+        servingUnit: foods.servingUnit,
+        kcal: foods.kcal,
+        protein: foods.protein,
+        carb: foods.carb,
+        fat: foods.fat,
+        fibre: foods.fibre,
+        costEst: foods.costEst,
+        dietType: foods.dietType,
+        verified: foods.verified,
+      })
+      .from(foods);
+    const rows = q.length >= 2
+      ? await base.where(ilike(foods.name, `%${q}%`)).orderBy(asc(foods.name)).limit(200)
+      : await base.orderBy(asc(foods.category), asc(foods.name)).limit(500);
+    return rows;
+  });
+}
+
+export type ExerciseRow = {
+  id: string;
+  name: string;
+  musclePrimary: string;
+  muscleSecondary: string | null;
+  equipment: string;
+  difficulty: string;
+  videoUrl: string | null;
+  instructions: string | null;
+};
+
+export async function listExercises(gymId: string): Promise<ExerciseRow[]> {
+  await ensureSeeds(gymId);
+  return withTenant(gymId, async (tx) => {
+    return tx
+      .select({
+        id: exercises.id,
+        name: exercises.name,
+        musclePrimary: exercises.musclePrimary,
+        muscleSecondary: exercises.muscleSecondary,
+        equipment: exercises.equipment,
+        difficulty: exercises.difficulty,
+        videoUrl: exercises.videoUrl,
+        instructions: exercises.instructions,
+      })
+      .from(exercises)
+      .orderBy(asc(exercises.musclePrimary), asc(exercises.name));
+  });
+}
+
+export type DietPlanRow = {
+  id: string;
+  memberId: string;
+  memberName: string;
+  memberCode: string;
+  weekStart: string;
+  status: string;
+  meals: number;
+  kcal: number;
+  createdAt: string;
+};
+
+export async function listDietPlans(gymId: string): Promise<DietPlanRow[]> {
+  await ensureSeeds(gymId);
+  return withTenant(gymId, async (tx) => {
+    const plans = await tx
+      .select({
+        id: dietPlans.id,
+        memberId: dietPlans.memberId,
+        memberName: users.name,
+        memberCode: members.memberCode,
+        weekStart: dietPlans.weekStart,
+        status: dietPlans.status,
+        createdAt: dietPlans.createdAt,
+      })
+      .from(dietPlans)
+      .innerJoin(members, eq(members.id, dietPlans.memberId))
+      .innerJoin(users, eq(users.id, members.userId))
+      .orderBy(desc(dietPlans.createdAt))
+      .limit(100);
+
+    const totals = await tx
+      .select({
+        planId: dietPlanMeals.planId,
+        meals: count(),
+        kcal: sql<number>`coalesce(sum(${dietPlanMeals.kcal}), 0)`,
+      })
+      .from(dietPlanMeals)
+      .groupBy(dietPlanMeals.planId);
+
+    const byPlan = new Map(totals.map((t) => [t.planId, t]));
+    return plans.map((p) => ({
+      id: p.id,
+      memberId: p.memberId,
+      memberName: p.memberName,
+      memberCode: p.memberCode,
+      weekStart: p.weekStart,
+      status: p.status,
+      meals: Number(byPlan.get(p.id)?.meals ?? 0),
+      kcal: Math.round(Number(byPlan.get(p.id)?.kcal ?? 0) / 7),
+      createdAt: p.createdAt.toISOString(),
+    }));
+  });
+}
+
+export type MemberCoachingRow = {
+  memberId: string;
+  memberName: string;
+  memberCode: string;
+  goal: string | null;
+  dietType: string | null;
+  allergies: string | null;
+  conditions: string | null;
+  calories: number | null;
+  proteinG: number | null;
+  planStatus: string | null;
+  updatedAt: string | null;
+};
+
+export async function listMemberCoaching(gymId: string): Promise<MemberCoachingRow[]> {
+  return withTenant(gymId, async (tx) => {
+    const rows = await tx
+      .select({
+        memberId: members.id,
+        memberName: users.name,
+        memberCode: members.memberCode,
+        goal: memberGoals.goal,
+        dietType: memberGoals.dietType,
+        allergies: memberGoals.allergies,
+        conditions: memberGoals.conditions,
+        calories: nutritionTargets.calories,
+        proteinG: nutritionTargets.proteinG,
+        updatedAt: memberGoals.updatedAt,
+      })
+      .from(members)
+      .innerJoin(users, eq(users.id, members.userId))
+      .leftJoin(memberGoals, eq(memberGoals.memberId, members.id))
+      .leftJoin(nutritionTargets, eq(nutritionTargets.memberId, members.id))
+      .orderBy(desc(memberGoals.updatedAt), asc(users.name))
+      .limit(200);
+
+    const plans = await tx
+      .select({ memberId: dietPlans.memberId, status: dietPlans.status })
+      .from(dietPlans)
+      .orderBy(desc(dietPlans.createdAt));
+
+    const latestPlan = new Map<string, string>();
+    for (const p of plans) if (!latestPlan.has(p.memberId)) latestPlan.set(p.memberId, p.status);
+
+    const seen = new Set<string>();
+    return rows
+      .filter((r) => {
+        if (seen.has(r.memberId)) return false;
+        seen.add(r.memberId);
+        return true;
+      })
+      .map((r) => ({
+        memberId: r.memberId,
+        memberName: r.memberName,
+        memberCode: r.memberCode,
+        goal: r.goal,
+        dietType: r.dietType,
+        allergies: r.allergies,
+        conditions: r.conditions,
+        calories: r.calories ?? null,
+        proteinG: r.proteinG ?? null,
+        planStatus: latestPlan.get(r.memberId) ?? null,
+        updatedAt: r.updatedAt ? r.updatedAt.toISOString() : null,
+      }));
+  });
+}
+
+export type ActiveDietPlan = {
+  id: string;
+  status: string;
+  weekStart: string;
+  days: {
+    dayIndex: number;
+    meals: { mealType: string; foodName: string; qty: string; kcal: number; protein: string }[];
+  }[];
+};
+
+export async function getActiveDietPlan(
+  gymId: string,
+  memberId: string
+): Promise<ActiveDietPlan | null> {
+  return withTenant(gymId, async (tx) => {
+    const [plan] = await tx
+      .select()
+      .from(dietPlans)
+      .where(and(eq(dietPlans.memberId, memberId), eq(dietPlans.status, "approved")))
+      .orderBy(desc(dietPlans.createdAt))
+      .limit(1);
+    if (!plan) return null;
+    const meals = await tx
+      .select()
+      .from(dietPlanMeals)
+      .where(eq(dietPlanMeals.planId, plan.id))
+      .orderBy(asc(dietPlanMeals.dayIndex), asc(dietPlanMeals.mealType));
+    const days = Array.from({ length: 7 }, (_, dayIndex) => ({
+      dayIndex,
+      meals: meals
+        .filter((m) => m.dayIndex === dayIndex)
+        .map((m) => ({
+          mealType: m.mealType,
+          foodName: m.foodName,
+          qty: m.qty,
+          kcal: m.kcal,
+          protein: m.protein,
+        })),
+    }));
+    return { id: plan.id, status: plan.status, weekStart: plan.weekStart, days };
+  });
+}
+
+export async function groceryList(
+  gymId: string,
+  planId: string
+): Promise<{ foodName: string; qty: number; unit: string; cost: number }[]> {
+  return withTenant(gymId, async (tx) => {
+    const rows = await tx
+      .select({
+        foodName: dietPlanMeals.foodName,
+        qty: dietPlanMeals.qty,
+        servingUnit: foods.servingUnit,
+        costEst: foods.costEst,
+      })
+      .from(dietPlanMeals)
+      .leftJoin(foods, eq(foods.id, dietPlanMeals.foodId))
+      .where(eq(dietPlanMeals.planId, planId));
+    const map = new Map<string, { qty: number; unit: string; cost: number }>();
+    for (const r of rows) {
+      const key = r.foodName;
+      const cur = map.get(key) ?? { qty: 0, unit: r.servingUnit ?? "portion", cost: 0 };
+      cur.qty += Number(r.qty);
+      cur.cost += Number(r.costEst ?? 0) * Number(r.qty);
+      map.set(key, cur);
+    }
+    return Array.from(map, ([foodName, v]) => ({
+      foodName,
+      qty: Math.round(v.qty * 10) / 10,
+      unit: v.unit,
+      cost: Math.round(v.cost),
+    })).sort((a, b) => a.foodName.localeCompare(b.foodName));
+  });
+}
+
 export async function logFood(
   gymId: string,
   memberId: string,
@@ -359,11 +640,72 @@ export async function logFood(
   });
 }
 
+/** Log AI-estimated items (photo / voice) with their own kcal + protein. */
+export async function logAiFoodItems(
+  gymId: string,
+  memberId: string,
+  items: { name: string; qty: number; kcal: number; protein: number }[],
+  source: "photo" | "voice" | "text"
+): Promise<number> {
+  if (items.length === 0) return 0;
+  await ensureSeeds(gymId);
+  return withTenant(gymId, async (tx) => {
+    const matches = await tx.select({ id: foods.id, name: foods.name }).from(foods);
+    const byName = new Map(matches.map((m) => [m.name.toLowerCase(), m.id]));
+
+    const rows = items.slice(0, 12).map((i) => {
+      const qty = Math.max(0.25, Math.min(10, i.qty || 1));
+      const exact = byName.get(i.name.trim().toLowerCase());
+      const fuzzy = exact
+        ? exact
+        : matches.find((m) => i.name.toLowerCase().includes(m.name.toLowerCase()))?.id ?? null;
+      return {
+        memberId,
+        foodId: fuzzy,
+        label: i.name.trim().slice(0, 120),
+        qty: qty.toFixed(2),
+        kcal: Math.max(0, Math.round(i.kcal * qty)),
+        protein: Math.max(0, i.protein * qty).toFixed(2),
+        source,
+      };
+    });
+    await tx.insert(foodLogs).values(rows);
+    return rows.length;
+  });
+}
+
 function dietAllowed(dietType: string, foodDiet: string): boolean {
   if (dietType === "nonveg") return true;
   if (dietType === "egg") return foodDiet !== "nonveg";
   if (dietType === "vegan" || dietType === "jain") return foodDiet === "vegan" || (dietType === "jain" && foodDiet === "veg");
   return foodDiet === "veg" || foodDiet === "vegan";
+}
+
+const CONDITION_BLOCK: Record<string, string[]> = {
+  diabetes: ["sugar", "jaggery", "sweet", "gulab", "halwa", "kheer", "mango", "jam"],
+  prediabetes: ["sugar", "jaggery", "sweet", "gulab", "halwa", "kheer", "mango", "jam"],
+  pcos: ["sugar", "jaggery", "sweet", "fried", "samosa"],
+  thyroid: ["soya"],
+  hypertension: ["pickle", "papad", "namkeen", "chips", "processed"],
+  "high bp": ["pickle", "papad", "namkeen", "chips", "processed"],
+  lactose: ["milk", "curd", "dahi", "paneer", "chaas", "whey", "lassi"],
+  gluten: ["roti", "bread", "dalia", "suji", "maida", "oats", "pasta"],
+  kidney: ["paneer", "soya", "rajma", "chole", "protein"],
+  pregnancy: ["raw papaya", "unpasteurised"],
+};
+
+function foodHaystack(f: { name: string; nameHi?: string | null; tags?: unknown }): string {
+  const tags = Array.isArray(f.tags) ? f.tags.join(" ") : JSON.stringify(f.tags ?? "");
+  return `${f.name} ${f.nameHi ?? ""} ${tags}`.toLowerCase();
+}
+
+function conditionTokens(conditions: string | null | undefined): string[] {
+  const text = (conditions ?? "").toLowerCase();
+  const blocks: string[] = [];
+  for (const [key, terms] of Object.entries(CONDITION_BLOCK)) {
+    if (text.includes(key)) blocks.push(...terms);
+  }
+  return blocks;
 }
 
 export async function generateDietPlan(
@@ -384,11 +726,46 @@ export async function generateDietPlan(
       .orderBy(desc(nutritionTargets.validFrom))
       .limit(1);
 
-    const dailyKcal = target?.calories ?? 2000;
-    const dietType = goal?.dietType ?? "veg";
+    // Medical guardrail: without a profile we cannot safely personalise a plan.
+    if (!goal) {
+      throw new CoachingError(
+        "Pehle onboarding complete karo (goal, diet type, allergies) — tab hi safe diet ban sakti hai."
+      );
+    }
+
+    const dailyKcal = Math.min(4500, Math.max(1200, target?.calories ?? 2000));
+    const dailyProtein = Math.max(40, target?.proteinG ?? Math.round((dailyKcal * 0.25) / 4));
+    const dietType = goal.dietType ?? "veg";
+    const allergyTokens = (goal.allergies ?? "")
+      .toLowerCase()
+      .split(/[,;/]+/)
+      .map((s) => s.trim())
+      .filter((s) => s.length >= 3);
+    const blockedTerms = conditionTokens(goal.conditions);
+    const budget = goal.budget && goal.budget > 0 ? goal.budget : null;
+
     const allFoods = await tx.select().from(foods);
-    const allowed = allFoods.filter((f) => dietAllowed(dietType, f.dietType));
-    if (allowed.length === 0) throw new CoachingError("No foods available for this diet type");
+    const allowed = allFoods.filter((f) => {
+      if (!dietAllowed(dietType, f.dietType)) return false;
+      const hay = foodHaystack(f);
+      // Allergy HARD BLOCK — never allow a match, no fallback.
+      if (allergyTokens.some((a) => hay.includes(a))) return false;
+      // Condition-aware conservative block.
+      if (blockedTerms.some((t) => hay.includes(t))) return false;
+      return true;
+    });
+    if (allowed.length === 0) {
+      throw new CoachingError(
+        "Is diet type/allergy combination ke liye koi safe food nahi mila. Owner se food database update karwao."
+      );
+    }
+
+    const proteinDensity = (f: (typeof allowed)[number]) =>
+      Number(f.protein) / Math.max(1, f.kcal);
+    const byProtein = [...allowed].sort((a, b) => proteinDensity(b) - proteinDensity(a));
+    const proteinPicks = byProtein
+      .filter((f) => Number(f.protein) >= 8 && dietAllowed(dietType, f.dietType))
+      .slice(0, 12);
 
     // Monday of this week
     const now = new Date(`${todayIST()}T00:00:00`);
@@ -405,19 +782,45 @@ export async function generateDietPlan(
     const slots: { mealType: string; category: string; share: number }[] = [
       { mealType: "breakfast", category: "breakfast", share: 0.25 },
       { mealType: "lunch", category: "lunch", share: 0.35 },
-      { mealType: "snack", category: "snack", share: 0.1 },
-      { mealType: "dinner", category: "dinner", share: 0.3 },
+      { mealType: "snack", category: "snack", share: 0.12 },
+      { mealType: "dinner", category: "dinner", share: 0.28 },
     ];
 
     const rows: (typeof dietPlanMeals.$inferInsert)[] = [];
     for (let day = 0; day < 7; day++) {
-      for (const slot of slots) {
+      let dayCost = 0;
+      for (let s = 0; s < slots.length; s++) {
+        const slot = slots[s];
         const pool = allowed.filter((f) => f.category === slot.category);
-        const fallback = allowed;
-        const choices = pool.length ? pool : fallback;
-        const pick = choices[(day * 3 + slot.mealType.length) % choices.length];
+        const choices = pool.length ? pool : allowed;
+        // Rotate through top protein-dense options for variety, not random.
+        const top = choices
+          .slice()
+          .sort((a, b) => proteinDensity(b) - proteinDensity(a))
+          .slice(0, Math.min(6, choices.length));
+        const pick = top[(day + s) % top.length];
         const mealKcal = Math.round(dailyKcal * slot.share);
-        const qty = Math.max(0.5, Math.min(3, Math.round((mealKcal / Math.max(1, pick.kcal)) * 2) / 2));
+        const qty = Math.max(0.5, Math.min(4, Math.round((mealKcal / Math.max(1, pick.kcal)) * 2) / 2));
+        const cost = Number(pick.costEst ?? 0) * qty;
+        if (budget && dayCost + cost > budget * 1.35 && choices.length > 1) {
+          const cheap = choices
+            .slice()
+            .sort((a, b) => Number(a.costEst ?? 0) - Number(b.costEst ?? 0))[0];
+          if (cheap && cheap.id !== pick.id) {
+            rows.push({
+              planId: plan.id,
+              dayIndex: day,
+              mealType: slot.mealType,
+              foodName: cheap.name,
+              foodId: cheap.id,
+              qty: qty.toFixed(2),
+              kcal: Math.round(cheap.kcal * qty),
+              protein: (Number(cheap.protein) * qty).toFixed(2),
+            });
+            dayCost += Number(cheap.costEst ?? 0) * qty;
+            continue;
+          }
+        }
         rows.push({
           planId: plan.id,
           dayIndex: day,
@@ -428,10 +831,98 @@ export async function generateDietPlan(
           kcal: Math.round(pick.kcal * qty),
           protein: (Number(pick.protein) * qty).toFixed(2),
         });
+        dayCost += cost;
+
+        // Protein anchor for main meals so the plan can hit its protein target.
+        if ((slot.mealType === "lunch" || slot.mealType === "dinner") && proteinPicks.length > 0) {
+          const side = proteinPicks[(day * 2 + s) % proteinPicks.length];
+          const sideCost = Number(side.costEst ?? 0);
+          const underBudget = !budget || dayCost + sideCost <= budget * 1.35;
+          if (side.id !== pick.id && underBudget) {
+            rows.push({
+              planId: plan.id,
+              dayIndex: day,
+              mealType: slot.mealType,
+              foodName: side.name,
+              foodId: side.id,
+              qty: "1.00",
+              kcal: side.kcal,
+              protein: Number(side.protein).toFixed(2),
+            });
+            dayCost += sideCost;
+          }
+        }
       }
     }
+    void dailyProtein;
     await tx.insert(dietPlanMeals).values(rows);
     return { planId: plan.id };
+  });
+}
+
+export type WorkoutHistoryRow = {
+  sessionId: string;
+  date: string;
+  title: string;
+  durationMin: number | null;
+  sets: { exerciseName: string; weightKg: string; reps: number; rpe: number | null; isPr: boolean }[];
+};
+
+export async function listWorkoutHistory(
+  gymId: string,
+  memberId: string,
+  limit = 12
+): Promise<WorkoutHistoryRow[]> {
+  return withTenant(gymId, async (tx) => {
+    const sessions = await tx
+      .select()
+      .from(workoutSessions)
+      .where(eq(workoutSessions.memberId, memberId))
+      .orderBy(desc(workoutSessions.date))
+      .limit(limit);
+    if (sessions.length === 0) return [];
+    const ids = sessions.map((s) => s.id);
+    const sets = await tx
+      .select()
+      .from(workoutSets)
+      .where(inArray(workoutSets.sessionId, ids))
+      .orderBy(asc(workoutSets.setNo));
+    return sessions.map((s) => ({
+      sessionId: s.id,
+      date: s.date,
+      title: s.title,
+      durationMin: s.durationMin,
+      sets: sets
+        .filter((w) => w.sessionId === s.id)
+        .map((w) => ({
+          exerciseName: w.exerciseName,
+          weightKg: w.weightKg,
+          reps: w.reps,
+          rpe: w.rpe,
+          isPr: w.isPr,
+        })),
+    }));
+  });
+}
+
+export async function listMemberBodyMetrics(
+  gymId: string,
+  memberId: string
+): Promise<{ date: string; weightKg: string | null; waistCm: string | null; chestCm: string | null; armsCm: string | null }[]> {
+  return withTenant(gymId, async (tx) => {
+    const rows = await tx
+      .select({
+        date: bodyMetrics.date,
+        weightKg: bodyMetrics.weightKg,
+        waistCm: bodyMetrics.waistCm,
+        chestCm: bodyMetrics.chestCm,
+        armsCm: bodyMetrics.armsCm,
+      })
+      .from(bodyMetrics)
+      .where(eq(bodyMetrics.memberId, memberId))
+      .orderBy(asc(bodyMetrics.date))
+      .limit(120);
+    return rows;
   });
 }
 
@@ -579,94 +1070,118 @@ export async function joinGymForUser(
   });
 }
 
-/**
- * Adaptive TDEE (N8): weekly auto-adjust from logged intake + weight trend.
- * Returns the new target, or null when logging is too sparse (<60%).
- */
+
+/* ------------------------------------------------------------------ */
+/* Adaptive TDEE (P3)                                                  */
+/* ------------------------------------------------------------------ */
+
+export type AdaptiveTdeeView = {
+  result: import("./tdee").AdaptiveTdeeResult;
+  currentTarget: number | null;
+  goal: string | null;
+  sex: "male" | "female" | null;
+};
+
+function istDateOf(d: Date): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(d);
+}
+
+export async function getAdaptiveTdee(
+  gymId: string,
+  memberId: string
+): Promise<AdaptiveTdeeView> {
+  const { adaptiveTdee } = await import("./tdee");
+  return withTenant(gymId, async (tx) => {
+    const since = new Date(Date.now() - 45 * 86400000);
+    const [weightRows, logRows, goalRow, targetRow, genderRow] = await Promise.all([
+      tx
+        .select({ date: bodyMetrics.date, weightKg: bodyMetrics.weightKg })
+        .from(bodyMetrics)
+        .where(and(eq(bodyMetrics.memberId, memberId), gte(bodyMetrics.date, since.toISOString().slice(0, 10))))
+        .orderBy(asc(bodyMetrics.date)),
+      tx
+        .select({ loggedAt: foodLogs.loggedAt, kcal: foodLogs.kcal })
+        .from(foodLogs)
+        .where(and(eq(foodLogs.memberId, memberId), gte(foodLogs.loggedAt, since))),
+      tx.select().from(memberGoals).where(eq(memberGoals.memberId, memberId)).limit(1),
+      tx.select().from(nutritionTargets).where(eq(nutritionTargets.memberId, memberId)).limit(1),
+      tx
+        .select({ gender: users.gender })
+        .from(members)
+        .innerJoin(users, eq(users.id, members.userId))
+        .where(eq(members.id, memberId))
+        .limit(1),
+    ]);
+
+    const weights = weightRows
+      .filter((r) => r.weightKg != null)
+      .map((r) => ({ date: r.date, weightKg: Number(r.weightKg) }));
+
+    const byDay = new Map<string, number>();
+    for (const r of logRows) {
+      const key = istDateOf(r.loggedAt);
+      byDay.set(key, (byDay.get(key) ?? 0) + Number(r.kcal));
+    }
+    const intake = Array.from(byDay.entries()).map(([date, kcal]) => ({ date, kcal }));
+
+    const goal = goalRow[0]?.goal ?? null;
+    const sex = genderRow[0]?.gender === "male" ? "male" : genderRow[0]?.gender === "female" ? "female" : null;
+    const currentTarget = targetRow[0]?.calories ?? null;
+
+    const result = adaptiveTdee({
+      weights,
+      intake,
+      days: 21,
+      sex,
+      goal,
+      currentTarget,
+    });
+
+    return { result, currentTarget, goal, sex };
+  });
+}
+
 export async function applyAdaptiveTdee(
   gymId: string,
   memberId: string
-): Promise<{ adjusted: boolean; calories: number; reason: string }> {
-  return withTenant(gymId, async (tx) => {
+): Promise<{ calories: number; maintenance: number }> {
+  const { result } = await getAdaptiveTdee(gymId, memberId);
+  if (result.status !== "ok" || result.maintenanceKcal == null || result.recommendedKcal == null) {
+    throw new CoachingError(result.reason || "Adaptive TDEE ke liye enough data nahi hai.");
+  }
+  const calories = result.recommendedKcal;
+  const maintenance = result.maintenanceKcal;
+
+  await withTenant(gymId, async (tx) => {
     const [target] = await tx
       .select()
       .from(nutritionTargets)
       .where(eq(nutritionTargets.memberId, memberId))
-      .orderBy(desc(nutritionTargets.validFrom))
       .limit(1);
-    if (!target) throw new CoachingError("Pehle onboarding karo — target set karo");
-
-    const since = new Date(Date.now() - 14 * 86400000);
-    const logs = await tx
-      .select({ kcal: foodLogs.kcal, loggedAt: foodLogs.loggedAt })
-      .from(foodLogs)
-      .where(and(eq(foodLogs.memberId, memberId), gte(foodLogs.loggedAt, since)));
-
-    // Days with logging (IST dates)
-    const byDay = new Map<string, number>();
-    for (const l of logs) {
-      const day = l.loggedAt.toISOString().slice(0, 10);
-      byDay.set(day, (byDay.get(day) ?? 0) + l.kcal);
+    if (!target) {
+      throw new CoachingError("Pehle onboarding complete karo ₗnutrition target banega tab hi adjust hoga.");
     }
-    const loggedDays = [...byDay.values()].filter((v) => v > 0);
-    const loggingPct = loggedDays.length / 14;
-    if (loggingPct < 0.6 || loggedDays.length === 0) {
-      return {
-        adjusted: false,
-        calories: target.calories,
-        reason: "Logging kam hai (<60% din) — pehle roz khana log karo, phir adjust hoga.",
-      };
-    }
-    const avgIn = Math.round(loggedDays.reduce((a, b) => a + b, 0) / loggedDays.length);
-
-    const since14 = new Date(Date.now() - 14 * 86400000).toISOString().slice(0, 10);
-    const metrics = await tx
-      .select({ date: bodyMetrics.date, weightKg: bodyMetrics.weightKg })
-      .from(bodyMetrics)
-      .where(and(eq(bodyMetrics.memberId, memberId), gte(bodyMetrics.date, since14)))
-      .orderBy(asc(bodyMetrics.date));
-
-    void metrics;
-    const [goal] = await tx
-      .select()
-      .from(memberGoals)
-      .where(eq(memberGoals.memberId, memberId))
-      .limit(1);
-
-    // Weight trend: latest vs oldest in window → per-week change
-    const weights = metrics.filter((m) => m.weightKg).map((m) => Number(m.weightKg));
-    const trendPerWeek =
-      weights.length >= 2
-        ? (weights[weights.length - 1] - weights[0]) / Math.max(0.5, weights.length / 7)
-        : 0;
-
-    const { adaptiveTdee } = await import("./nutrition");
-    const result = adaptiveTdee({
-      currentTarget: target.calories,
-      avgKcalIn: avgIn,
-      weightTrendKgPerWeek: trendPerWeek,
-      goal: (goal?.goal ?? "maintain") as Goal,
-      loggingPct,
-    });
-
-    if (!result.adjusted) {
-      return { adjusted: false, calories: target.calories, reason: result.reason };
-    }
-
-    await tx.insert(nutritionTargets).values({
-      memberId,
-      bmr: target.bmr,
-      tdee: target.tdee,
-      calories: result.calories,
-      proteinG: target.proteinG,
-      carbsG: target.carbsG,
-      fatG: target.fatG,
-      fibreG: target.fibreG,
-      waterL: target.waterL,
-      method: "adaptive",
-      validFrom: todayIST(),
-    });
-
-    return { adjusted: true, calories: result.calories, reason: result.reason };
+    const proteinG = target.proteinG;
+    const fatG = Math.round((calories * 0.25) / 9);
+    const carbsG = Math.max(0, Math.round((calories - proteinG * 4 - fatG * 9) / 4));
+    await tx
+      .update(nutritionTargets)
+      .set({
+        calories,
+        tdee: maintenance,
+        proteinG,
+        carbsG,
+        fatG,
+        method: "adaptive",
+        validFrom: todayIST(),
+      })
+      .where(eq(nutritionTargets.memberId, memberId));
   });
-}
+
+  return { calories, maintenance };
+}

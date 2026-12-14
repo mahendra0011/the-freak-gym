@@ -40,6 +40,7 @@ export async function GET(
     total: Number(invoice.total),
     status: invoice.status,
     issuedAt: invoice.issuedAt,
+    currency: gym?.currency ?? "INR",
   });
 
   const buffer = await renderToBuffer(doc);

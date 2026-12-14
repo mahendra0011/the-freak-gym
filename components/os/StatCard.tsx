@@ -126,7 +126,7 @@ export default function StatCard({
 
       <svg
         viewBox="0 0 120 34"
-        className="pointer-events-none absolute right-0 bottom-0 h-8 w-28 opacity-75"
+        className="pointer-events-none absolute right-0 bottom-0 hidden h-8 w-28 opacity-75 sm:block"
         preserveAspectRatio="none"
         aria-hidden="true"
       >

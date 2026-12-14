@@ -1,0 +1,43 @@
+import type { Metadata } from "next";
+import { requirePermission } from "@/lib/auth/session";
+import { isDbConfigured } from "@/lib/db/client";
+import { listBatches, listMembers } from "@/lib/os/members";
+import BatchForm from "@/components/os/owner/BatchForm";
+import { Empty, ModuleHeader, Panel, Table } from "@/components/os/owner/OwnerModule";
+
+export const metadata: Metadata = { title: "Batches" };
+
+export default async function BatchesPage() {
+  const user = await requirePermission("members.view");
+  const [batches, memberRows] = user.gymId && isDbConfigured()
+    ? await Promise.all([listBatches(user.gymId), listMembers(user.gymId)])
+    : [[], []];
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-4">
+      <ModuleHeader
+        title="Batches"
+        desc="Batch-wise member groups, timing slots aur coach mapping. Admission form me member ko batch assign karo."
+      />
+      <BatchForm />
+      <Panel title={`Batches (${batches.length})`}>
+        {batches.length === 0 ? (
+          <Empty title="Koi batch nahi" hint="Upar se pehla batch banao — morning, ladies-only, crossfit etc." />
+        ) : (
+          <Table head={["Name", "Timing", "Trainer", "Members"]}>
+            {batches.map((b) => (
+              <tr key={b.id}>
+                <td className="px-4 py-2.5 font-medium text-os-text">{b.name}</td>
+                <td className="px-4 py-2.5 text-os-secondary">{b.timing ?? "—"}</td>
+                <td className="px-4 py-2.5 text-os-secondary">{b.trainerName ?? "Unassigned"}</td>
+                <td className="px-4 py-2.5 text-os-secondary tabular-nums">
+                  {memberRows.filter((m) => m.batchName === b.name).length}
+                </td>
+              </tr>
+            ))}
+          </Table>
+        )}
+      </Panel>
+    </div>
+  );
+}

@@ -35,19 +35,25 @@ export async function POST(req: Request) {
     return apiError(429, "OTP_COOLDOWN", otp.error);
   }
 
-  const smsConfigured = Boolean(process.env.MSG91_AUTH_KEY);
-  if (!smsConfigured && process.env.NODE_ENV === "production") {
+  const { sendOtpSms, smsConfigured } = await import("@/lib/auth/sms");
+  let devCode: string | undefined;
+  if (smsConfigured()) {
+    const sent = await sendOtpSms(phone, otp.code);
+    if (!sent.sent) {
+      return apiError(502, "SMS_FAILED", "OTP SMS bhejne me dikkat hui. Thodi der baad try karo");
+    }
+  } else if (process.env.NODE_ENV === "production") {
     return apiError(503, "SMS_NOT_CONFIGURED", "SMS service configured nahi hai");
-  }
-  if (!smsConfigured) {
+  } else {
     console.log(`[FREAK OS OTP] +91 ${phone} → ${otp.code} (dev only)`);
+    devCode = otp.code;
   }
 
   return NextResponse.json({
     data: {
       sent: true,
       expiresIn: 600,
-      devCode: smsConfigured ? undefined : otp.code,
+      devCode,
     },
   });
 }

@@ -45,6 +45,7 @@ export default function InventoryBoard({
   memberOptions = [],
   suppliers = [],
   demo = false,
+  initialTab = "equipment",
 }: {
   equipment: EquipmentRow[];
   lockers: LockerRow[];
@@ -52,6 +53,7 @@ export default function InventoryBoard({
   memberOptions?: MemberOption[];
   suppliers?: { id: string; name: string; phone: string | null }[];
   demo?: boolean;
+  initialTab?: "equipment" | "lockers" | "pos";
 }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
@@ -184,7 +186,7 @@ export default function InventoryBoard({
         </div>
       )}
 
-      <Tabs defaultValue="equipment" className="mt-5">
+      <Tabs defaultValue={initialTab} className="mt-5">
         <TabsList>
           <TabsTrigger value="equipment">Equipment ({equipment.length})</TabsTrigger>
           <TabsTrigger value="lockers">Lockers ({lockers.length})</TabsTrigger>

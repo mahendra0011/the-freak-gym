@@ -5,8 +5,8 @@ import { listMembers } from "@/lib/os/members";
 import { csvResponse, toCsv } from "@/lib/os/csv";
 import { formatDateIST } from "@/lib/os/format";
 
-/** GET — download all members as CSV (owner/staff). */
-export async function GET() {
+/** GET — download all members as CSV or Excel (?format=xlsx). */
+export async function GET(req: Request) {
   const user = await getSessionUser();
   if (!user || user.role === "member") {
     return NextResponse.json({ code: "UNAUTHORIZED", message: "Login required" }, { status: 401 });
@@ -16,17 +16,23 @@ export async function GET() {
   }
 
   const rows = await listMembers(user.gymId);
-  const csv = toCsv([
-    ["member_code", "name", "phone", "status", "joined_on", "plan_end"],
-    ...rows.map((r) => [
-      r.memberCode,
-      r.name,
-      r.phone ?? "",
-      r.status,
-      r.joinedOn ? formatDateIST(r.joinedOn) : "",
-      r.planEnd ? formatDateIST(r.planEnd) : "",
-    ]),
+  const headers = ["member_code", "name", "phone", "status", "joined_on", "plan_end"];
+  const data = rows.map((r) => [
+    r.memberCode,
+    r.name,
+    r.phone ?? "",
+    r.status,
+    r.joinedOn ? formatDateIST(r.joinedOn) : "",
+    r.planEnd ? formatDateIST(r.planEnd) : "",
   ]);
-
-  return csvResponse(csv, `freak-members-${new Date().toISOString().slice(0, 10)}.csv`);
+  const stamp = new Date().toISOString().slice(0, 10);
+  if (new URL(req.url).searchParams.get("format") === "xlsx") {
+    const { xlsxResponse } = await import("@/lib/os/xlsx");
+    return xlsxResponse(
+      data.map((row) => Object.fromEntries(headers.map((h, i) => [h, row[i] ?? ""]))),
+      `freak-members-${stamp}.xlsx`,
+      "Members"
+    );
+  }
+  return csvResponse(toCsv([headers, ...data]), `freak-members-${stamp}.csv`);
 }

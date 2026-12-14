@@ -32,6 +32,8 @@ import { formatDateIST } from "@/lib/os/format";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import MemberActions from "@/components/os/members/MemberActions";
 import MemberDocForm from "@/components/os/members/MemberDocForm";
+import MemberNotesEditor from "@/components/os/members/MemberNotesEditor";
+import DeleteMemberButton from "@/components/os/members/DeleteMemberButton";
 
 export const metadata: Metadata = { title: "Member Profile" };
 
@@ -283,14 +285,15 @@ export default async function MemberProfilePage({
             </div>
           )}
 
-          {member.notes && (
-            <div className="rounded-xl border border-white/[0.07] bg-[#0a0e13] p-5">
-              <h2 className="font-accent text-[10px] font-bold tracking-[0.18em] text-white/40 uppercase">
-                Owner Notes
-              </h2>
-              <p className="mt-2 text-[13px] leading-relaxed text-white/65">{member.notes}</p>
-            </div>
-          )}
+          <MemberNotesEditor memberId={member.id} initialNotes={member.notes} />
+
+          <div className="rounded-xl border border-os-danger/20 bg-os-danger/5 p-4">
+            <h2 className="text-[11px] font-bold uppercase tracking-wider text-os-danger">Danger zone</h2>
+            <p className="mb-3 mt-1 text-[11.5px] text-os-muted">
+              Member ko trash me bhejo — data delete nahi hoga, Members page se restore ho sakta hai.
+            </p>
+            <DeleteMemberButton memberId={member.id} memberName={member.name ?? "Member"} />
+          </div>
         </TabsContent>
 
         <TabsContent value="membership" className="mt-4">

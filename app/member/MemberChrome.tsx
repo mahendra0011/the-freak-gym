@@ -4,34 +4,59 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Activity,
+  Apple,
+  Bell,
   CalendarClock,
+  CalendarDays,
+  Dumbbell,
   Home,
   IndianRupee,
   LogOut,
   Menu,
+  MessageSquare,
   QrCode,
+  Sparkles,
+  TrendingUp,
+  Trophy,
   User,
   X,
 } from "lucide-react";
 import { logout } from "@/app/actions/auth";
 import { cn } from "@/lib/utils";
 import ThemeToggle from "@/components/os/ThemeToggle";
+import { normalizeLang, t, type MemberLang } from "@/lib/os/i18n";
 
 const NAV = [
-  { href: "/member/dashboard", label: "Home", icon: Home },
-  { href: "/member/membership", label: "Membership", icon: IndianRupee },
-  { href: "/member/qr", label: "Check-in QR", icon: QrCode },
-  { href: "/member/attendance", label: "Attendance", icon: CalendarClock },
-  { href: "/member/profile", label: "Profile", icon: User },
+  { href: "/member/dashboard", labelKey: "home", icon: Home },
+  { href: "/member/diet", labelKey: "diet", icon: Apple },
+  { href: "/member/workout", labelKey: "workout", icon: Dumbbell },
+  { href: "/member/progress", labelKey: "progress", icon: TrendingUp },
+  { href: "/member/classes", labelKey: "classes", icon: CalendarDays },
+  { href: "/member/challenges", labelKey: "challenges", icon: Trophy },
+  { href: "/member/chat", labelKey: "chat", icon: MessageSquare },
+  { href: "/member/notifications", labelKey: "notifications", icon: Bell },
+  { href: "/member/ai-coach", labelKey: "aiCoach", icon: Sparkles },
+  { href: "/member/onboarding", labelKey: "onboarding", icon: User },
+  { href: "/member/membership", labelKey: "membership", icon: IndianRupee },
+  { href: "/member/qr", labelKey: "checkinQr", icon: QrCode },
+  { href: "/member/attendance", labelKey: "attendance", icon: CalendarClock },
+  { href: "/member/wearables", labelKey: "wearables", icon: Activity },
+  { href: "/member/profile", labelKey: "profile", icon: User },
 ] as const;
 
 export default function MemberChrome({
   userName,
+  unread = 0,
+  lang = "en",
   children,
 }: {
   userName: string;
+  unread?: number;
+  lang?: MemberLang;
   children: React.ReactNode;
 }) {
+  const L = normalizeLang(lang);
   const pathname = usePathname();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const initials = userName
@@ -73,7 +98,7 @@ export default function MemberChrome({
             FREAK <span className="text-os-accent">GYM</span>
           </span>
           <span className="block text-[9px] font-semibold tracking-[0.18em] text-os-muted uppercase">
-            Member app
+            {t(L, "memberApp")}
           </span>
         </span>
         {mobile && (
@@ -91,7 +116,7 @@ export default function MemberChrome({
       {/* Nav */}
       <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="Member">
         <p className="px-2 pb-2 text-[10px] font-bold tracking-[0.18em] text-os-muted uppercase">
-          Menu
+          {t(L, "menu")}
         </p>
         <div className="space-y-1">
           {NAV.map((item) => {
@@ -124,10 +149,14 @@ export default function MemberChrome({
                       : "text-os-muted group-hover:text-os-secondary"
                   )}
                 />
-                <span className="truncate">{item.label}</span>
-                {isActive && (
+                <span className="truncate">{t(L, item.labelKey)}</span>
+                {item.href === "/member/notifications" && unread > 0 ? (
+                  <span className="ml-auto rounded-full bg-os-accent px-1.5 py-0.5 text-[9px] font-bold text-[#031018]">
+                    {unread > 9 ? "9+" : unread}
+                  </span>
+                ) : isActive ? (
                   <span className="ml-auto h-1.5 w-1.5 rounded-full bg-os-accent" />
-                )}
+                ) : null}
               </Link>
             );
           })}
@@ -221,9 +250,9 @@ export default function MemberChrome({
             </Link>
 
             <div className="hidden min-w-0 items-center gap-1.5 text-[12px] lg:flex">
-              <span className="text-os-muted">Member app</span>
+              <span className="text-os-muted">{t(L, "memberApp")}</span>
               <span className="text-os-muted">›</span>
-              <span className="truncate font-semibold text-os-text">{activeItem.label}</span>
+              <span className="truncate font-semibold text-os-text">{t(L, activeItem.labelKey)}</span>
             </div>
 
             <div className="ml-auto flex items-center gap-2">

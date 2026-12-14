@@ -5,6 +5,7 @@ import SmoothScroll from "@/components/layout/SmoothScroll";
 import ThemeProvider from "@/components/providers/ThemeProvider";
 import { fontClassNames } from "./fonts";
 import { LanguageProvider } from "@/lib/i18n";
+import ServiceWorkerRegister from "@/components/os/ServiceWorkerRegister";
 import { faqs } from "@/data/faq";
 
 export const metadata: Metadata = {
@@ -43,6 +44,12 @@ export const metadata: Metadata = {
       "Strength, bodybuilding, fat loss & certified personal training in Sadar, Cantt, Jabalpur.",
   },
   alternates: { canonical: "/" },
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    title: "FREAK GYM",
+    statusBarStyle: "black-translucent",
+  },
 };
 
 const jsonLd = {
@@ -162,6 +169,7 @@ gtag('config', '${gaId}');`}
           <LanguageProvider>
             <SmoothScroll>{children}</SmoothScroll>
           </LanguageProvider>
+          <ServiceWorkerRegister />
         </ThemeProvider>
       </body>
     </html>

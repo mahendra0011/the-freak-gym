@@ -6,6 +6,7 @@ import { isDbConfigured } from "@/lib/db/client";
 import { getMemberIdByUserId, getMember } from "@/lib/os/members";
 import { getGymSettings } from "@/lib/os/settings";
 import { formatDateIST } from "@/lib/os/format";
+import PreferencesPanel from "@/components/os/member/PreferencesPanel";
 
 const CARD =
   "rounded-xl border border-white/[0.07] bg-[#0a0e13] p-5 text-left";
@@ -46,6 +47,18 @@ export default async function ProfilePage() {
     dob: sessionUser.dob ?? "",
     address: gymAddress ?? "Jabalpur, MP",
   };
+
+  const units = (sessionUser.unitsJson ?? {}) as { weight?: string };
+  const weightUnit: "kg" | "lb" = units.weight === "lb" ? "lb" : "kg";
+  const language: "en" | "hi" | "hinglish" | "pa" | "mr" | "gu" | "ta" =
+    sessionUser.language === "hi" ||
+    sessionUser.language === "hinglish" ||
+    sessionUser.language === "pa" ||
+    sessionUser.language === "mr" ||
+    sessionUser.language === "gu" ||
+    sessionUser.language === "ta"
+      ? sessionUser.language
+      : "en";
 
   return (
     <div className="mx-auto max-w-2xl space-y-5">
@@ -125,13 +138,23 @@ export default async function ProfilePage() {
             <span className="text-white">Attendance history</span>
           </Link>
           <Link
-            href="#"
+            href="#preferences"
             className="flex items-center gap-3 p-3 rounded-lg border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.06] transition"
           >
             <Shield className="h-4 w-4 text-[#7cc4ff]" />
-            <span className="text-white">Security & privacy</span>
+            <span className="text-white">Preferences & privacy</span>
           </Link>
         </div>
+      </div>
+
+      <div id="preferences" className={CARD}>
+        <h3 className="text-[12px] font-bold tracking-wider text-white/50 uppercase mb-4">
+          Preferences & privacy
+        </h3>
+        <PreferencesPanel
+          initialWeightUnit={weightUnit}
+          initialLanguage={language}
+        />
       </div>
 
       <div className={CARD}>

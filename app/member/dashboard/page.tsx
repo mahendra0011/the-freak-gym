@@ -7,6 +7,7 @@ import { getMemberHome } from "@/lib/os/memberView";
 import { formatINR, formatDateIST } from "@/lib/os/format";
 import { todayIST } from "@/lib/os/membership";
 import { cn } from "@/lib/utils";
+import AppDownloadCard from "@/components/os/member/AppDownloadCard";
 
 const CARD =
   "rounded-xl border border-white/[0.07] bg-[#0a0e13] p-5 text-left";
@@ -205,11 +206,14 @@ export default async function MemberDashboardPage() {
         </Link>
       </div>
 
+      <AppDownloadCard />
+
       {demo && (
         <div className={CARD}>
           <p className="text-[12px] text-white/40">
-            Demo mode — database configure nahi hai. Real data ke liye
-            DATABASE_URL set karein.
+            {isDbConfigured()
+              ? "Aapka member record is gym me nahi mila. Gym code se join karo ya reception se admission karwao."
+              : "Demo mode — database configure nahi hai. Real data ke liye DATABASE_URL set karein."}
           </p>
         </div>
       )}

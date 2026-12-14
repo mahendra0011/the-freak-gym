@@ -1,0 +1,155 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Apple, Flame, Utensils } from "lucide-react";
+import { requireUser } from "@/lib/auth/session";
+import { isDbConfigured } from "@/lib/db/client";
+import { getMemberIdByUserId } from "@/lib/os/members";
+import { getActiveDietPlan, getCoaching } from "@/lib/os/coaching";
+import FoodLogPanel from "@/components/os/member/FoodLogPanel";
+import JoinGymCard from "@/components/os/member/JoinGymCard";
+
+export const metadata: Metadata = { title: "Diet" };
+
+const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const MEAL_LABEL: Record<string, string> = {
+  breakfast: "Breakfast",
+  lunch: "Lunch",
+  snack: "Snack",
+  dinner: "Dinner",
+};
+
+export default async function MemberDietPage() {
+  const user = await requireUser();
+  if (!user.gymId || !isDbConfigured()) {
+    return (
+      <div className="space-y-4">
+        <h1 className="text-2xl font-semibold text-os-text">Diet</h1>
+        <p className="text-[12px] text-os-muted">Database configure hone par diet plan dikhega.</p>
+        <JoinGymCard />
+      </div>
+    );
+  }
+
+  const memberId = await getMemberIdByUserId(user.gymId, user.id);
+  if (!memberId) {
+    return (
+      <div className="space-y-4">
+        <h1 className="text-2xl font-semibold text-os-text">Diet</h1>
+        <p className="text-[12px] text-os-muted">Pehle gym code se join karo.</p>
+        <JoinGymCard />
+      </div>
+    );
+  }
+
+  const [coaching, plan] = await Promise.all([
+    getCoaching(user.gymId, memberId),
+    getActiveDietPlan(user.gymId, memberId),
+  ]);
+
+  const todayIdx = (new Date().getDay() + 6) % 7;
+  const kcalTarget = coaching.target?.calories ?? 0;
+  const proteinTarget = coaching.target?.proteinG ?? 0;
+  const remaining = Math.max(0, kcalTarget - coaching.todayKcal);
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <p className="text-[11px] font-bold uppercase tracking-wider text-os-muted">Nutrition</p>
+        <h1 className="text-[26px] font-semibold tracking-[-0.03em] text-os-text">Aaj ka diet plan</h1>
+        <p className="mt-1 text-[12px] text-os-muted">
+          {coaching.goal?.goal ? `Goal: ${coaching.goal.goal.replace(/_/g, " ")} · ` : ""}
+          {coaching.goal?.dietType ?? "veg"}
+          {coaching.goal?.allergies ? ` · allergies: ${coaching.goal.allergies}` : ""}
+        </p>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div className="rounded-2xl border border-os-line bg-os-surface p-4">
+          <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-os-muted">
+            <Flame className="h-3.5 w-3.5 text-os-warning" /> Calories
+          </div>
+          <p className="mt-2 text-[22px] font-semibold text-os-text tabular-nums">
+            {coaching.todayKcal} <span className="text-[12px] font-normal text-os-muted">/ {kcalTarget || "—"} kcal</span>
+          </p>
+          <p className="mt-1 text-[11px] text-os-muted">{remaining} kcal remaining</p>
+        </div>
+        <div className="rounded-2xl border border-os-line bg-os-surface p-4">
+          <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-os-muted">
+            <Apple className="h-3.5 w-3.5 text-os-accent" /> Protein
+          </div>
+          <p className="mt-2 text-[22px] font-semibold text-os-text tabular-nums">
+            {Math.round(coaching.todayProtein)} <span className="text-[12px] font-normal text-os-muted">/ {proteinTarget || "—"} g</span>
+          </p>
+        </div>
+        <div className="rounded-2xl border border-os-line bg-os-surface p-4">
+          <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-os-muted">
+            <Utensils className="h-3.5 w-3.5 text-os-success" /> Logged meals
+          </div>
+          <p className="mt-2 text-[22px] font-semibold text-os-text tabular-nums">{coaching.todayMeals.length}</p>
+          <Link href="/member/onboarding" className="mt-1 inline-block text-[11px] font-semibold text-os-accent hover:underline">
+            Update goals →
+          </Link>
+        </div>
+      </div>
+
+      <section className="rounded-2xl border border-os-line bg-os-surface p-4">
+        <h2 className="text-[13px] font-semibold text-os-text">Food log</h2>
+        <p className="mt-0.5 mb-3 text-[11px] text-os-muted">Khaya hua food search karke add karo.</p>
+        <FoodLogPanel />
+        {coaching.todayMeals.length > 0 && (
+          <ul className="mt-3 space-y-1 border-t border-os-line pt-3">
+            {coaching.todayMeals.map((m, i) => (
+              <li key={`${m.label}-${i}`} className="flex items-center justify-between text-[12px]">
+                <span className="text-os-secondary">{m.label}</span>
+                <span className="tabular-nums text-os-text">
+                  {m.kcal} kcal · {Math.round(Number(m.protein))} g
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="rounded-2xl border border-os-line bg-os-surface">
+        <div className="border-b border-os-line px-4 py-3">
+          <h2 className="text-[13px] font-semibold text-os-text">Weekly plan</h2>
+        </div>
+        {!plan ? (
+          <div className="px-5 py-8 text-center">
+            <p className="text-[12.5px] font-semibold text-os-text">Abhi koi approved plan nahi</p>
+            <p className="mx-auto mt-1 max-w-sm text-[11.5px] leading-relaxed text-os-muted">
+              Aapka trainer plan banakar approve karega. Tab tak food log se apni tracking rakho.
+            </p>
+          </div>
+        ) : (
+          <div className="divide-y divide-os-line/70">
+            {plan.days.map((day) => (
+              <div key={day.dayIndex} className={day.dayIndex === todayIdx ? "bg-os-accent-soft/40 px-4 py-3" : "px-4 py-3"}>
+                <div className="flex items-center justify-between">
+                  <p className="text-[12px] font-semibold text-os-text">
+                    {DAYS[day.dayIndex]}
+                    {day.dayIndex === todayIdx && <span className="ml-2 text-[9px] font-bold uppercase text-os-accent">today</span>}
+                  </p>
+                  <p className="text-[10.5px] text-os-muted tabular-nums">
+                    {day.meals.reduce((a, m) => a + m.kcal, 0)} kcal
+                  </p>
+                </div>
+                <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
+                  {day.meals.map((m, i) => (
+                    <div key={`${m.mealType}-${i}`} className="flex items-baseline justify-between gap-2 text-[11.5px]">
+                      <span className="text-os-muted">{MEAL_LABEL[m.mealType] ?? m.mealType}</span>
+                      <span className="text-right text-os-secondary">
+                        {m.foodName} <span className="text-os-muted">× {Number(m.qty)}</span>
+                      </span>
+                    </div>
+                  ))}
+                  {day.meals.length === 0 && <p className="text-[11px] text-os-muted">No meals</p>}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

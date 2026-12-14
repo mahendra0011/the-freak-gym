@@ -1,0 +1,133 @@
+import type { Metadata } from "next";
+import { Activity, Flame, Trophy } from "lucide-react";
+import { requireUser } from "@/lib/auth/session";
+import { isDbConfigured } from "@/lib/db/client";
+import { getMemberIdByUserId } from "@/lib/os/members";
+import { getCoaching, listExercises, listWorkoutHistory } from "@/lib/os/coaching";
+import WorkoutLogPanel from "@/components/os/member/WorkoutLogPanel";
+import ProgramsPanel from "@/components/os/member/ProgramsPanel";
+import FormCheckPanel from "@/components/os/member/FormCheckPanel";
+import JoinGymCard from "@/components/os/member/JoinGymCard";
+import { formatDateIST } from "@/lib/os/format";
+
+export const metadata: Metadata = { title: "Workout" };
+
+export default async function MemberWorkoutPage() {
+  const user = await requireUser();
+  if (!user.gymId || !isDbConfigured()) {
+    return <div className="space-y-4"><h1 className="text-2xl font-semibold text-os-text">Workout</h1><JoinGymCard /></div>;
+  }
+  const memberId = await getMemberIdByUserId(user.gymId, user.id);
+  if (!memberId) {
+    return <div className="space-y-4"><h1 className="text-2xl font-semibold text-os-text">Workout</h1><p className="text-[12px] text-os-muted">Pehle gym se join karo.</p><JoinGymCard /></div>;
+  }
+
+  const [coaching, history, exercises] = await Promise.all([
+    getCoaching(user.gymId, memberId),
+    listWorkoutHistory(user.gymId, memberId, 8),
+    listExercises(user.gymId),
+  ]);
+
+  const names = exercises.map((e) => e.name);
+  const recovery = coaching.recovery;
+  const weakest = [...recovery].sort((a, b) => a.recoveredPct - b.recoveredPct)[0];
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <p className="text-[11px] font-bold uppercase tracking-wider text-os-muted">Training</p>
+        <h1 className="text-[26px] font-semibold tracking-[-0.03em] text-os-text">Aaj ki workout</h1>
+        <p className="mt-1 text-[12px] text-os-muted">
+          {coaching.goal?.experience ?? "beginner"} · {coaching.goal?.equipment ?? "gym"} ·{" "}
+          {coaching.goal?.daysPerWeek ?? 4} days/week
+        </p>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div className="rounded-2xl border border-os-line bg-os-surface p-4">
+          <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-os-muted">
+            <Activity className="h-3.5 w-3.5 text-os-accent" /> Readiness
+          </div>
+          <p className="mt-2 text-[22px] font-semibold text-os-text tabular-nums">{coaching.readiness}%</p>
+          <p className="mt-1 text-[11px] text-os-muted">
+            {weakest ? `${weakest.muscle} recovery ${weakest.recoveredPct}%` : "Log sets to see recovery"}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-os-line bg-os-surface p-4">
+          <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-os-muted">
+            <Flame className="h-3.5 w-3.5 text-os-warning" /> Today’s split
+          </div>
+          <p className="mt-2 text-[15px] font-semibold text-os-text">{coaching.todayWorkout?.title ?? "Rest day"}</p>
+          <p className="mt-1 text-[11px] text-os-muted">{coaching.todayWorkout?.exercises.length ?? 0} exercises</p>
+        </div>
+        <div className="rounded-2xl border border-os-line bg-os-surface p-4">
+          <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-os-muted">
+            <Trophy className="h-3.5 w-3.5 text-os-success" /> PRs
+          </div>
+          <p className="mt-2 text-[22px] font-semibold text-os-text tabular-nums">{coaching.recentPrs.length}</p>
+          <p className="mt-1 truncate text-[11px] text-os-muted">{coaching.recentPrs[0] ?? "Pehla PR set karo"}</p>
+        </div>
+      </div>
+
+      {coaching.todayWorkout && (
+        <section className="rounded-2xl border border-os-line bg-os-surface p-4">
+          <h2 className="text-[13px] font-semibold text-os-text">{coaching.todayWorkout.title}</h2>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {coaching.todayWorkout.exercises.map((e) => (
+              <span key={e.name} className="rounded-full border border-os-line bg-os-raised px-2.5 py-1 text-[10.5px] text-os-secondary">
+                {e.name}
+              </span>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section className="rounded-2xl border border-os-line bg-os-surface p-4">
+        <h2 className="text-[13px] font-semibold text-os-text">Signature programs</h2>
+        <p className="mt-0.5 mb-3 text-[11px] text-os-muted">20 ready-made plans — goal/level se filter karo, weekly split dekho.</p>
+        <ProgramsPanel exercises={exercises} />
+      </section>
+
+      <section className="rounded-2xl border border-os-line bg-os-surface p-4">
+        <h2 className="text-[13px] font-semibold text-os-text">AI form-check</h2>
+        <p className="mt-0.5 mb-3 text-[11px] text-os-muted">Exercise photo upload karo (side angle) — AI alignment aur safety tips dega.</p>
+        <FormCheckPanel exercises={names} />
+      </section>
+
+      <section className="rounded-2xl border border-os-line bg-os-surface p-4">
+        <h2 className="text-[13px] font-semibold text-os-text">Log a set</h2>
+        <p className="mt-0.5 mb-3 text-[11px] text-os-muted">
+          Weight/reps daalo — PR aur progressive overload suggestion auto milega.
+        </p>
+        <WorkoutLogPanel exercises={names} />
+      </section>
+
+      <section className="rounded-2xl border border-os-line bg-os-surface">
+        <div className="border-b border-os-line px-4 py-3">
+          <h2 className="text-[13px] font-semibold text-os-text">Recent sessions</h2>
+        </div>
+        {history.length === 0 ? (
+          <p className="px-4 py-6 text-center text-[11.5px] text-os-muted">Abhi koi session log nahi hua.</p>
+        ) : (
+          <div className="divide-y divide-os-line/70">
+            {history.map((h) => (
+              <div key={h.sessionId} className="px-4 py-3">
+                <div className="flex items-center justify-between">
+                  <p className="text-[12.5px] font-semibold text-os-text">{h.title}</p>
+                  <p className="text-[10.5px] text-os-muted">{formatDateIST(h.date)}</p>
+                </div>
+                <p className="mt-1 text-[11px] text-os-secondary">
+                  {h.sets.length} sets ·{" "}
+                  {h.sets
+                    .slice(0, 4)
+                    .map((s) => `${s.exerciseName} ${Number(s.weightKg)}kg×${s.reps}${s.isPr ? " PR" : ""}`)
+                    .join(" · ")}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

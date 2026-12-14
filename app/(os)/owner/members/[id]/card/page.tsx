@@ -16,11 +16,45 @@ export const metadata: Metadata = { title: "Membership Card" };
 
 export default async function MemberCardPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ design?: string }>;
 }) {
   const user = await requirePermission("members.view");
   const { id } = await params;
+  const { design: designParam } = await searchParams;
+  const design = designParam === "classic" || designParam === "bold" ? designParam : "modern";
+
+  const theme = {
+    modern: {
+      wrap: "border-[#0a8cff]/30 bg-gradient-to-br from-[#0a0e13] via-[#081018] to-[#0a0e13] text-white shadow-[0_30px_80px_-40px_rgba(10,140,255,.5)]",
+      muted: "text-white/40",
+      faint: "text-white/35",
+      faint2: "text-white/45",
+      border: "border-white/[0.08]",
+      photoBox: "border-white/15 bg-white/[0.04]",
+      initials: "text-white/50",
+    },
+    classic: {
+      wrap: "border-stone-300 bg-[#faf7f0] text-stone-900 shadow-[0_30px_80px_-40px_rgba(120,100,60,.55)]",
+      muted: "text-stone-500",
+      faint: "text-stone-400",
+      faint2: "text-stone-500",
+      border: "border-stone-200",
+      photoBox: "border-stone-200 bg-stone-100",
+      initials: "text-stone-400",
+    },
+    bold: {
+      wrap: "border-[#0a8cff] bg-[#0a8cff] text-[#031018] shadow-[0_30px_80px_-30px_rgba(10,140,255,.85)]",
+      muted: "text-[#031018]/70",
+      faint: "text-[#031018]/55",
+      faint2: "text-[#031018]/70",
+      border: "border-[#031018]/15",
+      photoBox: "border-[#031018]/25 bg-white/20",
+      initials: "text-[#031018]/60",
+    },
+  }[design];
 
   if (!user.gymId || !isDbConfigured()) notFound();
 
@@ -46,11 +80,30 @@ export default async function MemberCardPage({
     <div className="mx-auto max-w-3xl">
       <style>{`@media print { aside, header, nav { display: none !important; } }`}</style>
 
-      <div className="mb-4 flex items-center justify-between print:hidden">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 print:hidden">
         <Link href={`/owner/members/${member.id}`} className="inline-flex items-center gap-1 text-[11px] text-white/40 transition hover:text-white">
           <ArrowLeft className="h-3.5 w-3.5" /> Member profile
         </Link>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {(
+            [
+              ["modern", "Modern"],
+              ["classic", "Classic"],
+              ["bold", "Bold"],
+            ] as const
+          ).map(([d, label]) => (
+            <Link
+              key={d}
+              href={`/owner/members/${member.id}/card?design=${d}`}
+              className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition ${
+                design === d
+                  ? "border-[#0a8cff]/50 bg-[#0a8cff]/15 text-[#7cc4ff]"
+                  : "border-white/10 text-white/50 hover:text-white"
+              }`}
+            >
+              {label}
+            </Link>
+          ))}
           <a
             href={`/api/v1/members/${member.id}/card-pdf`}
             className="inline-flex items-center gap-1.5 rounded-lg border border-[#0a8cff]/30 bg-[#0a8cff]/10 px-3.5 py-2 text-[11px] font-semibold text-[#7cc4ff] transition hover:bg-[#0a8cff]/20"
@@ -61,7 +114,32 @@ export default async function MemberCardPage({
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-[#0a8cff]/30 bg-gradient-to-br from-[#0a0e13] via-[#081018] to-[#0a0e13] p-6 shadow-[0_30px_80px_-40px_rgba(10,140,255,.5)]">
+      <div className="mb-4 flex flex-wrap gap-2 print:hidden">
+        {member.phone && (
+          <a
+            href={`https://wa.me/91${member.phone.replace(/\D/g, "").slice(-10)}?text=${encodeURIComponent(
+              `Namaste ${member.name}, tumhara THE FREAK GYM membership card ready hai. Member Code: ${member.memberCode}${current ? ` · Plan valid till ${formatDateIST(current.end)}` : ""}. Card PDF owner panel se download karke bhej denge — gate par app QR scan karna.`
+            )}`}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center rounded-lg border border-emerald-400/30 bg-emerald-400/10 px-3 py-1.5 text-[11px] font-semibold text-emerald-300 transition hover:bg-emerald-400/20"
+          >
+            WhatsApp pe bhejo
+          </a>
+        )}
+        {member.email && (
+          <a
+            href={`mailto:${member.email}?subject=${encodeURIComponent(`THE FREAK GYM Membership Card — ${member.memberCode}`)}&body=${encodeURIComponent(
+              `Namaste ${member.name},\n\nTumhara membership card taiyaar hai.\nMember Code: ${member.memberCode}${current ? `\nPlan valid till: ${formatDateIST(current.end)}` : ""}\n\nGate entry ke liye member app ka QR scan karo.\n— THE FREAK GYM, Sadar Jabalpur`
+            )}`}
+            className="inline-flex items-center rounded-lg border border-white/15 px-3 py-1.5 text-[11px] font-semibold text-white/70 transition hover:text-white"
+          >
+            Email pe bhejo
+          </a>
+        )}
+      </div>
+
+      <div className={`overflow-hidden rounded-2xl border p-6 ${theme.wrap}`}>
         <div className="flex items-start justify-between">
           <div className="flex items-center gap-3">
             <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#0a8cff] font-display text-xl text-[#031018]">
@@ -80,11 +158,11 @@ export default async function MemberCardPage({
         </div>
 
         <div className="mt-6 flex flex-wrap items-center gap-5">
-          <div className="relative h-28 w-28 shrink-0 overflow-hidden rounded-xl border border-white/15 bg-white/[0.04]">
+          <div className={`relative h-28 w-28 shrink-0 overflow-hidden rounded-xl border ${theme.photoBox}`}>
             {member.photoUrl ? (
               <Image src={member.photoUrl} alt={member.name} fill sizes="112px" className="object-cover" unoptimized />
             ) : (
-              <span className="flex h-full items-center justify-center font-display text-3xl text-white/50">
+              <span className={`flex h-full items-center justify-center font-display text-3xl ${theme.initials}`}>
                 {member.name.split(" ").map((p) => p[0]).slice(0, 2).join("")}
               </span>
             )}
@@ -92,25 +170,25 @@ export default async function MemberCardPage({
 
           <div className="min-w-0 flex-1">
             <p className="font-display text-3xl uppercase">{member.name}</p>
-            <p className="mt-1 text-[12px] text-white/45 tabular-nums">
+            <p className={`mt-1 text-[12px] tabular-nums ${theme.faint2}`}>
               {member.memberCode}
               {member.phone ? ` · +91 ${member.phone}` : ""}
             </p>
             <div className="mt-3 grid grid-cols-2 gap-x-6 gap-y-1.5 text-[12px]">
-              <p className="text-white/40">
-                Status <span className="ml-1 font-semibold text-white capitalize">{member.status}</span>
+              <p className={theme.muted}>
+                Status <span className="ml-1 font-semibold capitalize">{member.status}</span>
               </p>
-              <p className="text-white/40">
-                Joined <span className="ml-1 font-semibold text-white tabular-nums">{formatDateIST(member.joinedOn)}</span>
+              <p className={theme.muted}>
+                Joined <span className="ml-1 font-semibold tabular-nums">{formatDateIST(member.joinedOn)}</span>
               </p>
               {current && (
                 <>
-                  <p className="text-white/40">
+                  <p className={theme.muted}>
                     Plan valid till{" "}
-                    <span className="ml-1 font-semibold text-white tabular-nums">{formatDateIST(current.end)}</span>
+                    <span className="ml-1 font-semibold tabular-nums">{formatDateIST(current.end)}</span>
                   </p>
-                  <p className="text-white/40">
-                    Status <span className="ml-1 font-semibold text-white capitalize">{current.status}</span>
+                  <p className={theme.muted}>
+                    Status <span className="ml-1 font-semibold capitalize">{current.status}</span>
                   </p>
                 </>
               )}
@@ -124,7 +202,7 @@ export default async function MemberCardPage({
           )}
         </div>
 
-        <p className="mt-5 border-t border-white/[0.08] pt-3 text-[10px] leading-relaxed text-white/35">
+        <p className={`mt-5 border-t pt-3 text-[10px] leading-relaxed ${theme.border} ${theme.faint}`}>
           {site.address} · {site.phone} · Entry par reception gate par QR scan karo.
           Ye card kisi aur ko transfer nahi ho sakta.
         </p>

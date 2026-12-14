@@ -332,6 +332,8 @@ export const members = pgTable(
       onDelete: "set null",
     }),
     notes: text("notes"),
+    /** Soft-delete (trash). Non-null = deleted, hidden from lists, restorable. */
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
@@ -860,6 +862,22 @@ export const notifications = pgTable(
   (t) => [index("notifications_user_idx").on(t.userId)]
 );
 
+/** Web-push subscriptions per user device (VAPID). */
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    endpoint: text("endpoint").notNull().unique(),
+    keysJson: jsonb("keys_json").notNull(),
+    userAgent: text("user_agent"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("push_subs_user_idx").on(t.userId)]
+);
+
 export const chatThreads = pgTable(
   "chat_threads",
   {
@@ -1038,6 +1056,27 @@ export const bodyMetrics = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index("body_metrics_member_date_idx").on(t.memberId, t.date)]
+);
+
+/** Wearable / phone-health samples imported by the member (steps, HR, sleep…). */
+export const healthSamples = pgTable(
+  "health_samples",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id").references(() => gyms.id, { onDelete: "cascade" }),
+    memberId: uuid("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    date: date("date").notNull(),
+    source: text("source").notNull().default("manual"), // manual | apple_health | health_connect | garmin | fitbit | csv
+    steps: integer("steps"),
+    activeKcal: integer("active_kcal"),
+    restingHr: integer("resting_hr"),
+    sleepHours: numeric("sleep_hours", { precision: 5, scale: 2 }),
+    distanceKm: numeric("distance_km", { precision: 7, scale: 2 }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("health_samples_member_date_idx").on(t.memberId, t.date)]
 );
 
 export const foods = pgTable(

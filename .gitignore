@@ -39,3 +39,8 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# build outputs (binaries stay out of git; distribute via GitHub Releases)
+/dist-installer/
+*.apk
+*.exe

@@ -19,6 +19,7 @@ export async function updateSettingsAction(input: {
   rules?: string;
   customFields?: string;
   autoBlockExpired?: boolean;
+  currency?: string;
 }): Promise<Result> {
   const user = await requireStaff();
   if (!user.gymId) return { ok: false, error: "No gym is assigned to this account" };
@@ -33,6 +34,7 @@ export async function updateSettingsAction(input: {
       rules: z.string().optional(),
       customFields: z.string().optional(),
       autoBlockExpired: z.boolean().optional(),
+      currency: z.string().regex(/^[A-Z]{3}$/).optional(),
     })
     .safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message };

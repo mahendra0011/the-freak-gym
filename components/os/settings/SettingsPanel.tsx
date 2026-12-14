@@ -23,7 +23,21 @@ const gymSchema = z.object({
   rules: z.string().optional(),
   customFields: z.string().optional(),
   autoBlockExpired: z.boolean().optional(),
+  currency: z.string().regex(/^[A-Z]{3}$/).optional(),
 });
+
+const CURRENCY_CODES: string[] = (() => {
+  try {
+    const all = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.("currency");
+    if (Array.isArray(all) && all.length > 50) {
+      const withInr = Array.from(new Set(["INR", ...all])).sort((a, b) => (a === "INR" ? -1 : b === "INR" ? 1 : a.localeCompare(b)));
+      return withInr;
+    }
+  } catch {
+    // fall through
+  }
+  return ["INR", "USD", "EUR", "GBP", "AED", "SGD", "AUD", "CAD", "JPY", "PKR", "BDT", "LKR", "NPR", "MYR", "THB", "ZAR", "SAR", "QAR", "KWD", "BHD"];
+})();
 
 const branchSchema = z.object({
   name: z.string().min(2, "Enter the branch name"),
@@ -70,6 +84,7 @@ export default function SettingsPanel({
       rules: gym.rules ?? "",
       customFields: (gym.customDefs ?? []).join(", "),
       autoBlockExpired: gym.autoBlockExpired ?? false,
+      currency: gym.currency ?? "INR",
     },
   });
 
@@ -148,6 +163,22 @@ export default function SettingsPanel({
             <div>
               <Label htmlFor="set-custom">Custom admission fields (comma-separated)</Label>
               <Input id="set-custom" placeholder="Blood group, Occupation, Referral name" {...register("customFields")} />
+            </div>
+            <div>
+              <Label htmlFor="set-currency">Currency</Label>
+              <select
+                id="set-currency"
+                {...register("currency")}
+                className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground outline-none"
+              >
+                {(CURRENCY_CODES).map((code) => (
+                  <option key={code} value={code}>
+                    {code}
+                    {code === "INR" ? " — Indian Rupee (₹)" : ""}
+                  </option>
+                ))}
+              </select>
+              <p className="mt-1 text-[10px] text-white/30">Invoices aur reports par ye currency code dikhega. Amounts INR me hi record hote hain (v1).</p>
             </div>
             <div className="rounded-lg border border-white/[0.07] px-3 py-2.5 text-[12px] text-white/45">
               Gym join code{" "}

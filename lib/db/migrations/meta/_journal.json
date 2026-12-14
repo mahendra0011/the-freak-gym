@@ -22,6 +22,27 @@
       "when": 1797120638142,
       "tag": "0002_os_p2_full",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797264467335,
+      "tag": "0003_health_samples",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797264835772,
+      "tag": "0004_member_trash",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797265375440,
+      "tag": "0005_push_subscriptions",
+      "breakpoints": true
     }
   ]
 }

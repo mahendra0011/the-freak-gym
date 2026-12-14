@@ -21,37 +21,52 @@ export async function GET(req: Request) {
   }
 
   const kind = new URL(req.url).searchParams.get("kind") ?? "gst";
+  const format = new URL(req.url).searchParams.get("format");
   const gymId = user.gymId;
   const stamp = new Date().toISOString().slice(0, 10);
 
+  const respond = async (
+    headers: string[],
+    data: (string | number)[][],
+    baseName: string,
+    sheet: string
+  ) => {
+    if (format === "xlsx") {
+      const { xlsxResponse } = await import("@/lib/os/xlsx");
+      return xlsxResponse(
+        data.map((row) => Object.fromEntries(headers.map((h, i) => [h, row[i] ?? ""]))),
+        `${baseName}-${stamp}.xlsx`,
+        sheet
+      );
+    }
+    return csvResponse(toCsv([headers, ...data]), `${baseName}-${stamp}.csv`);
+  };
+
   if (kind === "collection") {
     const payments = await listRecentPayments(gymId);
-    return csvResponse(
-      toCsv([
-        ["member", "invoice", "mode", "amount", "date"],
-        ...payments.map((p) => [p.memberName, p.invoiceNo ?? "", p.mode, p.amount, p.paidAt]),
-      ]),
-      `collection-${stamp}.csv`
+    return respond(
+      ["member", "invoice", "mode", "amount", "date"],
+      payments.map((p) => [p.memberName, p.invoiceNo ?? "", p.mode, p.amount, p.paidAt]),
+      "collection",
+      "Collection"
     );
   }
 
   if (kind === "expenses") {
     const expenses = await listExpenses(gymId);
-    return csvResponse(
-      toCsv([
-        ["category", "vendor", "date", "mode", "amount", "recurring"],
-        ...expenses.map((e) => [e.category, e.vendor ?? "", e.date, e.mode, e.amount, e.recurringRule ?? ""]),
-      ]),
-      `expenses-${stamp}.csv`
+    return respond(
+      ["category", "vendor", "date", "mode", "amount", "recurring"],
+      expenses.map((e) => [e.category, e.vendor ?? "", e.date, e.mode, e.amount, e.recurringRule ?? ""]),
+      "expenses",
+      "Expenses"
     );
   }
 
   const invoices = await listInvoices(gymId);
-  return csvResponse(
-    toCsv([
-      ["invoice_no", "member", "total", "paid", "gst_note", "status", "issued_at"],
-      ...invoices.map((i) => [i.invoiceNo, i.memberName, i.total, i.paid, "see invoice", i.status, i.issuedAt]),
-    ]),
-    `gst-invoices-${stamp}.csv`
+  return respond(
+    ["invoice_no", "member", "total", "paid", "gst_note", "status", "issued_at"],
+    invoices.map((i) => [i.invoiceNo, i.memberName, i.total, i.paid, "see invoice", i.status, i.issuedAt]),
+    "gst-invoices",
+    "Invoices"
   );
 }

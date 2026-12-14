@@ -6,7 +6,7 @@
  */
 
 import { Document, Page, Text, View, StyleSheet } from "@react-pdf/renderer";
-import { formatINR, formatDateIST } from "./format";
+import { formatINR, formatMoney, formatDateIST } from "./format";
 
 const invoiceStyles = StyleSheet.create({
   page: { fontFamily: "Helvetica", fontSize: 10, color: "#333", padding: 40 },
@@ -66,6 +66,7 @@ export function buildInvoicePdf({
   total,
   status,
   issuedAt,
+  currency = "INR",
 }: {
   invoiceNo: string;
   gymName: string;
@@ -78,6 +79,7 @@ export function buildInvoicePdf({
   total: number;
   status: string;
   issuedAt: string;
+  currency?: string;
 }) {
   return (
     <Document>
@@ -113,28 +115,28 @@ export function buildInvoicePdf({
           {items.map((item, i) => (
             <View key={i} style={invoiceStyles.tableRow}>
               <Text style={invoiceStyles.tableCell}>{item.desc}</Text>
-              <Text style={[invoiceStyles.tableCell, { textAlign: "right" }]}>{formatINR(item.amount)}</Text>
+              <Text style={[invoiceStyles.tableCell, { textAlign: "right" }]}>{formatMoney(item.amount, currency)}</Text>
             </View>
           ))}
         </View>
 
         <View style={invoiceStyles.totalRow}>
           <Text style={invoiceStyles.totalLabel}>Subtotal:</Text>
-          <Text style={invoiceStyles.totalValue}>{formatINR(subtotal)}</Text>
+          <Text style={invoiceStyles.totalValue}>{formatMoney(subtotal, currency)}</Text>
         </View>
         {discount > 0 && (
           <View style={invoiceStyles.totalRow}>
             <Text style={invoiceStyles.totalLabel}>Discount:</Text>
-            <Text style={invoiceStyles.totalValue}>- {formatINR(discount)}</Text>
+            <Text style={invoiceStyles.totalValue}>- {formatMoney(discount, currency)}</Text>
           </View>
         )}
         <View style={invoiceStyles.totalRow}>
           <Text style={invoiceStyles.totalLabel}>GST:</Text>
-          <Text style={invoiceStyles.totalValue}>{formatINR(gst)}</Text>
+          <Text style={invoiceStyles.totalValue}>{formatMoney(gst, currency)}</Text>
         </View>
         <View style={invoiceStyles.totalRow}>
           <Text style={invoiceStyles.totalLabel}>Total:</Text>
-          <Text style={invoiceStyles.totalValue}>{formatINR(total)}</Text>
+          <Text style={invoiceStyles.totalValue}>{formatMoney(total, currency)}</Text>
         </View>
 
         <View style={invoiceStyles.footer}>

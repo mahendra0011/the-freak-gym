@@ -1,0 +1,187 @@
+import type { Metadata } from "next";
+import { Award, Flame, Medal, Trophy, Zap } from "lucide-react";
+import { requireUser } from "@/lib/auth/session";
+import { isDbConfigured } from "@/lib/db/client";
+import { getMemberHome } from "@/lib/os/memberView";
+import { listAttendanceLeaders } from "@/lib/os/insights";
+import JoinGymCard from "@/components/os/member/JoinGymCard";
+import { cn } from "@/lib/utils";
+
+export const metadata: Metadata = { title: "Challenges" };
+
+const LEVELS = [
+  { name: "Rookie", min: 0 },
+  { name: "Regular", min: 500 },
+  { name: "Beast", min: 1500 },
+  { name: "Freak", min: 3000 },
+  { name: "Legend", min: 6000 },
+] as const;
+
+function levelProgress(xp: number) {
+  const idx = Math.max(0, LEVELS.findIndex((l, i) => xp < (LEVELS[i + 1]?.min ?? Infinity)) );
+  const current = LEVELS[Math.max(0, idx)];
+  const next = LEVELS[idx + 1] ?? null;
+  const pct = next
+    ? Math.min(100, Math.round(((xp - current.min) / (next.min - current.min)) * 100))
+    : 100;
+  return { current, next, pct };
+}
+
+export default async function MemberChallengesPage() {
+  const user = await requireUser();
+  if (!user.gymId || !isDbConfigured()) {
+    return (
+      <div className="space-y-4">
+        <h1 className="text-2xl font-semibold text-os-text">Challenges</h1>
+        <p className="text-[12px] text-os-muted">Database configure hone par leaderboard dikhega.</p>
+        <JoinGymCard />
+      </div>
+    );
+  }
+
+  const [home, leaders] = await Promise.all([
+    getMemberHome(user.id),
+    listAttendanceLeaders(user.gymId, 30).catch(() => []),
+  ]);
+
+  if (!home) {
+    return (
+      <div className="space-y-4">
+        <h1 className="text-2xl font-semibold text-os-text">Challenges</h1>
+        <p className="text-[12px] text-os-muted">Pehle gym code se join karo.</p>
+        <JoinGymCard />
+      </div>
+    );
+  }
+
+  const me = leaders.find((l) => l.memberId === home.memberId);
+  const rank = leaders.findIndex((l) => l.memberId === home.memberId) + 1;
+  const { current, next, pct } = levelProgress(home.xp);
+
+  const badges = [
+    { id: "first", label: "First Step", hint: "Pehla XP", earned: home.xp > 0, icon: Zap },
+    { id: "streak7", label: "7-Day Streak", hint: "7 din lagatar", earned: home.streakDays >= 7, icon: Flame },
+    { id: "visits8", label: "Half Century", hint: "8+ visits/month", earned: home.visitsThisMonth >= 8, icon: Medal },
+    { id: "visits16", label: "Consistency King", hint: "16+ visits/month", earned: home.visitsThisMonth >= 16, icon: Trophy },
+    { id: "prs", label: "PR Hunter", hint: "5+ PRs / 30 din", earned: (me?.prs ?? 0) >= 5, icon: Award },
+    { id: "beast", label: "Beast Mode", hint: "Level Beast+", earned: home.xp >= 1500, icon: Flame },
+  ];
+  const earnedCount = badges.filter((b) => b.earned).length;
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <p className="text-[11px] font-bold uppercase tracking-wider text-os-muted">Engagement</p>
+        <h1 className="text-[26px] font-semibold tracking-[-0.03em] text-os-text">Challenges & XP</h1>
+        <p className="mt-1 text-[12px] text-os-muted">
+          Check-in, food log aur PR se XP milta hai. 30-din consistency leaderboard me apni rank dekho.
+        </p>
+      </div>
+
+      {/* Level card */}
+      <div className="rounded-2xl border border-os-line bg-gradient-to-br from-os-accent-soft to-transparent p-5">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-os-muted">Level</p>
+            <p className="text-2xl font-semibold text-os-text">{current.name}</p>
+          </div>
+          <div className="text-right">
+            <p className="text-2xl font-semibold tabular-nums text-os-accent">{home.xp}</p>
+            <p className="text-[10px] uppercase tracking-wider text-os-muted">XP</p>
+          </div>
+        </div>
+        <div className="mt-3 h-2 overflow-hidden rounded-full bg-os-raised">
+          <div className="h-full rounded-full bg-os-accent transition-all" style={{ width: `${pct}%` }} />
+        </div>
+        <p className="mt-2 text-[11px] text-os-muted">
+          {next ? `${next.min - home.xp} XP to ${next.name}` : "Top level — Legend!"}
+        </p>
+        <div className="mt-4 grid grid-cols-3 gap-2 text-center">
+          <div className="rounded-xl border border-os-line bg-os-surface/60 py-2">
+            <p className="text-lg font-semibold tabular-nums text-os-text">{home.streakDays}</p>
+            <p className="text-[9px] uppercase tracking-wider text-os-muted">Streak</p>
+          </div>
+          <div className="rounded-xl border border-os-line bg-os-surface/60 py-2">
+            <p className="text-lg font-semibold tabular-nums text-os-text">{home.visitsThisMonth}</p>
+            <p className="text-[9px] uppercase tracking-wider text-os-muted">Visits/mo</p>
+          </div>
+          <div className="rounded-xl border border-os-line bg-os-surface/60 py-2">
+            <p className="text-lg font-semibold tabular-nums text-os-text">{me?.prs ?? 0}</p>
+            <p className="text-[9px] uppercase tracking-wider text-os-muted">PRs/30d</p>
+          </div>
+        </div>
+      </div>
+
+      {/* Badges */}
+      <section className="rounded-2xl border border-os-line bg-os-surface p-4">
+        <div className="flex items-baseline justify-between">
+          <h2 className="text-[13px] font-semibold text-os-text">Badges</h2>
+          <span className="text-[10px] text-os-muted">
+            {earnedCount}/{badges.length} earned
+          </span>
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {badges.map((b) => (
+            <div
+              key={b.id}
+              className={cn(
+                "rounded-xl border p-3 text-center transition",
+                b.earned
+                  ? "border-os-accent/40 bg-os-accent/10"
+                  : "border-os-line bg-os-raised/40 opacity-60"
+              )}
+            >
+              <b.icon
+                className={cn("mx-auto h-5 w-5", b.earned ? "text-os-accent" : "text-os-muted")}
+              />
+              <p className="mt-1.5 text-[11px] font-semibold text-os-text">{b.label}</p>
+              <p className="text-[9px] text-os-muted">{b.hint}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Leaderboard */}
+      <section className="rounded-2xl border border-os-line bg-os-surface">
+        <div className="flex items-center justify-between border-b border-os-line px-4 py-3">
+          <h2 className="text-[13px] font-semibold text-os-text">30-day leaderboard</h2>
+          {rank > 0 && (
+            <span className="rounded-full bg-os-accent/15 px-2 py-0.5 text-[10px] font-semibold text-os-accent">
+              Your rank #{rank}
+            </span>
+          )}
+        </div>
+        {leaders.length === 0 ? (
+          <p className="px-4 py-8 text-center text-[12px] text-os-muted">
+            Leaderboard khali hai — check-in karo, ranking auto banegi.
+          </p>
+        ) : (
+          <ul className="divide-y divide-os-line">
+            {leaders.slice(0, 15).map((l, i) => {
+              const isMe = l.memberId === home.memberId;
+              return (
+                <li
+                  key={l.memberId}
+                  className={cn(
+                    "flex items-center gap-3 px-4 py-2.5 text-[12px]",
+                    isMe && "bg-os-accent/10"
+                  )}
+                >
+                  <span className="w-6 shrink-0 font-mono text-[11px] text-os-muted">
+                    {String(i + 1).padStart(2, "0")}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate font-medium text-os-text">
+                    {l.name}
+                    {isMe && <span className="ml-1.5 text-[9px] font-bold text-os-accent">YOU</span>}
+                  </span>
+                  <span className="tabular-nums text-os-secondary">{l.visits} visits</span>
+                  <span className="w-14 text-right tabular-nums text-os-muted">{l.prs} PR</span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}

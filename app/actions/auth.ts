@@ -124,15 +124,20 @@ export async function sendPhoneOtp(input: {
   const otp = await issueOtp(phone);
   if (!otp.ok) return { ok: false, error: otp.error };
 
-  // SMS provider (MSG91/Twilio) integration pending.
-  const smsConfigured = Boolean(process.env.MSG91_AUTH_KEY);
-  console.log(`[FREAK OTP] +91 ${phone} → ${otp.code}`);
-
-  if (!smsConfigured && process.env.NODE_ENV === "production") {
-    return { ok: false, error: "SMS service is not configured yet" };
+  const { sendOtpSms, smsConfigured } = await import("@/lib/auth/sms");
+  if (smsConfigured()) {
+    const sent = await sendOtpSms(phone, otp.code);
+    if (!sent.sent) {
+      return { ok: false, error: "OTP SMS bhejne me dikkat hui. Thodi der baad try karo." };
+    }
+    return { ok: true };
   }
 
-  return { ok: true, devCode: smsConfigured ? undefined : otp.code };
+  console.log(`[FREAK OTP] +91 ${phone} → ${otp.code}`);
+  if (process.env.NODE_ENV === "production") {
+    return { ok: false, error: "SMS service is not configured yet" };
+  }
+  return { ok: true, devCode: otp.code };
 }
 
 export async function verifyPhoneOtp(input: {

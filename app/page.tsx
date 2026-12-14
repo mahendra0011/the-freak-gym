@@ -16,6 +16,7 @@ import Gallery from "@/components/sections/Gallery";
 import Reels from "@/components/sections/Reels";
 import Testimonials from "@/components/sections/Testimonials";
 import Timings from "@/components/sections/Timings";
+import DownloadApp from "@/components/sections/DownloadApp";
 import Contact from "@/components/sections/Contact";
 import Faq from "@/components/sections/Faq";
 import Footer from "@/components/sections/Footer";
@@ -51,6 +52,7 @@ export default function HomePage() {
         <Reels />
         <Testimonials />
         <Timings />
+        <DownloadApp />
         <Contact />
         <Faq />
       </main>

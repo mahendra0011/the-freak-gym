@@ -9,6 +9,21 @@ export function formatINR(amount: number, opts?: { decimals?: boolean }): string
   }).format(amount);
 }
 
+/** Format in the gym's configured currency (settings.currency, default INR). */
+export function formatMoney(amount: number, currency?: string | null, opts?: { decimals?: boolean }): string {
+  const code = (currency?.trim().toUpperCase() || "INR").slice(0, 3);
+  try {
+    return new Intl.NumberFormat("en-IN", {
+      style: "currency",
+      currency: code,
+      minimumFractionDigits: opts?.decimals ? 2 : 0,
+      maximumFractionDigits: opts?.decimals ? 2 : 0,
+    }).format(amount);
+  } catch {
+    return formatINR(amount, opts);
+  }
+}
+
 /** "12 Jan 2027" */
 export function formatDateIST(iso: string): string {
   const [y, m, d] = iso.split("-").map(Number);

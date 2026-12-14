@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">The Freak Gym OS</string>
+    <string name="title_activity_main">The Freak Gym OS</string>
+    <string name="package_name">com.thefreakgym.os</string>
+    <string name="custom_url_scheme">com.thefreakgym.os</string>
+</resources>

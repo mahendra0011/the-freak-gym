@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight, Search, Users } from "lucide-react";
+import { ArrowUpRight, MessageCircle, Phone, Search, Users } from "lucide-react";
 import { formatDateIST } from "@/lib/os/format";
 import type { MemberListRow } from "@/lib/os/members";
 import {
@@ -135,12 +135,38 @@ export default function MembersTable({
                       {row.planEnd ? formatDateIST(row.planEnd) : "—"}
                     </td>
                     <td className="text-right">
-                      <Link
-                        href={`/owner/members/${row.id}`}
-                        className="os-btn os-btn-secondary os-btn-sm inline-flex"
-                      >
-                        View <ArrowUpRight className="h-3 w-3" />
-                      </Link>
+                      <div className="flex items-center justify-end gap-1.5">
+                        {row.phone && (
+                          <>
+                            <a
+                              href={`tel:+91${row.phone.replace(/\D/g, "").slice(-10)}`}
+                              aria-label={`Call ${row.name}`}
+                              title="Call karo"
+                              className="inline-flex size-7 items-center justify-center rounded-lg border border-os-line bg-os-raised text-os-secondary transition hover:border-os-accent/50 hover:text-os-accent"
+                            >
+                              <Phone className="h-3.5 w-3.5" />
+                            </a>
+                            <a
+                              href={`https://wa.me/91${row.phone.replace(/\D/g, "").slice(-10)}?text=${encodeURIComponent(
+                                `Namaste ${row.name}, THE FREAK GYM se.`
+                              )}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              aria-label={`WhatsApp ${row.name}`}
+                              title="WhatsApp karo"
+                              className="inline-flex size-7 items-center justify-center rounded-lg border border-emerald-400/30 bg-emerald-400/10 text-emerald-300 transition hover:bg-emerald-400/20"
+                            >
+                              <MessageCircle className="h-3.5 w-3.5" />
+                            </a>
+                          </>
+                        )}
+                        <Link
+                          href={`/owner/members/${row.id}`}
+                          className="os-btn os-btn-secondary os-btn-sm inline-flex"
+                        >
+                          View <ArrowUpRight className="h-3 w-3" />
+                        </Link>
+                      </div>
                     </td>
                   </tr>
                 );

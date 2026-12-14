@@ -574,6 +574,8 @@ export default function OwnerShell({
                       </div>
                       <div className="p-1.5">
                         {[
+                          { href: "/owner/apps", label: "Apps & Software", icon: Settings },
+                          { href: "/owner/approvals", label: "Approvals", icon: Settings },
                           { href: "/owner/settings", label: "Settings", icon: Settings },
                           { href: "/owner/help", label: "Help & support", icon: LifeBuoy },
                         ].map(({ href, label, icon: Icon }) => (

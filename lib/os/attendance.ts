@@ -127,15 +127,27 @@ export async function listAbsentMembers(
 export async function checkInMember(
   gymId: string,
   memberId: string,
-  staffId: string
+  staffId: string | null,
+  method: "qr" | "face" | "fingerprint" | "manual" | "geo" = "manual"
 ): Promise<{ id: string }> {
   return withTenant(gymId, async (tx) => {
     const [member] = await tx
-      .select({ id: members.id })
+      .select({
+        id: members.id,
+        status: members.status,
+        deletedAt: members.deletedAt,
+        planEnd: sql<string | null>`(select to_char(max(s.end), 'YYYY-MM-DD') from subscriptions s where s.member_id = ${members.id} and s.status in ('active','frozen'))`,
+      })
       .from(members)
       .where(eq(members.id, memberId))
       .limit(1);
     if (!member) throw new AttendanceError("Member not found");
+    if (member.deletedAt) throw new AttendanceError("Member is deleted");
+    if (member.status === "blocked") throw new AttendanceError("Member is blocked — entry not allowed");
+    if (member.status === "cancelled") throw new AttendanceError("Membership is cancelled");
+    if (member.status !== "frozen" && member.planEnd && member.planEnd < todayIST()) {
+      throw new AttendanceError("Plan expired — please renew first");
+    }
 
     const [open] = await tx
       .select({ id: attendance.id, checkIn: attendance.checkIn })
@@ -157,7 +169,7 @@ export async function checkInMember(
       .values({
         memberId,
         checkIn: new Date(),
-        method: "manual",
+        method,
         verifiedBy: staffId,
       })
       .returning({ id: attendance.id });
@@ -222,5 +234,53 @@ export async function getGateMemberInfo(
 
     if (!row) return null;
     return { ...row, duesPending: Number(row.duesPending ?? 0) };
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Biometric/device push (A3): identify by code/phone, in/out by member */
+/* ------------------------------------------------------------------ */
+
+export async function findMemberIdByCodeOrPhone(
+  gymId: string,
+  identifier: string
+): Promise<string | null> {
+  const ident = identifier.trim();
+  if (!ident) return null;
+  const phoneTail = ident.replace(/\D/g, "").slice(-10);
+  return withTenant(gymId, async (tx) => {
+    const [byCode] = await tx
+      .select({ id: members.id })
+      .from(members)
+      .where(sql`lower(${members.memberCode}) = lower(${ident})`)
+      .limit(1);
+    if (byCode) return byCode.id;
+    if (phoneTail.length === 10) {
+      const [byPhone] = await tx
+        .select({ id: members.id })
+        .from(members)
+        .innerJoin(users, eq(users.id, members.userId))
+        .where(sql`right(regexp_replace(coalesce(${users.phone}, ''), '\\D', '', 'g'), 10) = ${phoneTail}`)
+        .limit(1);
+      if (byPhone) return byPhone.id;
+    }
+    return null;
+  });
+}
+
+export async function checkoutByMember(
+  gymId: string,
+  memberId: string
+): Promise<{ ok: true }> {
+  return withTenant(gymId, async (tx) => {
+    const [open] = await tx
+      .select({ id: attendance.id })
+      .from(attendance)
+      .where(and(eq(attendance.memberId, memberId), sql`${attendance.checkOut} is null`))
+      .orderBy(desc(attendance.checkIn))
+      .limit(1);
+    if (!open) throw new AttendanceError("No open check-in found for this member");
+    await tx.update(attendance).set({ checkOut: new Date() }).where(eq(attendance.id, open.id));
+    return { ok: true as const };
   });
 }

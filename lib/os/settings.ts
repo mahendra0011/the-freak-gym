@@ -13,6 +13,7 @@ export type GymSettings = {
   rules: string;
   customDefs: string[];
   autoBlockExpired: boolean;
+  currency: string;
 };
 
 export function gymCodeOf(id: string): string {
@@ -44,13 +45,14 @@ export async function getGymSettings(gymId: string): Promise<GymSettings | null>
         ? (branding.customFields as string[])
         : [],
       autoBlockExpired: branding.autoBlockExpired === true,
+      currency: typeof branding.currency === "string" && branding.currency.trim() ? branding.currency.trim().toUpperCase() : "INR",
     };
   });
 }
 
 export async function updateGymSettings(
   gymId: string,
-  input: { name: string; gstNo?: string; address?: string; holidays?: string; rules?: string; customFields?: string; autoBlockExpired?: boolean }
+  input: { name: string; gstNo?: string; address?: string; holidays?: string; rules?: string; customFields?: string; autoBlockExpired?: boolean; currency?: string }
 ): Promise<void> {
   await withTenant(gymId, async (tx) => {
     const [existing] = await tx
@@ -67,6 +69,7 @@ export async function updateGymSettings(
         .map((s) => s.trim())
         .filter(Boolean),
       autoBlockExpired: input.autoBlockExpired === true,
+      currency: (input.currency?.trim().toUpperCase() || "INR").slice(0, 3),
     };
 
     await tx

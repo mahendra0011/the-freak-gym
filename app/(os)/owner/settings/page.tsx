@@ -17,6 +17,7 @@ const DEMO_GYM: GymSettings = {
   rules: "",
   customDefs: [],
   autoBlockExpired: false,
+  currency: "INR",
 };
 
 const DEMO_BRANCHES: BranchRow[] = [

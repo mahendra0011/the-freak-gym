@@ -6,8 +6,10 @@ import { requirePermission, requireUser } from "@/lib/auth/session";
 import { isDbConfigured } from "@/lib/db/client";
 import { getMemberIdByUserId } from "@/lib/os/members";
 import {
+  applyAdaptiveTdee,
   CoachingError,
   generateDietPlan,
+  logAiFoodItems,
   logFood,
   logWorkoutSet,
   recordMetric,
@@ -33,6 +35,23 @@ function fail(error: unknown, fallback: string): Result {
     ok: false,
     error: error instanceof CoachingError ? error.message : fallback,
   };
+}
+
+function refreshMemberViews() {
+  for (const p of [
+    "/dashboard",
+    "/member/dashboard",
+    "/member/diet",
+    "/member/workout",
+    "/member/progress",
+    "/member/onboarding",
+    "/member/notifications",
+    "/member/chat",
+    "/member/classes",
+    "/member/challenges",
+  ]) {
+    revalidatePath(p);
+  }
 }
 
 const onboardingSchema = z.object({
@@ -61,7 +80,7 @@ export async function saveOnboardingAction(input: OnboardingInput): Promise<Resu
 
   try {
     await saveOnboarding(ctx.gymId, ctx.memberId, parsed.data);
-    revalidatePath("/dashboard");
+    refreshMemberViews();
     return { ok: true };
   } catch {
     return { ok: false, error: "Onboarding could not be saved. Please try again" };
@@ -87,10 +106,57 @@ export async function logFoodAction(input: {
 
   try {
     await logFood(ctx.gymId, ctx.memberId, parsed.data);
-    revalidatePath("/dashboard");
+    refreshMemberViews();
     return { ok: true };
   } catch {
     return { ok: false, error: "Food could not be logged. Please try again" };
+  }
+}
+
+export async function logAiFoodAction(input: {
+  items: { name: string; qty: number; kcal: number; protein: number }[];
+  source: "photo" | "voice" | "text";
+}): Promise<Result & { count?: number }> {
+  const ctx = await memberContext();
+  if ("error" in ctx) return { ok: false, error: ctx.error };
+
+  const parsed = z
+    .object({
+      items: z
+        .array(
+          z.object({
+            name: z.string().min(2).max(120),
+            qty: z.coerce.number().min(0.25).max(10),
+            kcal: z.coerce.number().min(0).max(3000),
+            protein: z.coerce.number().min(0).max(300),
+          })
+        )
+        .min(1)
+        .max(12),
+      source: z.enum(["photo", "voice", "text"]),
+    })
+    .safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Invalid food items" };
+
+  try {
+    const count = await logAiFoodItems(ctx.gymId, ctx.memberId, parsed.data.items, parsed.data.source);
+    refreshMemberViews();
+    return { ok: true, count };
+  } catch {
+    return { ok: false, error: "Food could not be logged. Please try again" };
+  }
+}
+
+export async function applyAdaptiveTargetAction(): Promise<Result & { calories?: number }> {
+  const ctx = await memberContext();
+  if ("error" in ctx) return { ok: false, error: ctx.error };
+
+  try {
+    const res = await applyAdaptiveTdee(ctx.gymId, ctx.memberId);
+    refreshMemberViews();
+    return { ok: true, calories: res.calories };
+  } catch (error) {
+    return fail(error, "Adaptive target apply nahi hua. Try again.");
   }
 }
 
@@ -123,7 +189,7 @@ export async function logSetAction(input: {
 
   try {
     const res = await logWorkoutSet(ctx.gymId, ctx.memberId, parsed.data);
-    revalidatePath("/dashboard");
+    refreshMemberViews();
     return { ok: true, isPr: res.isPr, suggestion: res.suggestion };
   } catch {
     return { ok: false, error: "Set could not be logged. Please try again" };
@@ -142,7 +208,7 @@ export async function recordMetricAction(input: {
 
   try {
     await recordMetric(ctx.gymId, ctx.memberId, input);
-    revalidatePath("/dashboard");
+    refreshMemberViews();
     return { ok: true };
   } catch {
     return { ok: false, error: "Metric could not be saved. Please try again" };
@@ -187,8 +253,13 @@ export async function approveDietAction(input: {
 
   try {
     await setDietPlanStatus(user.gymId, parsed.data.planId, parsed.data.status);
+    if (parsed.data.status === "approved") {
+      const { notifyDietPlanApproved } = await import("@/lib/os/notifications");
+      await notifyDietPlanApproved(user.gymId, parsed.data.memberId).catch(() => {});
+    }
     revalidatePath(`/owner/members/${parsed.data.memberId}`);
-    revalidatePath("/dashboard");
+    revalidatePath("/owner/approvals");
+    refreshMemberViews();
     return { ok: true };
   } catch {
     return { ok: false, error: "Diet plan could not be updated. Please try again" };
@@ -205,7 +276,7 @@ export async function joinGymAction(code: string): Promise<Result> {
   try {
     const { joinGymForUser } = await import("@/lib/os/coaching");
     await joinGymForUser(user.id, user.name, parsed.data);
-    revalidatePath("/dashboard");
+    refreshMemberViews();
     return { ok: true };
   } catch (error) {
     return {
@@ -222,8 +293,8 @@ export async function adaptiveTdeeAction(): Promise<Result & { reason?: string }
   try {
     const { applyAdaptiveTdee } = await import("@/lib/os/coaching");
     const res = await applyAdaptiveTdee(ctx.gymId, ctx.memberId);
-    revalidatePath("/dashboard");
-    return { ok: true, calories: res.calories, suggestion: res.reason };
+    refreshMemberViews();
+    return { ok: true, calories: res.calories, suggestion: `Maintenance ${res.maintenance} kcal estimated` };
   } catch (error) {
     return {
       ok: false,
@@ -260,7 +331,7 @@ export async function updateMemberPrefsAction(input: {
         language: parsed.data.language,
       })
       .where(eq(users.id, user.id));
-    revalidatePath("/dashboard");
+    refreshMemberViews();
     return { ok: true };
   } catch {
     return { ok: false, error: "Preferences could not be saved. Please try again" };

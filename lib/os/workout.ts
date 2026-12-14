@@ -132,3 +132,45 @@ export function readinessScore(input: {
   else score += 9;
   return Math.max(5, Math.min(100, Math.round(score)));
 }
+
+/* ------------------------------------------------------------------ */
+/* Signature programs (P2) ₗpresets built on the generator splits     */
+/* ------------------------------------------------------------------ */
+
+export type SignatureProgram = {
+  id: string;
+  name: string;
+  goal: string;
+  daysPerWeek: number;
+  equipment: "gym" | "bodyweight" | "dumbbell";
+  level: "beginner" | "intermediate" | "advanced";
+  weeks: number;
+  focus: string;
+};
+
+export const SIGNATURE_PROGRAMS: SignatureProgram[] = [
+  { id: "fb-beginner", name: "Full Body Foundations", goal: "fat_loss", daysPerWeek: 3, equipment: "gym", level: "beginner", weeks: 8, focus: "3-day full body, technique first" },
+  { id: "push-pull-legs", name: "Push Pull Legs Classic", goal: "lean_gain", daysPerWeek: 6, equipment: "gym", level: "intermediate", weeks: 12, focus: "6-day hypertrophy PPL" },
+  { id: "ppl-3day", name: "PPL Lite (3-Day)", goal: "maintain", daysPerWeek: 3, equipment: "gym", level: "beginner", weeks: 8, focus: "Busy schedule PPL" },
+  { id: "upper-lower-4", name: "4-Day Upper / Lower", goal: "lean_gain", daysPerWeek: 4, equipment: "gym", level: "intermediate", weeks: 12, focus: "Balanced hypertrophy" },
+  { id: "strength-5x5", name: "5x5 Strength Base", goal: "bulk", daysPerWeek: 3, equipment: "gym", level: "intermediate", weeks: 12, focus: "Squat, press, deadlift strength" },
+  { id: "home-bodyweight", name: "Home Bodyweight Burn", goal: "fat_loss", daysPerWeek: 4, equipment: "bodyweight", level: "beginner", weeks: 6, focus: "No equipment, home friendly" },
+  { id: "dumbbell-only", name: "Dumbbell Only Sculpt", goal: "fat_loss", daysPerWeek: 4, equipment: "dumbbell", level: "beginner", weeks: 8, focus: "Only dumbbells needed" },
+  { id: "women-toning", name: "Women Tone & Strength", goal: "recomp", daysPerWeek: 4, equipment: "gym", level: "beginner", weeks: 10, focus: "Glute + full body strength" },
+  { id: "beginner-bulk", name: "Beginner Bulk Builder", goal: "bulk", daysPerWeek: 4, equipment: "gym", level: "beginner", weeks: 12, focus: "Progressive overload basics" },
+  { id: "fat-loss-circuit", name: "Fat Loss Circuit Pro", goal: "fat_loss_aggressive", daysPerWeek: 5, equipment: "gym", level: "advanced", weeks: 8, focus: "High volume conditioning" },
+  { id: "powerbuilding", name: "Powerbuilding Hybrid", goal: "bulk", daysPerWeek: 5, equipment: "gym", level: "advanced", weeks: 12, focus: "Strength + size" },
+  { id: "arms-specialist", name: "Arms Specialist 6-Week", goal: "lean_gain", daysPerWeek: 5, equipment: "gym", level: "intermediate", weeks: 6, focus: "Biceps/triceps focus" },
+  { id: "core-shred", name: "Core Shred Challenge", goal: "fat_loss", daysPerWeek: 3, equipment: "bodyweight", level: "beginner", weeks: 4, focus: "Abs + conditioning" },
+  { id: "senior-mobility", name: "Senior Strength & Mobility", goal: "maintain", daysPerWeek: 2, equipment: "bodyweight", level: "beginner", weeks: 12, focus: "Joint friendly, low impact" },
+  { id: "teen-athlete", name: "Teen Athlete Base", goal: "maintain", daysPerWeek: 3, equipment: "gym", level: "beginner", weeks: 10, focus: "Form first, athletic base" },
+  { id: "recomp-4day", name: "Recomp Blueprint", goal: "recomp", daysPerWeek: 4, equipment: "gym", level: "intermediate", weeks: 12, focus: "Lose fat, gain muscle" },
+  { id: "legs-focus", name: "Legs & Glutes Focus", goal: "lean_gain", daysPerWeek: 4, equipment: "gym", level: "intermediate", weeks: 10, focus: "Squat/hinge/lunge emphasis" },
+  { id: "back-width", name: "Back Width Builder", goal: "bulk", daysPerWeek: 5, equipment: "gym", level: "advanced", weeks: 8, focus: "Pull-up and row volume" },
+  { id: "chest-specialist", name: "Chest Specialist", goal: "lean_gain", daysPerWeek: 5, equipment: "gym", level: "intermediate", weeks: 8, focus: "Press + fly volume" },
+  { id: "travel-hotel", name: "Travel Hotel Routine", goal: "maintain", daysPerWeek: 3, equipment: "dumbbell", level: "beginner", weeks: 4, focus: "Minimal kit, any hotel gym" },
+];
+
+export function programToPlan(program: SignatureProgram, pool: SeedExercise[]) {
+  return generateWorkoutPlan(program.daysPerWeek, program.equipment, pool);
+}

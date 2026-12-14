@@ -107,6 +107,8 @@ export async function ownerReplyChatAction(input: {
 
   try {
     await sendChatMessage(g.gymId, parsed.data.threadId, g.user.id, g.user.role, parsed.data.body);
+    const { notifyMemberOfReply } = await import("@/lib/os/notifications");
+    await notifyMemberOfReply(g.gymId, parsed.data.threadId, parsed.data.body).catch(() => {});
     revalidatePath("/owner/messages");
     return { ok: true };
   } catch (error) {

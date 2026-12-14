@@ -1,72 +1,68 @@
-# THE FREAK GYM — Build TODO / Status
+# FREAK OS — 100% Completion TODO
 
-Legend: [x] done in code · [~] code done, needs real asset/data from owner · [ ] blocked
+Legend: `[ ]` pending · `[~]` in progress · `[x]` done
 
-## P0 — Build / Deploy
-- [x] Fix build error (`Instagram` icon missing in lucide-react v1.x)
-- [x] `.env.example` with all required env vars
-- [x] `app/opengraph-image.tsx` (dynamic OG image)
-- [x] `app/icon.tsx` (generated favicon)
-- [x] `app/manifest.ts` (PWA)
-- [x] Privacy policy page (`/privacy`) + footer link
-- [x] GA4 analytics (script + `lib/analytics.ts` events)
-- [x] `npm run build` green
+## P0 — Safety & correctness
+- [x] Gemini model → `gemini-flash-latest` (retired `gemini-2.0-flash` was 404)
+- [x] AI route: auth, per-user rate limit, prompt size cap, 20s timeout, safe errors
+- [x] AI route: pass member goal/calories/allergies into the system prompt
+- [x] Diet generator: allergen hard-block + condition-aware filtering + budget filter
+- [x] Diet generator: macro-aware meal picking (protein-first) and grocery/swap helpers
+- [x] `.env.example` scrubbed of real secrets + `GEMINI_API_KEY`, Razorpay, WhatsApp vars documented
 
-## P1 — Missing sections / features
-- [x] FAQ section + FAQPage JSON-LD
-- [x] Offer popup removed — static trust strip + clear CTAs instead (less template-like)
-- [x] Hindi / English toggle (context + dictionary)
-- [x] Instagram / Reels strip (links to @the_freak_gym)
-- [x] Blog index (`/blog`) with static posts (MDX-ready)
-- [x] `Counter.tsx` + `Reveal.tsx` reusable components
-- [x] Auth page (`/auth`) — email/password + phone OTP UI, login/signup toggle
-- [x] Demo dashboard (`/dashboard`) after successful auth
-- [x] Neon-blue brand palette (real gym LED look) replaces red
+## P1 — Real owner pages (remove "In build" placeholders)
+- [x] Batches, Dues, Cash Book, Suppliers, Equipment, Lockers, PT
+- [x] Diet Plans, Workout Plans, Exercise Library, Food Database
+- [x] Audit Log, Referrals, Challenges, Progress, Retention, Churn Risk
+- [x] AI Copilot, Campaigns, Website, Integrations, Help, Form Checks
 
-## P1.5 — Design system (premium, non-template pass)
-- [x] shadcn-style components on Radix primitives (Button, Card, Badge, Tabs, Accordion, Dialog, Input, Label, Separator, Slider, Switch, Textarea)
-- [x] Typography switched to Barlow Condensed (display) + Inter (UI/body) — condensed sports feel, not generic template
-- [x] Navbar English workshop: floating pill status, quieter language toggle, mobile nav on Radix Dialog + Member Login
-- [x] Hero, About, Programs, Process, Trainers, Gallery, Pricing, Tools, Contact, Footer restyled (consistent 1280px grid, thin borders, restrained glow)
-- [x] Floating WhatsApp reduced + footer/marquee clearance so it never hides content
-- [x] Dark-only theme enforced (light-mode toggle removed from navbar)
+## P1 — Member app
+- [x] Diet page (today's approved plan + food logging)
+- [x] Workout page (today's session + set logging)
+- [x] Progress page (weight trend, measurements, PRs; honors kg/lb preference)
+- [x] Onboarding save (real server action, no fake submit)
+- [x] Member nav updated to all screens
+- [x] Classes & PT page (booking, waitlist, cancel)
+- [x] Owner ⇄ member chat page (real thread, auto-refresh)
+- [x] Challenges & XP page (level, badges, 30-day leaderboard)
+- [x] In-app notification center + unread badge (diet approval, trainer reply)
+- [x] Preferences (kg/lb, language) + self-service account deletion (DPDP)
+- [x] AI food logging — photo (Gemini vision), voice (Web Speech), and text description
+- [x] Owner member notes editor + upcoming birthdays + duplicate suspects
+- [x] Adaptive TDEE (energy-balance) on Progress page — maintenance estimate, capped ±15% adjust, calorie floors
+- [x] Exercise library 28 → 90, food DB 30 → 100 (ensureSeeds now idempotent-by-name)
+- [x] 20 signature workout programs on member Workout page (goal/level filters, weekly splits)
+- [x] AI form-check — exercise photo → Gemini vision form score + fix/safety cues
 
-## P4 — Auth backend (UI demo only)
-- [x] Email + password validation (Zod), password strength meter
-- [x] Phone +91 validation, 6-digit OTP, paste/auto-advance, 30s resend ring
-- [x] Success check animation + blue wipe → `/dashboard`
-- [ ] Real auth backend (Supabase / Auth.js) + session cookies
-- [ ] SMS OTP provider (MSG91 / Twilio) + DLT registration
-- [ ] Google OAuth (button is visual only)
-- [ ] Rate limiting, CAPTCHA, password reset email
+## P2 — Data & operations
+- [x] Demo data seeder (plans, members, subs, invoices, payments, attendance, leads, inventory)
+- [x] `npm run db:seed` remains idempotent
+- [x] Error/empty states on every module (no fake numbers masquerading as live)
 
-## P2 — Motion (deliberately restrained)
-- [x] About rating/review counters (4.8★, 64 reviews, 6 days, 1 trial)
-- [x] Hero background real gym reel (`/video/reel.mp4`) + subtle parallax
-- [x] SplitText heading reveals (respects `prefers-reduced-motion`)
-- [x] Dialog / accordion / tab transitions via Radix data-state
-- [x] Removed decorative preloader, custom cursor, offer popup and section wipe (felt template-like)
-- [x] Trainer video/poster support in data shape + card
-- [x] "Inside the floor" section with real gym photos + real Google review
+## P2 — Quality
+- [x] Pure-logic test suite with Node's built-in test runner (`npm test`)
+- [x] TypeScript build passes
+- [x] Approvals page is now DB-backed (pending AI diet plans → approve/reject → notifies member)
+- [ ] Provider keys (WhatsApp/SMS/Razorpay/web-push) — requires external accounts (user-side)
+- [x] Final phase:
+  - [x] Offline-first PWA (manifest + service worker + offline page, installable)
+  - [x] Hindi / Hinglish i18n (member chrome + key screens via saved language preference; owner panel stays English)
+  - [x] Wearable sync — health_samples table (migration 0003) + import API + member page (steps/heart-rate/sleep/calories)
+  - [x] Content scale-out — 674 exercises, 552 foods (programmatic seed expansion, idempotent-by-name)
+  - [x] Video form-check — multi-frame Gemini review
+  - [x] Final verification: tsc + build + tests (26/26) + migration applied
 
-## P3 — Real media (from Google Business listing)
-- [x] All images centralized in `data/media.ts` + `CONTENT-GUIDE.md`
-- [x] Real gym photos added as local WebP in `public/images/` (no Unsplash)
-- [x] Real gym hero video built from those photos (`public/video/reel.mp4`)
-- [x] Gallery uses real gym photos
-- [x] Reels strip uses real gym photos
-- [x] Testimonials replaced with real Google reviews
-- [x] Founder section: real name, credentials, achievements (Mr. India 2026, IBBF Mr. MP 2023) + 5 public Instagram photos
-- [x] Mr-India 2026 achievement card with real stage frame (banner + trophies)
-- [x] Hero athlete card uses real founder photo (1080px, sharp)
-- [~] Other coaches' names / portraits / clips — still need owner confirmation
-- [~] Real membership prices + offers
-- [~] Real class schedule
-- [ ] Member transformations / before-after — **do not fake**; needs real photos + written permission
-- [ ] Scroll-scrubbed 360° image sequence — needs turntable footage (40–80 frames)
+## GymBook (AppTrail) benchmark audit — 2026-12-14
+- [x] Member trash / restore (soft delete, migration 0004)
+- [x] Membership card designs: Modern / Classic / Bold + WhatsApp & email share
+- [x] Biometric device attendance API (`/api/v1/attendance/device`, `DEVICE_SYNC_SECRET`, expiry auto-block)
+- [x] Real Excel exports (.xlsx) — leads, members, reports via `?format=xlsx`
+- [x] One-tap Call / WhatsApp buttons in members table
+- [x] Currency setting (~180 codes via Intl, default INR; amounts stay INR in v1)
+- [ ] Actual SMS/WhatsApp sending + Razorpay live — external accounts/keys only (MSG91 OTP sender + Web Push VAPID now implemented; push needs no account)
+- [x] Web Push notifications — VAPID keys generated, subscription API + SW push handler + profile toggle
+- [x] MSG91 OTP sender (Flow API) — activates when MSG91_AUTH_KEY + FLOW_ID set, dev fallback otherwise
+- [x] Currency display — formatMoney + invoice PDF uses gym currency
+- [x] Member languages expanded: en/hi/hinglish + pa/mr/gu/ta
+- [ ] Full 14-language owner UI + 250-currency display conversion — member app has 7 languages, ~180 currency codes selectable (amounts INR in v1)
 
-## Deploy (Phase 9, needs accounts)
-- [ ] Vercel import + env vars
-- [ ] Domain + DNS
-- [ ] GA4 property + Search Console
-- [ ] Google Business Profile website link + QR

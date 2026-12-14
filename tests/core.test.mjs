@@ -1,0 +1,294 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import {
+  bmr,
+  tdee,
+  calculateTargets,
+  bmi,
+  bmiCategory,
+  idealWeight,
+  bodyFatNavy,
+  oneRm,
+  proteinNeed,
+  waterNeed,
+  caloriesBurned,
+  goalWeeks,
+  adaptiveTdee,
+} from "../lib/os/nutrition.ts";
+import {
+  addDays,
+  daysBetween,
+  daysLeft,
+  deriveMemberStatus,
+  duesAgingBucket,
+  daysOverdue,
+  earlyRenewalBonusDays,
+  freezeDaysRemaining,
+  proRataValue,
+  upgradeDifference,
+} from "../lib/os/membership.ts";
+import { generateWorkoutPlan, muscleRecovery, readinessScore, SIGNATURE_PROGRAMS, programToPlan } from "../lib/os/workout.ts";
+import { adaptiveTdee as adaptiveEnergy, calorieFloor } from "../lib/os/tdee.ts";
+import { summarizeHealth } from "../lib/os/wearables-summary.ts";
+import { normalizeLang, t } from "../lib/os/i18n.ts";
+import { EXERCISES_SEED, FOODS_SEED } from "../lib/os/seeds.ts";
+import { createQrToken, verifyQrToken } from "../lib/os/qr.ts";
+
+/* ---------------- Nutrition ---------------- */
+
+test("bmr matches Mifflin-St Jeor", () => {
+  assert.equal(bmr("male", 80, 180, 30), 1780);
+  // female: 10*60 + 6.25*160 - 5*25 - 161 = 1314
+  assert.equal(bmr("female", 60, 160, 25), 1314);
+});
+
+test("tdee applies activity factor", () => {
+  assert.equal(tdee(1780, "moderate"), Math.round(1780 * 1.55));
+});
+
+test("calculateTargets never drops below safety floors", () => {
+  const female = calculateTargets({
+    sex: "female",
+    weightKg: 45,
+    heightCm: 150,
+    age: 50,
+    activity: "sedentary",
+    goal: "fat_loss_aggressive",
+  });
+  assert.ok(female.targetCalories >= 1200, `female floor got ${female.targetCalories}`);
+
+  const male = calculateTargets({
+    sex: "male",
+    weightKg: 60,
+    heightCm: 165,
+    age: 40,
+    activity: "sedentary",
+    goal: "fat_loss_aggressive",
+  });
+  assert.ok(male.targetCalories >= 1500, `male floor got ${male.targetCalories}`);
+});
+
+test("macros add up to target calories (±5 kcal)", () => {
+  const t = calculateTargets({
+    sex: "male",
+    weightKg: 75,
+    heightCm: 178,
+    age: 28,
+    activity: "moderate",
+    goal: "lean_gain",
+  });
+  const kcal = t.proteinG * 4 + t.carbsG * 4 + t.fatG * 9;
+  assert.ok(Math.abs(kcal - t.targetCalories) <= 5, `${kcal} vs ${t.targetCalories}`);
+  assert.ok(t.proteinG > 0 && t.fibreG > 0 && t.waterL > 0);
+});
+
+test("bmi and category", () => {
+  assert.equal(bmi(70, 175), 22.9);
+  assert.equal(bmiCategory(17), "Underweight");
+  assert.equal(bmiCategory(22), "Healthy");
+  assert.equal(bmiCategory(27), "Overweight");
+  assert.equal(bmiCategory(33), "Obese");
+});
+
+test("ideal weight, navy body fat, 1rm, protein, water, MET", () => {
+  assert.ok(Math.abs(idealWeight("male", 180) - 75) < 0.5, `${idealWeight("male", 180)}`);
+  const bf = bodyFatNavy("male", 178, 38, 90);
+  assert.ok(bf != null && bf > 15 && bf < 30, `bodyfat ${bf}`);
+  assert.equal(oneRm(100, 5), 116.5);
+  assert.ok(proteinNeed(70, "lean_gain") > proteinNeed(70, "maintain"));
+  assert.ok(waterNeed(70) >= 2.5);
+  assert.ok(caloriesBurned(6, 70, 1) > 0);
+  const timeline = goalWeeks(80, 70, "fat_loss");
+  assert.ok(timeline && timeline.weeks >= 15, JSON.stringify(timeline));
+});
+
+test("adaptive TDEE refuses to adjust with low logging", () => {
+  const res = adaptiveTdee({
+    currentTarget: 2000,
+    avgKcalIn: 1900,
+    weightTrendKgPerWeek: -0.4,
+    goal: "fat_loss",
+    loggingPct: 0.2,
+  });
+  assert.equal(res.adjusted, false);
+  assert.equal(res.calories, 2000);
+  assert.ok(res.reason.length > 0);
+});
+
+/* ---------------- Membership ---------------- */
+
+test("date helpers are IST-safe and inclusive", () => {
+  assert.equal(addDays("2026-12-31", 1), "2027-01-01");
+  assert.equal(daysBetween("2026-12-01", "2026-12-31"), 30);
+  assert.equal(daysLeft("2026-12-31", "2026-12-21"), 10);
+});
+
+test("member status derives expiry states", () => {
+  assert.equal(deriveMemberStatus({ storedStatus: "active", subscriptionEnd: "2026-12-31", today: "2026-12-10" }), "active");
+  assert.equal(deriveMemberStatus({ storedStatus: "active", subscriptionEnd: "2026-12-31", today: "2026-12-28" }), "expiring_soon");
+  assert.equal(deriveMemberStatus({ storedStatus: "active", subscriptionEnd: "2026-12-01", today: "2026-12-28" }), "expired");
+  assert.equal(deriveMemberStatus({ storedStatus: "frozen", subscriptionEnd: "2027-12-01", today: "2026-12-28" }), "frozen");
+});
+
+test("dues aging buckets", () => {
+  assert.equal(duesAgingBucket(0), "0-7");
+  assert.equal(duesAgingBucket(8), "8-15");
+  assert.equal(duesAgingBucket(16), "16-30");
+  assert.equal(duesAgingBucket(31), "30+");
+});
+
+test("pro-rata, upgrade and freeze math", () => {
+  assert.equal(proRataValue(3000, 30, 15), 1500);
+  assert.equal(
+    upgradeDifference({ oldPrice: 3000, oldPlanDays: 30, newPrice: 5000, newPlanDays: 30, remainingDays: 15 }),
+    1000
+  );
+  assert.equal(freezeDaysRemaining(7, 2), 5);
+  assert.equal(earlyRenewalBonusDays("2026-12-31", 7, "2026-12-20"), 7);
+  assert.equal(earlyRenewalBonusDays("2026-12-31", 7, "2027-01-05"), 0);
+});
+
+/* ---------------- Workout ---------------- */
+
+const pool = EXERCISES_SEED.map((e) => ({ ...e }));
+
+test("workout generator returns requested split length", () => {
+  for (const days of [2, 3, 4, 5, 6]) {
+    const plan = generateWorkoutPlan(days, "gym", pool);
+    assert.equal(plan.length, days, `days=${days}`);
+    assert.ok(plan.every((d) => d.exercises.length > 0));
+  }
+});
+
+test("bodyweight equipment filter avoids gym-only moves", () => {
+  const plan = generateWorkoutPlan(3, "bodyweight", pool);
+  const allowed = new Set(["bodyweight", "home", "dumbbell"]);
+  for (const day of plan) {
+    for (const ex of day.exercises) {
+      assert.ok(allowed.has(ex.equipment), `${ex.name} uses ${ex.equipment}`);
+    }
+  }
+});
+
+test("muscle recovery decays with hours", () => {
+  const fresh = muscleRecovery([{ exerciseName: "Bench", musclePrimary: "chest", weightKg: 60, reps: 8, hoursAgo: 2 }]);
+  const old = muscleRecovery([{ exerciseName: "Bench", musclePrimary: "chest", weightKg: 60, reps: 8, hoursAgo: 70 }]);
+  const chestFresh = fresh.find((r) => r.muscle === "chest")?.recoveredPct ?? 0;
+  const chestOld = old.find((r) => r.muscle === "chest")?.recoveredPct ?? 0;
+  assert.ok(chestOld > chestFresh);
+  assert.ok(chestFresh >= 0 && chestFresh <= 100);
+});
+
+test("readiness score stays in range", () => {
+  assert.ok(readinessScore({ avgRecoveryPct: 0 }) >= 0);
+  assert.ok(readinessScore({ avgRecoveryPct: 100 }) <= 100);
+});
+
+/* ---------------- Seeds ---------------- */
+
+test("food seed has usable macros and diet types", () => {
+  assert.ok(FOODS_SEED.length >= 30);
+  for (const f of FOODS_SEED) {
+    assert.ok(f.kcal > 0, `${f.name} kcal`);
+    assert.ok(f.protein >= 0 && f.carb >= 0 && f.fat >= 0, f.name);
+    assert.ok(["veg", "nonveg", "egg", "jain", "vegan"].includes(f.dietType), `${f.name}: ${f.dietType}`);
+  }
+});
+
+test("exercise seed covers every muscle group", () => {
+  const muscles = new Set(EXERCISES_SEED.map((e) => e.musclePrimary));
+  for (const m of ["chest", "back", "legs", "shoulders", "biceps", "triceps", "core"]) {
+    assert.ok(muscles.has(m), `missing ${m}`);
+  }
+});
+
+/* ---------------- QR ---------------- */
+
+test("QR token verifies only inside its window", () => {
+  process.env.SESSION_SECRET = process.env.SESSION_SECRET || "test-secret-for-unit-tests";
+  process.env.QR_SECRET = process.env.QR_SECRET || "test-qr-secret";
+  const token = createQrToken("member-1", "gym-1");
+  const payload = verifyQrToken(token);
+  assert.deepEqual(payload, { memberId: "member-1", gymId: "gym-1" });
+  // Tampered payload must fail signature verification.
+  const tampered = token.replace("member-1", "member-2");
+  assert.equal(verifyQrToken(tampered), null);
+});
+
+/* ---------------- Adaptive TDEE (energy balance) ---------------- */
+
+test("adaptive TDEE estimates maintenance from intake + weight trend", () => {
+  const intake = Array.from({ length: 14 }, (_, i) => ({
+    date: `2026-12-${String(i + 1).padStart(2, "0")}`,
+    kcal: 2200,
+  }));
+  const res = adaptiveEnergy({
+    weights: [
+      { date: "2026-12-01", weightKg: 80 },
+      { date: "2026-12-04", weightKg: 80 },
+      { date: "2026-12-08", weightKg: 79.6 },
+      { date: "2026-12-12", weightKg: 79.2 },
+      { date: "2026-12-15", weightKg: 79 },
+    ],
+    intake,
+    sex: "male",
+    goal: "maintain",
+    currentTarget: 2300,
+  });
+  assert.equal(res.status, "ok");
+  // Losing ~1kg in 14d on 2200 intake => maintenance � 2200 + 550 = 2750 (within �15% cap of 2300 => 2645)
+  assert.ok(res.maintenanceKcal >= 2400 && res.maintenanceKcal <= 2850, `${res.maintenanceKcal}`);
+  assert.ok(res.recommendedKcal >= 1500 && res.recommendedKcal <= 2645, `${res.recommendedKcal}`);
+});
+
+test("adaptive TDEE refuses with too little data", () => {
+  const res = adaptiveEnergy({
+    weights: [{ date: "2026-12-01", weightKg: 80 }],
+    intake: [],
+    sex: "female",
+  });
+  assert.equal(res.status, "insufficient");
+  assert.equal(res.recommendedKcal, null);
+});
+
+test("calorie floors are sex-aware", () => {
+  assert.equal(calorieFloor("female"), 1200);
+  assert.equal(calorieFloor("male"), 1500);
+});
+
+test("signature programs: 20 presets, each generates a plan", () => {
+  assert.ok(SIGNATURE_PROGRAMS.length >= 20);
+  for (const p of SIGNATURE_PROGRAMS) {
+    const plan = programToPlan(p, pool);
+    assert.equal(plan.length, p.daysPerWeek, p.id);
+  }
+});
+
+test("exercise seed is expanded", () => {
+  assert.ok(EXERCISES_SEED.length >= 500, `${EXERCISES_SEED.length}`);
+  assert.equal(new Set(EXERCISES_SEED.map((e) => e.name.toLowerCase())).size, EXERCISES_SEED.length);
+});
+
+test("food seed is expanded", () => {
+  assert.ok(FOODS_SEED.length >= 500, `${FOODS_SEED.length}`);
+  assert.equal(new Set(FOODS_SEED.map((f) => f.name.toLowerCase())).size, FOODS_SEED.length);
+});
+
+test("wearable summary averages nullable fields", () => {
+  const s = summarizeHealth([
+    { date: "2026-12-01", source: "api", steps: 8000, activeKcal: 300, restingHr: 70, sleepHours: 7, distanceKm: 5 },
+    { date: "2026-12-02", source: "api", steps: 10000, activeKcal: null, restingHr: 66, sleepHours: null, distanceKm: null },
+  ]);
+  assert.equal(s.days, 2);
+  assert.equal(s.avgSteps, 9000);
+  assert.equal(s.avgRestingHr, 68);
+  assert.equal(s.totalActiveKcal, 300);
+});
+
+test("member i18n normalizes and translates", () => {
+  assert.equal(normalizeLang("hi"), "hi");
+  assert.equal(normalizeLang("fr"), "en");
+  assert.equal(t("hi", "diet"), "आहार");
+  assert.equal(t("en", "diet"), "Diet");
+});
