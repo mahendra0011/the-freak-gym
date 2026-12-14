@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import "./globals.css";
 import SmoothScroll from "@/components/layout/SmoothScroll";
 import ThemeProvider from "@/components/providers/ThemeProvider";
@@ -110,47 +111,31 @@ const faqJsonLd = {
   })),
 };
 
-const gaId = process.env.NEXT_PUBLIC_GA_ID;
+const THEME_CLASSES = ["light", "dark", "obsidian", "midnight", "emerald", "crimson", "sand"] as const;
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Theme comes from a cookie (set by ThemeProvider) so the correct class is
+  // server-rendered on <html> at first paint — no inline <script> needed,
+  // which React 19 warns about ("Encountered a script tag...").
+  const cookieTheme = (await cookies()).get("theme")?.value ?? "";
+  const serverTheme: string =
+    cookieTheme === "system"
+      ? "dark" // refined client-side by ThemeProvider after mount
+      : (THEME_CLASSES as readonly string[]).includes(cookieTheme)
+        ? cookieTheme
+        : "obsidian";
+
   return (
     <html
       lang="en"
       suppressHydrationWarning
-      className={`dark ${fontClassNames}`}
+      className={`${serverTheme} ${fontClassNames}`}
+      style={{ colorScheme: serverTheme === "light" || serverTheme === "sand" ? "light" : "dark" }}
     >
-      <head>
-        {/*
-          Theme init — plain <script> in <head> (runs before first paint, no flash).
-          React 19 warns about next/script tags rendered by client components,
-          so this stays a raw head script like the JSON-LD blocks below.
-          Keep the list/key in sync with components/providers/ThemeProvider.
-        */}
-        <script
-          suppressHydrationWarning
-          dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('theme');var list=['light','dark','obsidian','midnight','emerald','crimson','sand','system'];if(!t||list.indexOf(t)<0)t='obsidian';var r=t==='system'?(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):t;var d=document.documentElement;list.forEach(function(c){d.classList.remove(c)});d.classList.add(r);d.style.colorScheme=(r==='light'||r==='sand')?'light':'dark';}catch(e){}})()`,
-          }}
-        />
-        {gaId && (
-          <>
-            <script async src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`} />
-            <script
-              suppressHydrationWarning
-              dangerouslySetInnerHTML={{
-                __html: `window.dataLayer = window.dataLayer || [];
-function gtag(){dataLayer.push(arguments);}
-gtag('js', new Date());
-gtag('config', '${gaId}');`,
-              }}
-            />
-          </>
-        )}
-      </head>
       <body className="min-h-screen bg-background text-foreground font-sans antialiased">
         <ThemeProvider>
           <div className="ambient-glow">

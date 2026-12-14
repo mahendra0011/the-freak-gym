@@ -4,6 +4,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useSyncExternalStore,
 } from "react";
@@ -14,10 +15,10 @@ import {
  * Why not next-themes? It renders a blocking <script> from a client
  * component, which React 19 warns about ("Encountered a script tag while
  * rendering React component") and never executes on the client. Here the
- * pre-hydration init script lives in the root layout via
- * <Script strategy="beforeInteractive">, and this provider only mirrors
- * the persisted theme into React state via useSyncExternalStore — no
- * script tags are ever rendered by React on the client.
+ * theme is persisted to a cookie so the root layout server-renders the
+ * correct class on <html> — no inline scripts anywhere — and this provider
+ * only mirrors the persisted theme into React state via
+ * useSyncExternalStore.
  *
  * Contract-compatible with the next-themes API surface this app uses:
  * `theme`, `resolvedTheme`, `setTheme`, `themes`. The localStorage key
@@ -25,7 +26,18 @@ import {
  */
 
 export const THEME_STORAGE_KEY = "theme";
+export const THEME_COOKIE_KEY = "theme";
 const THEME_CHANGE_EVENT = "freak-theme-change";
+
+/** Persist theme to a cookie so the server can render <html class> correctly
+ *  on first paint — no inline init <script> needed (React 19 warns on those). */
+function writeThemeCookie(theme: ThemeName) {
+  try {
+    document.cookie = `${THEME_COOKIE_KEY}=${theme}; path=/; max-age=31536000; SameSite=Lax`;
+  } catch {
+    // cookies unavailable — localStorage still works this session
+  }
+}
 
 export const THEMES = [
   "light",
@@ -165,8 +177,17 @@ export default function ThemeProvider({
     } catch {
       // storage unavailable (private mode) — theme still applies this session
     }
+    writeThemeCookie(next);
     applyThemeWithoutTransition(next);
     window.dispatchEvent(new Event(THEME_CHANGE_EVENT));
+  }, []);
+
+  // On mount: sync cookie + correct the server-rendered class
+  // (covers "system" resolution and pre-cookie localStorage users).
+  useEffect(() => {
+    const stored = readStoredTheme();
+    writeThemeCookie(stored);
+    applyThemeWithoutTransition(stored);
   }, []);
 
   const value = useMemo<ThemeContextValue>(
