@@ -7,6 +7,7 @@ import {
   Phone,
   Camera,
   ArrowRight,
+  Download,
   User,
   MapPin,
   Clock,
@@ -27,6 +28,8 @@ import {
 } from "@/components/ui/dialog";
 import { useLang } from "@/lib/i18n";
 import { track } from "@/lib/analytics";
+
+const APK_URL = `${process.env.NEXT_PUBLIC_RELEASES_URL || "https://github.com/mahendra0011/the-freak-gym/releases/latest/download"}/the-freak-gym.apk`;
 
 const navLinks = [
   { key: "home", href: "#hero" },
@@ -120,6 +123,16 @@ export default function Navbar({ onOpenTrial }: { onOpenTrial: () => void }) {
 
           <ThemeToggle />
 
+          <Button asChild variant="outline" size="sm" className="hidden rounded-full sm:inline-flex">
+            <a
+              href={APK_URL}
+              onClick={() => track("click_download_apk", { source: "navbar" })}
+            >
+              <Download className="h-3.5 w-3.5" />
+              Download APK
+            </a>
+          </Button>
+
           <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex">
             <Link href="/auth">
               <User className="h-3.5 w-3.5" />
@@ -188,6 +201,15 @@ export default function Navbar({ onOpenTrial }: { onOpenTrial: () => void }) {
               </div>
 
               <div className="mt-6 flex flex-col gap-2.5">
+                <Button asChild variant="secondary" size="lg" className="rounded-full">
+                  <a
+                    href={APK_URL}
+                    onClick={() => track("click_download_apk", { source: "mobile_menu" })}
+                  >
+                    <Download className="h-4 w-4" />
+                    Download APK
+                  </a>
+                </Button>
                 <Button
                   size="lg"
                   className="rounded-full"
