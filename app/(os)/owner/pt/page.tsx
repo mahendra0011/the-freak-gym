@@ -18,7 +18,7 @@ export default async function PtPage() {
     <div className="mx-auto max-w-6xl space-y-4">
       <ModuleHeader
         title="Personal Training"
-        desc="PT packs, session balance aur trainer load. Session complete karne par balance auto kam hota hai."
+        desc="PT packs, session balances and trainer load. Completing a session reduces the balance automatically."
         action={
           <Link href="/owner/classes" className="os-btn os-btn-secondary os-btn-sm">
             Classes & schedule

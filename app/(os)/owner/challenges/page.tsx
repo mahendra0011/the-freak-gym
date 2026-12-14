@@ -16,7 +16,7 @@ export default async function ChallengesPage() {
     <div className="mx-auto max-w-5xl space-y-4">
       <ModuleHeader
         title="Challenges"
-        desc="30-day consistency leaderboard — visits aur PRs se auto banta hai. Winner ko messages page se broadcast kar sakte ho."
+        desc="30-day consistency leaderboard — built automatically from visits and PRs. Broadcast the winner from the Messages page."
       />
       <StatGrid
         items={[
@@ -28,7 +28,7 @@ export default async function ChallengesPage() {
       />
       <Panel title="30-day leaderboard">
         {rows.length === 0 ? (
-          <Empty title="Leaderboard khali hai" hint="Attendance check-in hone par ranking auto banegi." />
+          <Empty title="Leaderboard is empty" hint="Rankings build automatically once members check in." />
         ) : (
           <Table head={["#", "Member", "Visits", "PRs"]}>
             {rows.map((r, i) => (

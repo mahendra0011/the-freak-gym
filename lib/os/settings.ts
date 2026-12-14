@@ -118,3 +118,92 @@ export async function createBranch(
     return { id: row.id };
   });
 }
+
+/* ------------------------------------------------------------------ */
+/* Website CMS sections (persisted in gyms.brandingJson.website)       */
+/* ------------------------------------------------------------------ */
+
+export type WebsiteSectionKey =
+  | "Hero"
+  | "About"
+  | "Programs"
+  | "Trainers"
+  | "Gallery"
+  | "Reels"
+  | "Download App"
+  | "Contact";
+
+export type WebsiteSection = { heading: string; subheading: string; cta: string; image: string };
+export type WebsiteSections = Record<WebsiteSectionKey, WebsiteSection>;
+
+const SECTION_KEYS: WebsiteSectionKey[] = [
+  "Hero", "About", "Programs", "Trainers", "Gallery", "Reels", "Download App", "Contact",
+];
+
+function normalizeSections(raw: unknown): Partial<WebsiteSections> {
+  if (!raw || typeof raw !== "object") return {};
+  const out: Partial<WebsiteSections> = {};
+  for (const key of SECTION_KEYS) {
+    const v = (raw as Record<string, unknown>)[key];
+    if (v && typeof v === "object") {
+      const o = v as Record<string, unknown>;
+      out[key] = {
+        heading: typeof o.heading === "string" ? o.heading.slice(0, 200) : "",
+        subheading: typeof o.subheading === "string" ? o.subheading.slice(0, 500) : "",
+        cta: typeof o.cta === "string" ? o.cta.slice(0, 80) : "",
+        image:
+          typeof o.image === "string" && !o.image.startsWith("blob:")
+            ? o.image.slice(0, 500)
+            : "",
+      };
+    }
+  }
+  return out;
+}
+
+export async function getWebsiteSections(gymId: string): Promise<Partial<WebsiteSections>> {
+  return withTenant(gymId, async (tx) => {
+    const [gym] = await tx
+      .select({ brandingJson: gyms.brandingJson })
+      .from(gyms)
+      .where(eq(gyms.id, gymId))
+      .limit(1);
+    const branding = (gym?.brandingJson ?? {}) as Record<string, unknown>;
+    return normalizeSections(branding.website);
+  });
+}
+
+/** Public-site lookup (no tenant): first gym's Hero heading override, if any. */
+export async function getPublicHeroHeading(): Promise<string | null> {
+  const { getDb } = await import("@/lib/db/client");
+  const db = getDb();
+  if (!db) return null;
+  try {
+    const [gym] = await db.select({ brandingJson: gyms.brandingJson }).from(gyms).limit(1);
+    const branding = (gym?.brandingJson ?? {}) as Record<string, unknown>;
+    const sections = normalizeSections(branding.website);
+    const heading = sections.Hero?.heading?.trim();
+    return heading ? heading : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function updateWebsiteSections(
+  gymId: string,
+  sections: Partial<WebsiteSections>
+): Promise<void> {
+  const clean = normalizeSections(sections);
+  await withTenant(gymId, async (tx) => {
+    const [existing] = await tx
+      .select({ brandingJson: gyms.brandingJson })
+      .from(gyms)
+      .where(eq(gyms.id, gymId))
+      .limit(1);
+    const branding = {
+      ...((existing?.brandingJson ?? {}) as Record<string, unknown>),
+      website: clean,
+    };
+    await tx.update(gyms).set({ brandingJson: branding }).where(eq(gyms.id, gymId));
+  });
+}

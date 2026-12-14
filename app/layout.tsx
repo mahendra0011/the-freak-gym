@@ -3,8 +3,11 @@ import { cookies } from "next/headers";
 import "./globals.css";
 import SmoothScroll from "@/components/layout/SmoothScroll";
 import ThemeProvider from "@/components/providers/ThemeProvider";
+import AnimatedToast from "@/components/os/AnimatedToast";
 import { fontClassNames } from "./fonts";
 import { LanguageProvider } from "@/lib/i18n";
+import WebsiteProvider from "@/components/providers/WebsiteProvider";
+import { getPublicHeroHeading } from "@/lib/os/settings";
 import ServiceWorkerRegister from "@/components/os/ServiceWorkerRegister";
 import { faqs } from "@/data/faq";
 
@@ -138,6 +141,8 @@ export default async function RootLayout({
   // server-rendered on <html> at first paint — no inline <script> needed,
   // which React 19 warns about ("Encountered a script tag...").
   const cookieTheme = (await cookies()).get("theme")?.value ?? "";
+  // CMS hero heading override (Website page) — null falls back to i18n defaults.
+  const heroHeading = await getPublicHeroHeading().catch(() => null);
   const serverTheme: string =
     cookieTheme === "system"
       ? "dark" // refined client-side by ThemeProvider after mount
@@ -169,7 +174,9 @@ export default async function RootLayout({
           />
 
           <LanguageProvider>
-            <SmoothScroll>{children}</SmoothScroll>
+            <WebsiteProvider heroHeading={heroHeading}>
+              <SmoothScroll>{children}</SmoothScroll>
+            </WebsiteProvider>
           </LanguageProvider>
           <ServiceWorkerRegister />
         </ThemeProvider>

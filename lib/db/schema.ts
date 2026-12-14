@@ -1079,6 +1079,26 @@ export const healthSamples = pgTable(
   (t) => [index("health_samples_member_date_idx").on(t.memberId, t.date)]
 );
 
+/** Member AI form-check submissions reviewed by the owner/trainer queue. */
+export const formCheckSubmissions = pgTable(
+  "form_check_submissions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    memberId: uuid("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    exercise: text("exercise").notNull(),
+    score: integer("score"),
+    cuesJson: jsonb("cues_json").notNull(), // { good: string[], fix: string[], safety: string|null }
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("form_checks_gym_created_idx").on(t.gymId, t.createdAt)]
+);
+
 export const foods = pgTable(
   "foods",
   {

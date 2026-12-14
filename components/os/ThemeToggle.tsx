@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useTheme } from "@/components/providers/ThemeProvider";
 import { Palette } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -27,6 +27,33 @@ export default function ThemeToggle({ className }: { className?: string }) {
   );
 
   const current = (mounted && theme) || "obsidian";
+  const [customColor, setCustomColor] = useState("#0a8cff");
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("freak-custom-accent");
+      if (saved) {
+        setCustomColor(saved);
+        document.documentElement.style.setProperty("--os-accent", saved);
+        document.documentElement.style.setProperty("--os-accent-strong", saved);
+        document.documentElement.style.setProperty("--primary", saved);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const applyCustomColor = (hex: string) => {
+    setCustomColor(hex);
+    document.documentElement.style.setProperty("--os-accent", hex);
+    document.documentElement.style.setProperty("--os-accent-strong", hex);
+    document.documentElement.style.setProperty("--primary", hex);
+    try {
+      localStorage.setItem("freak-custom-accent", hex);
+    } catch {
+      // ignore
+    }
+  };
 
   return (
     <div className="relative">
@@ -73,6 +100,16 @@ export default function ThemeToggle({ className }: { className?: string }) {
               </button>
             );
           })}
+          <div className="mt-1.5 flex items-center justify-between border-t border-os-line px-2 pt-2">
+            <span className="text-[11px] font-medium text-os-muted">Custom Color</span>
+            <input
+              type="color"
+              value={customColor}
+              onChange={(e) => applyCustomColor(e.target.value)}
+              aria-label="Choose custom accent color"
+              className="h-6 w-8 cursor-pointer rounded border border-os-line bg-transparent p-0"
+            />
+          </div>
         </div>
       )}
     </div>

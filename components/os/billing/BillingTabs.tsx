@@ -225,7 +225,13 @@ export default function BillingTabs({
                   </thead>
                   <tbody className="divide-y divide-white/[0.05]">
                     {invoices.map((inv) => (
-                      <tr key={inv.id} className="transition-colors hover:bg-white/[0.02]">
+                      <tr
+                        key={inv.id}
+                        onClick={() => {
+                          window.location.href = `/owner/billing/invoices/${inv.id}`;
+                        }}
+                        className="cursor-pointer transition-colors hover:bg-white/[0.02]"
+                      >
                         <td className="px-4 py-3 font-medium text-white">{inv.invoiceNo}</td>
                         <td className="px-4 py-3 text-white/50">{inv.memberName}</td>
                         <td className="px-4 py-3 text-white/70 tabular-nums">

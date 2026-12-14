@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { Camera, Check, Loader2, ScanEye, TriangleAlert, Video, Wrench } from "lucide-react";
+import { saveFormCheckAction } from "@/app/actions/coaching";
 
 type Check = {
   exercise: string;
@@ -45,6 +46,21 @@ export default function FormCheckPanel({ exercises }: { exercises: string[] }) {
   const [error, setError] = useState<string | null>(null);
   const [check, setCheck] = useState<Check | null>(null);
 
+  /** Save the AI result for trainer review (best-effort, never blocks the member). */
+  const persistCheck = async (c: Check) => {
+    try {
+      await saveFormCheckAction({
+        exercise: c.exercise || exercise,
+        score: c.score,
+        good: c.good,
+        fix: c.fix,
+        safety: c.safety,
+      });
+    } catch {
+      // submission save is best-effort
+    }
+  };
+
   const run = async (file: File | undefined) => {
     if (!file) return;
     if (!file.type.startsWith("image/")) {
@@ -67,6 +83,7 @@ export default function FormCheckPanel({ exercises }: { exercises: string[] }) {
         return;
       }
       setCheck(data.check ?? null);
+      if (data.check) void persistCheck(data.check);
     } catch {
       setError("Could not connect to AI. Try again.");
     } finally {
@@ -91,6 +108,7 @@ export default function FormCheckPanel({ exercises }: { exercises: string[] }) {
         return;
       }
       setCheck(data.check ?? null);
+      if (data.check) void persistCheck(data.check);
     } catch {
       setError("Could not connect to AI. Try again.");
     } finally {

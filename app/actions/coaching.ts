@@ -337,3 +337,53 @@ export async function updateMemberPrefsAction(input: {
     return { ok: false, error: "Preferences could not be saved. Please try again" };
   }
 }
+
+/* Form-check submissions (member saves AI result; owner reviews) ------- */
+
+export async function saveFormCheckAction(input: {
+  exercise: string;
+  score: number | null;
+  good: string[];
+  fix: string[];
+  safety: string | null;
+}): Promise<Result> {
+  const ctx = await memberContext();
+  if ("error" in ctx) return { ok: false, error: ctx.error };
+
+  const parsed = z
+    .object({
+      exercise: z.string().min(2).max(120),
+      score: z.coerce.number().int().min(1).max(10).nullable(),
+      good: z.array(z.string().max(220)).max(6),
+      fix: z.array(z.string().max(220)).max(6),
+      safety: z.string().max(500).nullable(),
+    })
+    .safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Invalid form-check result" };
+
+  try {
+    const { saveFormCheckSubmission } = await import("@/lib/os/form-checks");
+    await saveFormCheckSubmission(ctx.gymId, ctx.memberId, parsed.data);
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "Form-check could not be saved. Please try again" };
+  }
+}
+
+export async function reviewFormCheckAction(submissionId: string): Promise<Result> {
+  const user = await requirePermission("training.assign");
+  if (!user.gymId) return { ok: false, error: "No gym is assigned to this account" };
+  if (!isDbConfigured()) return { ok: false, error: "Database is not configured yet" };
+
+  const parsed = z.string().uuid().safeParse(submissionId);
+  if (!parsed.success) return { ok: false, error: "Invalid submission" };
+
+  try {
+    const { markFormCheckReviewed } = await import("@/lib/os/form-checks");
+    await markFormCheckReviewed(user.gymId, parsed.data);
+    revalidatePath("/owner/form-checks");
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "Could not mark as reviewed. Please try again" };
+  }
+}

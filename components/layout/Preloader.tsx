@@ -61,6 +61,14 @@ export default function Preloader() {
       </div>
 
       <div className="relative z-10 flex flex-col items-center">
+        <div className="relative mb-5 flex h-24 w-24 items-center justify-center">
+          <span className="absolute inset-0 animate-spin rounded-full border-2 border-transparent border-t-[#0a8cff] border-r-[#0a8cff]/40" />
+          <img
+            src="/images/logo.jpg"
+            alt="The Freak Gym"
+            className="h-20 w-20 rounded-full object-cover ring-2 ring-[#0a8cff]/40"
+          />
+        </div>
         <span className="font-accent text-xs tracking-[0.35em] text-[#0a8cff] uppercase">
           JABALPUR · SADAR
         </span>

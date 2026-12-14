@@ -108,8 +108,30 @@ export default async function ReportsPage() {
     try {
       data = await getReports(user.gymId);
       demo = false;
-    } catch {
-      // demo fallback
+    } catch (e) {
+      // Never mask a DB failure with fake numbers — show honest zeros.
+      console.error("[reports] getReports failed", e);
+      data = {
+        ...DEMO,
+        collectionToday: 0,
+        collectionMonth: 0,
+        expensesMonth: 0,
+        profitMonth: 0,
+        activeMembers: 0,
+        newJoinsMonth: 0,
+        duesPending: 0,
+        leadTotal: 0,
+        leadJoined: 0,
+        leadConversion: 0,
+        byMode: [],
+        trend: [],
+        planDue: [],
+        ptDue: [],
+        sourceBreakdown: [],
+        heatmap: [],
+        retention: null,
+      };
+      demo = false;
     }
   }
 

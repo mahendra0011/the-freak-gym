@@ -107,7 +107,13 @@ export default function MembersTable({
               {filtered.map((row) => {
                 const s = STATUS[row.status] ?? STATUS.inactive;
                 return (
-                  <tr key={row.id}>
+                  <tr
+                    key={row.id}
+                    onClick={() => {
+                      window.location.href = `/owner/members/${row.id}`;
+                    }}
+                    className="cursor-pointer"
+                  >
                     <td>
                       <div className="flex items-center gap-2.5">
                         <Avatar name={row.name} accent={row.status === "active"} />

@@ -76,3 +76,37 @@ export async function createBranchAction(input: {
     return { ok: false, error: "Branch could not be saved. Please try again" };
   }
 }
+
+const websiteSectionSchema = z.object({
+  heading: z.string().max(200),
+  subheading: z.string().max(500),
+  cta: z.string().max(80),
+  image: z.string().max(500),
+});
+
+/** Persist Website CMS sections (owner/staff, settings.manage equivalent via staff guard). */
+export async function saveWebsiteSectionsAction(input: {
+  sections: Record<string, { heading: string; subheading: string; cta: string; image: string }>;
+}): Promise<Result> {
+  const user = await requireStaff();
+  if (!user.gymId) return { ok: false, error: "No gym is assigned to this account" };
+  if (!isDbConfigured()) return { ok: false, error: "Database is not configured yet. Please try again later." };
+
+  const parsed = z
+    .object({ sections: z.record(z.string(), websiteSectionSchema) })
+    .safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Invalid website sections" };
+
+  try {
+    const { updateWebsiteSections } = await import("@/lib/os/settings");
+    await updateWebsiteSections(
+      user.gymId,
+      parsed.data.sections as Parameters<typeof updateWebsiteSections>[1]
+    );
+    revalidatePath("/owner/website");
+    revalidatePath("/");
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "Website sections could not be saved. Please try again" };
+  }
+}

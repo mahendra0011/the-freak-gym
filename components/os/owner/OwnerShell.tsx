@@ -241,7 +241,7 @@ export default function OwnerShell({
           )}
         </div>
 
-        <nav data-lenis-prevent className="flex-1 overflow-y-auto overflow-x-hidden px-2 py-3">
+        <nav data-lenis-prevent className="flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-2 py-3">
           {groups.map((group, gi) => (
             <div key={group.label} className={cn(gi > 0 && "mt-1")}>
               {rail ? (

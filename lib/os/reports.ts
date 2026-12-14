@@ -161,16 +161,24 @@ export async function getReports(gymId: string): Promise<ReportsData> {
       .groupBy(sql`coalesce(nullif(${members.source}, ''), 'walk-in')`)
       .orderBy(desc(sql`count(*)`));
 
-    const heatRows = await tx
-      .select({
-        day: sql<string>`to_char(${attendance.checkIn} at time zone 'Asia/Kolkata', 'Dy')`,
-        hour: sql<number>`extract(hour from ${attendance.checkIn} at time zone 'Asia/Kolkata')::int`,
-        c: sql<number>`count(*)::int`,
-      })
-      .from(attendance)
-      .where(gte(attendance.checkIn, new Date(Date.now() - 28 * 86400000)))
-      .groupBy(sql`to_char(${attendance.checkIn} at time zone 'Asia/Kolkata', 'Dy')`, sql`extract(hour from ${attendance.checkIn} at time zone 'Asia/Kolkata')`)
-      .orderBy(asc(sql`extract(dow from ${attendance.checkIn} at time zone 'Asia/Kolkata')`));
+    // Heatmap by weekday/hour (last 28 days). Group by position (1,2) —
+    // expression GROUP BY with casts fails on Postgres via drizzle.
+    const heatRows = await tx.execute(sql`
+      select
+        extract(dow from ${attendance.checkIn} at time zone 'Asia/Kolkata')::int as dow,
+        extract(hour from ${attendance.checkIn} at time zone 'Asia/Kolkata')::int as hour,
+        count(*)::int as c
+      from ${attendance}
+      where ${attendance.checkIn} >= ${new Date(Date.now() - 28 * 86400000)}
+      group by 1, 2
+      order by 1, 2
+    `);
+    const DOW_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    const heatmap = (heatRows as unknown as { dow: number; hour: number; c: number }[]).map((r) => ({
+      day: DOW_NAMES[r.dow] ?? "Mon",
+      hour: r.hour,
+      count: r.c,
+    }));
 
     // Retention: renewed subs that started this month vs expired this month
     const [renewedRow] = await tx
@@ -213,7 +221,7 @@ export async function getReports(gymId: string): Promise<ReportsData> {
         balance: Math.max(0, r.total - r.used),
       })),
       sourceBreakdown: sourceRows.map((r) => ({ source: r.source, joins: r.c })),
-      heatmap: heatRows.map((r) => ({ day: r.day, hour: r.hour, count: r.c })),
+      heatmap,
       retention,
     };
   });

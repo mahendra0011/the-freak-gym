@@ -25,10 +25,16 @@ import AuroraField from "@/components/fx/AuroraField";
 import Floating from "@/components/fx/Floating";
 import PulseHalo from "@/components/fx/PulseHalo";
 import { useLang } from "@/lib/i18n";
+import { useWebsiteHeroHeading } from "@/components/providers/WebsiteProvider";
 import { track } from "@/lib/analytics";
 
 export default function Hero({ onOpenTrial }: { onOpenTrial: () => void }) {
   const { t } = useLang();
+  const cmsHeading = useWebsiteHeroHeading();
+  const headingWords = cmsHeading ? cmsHeading.trim().split(/\s+/).filter(Boolean) : [];
+  const titleA = headingWords[0] ?? t.hero.titleA;
+  const titleInner = headingWords[1] ?? t.hero.titleInner;
+  const titleFreak = headingWords.length > 2 ? headingWords.slice(2).join(" ") : t.hero.titleFreak;
   const heroRef = useRef<HTMLElement>(null);
   const bgRef = useRef<HTMLDivElement>(null);
 
@@ -118,11 +124,11 @@ export default function Hero({ onOpenTrial }: { onOpenTrial: () => void }) {
             </div>
 
             <h1 className="font-display text-[clamp(3.35rem,7.4vw,6.4rem)] font-extrabold italic leading-[0.9] tracking-tight text-foreground uppercase">
-              <BlurText text={t.hero.titleA} delay={65} />
+              <BlurText text={titleA} delay={65} />
               <span className="mt-1 block">
-                <BlurText text={t.hero.titleInner} delay={65} />{" "}
+                <BlurText text={titleInner} delay={65} />{" "}
                 <span className="relative inline-block text-primary">
-                  {t.hero.titleFreak}
+                  {titleFreak}
                   {/* Brush stroke underline */}
                   <svg
                     aria-hidden="true"
