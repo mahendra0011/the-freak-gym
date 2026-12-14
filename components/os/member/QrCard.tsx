@@ -11,16 +11,16 @@ export default function QrCard({ qrDataUrl }: { qrDataUrl: string }) {
 
   useEffect(() => {
     const tick = setInterval(() => {
-      setSeconds((s) => {
-        if (s <= 1) {
-          router.refresh();
-          return 30;
-        }
-        return s - 1;
-      });
+      setSeconds((s) => (s <= 0 ? 30 : s - 1));
     }, 1000);
     return () => clearInterval(tick);
-  }, [router]);
+  }, []);
+
+  useEffect(() => {
+    if (seconds === 0) {
+      router.refresh();
+    }
+  }, [seconds, router]);
 
   return (
     <div className="flex flex-col items-center">

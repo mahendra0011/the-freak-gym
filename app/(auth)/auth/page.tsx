@@ -12,6 +12,6 @@ export const metadata: Metadata = {
 
 export default async function AuthPage() {
   const user = await getSessionUser();
-  if (user) redirect(user.role === "member" ? "/dashboard" : "/owner");
+  if (user) redirect(user.role === "member" ? "/member/dashboard" : "/owner");
   return <AuthShell demoEnabled={demoLoginEnabled()} />;
 }

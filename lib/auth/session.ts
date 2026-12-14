@@ -226,7 +226,7 @@ export async function requireUser(): Promise<UserRow> {
 /** Owner/staff guard: members are sent to their own dashboard. */
 export async function requireStaff(): Promise<UserRow> {
   const user = await requireUser();
-  if (user.role === "member") redirect("/dashboard");
+  if (user.role === "member") redirect("/member/dashboard");
   return user;
 }
 

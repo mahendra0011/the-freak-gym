@@ -1,16 +1,34 @@
 import Link from "next/link";
-import { CalendarClock, CheckCircle2, IndianRupee, QrCode, UserPlus, Wallet } from "lucide-react";
+import {
+  Activity,
+  Apple,
+  CalendarClock,
+  Dumbbell,
+  Flame,
+  MessageSquare,
+  QrCode,
+  Sparkles,
+  TrendingUp,
+  Trophy,
+  Wallet,
+  Zap,
+} from "lucide-react";
 import { requireUser } from "@/lib/auth/session";
 import { isDbConfigured } from "@/lib/db/client";
 import { getMemberIdByUserId, getMember } from "@/lib/os/members";
 import { getMemberHome } from "@/lib/os/memberView";
-import { formatINR, formatDateIST } from "@/lib/os/format";
+import { getCoaching, type CoachingView } from "@/lib/os/coaching";
+import { formatINR, formatDateIST, formatTimeIST } from "@/lib/os/format";
 import { todayIST } from "@/lib/os/membership";
 import { cn } from "@/lib/utils";
 import AppDownloadCard from "@/components/os/member/AppDownloadCard";
 
-const CARD =
-  "rounded-xl border border-white/[0.07] bg-[#0a0e13] p-5 text-left";
+const CARD = "rounded-2xl border border-os-line bg-os-surface p-5 text-left";
+
+function pct(part: number, total: number) {
+  if (!total) return 0;
+  return Math.max(0, Math.min(100, Math.round((part / total) * 100)));
+}
 
 export default async function MemberDashboardPage() {
   const user = await requireUser();
@@ -19,12 +37,20 @@ export default async function MemberDashboardPage() {
   let demo = true;
   let status = "active";
   let joinedOn = today;
-  let memberCode = "FRK-0001";
+  let memberCode = "—";
+  let planName: string | null = null;
   let planEnd: string | null = null;
   let daysLeft = 0;
+  let progressPct = 0;
   let visitsThisMonth = 0;
-  const insideNow = 0;
   let duesTotal = 0;
+  let duesCount = 0;
+  let streakDays = 0;
+  let xp = 0;
+  let level = "Rookie";
+  let ptBalance = 0;
+  let lastVisits: string[] = [];
+  let coaching: CoachingView | null = null;
 
   if (user.gymId && isDbConfigured()) {
     try {
@@ -37,185 +63,251 @@ export default async function MemberDashboardPage() {
           joinedOn = member.joinedOn;
           memberCode = member.memberCode;
         }
-        // Home aggregates are best-effort: never blank the whole dashboard for them.
         const home = await getMemberHome(user.id).catch(() => null);
         if (home) {
+          planName = home.planName;
           planEnd = home.planEnd;
           daysLeft = home.daysLeft ?? 0;
+          progressPct = home.progressPct;
           visitsThisMonth = home.visitsThisMonth;
           duesTotal = home.duesPending;
+          duesCount = home.duesCount;
+          streakDays = home.streakDays;
+          xp = home.xp;
+          level = home.level;
+          ptBalance = home.ptBalance;
+          lastVisits = home.lastVisits;
           status = home.status;
         }
+        coaching = await getCoaching(user.gymId, memberId).catch(() => null);
       }
     } catch {
-      // demo fallback
+      // demo fallback below
     }
   }
 
-  const statusColor: Record<string, string> = {
-    active: "text-[#00e676]",
-    expiring_soon: "text-amber-400",
-    expired: "text-[#ff8a8a]",
-    frozen: "text-[#7cc4ff]",
-    blocked: "text-[#ff4d4d]",
-    trial: "text-amber-400",
-    inactive: "text-white/40",
-    cancelled: "text-white/40",
-  };
+  const kcalTarget = coaching?.target?.calories ?? 0;
+  const proteinTarget = coaching?.target?.proteinG ?? 0;
+  const kcalPct = pct(coaching?.todayKcal ?? 0, kcalTarget);
+  const proteinPct = pct(coaching?.todayProtein ?? 0, proteinTarget);
+
+  const quickActions = [
+    { href: "/member/qr", label: "QR Check-in", icon: QrCode, color: "text-os-accent" },
+    { href: "/member/diet", label: "Diet Plan", icon: Apple, color: "text-emerald-400" },
+    { href: "/member/workout", label: "Workout", icon: Dumbbell, color: "text-os-accent" },
+    { href: "/member/ai-coach", label: "AI Coach", icon: Sparkles, color: "text-violet-400" },
+    { href: "/member/chat", label: "Chat", icon: MessageSquare, color: "text-sky-400" },
+    { href: "/member/progress", label: "Progress", icon: TrendingUp, color: "text-amber-400" },
+    { href: "/member/challenges", label: "Challenges", icon: Trophy, color: "text-yellow-400" },
+    { href: "/member/wearables", label: "Wearables", icon: Activity, color: "text-rose-400" },
+  ];
 
   return (
-    <div className="mx-auto max-w-2xl space-y-5">
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="text-[11px] font-bold tracking-wider text-white/40 uppercase">
+    <div className="space-y-5">
+      {/* Header */}
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-os-muted">
             Welcome, {user.name.split(" ")[0]}
           </p>
-          <h1 className="text-[26px] font-semibold tracking-[-0.03em] text-white">
+          <h1 className="mt-0.5 text-[26px] font-semibold tracking-[-0.03em] text-os-text">
             Your gym dashboard
           </h1>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {memberCode !== "—" && (
+              <span className="rounded-full border border-os-line bg-os-raised px-2.5 py-1 font-mono text-[10px] text-os-secondary">
+                {memberCode}
+              </span>
+            )}
+            <span className="inline-flex items-center gap-1 rounded-full border border-orange-400/25 bg-orange-400/10 px-2.5 py-1 text-[10px] font-semibold text-orange-300">
+              <Flame className="h-3 w-3" /> {streakDays}-day streak
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-full border border-os-accent/25 bg-os-accent/10 px-2.5 py-1 text-[10px] font-semibold text-os-accent">
+              <Zap className="h-3 w-3" /> {xp.toLocaleString("en-IN")} XP · {level}
+            </span>
+            {ptBalance > 0 && (
+              <span className="rounded-full border border-emerald-400/25 bg-emerald-400/10 px-2.5 py-1 text-[10px] font-semibold text-emerald-300">
+                {ptBalance} PT sessions left
+              </span>
+            )}
+          </div>
         </div>
-        <div className="flex h-12 w-12 items-center justify-center rounded-full border border-[#0a8cff]/30 bg-[#0a8cff]/20 text-sm font-bold text-[#0a8cff]">
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-os-accent/30 bg-os-accent/20 text-sm font-bold text-os-accent">
           {user.name.split(" ").map((p) => p[0]).slice(0, 2).join("")}
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className={cn(CARD, "border-[#00e676]/20")}>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-[10px] font-bold tracking-wider text-[#00e676]/70 uppercase">
-                Plan status
-              </p>
-              <p className={`text-lg font-semibold ${statusColor[status] ?? "text-white"}`}>
-                {status.replace("_", " ")}
-              </p>
-            </div>
-            <div className="flex h-8 w-8 items-center justify-center rounded bg-[#00e676]/10 text-[#00e676]">
-              <CheckCircle2 className="h-4 w-4" />
-            </div>
-          </div>
-          {planEnd ? (
-            <p className="mt-3 text-[11px] text-white/50">
-              Valid till <span className="font-mono text-white tabular-nums">{formatDateIST(planEnd)}</span>{" "}
-              ({daysLeft} days left)
-            </p>
-          ) : (
-            <p className="mt-3 text-[11px] text-white/50">No active plan.</p>
-          )}
-        </div>
-
-        <div className={cn(CARD, "border-[#0a8cff]/20")}>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-[10px] font-bold tracking-wider text-[#7cc4ff]/70 uppercase">
-                Visits this month
-              </p>
-              <p className="text-lg font-semibold text-white tabular-nums">{visitsThisMonth}</p>
-            </div>
-            <div className="flex h-8 w-8 items-center justify-center rounded bg-[#7cc4ff]/10 text-[#7cc4ff]">
-              <CalendarClock className="h-4 w-4" />
-            </div>
-          </div>
-          <p className="mt-3 text-[11px] text-white/50">
-            {insideNow > 0 ? `${insideNow} inside now (gym-wide)` : "This month's check-ins"}
-          </p>
-        </div>
-
-        <div className={cn(CARD, "border-[#0a8cff]/20")}>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-[10px] font-bold tracking-wider text-[#7cc4ff]/70 uppercase">
-                Dues pending
-              </p>
-              <p className="text-lg font-semibold text-white tabular-nums">{formatINR(duesTotal)}</p>
-            </div>
-            <div className="flex h-8 w-8 items-center justify-center rounded bg-[#7cc4ff]/10 text-[#7cc4ff]">
-              <Wallet className="h-4 w-4" />
-            </div>
-          </div>
-          <p className="mt-3 text-[11px] text-white/50">
-            Open the Membership page to clear dues
-          </p>
-        </div>
-
-        <div className={cn(CARD, "border-[#00e676]/20")}>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-[10px] font-bold tracking-wider text-[#00e676]/70 uppercase">
-                Member since
-              </p>
-              <p className="text-lg font-semibold text-white tabular-nums">
-                {formatDateIST(joinedOn)}
-              </p>
-            </div>
-            <div className="flex h-8 w-8 items-center justify-center rounded bg-[#00e676]/10 text-[#00e676]">
-              <UserPlus className="h-4 w-4" />
-            </div>
-          </div>
-          <p className="mt-3 text-[11px] text-white/50">
-            Member ID: <span className="font-mono text-white tabular-nums">{memberCode}</span>
-          </p>
-        </div>
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Link
-          href="/member/qr"
-          className={cn(CARD, "border-[#0a8cff]/20 transition hover:border-[#0a8cff]/50")}
-        >
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-[10px] font-bold tracking-wider text-[#7cc4ff]/70 uppercase">
-                QR check-in
-              </p>
-              <p className="mt-1 text-lg font-semibold text-white">Scan at gate</p>
-            </div>
-            <QrCode className="h-5 w-5 text-[#0a8cff]" />
-          </div>
-        </Link>
-
+      {/* Dues banner */}
+      {duesTotal > 0 && (
         <Link
           href="/member/membership"
-          className={cn(CARD, "border-[#00e676]/20 transition hover:border-[#00e676]/50")}
+          className="flex items-center gap-3 rounded-2xl border border-amber-400/30 bg-amber-400/10 p-4 transition hover:bg-amber-400/15"
         >
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-[10px] font-bold tracking-wider text-[#00e676]/70 uppercase">
-                Renew / Pay
-              </p>
-              <p className="mt-1 text-lg font-semibold text-white">Renew your plan</p>
-            </div>
-            <IndianRupee className="h-5 w-5 text-[#00e676]" />
+          <Wallet className="h-5 w-5 shrink-0 text-amber-300" />
+          <div className="min-w-0 flex-1">
+            <p className="text-[13px] font-semibold text-os-text">
+              {formatINR(duesTotal)} dues pending ({duesCount} invoice{duesCount > 1 ? "s" : ""})
+            </p>
+            <p className="text-[11px] text-os-muted">Tap to view and clear your dues at reception</p>
           </div>
+        </Link>
+      )}
+
+      {/* Plan card */}
+      <section className={cn(CARD, "border-os-accent/20 bg-gradient-to-br from-os-accent/10 to-transparent")}>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-os-muted">My Membership</p>
+            <p className="mt-1 text-lg font-semibold capitalize text-os-text">
+              {planName ?? (status === "active" ? "Active plan" : status.replace(/_/g, " "))}
+            </p>
+            <p className="mt-0.5 text-[12px] text-os-muted">
+              {planEnd
+                ? `Valid till ${formatDateIST(planEnd)} · ${daysLeft} day${daysLeft === 1 ? "" : "s"} left`
+                : "No active plan — visit reception to activate"}
+            </p>
+          </div>
+          <span
+            className={cn(
+              "rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider",
+              status === "active"
+                ? "bg-emerald-400/15 text-emerald-300"
+                : status === "expired" || status === "blocked"
+                  ? "bg-red-400/15 text-red-300"
+                  : "bg-amber-400/15 text-amber-300"
+            )}
+          >
+            {status.replace(/_/g, " ")}
+          </span>
+        </div>
+        {planEnd && (
+          <div className="mt-3">
+            <div className="h-2 overflow-hidden rounded-full bg-os-raised">
+              <div className="h-full rounded-full bg-os-accent transition-all" style={{ width: `${progressPct}%` }} />
+            </div>
+            <p className="mt-1.5 text-[10.5px] text-os-muted">Plan {progressPct}% complete</p>
+          </div>
+        )}
+      </section>
+
+      {/* Today: diet + workout */}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Link href="/member/diet" className={cn(CARD, "transition hover:border-os-accent/40")}>
+          <div className="flex items-center justify-between">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-os-muted">Today's food</p>
+            <Apple className="h-4 w-4 text-emerald-400" />
+          </div>
+          <p className="mt-2 text-[22px] font-semibold tabular-nums text-os-text">
+            {coaching?.todayKcal ?? 0}
+            <span className="text-[13px] text-os-muted"> / {kcalTarget || "—"} kcal</span>
+          </p>
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-os-raised">
+            <div className="h-full rounded-full bg-emerald-400" style={{ width: `${kcalPct}%` }} />
+          </div>
+          <p className="mt-2 text-[11px] text-os-muted">
+            Protein: {Math.round(coaching?.todayProtein ?? 0)}g / {proteinTarget || "—"}g
+            {proteinTarget ? ` (${proteinPct}%)` : ""}
+          </p>
         </Link>
 
-        <Link
-          href="/member/attendance"
-          className={cn(CARD, "border-white/[0.07] transition hover:border-white/[0.15]")}
-        >
+        <Link href="/member/workout" className={cn(CARD, "transition hover:border-os-accent/40")}>
           <div className="flex items-center justify-between">
-            <div>
-              <p className="text-[10px] font-bold tracking-wider text-white/50 uppercase">
-                Attendance history
-              </p>
-              <p className="mt-1 text-lg font-semibold text-white">Pichle check-ins</p>
-            </div>
-            <CalendarClock className="h-5 w-5 text-white/40" />
+            <p className="text-[10px] font-bold uppercase tracking-wider text-os-muted">Today's workout</p>
+            <Dumbbell className="h-4 w-4 text-os-accent" />
           </div>
+          <p className="mt-2 text-[16px] font-semibold text-os-text">
+            {coaching?.todayWorkout?.title ?? "Rest day"}
+          </p>
+          <p className="mt-1 line-clamp-2 text-[11.5px] leading-relaxed text-os-muted">
+            {coaching?.todayWorkout
+              ? coaching.todayWorkout.exercises.map((e) => e.name).join(" · ")
+              : "Open Workout to see your plan and log sets"}
+          </p>
+          {coaching && (
+            <p className="mt-2 text-[11px] text-os-muted">
+              Readiness <span className="font-semibold text-os-accent">{coaching.readiness}%</span>
+            </p>
+          )}
         </Link>
+      </div>
+
+      {/* Quick actions */}
+      <section>
+        <h2 className="mb-2.5 text-[13px] font-semibold text-os-text">Quick actions</h2>
+        <div className="grid grid-cols-4 gap-2">
+          {quickActions.map((a) => (
+            <Link
+              key={a.href}
+              href={a.href}
+              className="flex flex-col items-center gap-1.5 rounded-2xl border border-os-line bg-os-surface px-2 py-3.5 text-center transition hover:border-os-accent/40"
+            >
+              <a.icon className={cn("h-5 w-5", a.color)} />
+              <span className="text-[10.5px] font-medium leading-tight text-os-text">{a.label}</span>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {/* Stats + recent visits */}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <section className={CARD}>
+          <p className="text-[10px] font-bold uppercase tracking-wider text-os-muted">This month</p>
+          <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+            <div>
+              <p className="text-[20px] font-semibold tabular-nums text-os-text">{visitsThisMonth}</p>
+              <p className="text-[9.5px] uppercase tracking-wider text-os-muted">Visits</p>
+            </div>
+            <div>
+              <p className="text-[20px] font-semibold tabular-nums text-os-text">{daysLeft}</p>
+              <p className="text-[9.5px] uppercase tracking-wider text-os-muted">Days left</p>
+            </div>
+            <div>
+              <p className="text-[20px] font-semibold tabular-nums text-os-text">{ptBalance}</p>
+              <p className="text-[9.5px] uppercase tracking-wider text-os-muted">PT balance</p>
+            </div>
+          </div>
+          <p className="mt-3 border-t border-os-line pt-2.5 text-[11px] text-os-muted">
+            Member since {formatDateIST(joinedOn)}
+          </p>
+        </section>
+
+        <section className={CARD}>
+          <div className="flex items-center justify-between">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-os-muted">Recent visits</p>
+            <Link href="/member/attendance" className="text-[11px] font-semibold text-os-accent">
+              View all
+            </Link>
+          </div>
+          {lastVisits.length === 0 ? (
+            <p className="mt-3 text-[12px] text-os-muted">No check-ins yet — scan your QR at the gate.</p>
+          ) : (
+            <ul className="mt-2 divide-y divide-os-line/70">
+              {lastVisits.slice(0, 5).map((v, i) => (
+                <li key={i} className="flex items-center justify-between py-1.5 text-[12px]">
+                  <span className="inline-flex items-center gap-1.5 text-os-secondary">
+                    <CalendarClock className="h-3.5 w-3.5 text-os-muted" />
+                    {formatDateIST(v.slice(0, 10))}
+                  </span>
+                  <span className="tabular-nums text-os-muted">{formatTimeIST(v)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       </div>
 
       <AppDownloadCard />
 
       {demo && (
         <div className={CARD}>
-          <p className="text-[12px] text-white/40">
+          <p className="text-[12px] text-os-muted">
             {isDbConfigured()
               ? "Your member record was not found in this gym. Join with a gym code or get admitted at reception."
               : "Demo mode — database is not configured. Set DATABASE_URL for real data."}
           </p>
         </div>
       )}
+
     </div>
   );
 }

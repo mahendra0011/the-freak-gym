@@ -126,7 +126,7 @@ export default function MemberCoaching({
               <div className="text-[11px] leading-relaxed text-white/50">
                 <p>Protein: <span className="font-semibold text-white tabular-nums">{Math.round(coaching.todayProtein)}g</span> / {target.proteinG}g</p>
                 <p>Target: {target.calories} kcal · {target.carbsG}g carbs · {target.fatG}g fat</p>
-                <p>Paani: {String(target.waterL)} L/day</p>
+                <p>Water: {String(target.waterL)} L/day</p>
               </div>
             </div>
           ) : (
@@ -321,7 +321,7 @@ export default function MemberCoaching({
               <select id="ob-activity" value={activity} onChange={(e) => setActivity(e.target.value)} className={SELECT_CLASS}>
                 <option value="sedentary">Sedentary</option>
                 <option value="light">Light 1-3 din</option>
-                <option value="moderate">Moderate 3-5 din</option>
+                <option value="moderate">Moderate 3-5 days/week</option>
                 <option value="very">Very active 6-7 din</option>
                 <option value="extra">Extra active</option>
               </select>
