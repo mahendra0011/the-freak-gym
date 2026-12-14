@@ -9,7 +9,6 @@ import {
   ChevronRight,
   Download,
   Dumbbell,
-  ExternalLink,
   FileCheck2,
   Flame,
   MonitorDown,
@@ -23,7 +22,6 @@ const RELEASES =
   process.env.NEXT_PUBLIC_RELEASES_URL ||
   "https://github.com/mahendra0011/the-freak-gym/releases/latest/download";
 const APK_URL = `${RELEASES}/the-freak-gym.apk`;
-const EXE_URL = `${RELEASES}/the-freak-gym-setup.exe`;
 
 function PhoneMockup() {
   return (
