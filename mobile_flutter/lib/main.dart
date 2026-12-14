@@ -1,8 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:local_auth/local_auth.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:share_plus/share_plus.dart';
 
-void main() {
+final FlutterLocalNotificationsPlugin _notifications =
+    FlutterLocalNotificationsPlugin();
+
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
+  const darwinInit = DarwinInitializationSettings();
+  await _notifications.initialize(
+    const InitializationSettings(android: androidInit, iOS: darwinInit),
+  );
+  await [Permission.camera, Permission.microphone, Permission.notification].request();
   runApp(const FreakGymWebViewApp());
 }
 
@@ -32,11 +45,60 @@ class WebViewShell extends StatefulWidget {
 class _WebViewShellState extends State<WebViewShell> {
   InAppWebViewController? _controller;
   double _progress = 0;
+  final LocalAuthentication _auth = LocalAuthentication();
 
   static const String _appUrl = String.fromEnvironment(
     'FREAK_APP_URL',
-    defaultValue: 'https://thefreakgym.in/member/dashboard',
+    defaultValue: 'https://the-freak-gym.onrender.com/auth',
   );
+
+  void _registerNativeHandlers(InAppWebViewController controller) {
+    controller.addJavaScriptHandler(
+      handlerName: 'nativeNotify',
+      callback: (args) async {
+        final title = args.isNotEmpty ? '${args[0]}' : 'The Freak Gym';
+        final body = args.length > 1 ? '${args[1]}' : '';
+        await _notifications.show(
+          DateTime.now().millisecondsSinceEpoch ~/ 1000,
+          title,
+          body,
+          const NotificationDetails(
+            android: AndroidNotificationDetails(
+              'freak_gym_channel',
+              'The Freak Gym',
+              importance: Importance.high,
+              priority: Priority.high,
+            ),
+            iOS: DarwinNotificationDetails(),
+          ),
+        );
+        return true;
+      },
+    );
+
+    controller.addJavaScriptHandler(
+      handlerName: 'nativeBiometric',
+      callback: (_) async {
+        try {
+          return await _auth.authenticate(
+            localizedReason: 'Unlock The Freak Gym',
+            options: const AuthenticationOptions(biometricOnly: false),
+          );
+        } catch (_) {
+          return false;
+        }
+      },
+    );
+
+    controller.addJavaScriptHandler(
+      handlerName: 'nativeShare',
+      callback: (args) async {
+        final text = args.isNotEmpty ? '${args[0]}' : 'The Freak Gym';
+        await Share.share(text);
+        return true;
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -60,7 +122,16 @@ class _WebViewShellState extends State<WebViewShell> {
                   mediaPlaybackRequiresUserGesture: false,
                   allowsInlineMediaPlayback: true,
                 ),
-                onWebViewCreated: (controller) => _controller = controller,
+                onPermissionRequest: (_, request) async {
+                  return PermissionResponse(
+                    resources: request.resources,
+                    action: PermissionResponseAction.GRANT,
+                  );
+                },
+                onWebViewCreated: (controller) {
+                  _controller = controller;
+                  _registerNativeHandlers(controller);
+                },
                 onProgressChanged: (_, progress) =>
                     setState(() => _progress = progress / 100),
               ),

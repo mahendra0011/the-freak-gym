@@ -196,6 +196,8 @@ export default function DownloadApp() {
           <div className="mt-7 flex flex-wrap gap-3">
             <a
               href={APK_URL}
+              target="_blank"
+              rel="noopener noreferrer"
               className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3.5 text-sm font-semibold text-primary-foreground shadow-[0_12px_28px_-10px_rgba(10,140,255,0.65)] transition hover:opacity-95"
             >
               <Smartphone className="h-4 w-4" />

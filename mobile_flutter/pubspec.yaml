@@ -1,5 +1,5 @@
 name: freak_gym_mobile
-description: The Freak Gym — Flutter InAppWebView Wrapper (Android + iOS)
+description: The Freak Gym — Flutter InAppWebView Wrapper with Native Bridges (Android + iOS)
 publish_to: "none"
 version: 0.1.0+1
 
@@ -10,6 +10,10 @@ dependencies:
   flutter:
     sdk: flutter
   flutter_inappwebview: ^6.1.5
+  permission_handler: ^11.3.1
+  flutter_local_notifications: ^18.0.1
+  local_auth: ^2.3.0
+  share_plus: ^10.1.3
 
 dev_dependencies:
   flutter_test:
