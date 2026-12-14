@@ -5,8 +5,9 @@ import { isDbConfigured } from "@/lib/db/client";
 import { getMemberIdByUserId } from "@/lib/os/members";
 import { getCoaching, listExercises, listWorkoutHistory } from "@/lib/os/coaching";
 import WorkoutLogPanel from "@/components/os/member/WorkoutLogPanel";
-import ProgramsPanel from "@/components/os/member/ProgramsPanel";
+import ProgramsPanel, { type SerializedProgramDay } from "@/components/os/member/ProgramsPanel";
 import FormCheckPanel from "@/components/os/member/FormCheckPanel";
+import { generateWorkoutPlan, SIGNATURE_PROGRAMS } from "@/lib/os/workout";
 import JoinGymCard from "@/components/os/member/JoinGymCard";
 import { formatDateIST } from "@/lib/os/format";
 
@@ -29,6 +30,23 @@ export default async function MemberWorkoutPage() {
   ]);
 
   const names = exercises.map((e) => e.name);
+
+  // Precompute program splits on the server so the full 674-exercise pool
+  // never ships to the phone (biggest payload cut for APK smoothness).
+  const programPlans: Record<string, SerializedProgramDay[]> = {};
+  const programSource = exercises.map((e) => ({
+    name: e.name,
+    musclePrimary: e.musclePrimary,
+    muscleSecondary: e.muscleSecondary ?? undefined,
+    equipment: e.equipment,
+    difficulty: e.difficulty,
+  }));
+  for (const p of SIGNATURE_PROGRAMS) {
+    programPlans[p.id] = generateWorkoutPlan(p.daysPerWeek, p.equipment, programSource).map((d) => ({
+      title: d.title,
+      exercises: d.exercises.map((e) => e.name),
+    }));
+  }
   const recovery = coaching.recovery;
   const weakest = [...recovery].sort((a, b) => a.recoveredPct - b.recoveredPct)[0];
 
@@ -85,7 +103,7 @@ export default async function MemberWorkoutPage() {
       <section className="rounded-2xl border border-os-line bg-os-surface p-4">
         <h2 className="text-[13px] font-semibold text-os-text">Signature programs</h2>
         <p className="mt-0.5 mb-3 text-[11px] text-os-muted">20 ready-made programs — filter by goal/level and view the weekly split.</p>
-        <ProgramsPanel exercises={exercises} />
+        <ProgramsPanel plans={programPlans} />
       </section>
 
       <section className="rounded-2xl border border-os-line bg-os-surface p-4">

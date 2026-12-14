@@ -19,6 +19,9 @@ public class MainActivity extends BridgeActivity {
     /** Performance tuning for a smooth, lag-free WebView experience. */
     private void tuneWebView() {
         try {
+            // Keep the renderer at high priority so it is not killed under memory pressure.
+            getBridge().getWebView().setRendererPriorityPolicy(
+                android.webkit.WebView.RENDERER_PRIORITY_BOUND, true);
             WebSettings settings = getBridge().getWebView().getSettings();
             // Cache like a native app: disk + memory caching, revalidate in background.
             settings.setCacheMode(WebSettings.LOAD_DEFAULT);

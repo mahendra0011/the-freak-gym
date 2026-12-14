@@ -56,14 +56,19 @@ export default async function MemberDashboardPage() {
     try {
       const memberId = await getMemberIdByUserId(user.gymId, user.id);
       if (memberId) {
-        const member = await getMember(user.gymId, memberId).catch(() => null);
+        // Parallel fetch — member + home + coaching at once (faster APK load).
+        const [member, home, coachingData] = await Promise.all([
+          getMember(user.gymId, memberId).catch(() => null),
+          getMemberHome(user.id).catch(() => null),
+          getCoaching(user.gymId, memberId).catch(() => null),
+        ]);
+        coaching = coachingData;
         if (member) {
           demo = false;
           status = member.status;
           joinedOn = member.joinedOn;
           memberCode = member.memberCode;
         }
-        const home = await getMemberHome(user.id).catch(() => null);
         if (home) {
           planName = home.planName;
           planEnd = home.planEnd;
@@ -79,7 +84,6 @@ export default async function MemberDashboardPage() {
           lastVisits = home.lastVisits;
           status = home.status;
         }
-        coaching = await getCoaching(user.gymId, memberId).catch(() => null);
       }
     } catch {
       // demo fallback below

@@ -2,10 +2,10 @@
 
 import { useMemo, useState } from "react";
 import { CalendarRange, ChevronDown, Dumbbell } from "lucide-react";
-import { generateWorkoutPlan, SIGNATURE_PROGRAMS, type SignatureProgram } from "@/lib/os/workout";
+import { SIGNATURE_PROGRAMS } from "@/lib/os/workout";
 import { cn } from "@/lib/utils";
 
-type Ex = { name: string; musclePrimary: string; equipment: string; difficulty: string };
+export type SerializedProgramDay = { title: string; exercises: string[] };
 
 const GOALS: { id: string; label: string }[] = [
   { id: "all", label: "All goals" },
@@ -16,7 +16,13 @@ const GOALS: { id: string; label: string }[] = [
   { id: "maintain", label: "Maintain" },
 ];
 
-export default function ProgramsPanel({ exercises }: { exercises: Ex[] }) {
+export default function ProgramsPanel({
+  plans = {},
+}: {
+  /** Precomputed on the server (programId -> days with exercise names). Keeps
+   *  the 674-exercise pool out of the client payload for a faster APK load. */
+  plans?: Record<string, SerializedProgramDay[]>;
+}) {
   const [goal, setGoal] = useState("all");
   const [level, setLevel] = useState("all");
   const [openId, setOpenId] = useState<string | null>(null);
@@ -31,7 +37,7 @@ export default function ProgramsPanel({ exercises }: { exercises: Ex[] }) {
     [goal, level]
   );
 
-  const planFor = (p: SignatureProgram) => generateWorkoutPlan(p.daysPerWeek, p.equipment, exercises);
+  const planFor = (p: (typeof SIGNATURE_PROGRAMS)[number]) => plans[p.id] ?? [];
 
   const selectCls =
     "rounded-lg border border-os-line bg-os-raised px-2.5 py-1.5 text-[11px] text-os-text outline-none focus:border-os-accent/50";
@@ -86,7 +92,7 @@ export default function ProgramsPanel({ exercises }: { exercises: Ex[] }) {
                       <div key={day.title} className="rounded-lg border border-os-line bg-os-surface px-3 py-2">
                         <p className="text-[11px] font-semibold text-os-text">{day.title}</p>
                         <p className="mt-1 text-[10.5px] leading-relaxed text-os-muted">
-                          {day.exercises.map((e) => e.name).join(" · ") || "—"}
+                          {day.exercises.join(" · ") || "—"}
                         </p>
                       </div>
                     ))}
