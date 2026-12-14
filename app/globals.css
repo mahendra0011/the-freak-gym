@@ -603,6 +603,19 @@ html.light {
   --card: var(--os-surface);
 }
 
+/* Android / Mobile Capacitor Performance & Touch Optimizations */
+html,
+body {
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: contain;
+}
+
+button,
+a,
+[role="button"] {
+  touch-action: manipulation;
+}
+
 .obsidian .os-card::before,
 .obsidian .os-card::after {
   display: none;
@@ -632,6 +645,19 @@ html.obsidian body {
   --card: var(--os-surface);
 }
 
+/* Android / Mobile Capacitor Performance & Touch Optimizations */
+html,
+body {
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: contain;
+}
+
+button,
+a,
+[role="button"] {
+  touch-action: manipulation;
+}
+
 .emerald {
   --os-bg: #05070a;
   --os-bg-deep: #03050a;
@@ -648,6 +674,19 @@ html.obsidian body {
   --os-border: rgba(255, 255, 255, 0.07);
   --background: var(--os-bg);
   --card: var(--os-surface);
+}
+
+/* Android / Mobile Capacitor Performance & Touch Optimizations */
+html,
+body {
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: contain;
+}
+
+button,
+a,
+[role="button"] {
+  touch-action: manipulation;
 }
 
 .crimson {
@@ -668,6 +707,19 @@ html.obsidian body {
   --card: var(--os-surface);
 }
 
+/* Android / Mobile Capacitor Performance & Touch Optimizations */
+html,
+body {
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: contain;
+}
+
+button,
+a,
+[role="button"] {
+  touch-action: manipulation;
+}
+
 .sand {
   --os-bg: #faf8f5;
   --os-bg-deep: #f3efe8;
@@ -684,6 +736,19 @@ html.obsidian body {
   --os-border: #e7e5e4;
   --background: var(--os-bg);
   --card: var(--os-surface);
+}
+
+/* Android / Mobile Capacitor Performance & Touch Optimizations */
+html,
+body {
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: contain;
+}
+
+button,
+a,
+[role="button"] {
+  touch-action: manipulation;
 }
 
 @theme inline {
