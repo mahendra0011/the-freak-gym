@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Script from "next/script";
 import "./globals.css";
 import SmoothScroll from "@/components/layout/SmoothScroll";
 import ThemeProvider from "@/components/providers/ThemeProvider";
@@ -124,18 +123,35 @@ export default function RootLayout({
       suppressHydrationWarning
       className={`dark ${fontClassNames}`}
     >
-      <body className="min-h-screen bg-background text-foreground font-sans antialiased">
+      <head>
         {/*
-          Theme init — runs before hydration so the saved theme class is on
-          <html> at first paint (no flash, no hydration mismatch). This is a
-          next/script beforeInteractive script rendered by the root layout,
-          NOT a <script> inside a client component (React 19 warns about and
-          skips those — the old next-themes behaviour).
+          Theme init — plain <script> in <head> (runs before first paint, no flash).
+          React 19 warns about next/script tags rendered by client components,
+          so this stays a raw head script like the JSON-LD blocks below.
           Keep the list/key in sync with components/providers/ThemeProvider.
         */}
-        <Script id="theme-init" strategy="beforeInteractive">
-          {`(function(){try{var t=localStorage.getItem('theme');var list=['light','dark','obsidian','midnight','emerald','crimson','sand','system'];if(!t||list.indexOf(t)<0)t='obsidian';var r=t==='system'?(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):t;var d=document.documentElement;list.forEach(function(c){d.classList.remove(c)});d.classList.add(r);d.style.colorScheme=(r==='light'||r==='sand')?'light':'dark';}catch(e){}})()`}
-        </Script>
+        <script
+          suppressHydrationWarning
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var t=localStorage.getItem('theme');var list=['light','dark','obsidian','midnight','emerald','crimson','sand','system'];if(!t||list.indexOf(t)<0)t='obsidian';var r=t==='system'?(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):t;var d=document.documentElement;list.forEach(function(c){d.classList.remove(c)});d.classList.add(r);d.style.colorScheme=(r==='light'||r==='sand')?'light':'dark';}catch(e){}})()`,
+          }}
+        />
+        {gaId && (
+          <>
+            <script async src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`} />
+            <script
+              suppressHydrationWarning
+              dangerouslySetInnerHTML={{
+                __html: `window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());
+gtag('config', '${gaId}');`,
+              }}
+            />
+          </>
+        )}
+      </head>
+      <body className="min-h-screen bg-background text-foreground font-sans antialiased">
         <ThemeProvider>
           <div className="ambient-glow">
             <div className="ambient-glow-orb ambient-glow-orb-1" />
@@ -150,21 +166,6 @@ export default function RootLayout({
             type="application/ld+json"
             dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
           />
-
-          {gaId && (
-            <>
-              <Script
-                src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`}
-                strategy="afterInteractive"
-              />
-              <Script id="ga-init" strategy="afterInteractive">
-                {`window.dataLayer = window.dataLayer || [];
-function gtag(){dataLayer.push(arguments);}
-gtag('js', new Date());
-gtag('config', '${gaId}');`}
-              </Script>
-            </>
-          )}
 
           <LanguageProvider>
             <SmoothScroll>{children}</SmoothScroll>
