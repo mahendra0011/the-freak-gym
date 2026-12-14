@@ -30,16 +30,15 @@ export default async function MemberDashboardPage() {
     try {
       const memberId = await getMemberIdByUserId(user.gymId, user.id);
       if (memberId) {
-        const [member, home] = await Promise.all([
-          getMember(user.gymId, memberId),
-          getMemberHome(user.id),
-        ]);
+        const member = await getMember(user.gymId, memberId).catch(() => null);
         if (member) {
           demo = false;
           status = member.status;
           joinedOn = member.joinedOn;
           memberCode = member.memberCode;
         }
+        // Home aggregates are best-effort: never blank the whole dashboard for them.
+        const home = await getMemberHome(user.id).catch(() => null);
         if (home) {
           planEnd = home.planEnd;
           daysLeft = home.daysLeft ?? 0;
@@ -69,7 +68,7 @@ export default async function MemberDashboardPage() {
       <div className="flex items-center justify-between">
         <div>
           <p className="text-[11px] font-bold tracking-wider text-white/40 uppercase">
-            Namaste, {user.name.split(" ")[0]}
+            Welcome, {user.name.split(" ")[0]}
           </p>
           <h1 className="text-[26px] font-semibold tracking-[-0.03em] text-white">
             Your gym dashboard
@@ -98,7 +97,7 @@ export default async function MemberDashboardPage() {
           {planEnd ? (
             <p className="mt-3 text-[11px] text-white/50">
               Valid till <span className="font-mono text-white tabular-nums">{formatDateIST(planEnd)}</span>{" "}
-              ({daysLeft} din bache)
+              ({daysLeft} days left)
             </p>
           ) : (
             <p className="mt-3 text-[11px] text-white/50">No active plan.</p>

@@ -105,11 +105,10 @@ export async function getMemberHome(userId: string): Promise<MemberHome | null> 
     }
   }
 
-  const [duesRow] = await db
-    .select({
-      v: sql<string>`coalesce(sum(i.total - coalesce((select sum(p.amount) from payments p where p.invoice_id = i.id and p.status = 'paid'), 0)), 0)::text`,
-      c: sql<number>`count(*)::int`,
-    })
+  // Dues: fetch open invoices + their payments separately (the fancy
+  // coalesce/subquery version failed through drizzle on some drivers).
+  const openInvoices = await db
+    .select({ id: invoices.id, total: invoices.total })
     .from(invoices)
     .where(
       and(
@@ -117,6 +116,25 @@ export async function getMemberHome(userId: string): Promise<MemberHome | null> 
         sql`${invoices.status} in ('issued','partially_paid')`
       )
     );
+  let duesPending = 0;
+  if (openInvoices.length > 0) {
+    const { payments } = await import("@/lib/db/schema");
+    const { inArray } = await import("drizzle-orm");
+    const paidRows = await db
+      .select({ invoiceId: payments.invoiceId, amount: payments.amount })
+      .from(payments)
+      .where(and(inArray(payments.invoiceId, openInvoices.map((i) => i.id)), eq(payments.status, "paid")));
+    const paidByInvoice = new Map<string, number>();
+    for (const p of paidRows) {
+      if (!p.invoiceId) continue;
+      paidByInvoice.set(p.invoiceId, (paidByInvoice.get(p.invoiceId) ?? 0) + Number(p.amount));
+    }
+    duesPending = openInvoices.reduce(
+      (sum, i) => sum + Math.max(0, Number(i.total) - (paidByInvoice.get(i.id) ?? 0)),
+      0
+    );
+  }
+  const duesCount = openInvoices.length;
 
   const [ptRow] = await db
     .select({
@@ -168,8 +186,8 @@ export async function getMemberHome(userId: string): Promise<MemberHome | null> 
     xp,
     level,
     lastVisits: recent.slice(0, 7).map((r) => r.checkIn.toISOString()),
-    duesPending: Number(duesRow?.v ?? 0),
-    duesCount: duesRow?.c ?? 0,
+    duesPending,
+    duesCount,
     ptBalance: ptRow?.bal ?? 0,
   };
 }

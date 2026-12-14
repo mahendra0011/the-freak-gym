@@ -33,6 +33,43 @@ Rules:
 
 type Item = { name: string; qty: number; kcal: number; protein: number };
 
+/** Keyword fallback estimator for text descriptions when Gemini is unavailable. */
+const KEYWORD_FOODS: { re: RegExp; name: string; kcal: number; protein: number }[] = [
+  { re: /roti|chapati/, name: "Roti", kcal: 105, protein: 3 },
+  { re: /dal|lentil/, name: "Dal (1 katori)", kcal: 180, protein: 9 },
+  { re: /chaas|buttermilk|lassi/, name: "Chaas (1 glass)", kcal: 60, protein: 3 },
+  { re: /paneer/, name: "Paneer (100g)", kcal: 260, protein: 18 },
+  { re: /chicken/, name: "Chicken (120g)", kcal: 230, protein: 24 },
+  { re: /egg|anda/, name: "Egg (1 pc)", kcal: 78, protein: 6.5 },
+  { re: /banana|kela/, name: "Banana", kcal: 105, protein: 1 },
+  { re: /rice|chawal/, name: "Cooked rice (1 katori)", kcal: 195, protein: 3 },
+  { re: /poha/, name: "Poha (1 katori)", kcal: 260, protein: 6 },
+  { re: /idli/, name: "Idli (1 pc)", kcal: 65, protein: 2 },
+  { re: /dosa/, name: "Dosa", kcal: 180, protein: 4 },
+  { re: /curd|dahi|yogurt/, name: "Curd (1 katori)", kcal: 95, protein: 5 },
+  { re: /milk|doodh/, name: "Milk (1 glass)", kcal: 120, protein: 6 },
+  { re: /soya/, name: "Soya sabzi (100g)", kcal: 180, protein: 20 },
+  { re: /chana|sprouts/, name: "Chana/sprouts (1 katori)", kcal: 150, protein: 9 },
+  { re: /whey|protein shake/, name: "Whey protein (1 scoop)", kcal: 120, protein: 24 },
+  { re: /paratha/, name: "Paratha", kcal: 340, protein: 7 },
+  { re: /sabzi|vegetable/, name: "Sabzi (1 katori)", kcal: 120, protein: 4 },
+];
+
+function keywordEstimate(transcript: string): Item[] {
+  const text = transcript.toLowerCase();
+  const items: Item[] = [];
+  for (const f of KEYWORD_FOODS) {
+    const m = text.match(new RegExp(`(\\d+)\\s*(?:x\\s*)?[^.,;]*?(?:${f.re.source})`));
+    if (m) {
+      const qty = Math.max(1, Math.min(10, parseInt(m[1], 10) || 1));
+      items.push({ name: f.name, qty, kcal: f.kcal, protein: f.protein });
+    } else if (f.re.test(text)) {
+      items.push({ name: f.name, qty: 1, kcal: f.kcal, protein: f.protein });
+    }
+  }
+  return items.slice(0, 8);
+}
+
 function clampItems(raw: unknown): Item[] {
   const list = Array.isArray(raw) ? raw : [];
   return list
@@ -99,9 +136,8 @@ export async function POST(req: Request) {
     parts.push({ text: `Meal description: "${transcript}"` });
   }
 
-  let res: Response;
-  try {
-    res = await fetch(
+  const doFetch = () =>
+    fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
       {
         method: "POST",
@@ -117,8 +153,21 @@ export async function POST(req: Request) {
         signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
       }
     );
+
+  let res: Response;
+  try {
+    res = await doFetch();
+    if (!res.ok && (res.status === 503 || res.status === 429)) {
+      await res.text().catch(() => {});
+      await new Promise((r) => setTimeout(r, 1500));
+      res = await doFetch();
+    }
   } catch (err) {
     const timedOut = err instanceof Error && err.name === "TimeoutError";
+    if (!image && transcript) {
+      const fb = keywordEstimate(transcript);
+      if (fb.length) return NextResponse.json({ items: fb, model: "fallback" });
+    }
     return NextResponse.json(
       { error: timedOut ? "AI took too long. Try again." : "Could not reach AI provider." },
       { status: 504 }
@@ -128,6 +177,10 @@ export async function POST(req: Request) {
   if (!res.ok) {
     const detail = (await res.text()).slice(0, 300);
     console.error("[ai/food-log] upstream", res.status, detail);
+    if (!image && transcript) {
+      const fb = keywordEstimate(transcript);
+      if (fb.length) return NextResponse.json({ items: fb, model: "fallback" });
+    }
     return NextResponse.json({ error: "AI provider error. Try again." }, { status: 502 });
   }
 
@@ -138,10 +191,19 @@ export async function POST(req: Request) {
 
   let items: Item[] = [];
   try {
-    const jsonText = raw.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
+    let jsonText = raw.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
+    if (!jsonText.startsWith("{")) {
+      const m = jsonText.match(/\{[\s\S]*\}/);
+      if (m) jsonText = m[0];
+    }
     const parsed = JSON.parse(jsonText) as { items?: unknown };
     items = clampItems(parsed.items);
   } catch {
+    console.error("[ai/food-log] unparseable response:", raw.slice(0, 300));
+    if (!image && transcript) {
+      const fb = keywordEstimate(transcript);
+      if (fb.length) return NextResponse.json({ items: fb, model: "fallback" });
+    }
     return NextResponse.json(
       { error: "Could not understand the meal. Try a clearer photo or a short description." },
       { status: 422 }

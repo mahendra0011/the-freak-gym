@@ -83,15 +83,14 @@ export async function POST(req: Request) {
 
     const system = `You are FREAK OS owner copilot for an Indian gym.
 Use ONLY the provided gym data. If a number is missing, say so instead of guessing.
-Answer in Hinglish, concise, with 2-4 concrete actions. Never invent member names or amounts.
+Answer in English, concise, with 2-4 concrete actions. Never invent member names or amounts.
 Prioritise revenue, retention, and operational fixes.
 
 LIVE GYM DATA:
 ${context}`;
 
-    let res: Response;
-    try {
-      res = await fetch(
+    const doFetch = () =>
+      fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
           process.env.GEMINI_MODEL?.trim() || "gemini-flash-latest"
         )}:generateContent`,
@@ -106,6 +105,15 @@ ${context}`;
           signal: AbortSignal.timeout(TIMEOUT_MS),
         }
       );
+
+    let res: Response;
+    try {
+      res = await doFetch();
+      if (!res.ok && (res.status === 503 || res.status === 429)) {
+        await res.text().catch(() => {});
+        await new Promise((r) => setTimeout(r, 1500));
+        res = await doFetch();
+      }
     } catch {
       return NextResponse.json({ error: "AI took too long. Try again." }, { status: 504 });
     }

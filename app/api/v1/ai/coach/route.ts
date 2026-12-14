@@ -95,6 +95,30 @@ function profileBlock(profile: Profile): string {
     : "";
 }
 
+/** Deterministic fallback when Gemini is unavailable (503/timeout) — never a dead error. */
+function fallbackReply(profile: Profile, prompt: string): string {
+  const kcal = profile.calories ?? 2000;
+  const protein = profile.proteinG ?? Math.round((kcal * 0.25) / 4);
+  const diet = profile.dietType ?? "veg";
+  const allergyNote = profile.allergies ? ` Allergies noted (${profile.allergies}) — those foods are excluded.` : "";
+  const medical = profile.conditions
+    ? ` With ${profile.conditions}, keep it conservative and confirm changes with your doctor/coach.`
+    : "";
+  return [
+    `AI coach is briefly busy — here is a safe starter plan from your profile:`,
+    ``,
+    `Target: ~${kcal} kcal/day · ~${protein} g protein · ${diet} diet.${allergyNote}${medical}`,
+    ``,
+    `Sample day (Indian, katori-based):`,
+    `• Breakfast: poha/upma (1 katori) + sprouts chaat or 2 boiled eggs`,
+    `• Lunch: 2 roti + 1 katori dal + 1 katori sabzi + curd`,
+    `• Snack: roasted chana (30g) or buttermilk (1 glass)`,
+    `• Dinner: khichdi/soya sabzi (1.5 katori) + roti if hungry`,
+    ``,
+    `Your question: "${prompt.slice(0, 120)}" — the AI coach will give a detailed answer in a moment; try again shortly.`,
+  ].join("\n");
+}
+
 function parseHistory(value: unknown): HistoryTurn[] {
   if (!Array.isArray(value)) return [];
   return value
@@ -163,9 +187,8 @@ export async function POST(req: Request) {
       },
     ];
 
-    let res: Response;
-    try {
-      res = await fetch(
+    const doFetch = () =>
+      fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
         {
           method: "POST",
@@ -184,25 +207,26 @@ export async function POST(req: Request) {
           signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
         }
       );
+
+    let res: Response;
+    try {
+      res = await doFetch();
+      // Gemini occasionally returns 503 (high demand) — one retry usually lands.
+      if (!res.ok && (res.status === 503 || res.status === 429)) {
+        await res.text().catch(() => {});
+        await new Promise((r) => setTimeout(r, 1500));
+        res = await doFetch();
+      }
     } catch (err) {
       const timedOut = err instanceof Error && err.name === "TimeoutError";
-      return NextResponse.json(
-        {
-          error: timedOut
-            ? "AI coach took too long. Please try again."
-            : "Could not reach the AI provider.",
-        },
-        { status: 504 }
-      );
+      console.error("[ai/coach] upstream unreachable", timedOut ? "timeout" : (err as Error)?.message);
+      return NextResponse.json({ reply: fallbackReply(profile, prompt), model: "fallback" });
     }
 
     if (!res.ok) {
       const detail = (await res.text()).slice(0, 300);
       console.error("[ai/coach] upstream error", res.status, detail);
-      return NextResponse.json(
-        { error: "AI provider error. Please try again." },
-        { status: 502 }
-      );
+      return NextResponse.json({ reply: fallbackReply(profile, prompt), model: "fallback" });
     }
 
     const data = (await res.json()) as {

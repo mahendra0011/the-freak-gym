@@ -114,7 +114,7 @@ export default function MemberChrome({
       </div>
 
       {/* Nav */}
-      <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="Member">
+      <nav data-lenis-prevent className="flex-1 overflow-y-auto px-3 py-4" aria-label="Member">
         <p className="px-2 pb-2 text-[10px] font-bold tracking-[0.18em] text-os-muted uppercase">
           {t(L, "menu")}
         </p>

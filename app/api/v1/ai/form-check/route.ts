@@ -109,8 +109,8 @@ export async function POST(req: Request) {
       : "";
 
   let res: Response;
-  try {
-    res = await fetch(
+  const doFetch = () =>
+    fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
       {
         method: "POST",
@@ -131,6 +131,14 @@ export async function POST(req: Request) {
         signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
       }
     );
+
+  try {
+    res = await doFetch();
+    if (!res.ok && (res.status === 503 || res.status === 429)) {
+      await res.text().catch(() => {});
+      await new Promise((r) => setTimeout(r, 1500));
+      res = await doFetch();
+    }
   } catch (err) {
     const timedOut = err instanceof Error && err.name === "TimeoutError";
     return NextResponse.json(
@@ -151,7 +159,11 @@ export async function POST(req: Request) {
   const rawText = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("").trim() ?? "";
 
   try {
-    const jsonText = rawText.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
+    let jsonText = rawText.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
+    if (!jsonText.startsWith("{")) {
+      const m = jsonText.match(/\{[\s\S]*\}/);
+      if (m) jsonText = m[0];
+    }
     const parsed = JSON.parse(jsonText) as unknown;
     const check = clampCheck(parsed);
     if (!check) throw new Error("empty");
