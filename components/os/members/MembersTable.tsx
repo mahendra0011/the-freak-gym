@@ -162,6 +162,7 @@ export default function MembersTable({
                         )}
                         <Link
                           href={`/owner/members/${row.id}`}
+                          onClick={(e) => e.stopPropagation()}
                           className="os-btn os-btn-secondary os-btn-sm inline-flex"
                         >
                           View <ArrowUpRight className="h-3 w-3" />
