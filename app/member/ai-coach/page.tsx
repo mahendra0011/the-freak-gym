@@ -15,7 +15,7 @@ export default function MemberAiCoachPage() {
   const [messages, setMessages] = useState<{ role: "user" | "ai"; text: string }[]>([
     {
       role: "ai",
-      text: "Namaste! I am your FitForge AI Coach powered by Gemini. Ask me for an Indian diet plan, workout split, or calorie advice.",
+      text: "Hello! I am your FitForge AI Coach powered by Gemini. Ask me for an Indian diet plan, workout split, or calorie advice.",
     },
   ]);
 

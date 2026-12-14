@@ -92,7 +92,7 @@ export default async function AttendancePage() {
           <div>
             <p className="text-white font-medium">{rows.length} check-ins</p>
             <p className="text-[11px] text-white/40">
-              Attendance record keep hota hai jab bhi aap gate par check-in karte hain.
+              Attendance is automatically recorded every time you check in at the reception gate.
             </p>
           </div>
         </div>

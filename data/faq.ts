@@ -2,27 +2,27 @@ export type Faq = { q: string; a: string };
 
 export const faqs: Faq[] = [
   {
-    q: "Kya trial free hai?",
-    a: "Haan. Pehla trial session bilkul free hai. Trial modal se naam aur number bhejo, humari team call karke slot confirm karegi.",
+    q: "Is the trial free?",
+    a: "Yes. Your first trial session is completely free. Share your name and number through the trial form and our team will call to confirm your slot.",
   },
   {
-    q: "Gym timings kya hain?",
-    a: "Monday se Saturday: subah 6:00 AM se raat 10:00 PM. Sunday: subah 9:00 AM se dopahar 12:00 PM.",
+    q: "What are the gym timings?",
+    a: "Monday to Saturday: 6:00 AM to 10:00 PM. Sunday: 9:00 AM to 12:00 PM noon.",
   },
   {
-    q: "Membership fees kitni hai?",
-    a: "Plans Monthly, Quarterly aur Annual me available hain. Exact fees aur current offers ke liye reception par call karo ya WhatsApp par message bhejo — prices site par indicative hain.",
+    q: "How much are the membership fees?",
+    a: "Plans are available Monthly, Quarterly and Annual. For exact fees and current offers, call reception or message us on WhatsApp — prices on the site are indicative.",
   },
   {
-    q: "Gym kahan par hai?",
-    a: "3rd Floor, Woodland Showroom ke upar, Sadar Main Road, Malhotra Compound, Cantt, Jabalpur 482001. Lift ya seedhi se upar aao.",
+    q: "Where is the gym located?",
+    a: "3rd Floor, above Woodland Showroom, Sadar Main Road, Malhotra Compound, Cantt, Jabalpur 482001. Take the lift or stairs up to the floor.",
   },
   {
-    q: "Personal training available hai?",
-    a: "Haan. Certified personal trainers ke saath 1-on-1 coaching, custom diet plan aur progress tracking available hai.",
+    q: "Is personal training available?",
+    a: "Yes. 1-on-1 coaching with certified personal trainers, a custom diet plan and progress tracking are all available.",
   },
   {
-    q: "Beginners ke liye accha hai?",
-    a: "Bilkul. Naye members ke liye form coaching, beginner-friendly splits aur guided floor support milta hai — zero intimidation.",
+    q: "Is it good for beginners?",
+    a: "Absolutely. New members get form coaching, beginner-friendly workout splits and guided floor support — zero intimidation.",
   },
 ];

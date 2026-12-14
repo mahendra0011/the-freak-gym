@@ -121,6 +121,6 @@ export async function notifyDietPlanApproved(
     gymId,
     userId: row.userId,
     title: "Diet plan approved ✅",
-    body: "Tumhara naya diet plan approve ho gaya. Diet tab me dekho.",
+    body: "Your new diet plan has been approved. Open the Diet tab to view it.",
   });
 }

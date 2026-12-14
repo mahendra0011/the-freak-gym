@@ -101,7 +101,7 @@ export const OWNER_NAV: NavGroup[] = [
   {
     label: "Coaching",
     items: [
-      { href: "/owner/diet", label: "Diet Plans", icon: Salad, perm: "training.assign", keywords: ["nutrition", "khana"] },
+      { href: "/owner/diet", label: "Diet Plans", icon: Salad, perm: "training.assign", keywords: ["nutrition", "food"] },
       { href: "/owner/workouts", label: "Workout Plans", icon: Activity, perm: "training.assign", keywords: ["training", "program"] },
       { href: "/owner/exercises", label: "Exercise Library", icon: Dumbbell, perm: "training.assign", keywords: ["library", "movement"] },
       { href: "/owner/foods", label: "Food Database", icon: Apple, perm: "training.assign", keywords: ["calories", "macro"] },

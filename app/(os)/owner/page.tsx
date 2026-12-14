@@ -344,7 +344,7 @@ export default async function OwnerDashboardPage() {
         eyebrow="THE FREAK GYM · SADAR · OWNER PANEL"
         title={
           <>
-            Namaste, <span className="text-os-accent">{firstName}</span>
+            Welcome back, <span className="text-os-accent">{firstName}</span>
           </>
         }
         subtitle={`${formatDateIST(today)} · Sadar Main Road branch`}

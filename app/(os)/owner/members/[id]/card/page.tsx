@@ -118,7 +118,7 @@ export default async function MemberCardPage({
         {member.phone && (
           <a
             href={`https://wa.me/91${member.phone.replace(/\D/g, "").slice(-10)}?text=${encodeURIComponent(
-              `Hi ${member.name}, your THE FREAK GYM membership card is ready. Member Code: ${member.memberCode}${current ? ` · Plan valid till ${formatDateIST(current.end)}` : ""}. Card PDF owner panel se download karke bhej denge — gate par app QR scan karna.`
+              `Hi ${member.name}, your THE FREAK GYM membership card is ready. Member Code: ${member.memberCode}${current ? ` · Plan valid till ${formatDateIST(current.end)}` : ""}. We will share the card PDF shortly — please scan your app QR at the gate.`
             )}`}
             target="_blank"
             rel="noreferrer"
