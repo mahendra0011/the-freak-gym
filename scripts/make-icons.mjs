@@ -1,0 +1,63 @@
+import fs from "node:fs";
+import path from "node:path";
+import sharp from "sharp";
+import pngToIco from "png-to-ico";
+
+const SRC = "public/images/logo.jpg";
+if (!fs.existsSync(SRC)) {
+  console.error("logo not found:", SRC);
+  process.exit(1);
+}
+const meta = await sharp(SRC).metadata();
+console.log("logo:", meta.width, "x", meta.height, meta.format);
+
+async function squarePng(size, bg = null) {
+  let pipe = sharp(SRC).resize(size, size, { fit: "cover", position: "centre" });
+  if (bg) pipe = pipe.flatten({ background: bg });
+  return pipe.png().toBuffer();
+}
+
+// --- Android launcher icons ---
+const densities = [
+  ["mdpi", 48, 108],
+  ["hdpi", 72, 162],
+  ["xhdpi", 96, 216],
+  ["xxhdpi", 144, 288],
+  ["xxxhdpi", 192, 432],
+];
+for (const [dpi, size, fgSize] of densities) {
+  const dir = path.join("android/app/src/main/res", `mipmap-${dpi}`);
+  fs.mkdirSync(dir, { recursive: true });
+  const icon = await squarePng(size);
+  fs.writeFileSync(path.join(dir, "ic_launcher.png"), icon);
+  fs.writeFileSync(path.join(dir, "ic_launcher_round.png"), icon);
+
+  // Adaptive foreground: logo at ~66% centered on dark background (#05070a)
+  const inner = Math.round(fgSize * 0.66);
+  const logoBuf = await sharp(SRC).resize(inner, inner, { fit: "cover", position: "centre" }).png().toBuffer();
+  const fg = await sharp({
+    create: { width: fgSize, height: fgSize, channels: 4, background: { r: 5, g: 7, b: 10, alpha: 1 } },
+  })
+    .composite([{ input: logoBuf, gravity: "centre" }])
+    .png()
+    .toBuffer();
+  fs.writeFileSync(path.join(dir, "ic_launcher_foreground.png"), fg);
+  console.log("android", dpi, size, fgSize);
+}
+
+// --- PWA icons ---
+fs.writeFileSync("public/icon-192.png", await squarePng(192));
+fs.writeFileSync("public/icon-512.png", await squarePng(512));
+console.log("pwa icons done");
+
+// --- Electron / Windows .ico (buildResources = public) ---
+const icoInputs = [];
+for (const s of [256, 512]) {
+  const p = `public/_ico-${s}.png`;
+  fs.writeFileSync(p, await squarePng(s));
+  icoInputs.push(p);
+}
+const ico = await pngToIco(icoInputs);
+fs.writeFileSync("public/icon.ico", ico);
+for (const p of icoInputs) fs.unlinkSync(p);
+console.log("electron icon.ico done", ico.length, "bytes");
