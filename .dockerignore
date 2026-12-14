@@ -1,0 +1,14 @@
+node_modules
+.next
+dist-installer
+android
+mobile_flutter
+out
+.git
+.gitignore
+.env*
+!.env.example
+*.md
+scripts
+tests
+public/downloads
