@@ -12,7 +12,7 @@
     "cap:sync": "npx cap sync android",
     "cap:android": "npx cap open android",
     "electron:dev": "npx electron .",
-    "electron:installer": "npx electron-builder --win nsis --config electron-builder.yml",
+    "electron:installer": "npx electron-builder --win nsis --config electron-builder.yml --publish never",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node scripts/migrate.mjs",
     "db:push": "drizzle-kit push",
