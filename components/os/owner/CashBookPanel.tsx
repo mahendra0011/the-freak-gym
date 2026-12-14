@@ -15,14 +15,14 @@ export default function CashBookPanel({ book }: { book: CashBookView }) {
   const close = () => {
     const value = Number(counted);
     if (!Number.isFinite(value) || value < 0) {
-      setError("Valid counted cash amount daalo");
+      setError("Enter a valid counted-cash amount");
       return;
     }
     setError(null);
     startTransition(async () => {
       const res = await closeCashBookAction(value);
       if (res.ok) router.refresh();
-      else setError(res.error ?? "Cash book close nahi hua");
+      else setError(res.error ?? "Cash book could not be closed");
     });
   };
 
@@ -51,7 +51,7 @@ export default function CashBookPanel({ book }: { book: CashBookView }) {
 
       {book.closed ? (
         <p className="mt-4 rounded-xl border border-os-success/30 bg-os-success-soft px-3 py-2 text-[12px] text-os-success">
-          Aaj ka cash book closed hai.
+          Today's cash book is closed.
         </p>
       ) : (
         <div className="mt-4 flex flex-wrap items-end gap-3">

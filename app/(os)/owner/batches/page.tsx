@@ -17,12 +17,12 @@ export default async function BatchesPage() {
     <div className="mx-auto max-w-5xl space-y-4">
       <ModuleHeader
         title="Batches"
-        desc="Batch-wise member groups, timing slots aur coach mapping. Admission form me member ko batch assign karo."
+        desc="Batch-wise member groups, timing slots and coach mapping. Assign members to a batch from the admission form."
       />
       <BatchForm />
       <Panel title={`Batches (${batches.length})`}>
         {batches.length === 0 ? (
-          <Empty title="Koi batch nahi" hint="Upar se pehla batch banao — morning, ladies-only, crossfit etc." />
+          <Empty title="No batches yet" hint="Create your first batch above — morning, ladies-only, crossfit, etc." />
         ) : (
           <Table head={["Name", "Timing", "Trainer", "Members"]}>
             {batches.map((b) => (

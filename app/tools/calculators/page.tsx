@@ -103,7 +103,7 @@ export default function CalculatorsPage() {
         </h1>
         <p className="mt-2 max-w-xl text-sm leading-relaxed text-white/45">
           Free tools — calorie target, BMI, body-fat, 1RM aur goal-date. Ye general
-          fitness estimates hain, medical advice nahi.
+          fitness estimates, not medical advice.
         </p>
 
         {/* Calorie calculator */}
@@ -207,7 +207,7 @@ export default function CalculatorsPage() {
               <Stat
                 label="Estimated body-fat"
                 value={bfNavy != null ? `${bfNavy}%` : "—"}
-                sub="Navy formula — tape measures laao, sahi numbers daalo"
+                sub="Navy formula — bring tape measures and enter correct numbers"
               />
             </div>
 
@@ -220,7 +220,7 @@ export default function CalculatorsPage() {
                   <span className="font-semibold text-white tabular-nums">{z.bpm}</span>
                 </div>
               ))}
-              <p className="text-[10px] text-white/30">Max HR ≈ 220 − age ({maxHr} bpm). Zones commits nahi, estimates hain.</p>
+              <p className="text-[10px] text-white/30">Max HR ≈ 220 − age ({maxHr} bpm). Zones are estimates, not commitments.</p>
             </div>
           </section>
 
@@ -265,9 +265,9 @@ export default function CalculatorsPage() {
 
         <div className="mt-8 flex flex-col items-center justify-between gap-4 rounded-2xl border border-[#0a8cff]/30 bg-[#0a8cff]/[0.07] p-6 sm:flex-row">
           <div>
-            <p className="font-display text-2xl uppercase">Apna exact diet plan chahiye?</p>
+            <p className="font-display text-2xl uppercase">Want your exact diet plan?</p>
             <p className="mt-1 text-[12px] text-white/50">
-              Join THE FREAK GYM — coach aapke liye calories, Indian diet aur workout bana dega.
+              Join THE FREAK GYM — our coaches will build your calories, Indian diet and workouts for you.
             </p>
           </div>
           <div className="flex gap-2">
@@ -283,7 +283,7 @@ export default function CalculatorsPage() {
         </div>
 
         <p className={cn("mt-6 text-center text-[10px] text-white/25")}>
-          General fitness guidance only — not medical advice. Health condition ho to doctor/coach se consult karo.
+          General fitness guidance only — not medical advice. Consult a doctor/coach if you have a health condition.
         </p>
       </div>
     </main>

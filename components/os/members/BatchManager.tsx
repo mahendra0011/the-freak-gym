@@ -39,7 +39,7 @@ export default function BatchManager({ batches }: { batches: BatchOption[] }) {
       .map((l) => l.trim())
       .filter(Boolean);
     if (lines.length < 2) {
-      setError("CSV me header + kam se kam 1 row chahiye");
+      setError("CSV needs a header + at least 1 row");
       return;
     }
     const header = lines[0].toLowerCase().split(",").map((h) => h.trim());
@@ -77,7 +77,7 @@ export default function BatchManager({ batches }: { batches: BatchOption[] }) {
         </div>
         <ul className="mt-4 space-y-1.5">
           {batches.length === 0 ? (
-            <li className="text-[12px] text-white/30">Koi batch nahi. Morning/Evening batch banao.</li>
+            <li className="text-[12px] text-white/30">No batches yet. Create a morning/evening batch.</li>
           ) : (
             batches.map((b) => (
               <li key={b.id} className="flex items-center justify-between rounded-lg border border-white/[0.06] px-3 py-2 text-[12px]">

@@ -14,7 +14,7 @@ export default async function MemberClassesPage() {
     return (
       <div className="space-y-4">
         <h1 className="text-2xl font-semibold text-os-text">Classes & PT</h1>
-        <p className="text-[12px] text-os-muted">Database configure hone par class schedule dikhega.</p>
+        <p className="text-[12px] text-os-muted">The class schedule will appear once the database is configured.</p>
         <JoinGymCard />
       </div>
     );
@@ -25,7 +25,7 @@ export default async function MemberClassesPage() {
     return (
       <div className="space-y-4">
         <h1 className="text-2xl font-semibold text-os-text">Classes & PT</h1>
-        <p className="text-[12px] text-os-muted">Pehle gym code se join karo.</p>
+        <p className="text-[12px] text-os-muted">Join with your gym code first.</p>
         <JoinGymCard />
       </div>
     );
@@ -48,7 +48,7 @@ export default async function MemberClassesPage() {
         <p className="text-[11px] font-bold uppercase tracking-wider text-os-muted">Training</p>
         <h1 className="text-[26px] font-semibold tracking-[-0.03em] text-os-text">Classes & PT</h1>
         <p className="mt-1 text-[12px] text-os-muted">
-          Slot book karo, waitlist auto lag jayegi. Trainer se chat bhi yahin se karo.
+          Book a slot — waitlist is automatic when full. Chat with your trainer from here too.
         </p>
       </div>
       <MemberClasses classes={classes} bookings={bookings} />

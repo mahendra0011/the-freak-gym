@@ -19,7 +19,7 @@ export default async function AuditPage() {
       />
       <Panel title={`Recent activity (${rows.length})`}>
         {rows.length === 0 ? (
-          <Empty title="Abhi koi activity nahi" hint="Member admission, payment ya settings change karne par entries aayengi." />
+          <Empty title="No activity yet" hint="Entries appear here on member admissions, payments or settings changes." />
         ) : (
           <Table head={["When", "Action", "Entity", "Actor"]}>
             {rows.map((r) => (

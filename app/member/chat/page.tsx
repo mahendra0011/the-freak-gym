@@ -24,7 +24,7 @@ export default async function MemberChatPage() {
     return (
       <div className="space-y-4">
         <h1 className="text-2xl font-semibold text-os-text">Chat</h1>
-        <p className="text-[12px] text-os-muted">Pehle gym code se join karo.</p>
+        <p className="text-[12px] text-os-muted">Join with your gym code first.</p>
         <JoinGymCard />
       </div>
     );
@@ -36,7 +36,7 @@ export default async function MemberChatPage() {
         <p className="text-[11px] font-bold uppercase tracking-wider text-os-muted">Support</p>
         <h1 className="text-[26px] font-semibold tracking-[-0.03em] text-os-text">Chat</h1>
         <p className="mt-1 text-[12px] text-os-muted">
-          Diet, workout ya membership — kuch bhi poocho. Owner panel ke Messages me dikhega.
+          Ask anything about diet, workouts or membership. It appears in the owner's Messages inbox.
         </p>
       </div>
       <MemberChatPanel />

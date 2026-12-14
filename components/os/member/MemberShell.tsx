@@ -75,7 +75,7 @@ export default function MemberShell({
       setPinInput("");
       setLockError(null);
     } else {
-      setLockError("Galat PIN — dobara try karo");
+      setLockError("Wrong PIN — try again");
     }
   };
 
@@ -86,13 +86,13 @@ export default function MemberShell({
       window.location.reload();
       return;
     }
-    const pin = window.prompt("4-digit PIN set karo (app lock ke liye):");
+    const pin = window.prompt("Set a 4-digit PIN (for app lock):");
     if (pin && /^\d{4}$/.test(pin)) {
       window.localStorage.setItem(PIN_KEY, btoa(pin));
       window.sessionStorage.setItem(UNLOCK_KEY, "1");
       window.location.reload();
     } else if (pin) {
-      window.alert("PIN sirf 4 digits ka hona chahiye");
+      window.alert("PIN must be exactly 4 digits");
     }
   };
 
@@ -183,7 +183,7 @@ export default function MemberShell({
               <Lock className="h-6 w-6 text-[#0a8cff]" />
             </span>
             <h2 className="mt-4 text-[19px] font-semibold tracking-[-0.02em]">App Locked</h2>
-            <p className="mt-1 text-[11px] text-white/40">Apna 4-digit PIN daalo</p>
+            <p className="mt-1 text-[11px] text-white/40">Enter your 4-digit PIN</p>
             <form
               className="mt-4 flex gap-2"
               onSubmit={(e) => {

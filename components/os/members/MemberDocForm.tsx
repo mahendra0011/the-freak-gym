@@ -25,7 +25,7 @@ export default function MemberDocForm({ memberId }: { memberId: string }) {
       if (res.ok) {
         setUrl("");
         router.refresh();
-      } else setError(res.error ?? "Document add nahi hua");
+      } else setError(res.error ?? "Document could not be added");
     });
   };
 
@@ -35,7 +35,7 @@ export default function MemberDocForm({ memberId }: { memberId: string }) {
         Add document link
       </h3>
       <p className="mt-1 text-[11px] text-white/35">
-        File Drive/S3 par upload karke link yahan paste karo (storage provider baad me).
+        Upload the file to Drive/S3 and paste the link here (storage provider coming later).
       </p>
       <div className="mt-4 grid gap-3 sm:grid-cols-[180px_1fr_auto]">
         <select value={type} onChange={(e) => setType(e.target.value)} className={SELECT_CLASS} aria-label="Document type">

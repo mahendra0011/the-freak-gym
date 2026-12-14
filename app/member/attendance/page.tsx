@@ -101,7 +101,7 @@ export default async function AttendancePage() {
       {demo && (
         <div className={CARD}>
           <p className="text-[12px] text-white/40">
-            Demo mode — real attendance data DATABASE_URL configure hone ke baad dikhai dega.
+            Demo mode — real attendance will appear once DATABASE_URL is configured.
           </p>
         </div>
       )}

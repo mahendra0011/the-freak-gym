@@ -22,7 +22,7 @@ function decide(member: GateMemberInfo, autoBlock = false): { decision: "allow" 
   if (member.status === "expired") return { decision: "deny", reason: "Plan expired — please renew first" };
   if (member.status === "frozen") return { decision: "warn", reason: "Membership is frozen" };
   if (member.duesPending > 0 && autoBlock) {
-    return { decision: "deny", reason: `₹${Math.round(member.duesPending).toLocaleString("en-IN")} dues pending — auto-block on hai, pehle payment karo` };
+    return { decision: "deny", reason: `₹${Math.round(member.duesPending).toLocaleString("en-IN")} dues pending — auto-block is on, pay first` };
   }
   if (member.duesPending > 0) return { decision: "warn", reason: `₹${Math.round(member.duesPending).toLocaleString("en-IN")} dues pending` };
   return { decision: "allow", reason: "Active member — welcome!" };

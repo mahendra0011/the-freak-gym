@@ -112,7 +112,7 @@ export default function PlanManager({
             </span>
           </>
         }
-        subtitle="Monthly se yearly tak — joining fee, GST aur freeze days ke saath."
+        subtitle="Monthly to yearly — with joining fee, GST and freeze days."
         actions={
           <Button
             onClick={() => {
@@ -135,9 +135,9 @@ export default function PlanManager({
       {plans.length === 0 ? (
         <div className="mt-5 flex flex-col items-center justify-center rounded-xl border border-dashed border-white/[0.12] bg-white/[0.015] px-6 py-16 text-center">
           <Tags className="h-6 w-6 text-white/20" />
-          <p className="mt-3 text-sm font-semibold text-white/55">Koi plan nahi</p>
+          <p className="mt-3 text-sm font-semibold text-white/55">No plans yet</p>
           <p className="mt-1 text-[11px] text-white/30">
-            Add plan se monthly / quarterly / yearly plans banao.
+            Use Add plan to create monthly / quarterly / yearly plans.
           </p>
         </div>
       ) : (
@@ -204,7 +204,7 @@ export default function PlanManager({
 
       {demo && (
         <p className="mt-3 text-[10px] text-white/30">
-          Demo plans · DATABASE_URL connect hone par real catalogue dikhega.
+          Demo plans · the real catalogue will appear once DATABASE_URL is connected.
         </p>
       )}
 

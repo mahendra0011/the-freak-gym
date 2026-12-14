@@ -79,7 +79,7 @@ export default async function StaffPage() {
   }));
   let checklist: Record<string, boolean> = DEMO_CHECKLIST;
   let tasks: TaskRow[] = [
-    { id: "demo-task-1", title: "Treadmill #3 service book karo", assigneeName: "Ramesh Lodhi (Reception)", dueDate: "2026-12-15", status: "open" },
+    { id: "demo-task-1", title: "Book treadmill #3 service", assigneeName: "Ramesh Lodhi (Reception)", dueDate: "2026-12-15", status: "open" },
   ];
   let myStaffId: string | null = null;
   let demo = true;

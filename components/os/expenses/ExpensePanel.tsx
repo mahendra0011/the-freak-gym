@@ -20,8 +20,8 @@ const SELECT_CLASS =
   "flex h-10 w-full rounded-lg border border-input bg-secondary/60 px-3.5 py-2 text-sm text-foreground transition-colors focus:border-primary focus:bg-secondary focus-visible:outline-none";
 
 const schema = z.object({
-  category: z.string().min(1, "Category select karo"),
-  amount: z.coerce.number().positive("Amount 0 se zyada hona chahiye"),
+  category: z.string().min(1, "Select a category"),
+  amount: z.coerce.number().positive("Amount must be greater than 0"),
   date: z.string().optional(),
   mode: z.enum(["cash", "upi", "card", "netbanking", "cheque"]),
   vendor: z.string().optional(),
@@ -61,7 +61,7 @@ export default function ExpensePanel({
       setOpen(false);
       reset();
       router.refresh();
-    } else setError(res.error ?? "Expense save nahi hua");
+    } else setError(res.error ?? "Expense could not be saved");
   };
 
   const maxCat = Math.max(1, ...byCategory.map((c) => c.amount));
@@ -94,7 +94,7 @@ export default function ExpensePanel({
           </h2>
           <div className="mt-4 space-y-3">
             {byCategory.length === 0 ? (
-              <p className="text-[12px] text-white/30">Is mahine koi expense nahi.</p>
+              <p className="text-[12px] text-white/30">No expenses this month.</p>
             ) : (
               byCategory.map((c) => (
                 <div key={c.category}>
@@ -123,8 +123,8 @@ export default function ExpensePanel({
           {expenses.length === 0 ? (
             <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
               <Wallet className="h-6 w-6 text-white/20" />
-              <p className="mt-3 text-sm font-semibold text-white/55">Koi expense nahi</p>
-              <p className="mt-1 text-[11px] text-white/30">Pehla expense add karo.</p>
+              <p className="mt-3 text-sm font-semibold text-white/55">No expenses yet</p>
+              <p className="mt-1 text-[11px] text-white/30">Add your first expense.</p>
             </div>
           ) : (
             <div className="overflow-x-auto">

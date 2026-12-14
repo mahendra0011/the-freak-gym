@@ -76,14 +76,14 @@ export default function WearableImportPanel() {
           {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
           Save day
         </button>
-        {saved && <span className="text-[11px] text-os-success">Saved ✓ (page refresh pe dikhega)</span>}
+        {saved && <span className="text-[11px] text-os-success">Saved ✓ (visible after page refresh)</span>}
         {error && <span className="text-[11px] text-os-danger">{error}</span>}
       </div>
 
       <p className="mt-2 text-[10.5px] text-os-muted">
-        Phone health (Apple Health / Health Connect) se auto-sync ke liye companion app
+        For automatic sync from phone health (Apple Health / Health Connect), a companion app
         <code className="mx-1 rounded bg-os-raised px-1 py-0.5 font-mono text-[10px]">POST /api/v1/wearables/import</code>
-        pe daily bhej sakta hai (member login ke saath).
+        can Post daily samples here (with member login).
       </p>
     </div>
   );

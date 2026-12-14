@@ -67,7 +67,7 @@ export default function CommandPalette({
 
       <Command.List className="max-h-[58vh] overflow-y-auto p-2">
         <Command.Empty className="px-3 py-8 text-center text-xs text-os-muted">
-          Kuch nahi mila — try “members”, “billing”, “diet”.
+          Nothing found — try "members", "billing", "diet".
         </Command.Empty>
 
         {quick.length > 0 && (

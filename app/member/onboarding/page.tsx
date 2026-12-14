@@ -25,7 +25,7 @@ export default async function MemberOnboardingPage() {
     return (
       <div className="space-y-4">
         <h1 className="text-2xl font-semibold text-os-text">Onboarding</h1>
-        <p className="text-[12px] text-os-muted">Gym code se join karke profile complete karo.</p>
+        <p className="text-[12px] text-os-muted">Join with a gym code to complete your profile.</p>
         <JoinGymCard />
       </div>
     );
@@ -40,7 +40,7 @@ export default async function MemberOnboardingPage() {
         <p className="text-[11px] font-bold uppercase tracking-wider text-os-muted">Profile</p>
         <h1 className="text-[26px] font-semibold tracking-[-0.03em] text-os-text">Onboarding</h1>
         <p className="mt-1 text-[12px] text-os-muted">
-          Ye details diet, workout aur calorie targets drive karti hain. Kabhi bhi update kar sakte ho.
+          These details drive your diet, workout and calorie targets. You can update them anytime.
         </p>
       </div>
       <OnboardingForm

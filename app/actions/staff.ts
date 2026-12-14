@@ -17,7 +17,7 @@ export async function createStaffAction(input: {
   salaryAmount?: number;
 }): Promise<{ ok: boolean; error?: string }> {
   const user = await requireStaff();
-  if (user.role !== "owner") return { ok: false, error: "Sirf owner staff bana sakta hai" };
+  if (user.role !== "owner") return { ok: false, error: "Only the owner can create staff" };
   if (!user.gymId) return { ok: false, error: "No gym is assigned to this account" };
   if (!isDbConfigured()) return { ok: false, error: "Database is not configured yet. Please try again later." };
 

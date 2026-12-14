@@ -36,7 +36,7 @@ export default async function WorkoutsPage() {
       />
       <Panel title={`Member programs (${members.length})`}>
         {members.length === 0 ? (
-          <Empty title="Abhi koi member nahi" hint="Pehle member admission karo, phir unka goal/equipment set hoga." />
+          <Empty title="No members yet" hint="Admit a member first — their goal/equipment will be set then." />
         ) : (
           <Table head={["Member", "Goal", "Experience", "Plan status", ""]}>
             {members.map((m) => (

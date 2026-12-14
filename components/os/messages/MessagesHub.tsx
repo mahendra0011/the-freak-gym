@@ -111,7 +111,7 @@ export default function MessagesHub({
       if (res.ok) {
         setNotice(`${res.queued ?? 0} messages queue ho gaye (provider pending — status: queued)`);
         router.refresh();
-      } else setError(res.error ?? "Broadcast nahi hua");
+      } else setError(res.error ?? "Broadcast failed");
     });
   };
 
@@ -135,11 +135,11 @@ export default function MessagesHub({
       if (res.ok) {
         setTopupOpen(false);
         router.refresh();
-      } else setError(res.error ?? "Top-up nahi hua");
+      } else setError(res.error ?? "Top-up failed");
     });
   };
 
-  const preview = renderTemplate(bodyValue || "Hi {name}, aapka plan {plan} {expiry_date} tak valid hai. Dues: {due_amount}. — {gym_name}", {
+  const preview = renderTemplate(bodyValue || "Hi {name}, your plan {plan} is valid until {expiry_date}. Dues: {due_amount}. — {gym_name}", {
     name: "Rahul",
     plan: "3 Months",
     expiry_date: "20 Dec 2026",
@@ -152,7 +152,7 @@ export default function MessagesHub({
       <PageHeader
         eyebrow="Communication Hub"
         title="Messages"
-        subtitle="Templates, broadcast aur credits. Delivery provider (SMS/WhatsApp) abhi pending hai — messages queue me jaate hain."
+        subtitle="Templates, broadcasts and credits. The delivery provider (SMS/WhatsApp) is pending — messages go to the queue."
         actions={
           <div className="flex gap-2">
             <Button variant="secondary" onClick={() => setTopupOpen(true)}>
@@ -198,8 +198,8 @@ export default function MessagesHub({
           {templates.length === 0 ? (
             <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-white/[0.12] bg-white/[0.015] px-6 py-14 text-center">
               <MessageSquare className="h-6 w-6 text-white/20" />
-              <p className="mt-3 text-sm font-semibold text-white/55">Koi template nahi</p>
-              <p className="mt-1 text-[11px] text-white/30">Welcome, expiry aur dues templates banao.</p>
+              <p className="mt-3 text-sm font-semibold text-white/55">No templates yet</p>
+              <p className="mt-1 text-[11px] text-white/30">Create welcome, expiry and dues templates.</p>
             </div>
           ) : (
             <div className="grid gap-3 md:grid-cols-2">
@@ -266,7 +266,7 @@ export default function MessagesHub({
               </div>
             </div>
             <p className="mt-3 text-[11px] leading-relaxed text-white/30">
-              Provider configure hone par ye rows asli delivery me jayengi. Quiet hours (raat 9–subah 8) marketing sends ke liye respect honge.
+              Once the provider is configured, these rows go to real delivery. Quiet hours (9 PM–8 AM) are respected for marketing sends.
             </p>
           </div>
         </TabsContent>
@@ -274,7 +274,7 @@ export default function MessagesHub({
         <TabsContent value="logs" className="mt-4">
           <div className="overflow-hidden rounded-xl border border-white/[0.07] bg-[#0a0e13]">
             {logs.length === 0 ? (
-              <p className="px-4 py-10 text-center text-[12px] text-white/30">Abhi koi message log nahi.</p>
+              <p className="px-4 py-10 text-center text-[12px] text-white/30">No message log yet.</p>
             ) : (
               <ul className="divide-y divide-white/[0.05]">
                 {logs.map((l) => (
@@ -298,7 +298,7 @@ export default function MessagesHub({
               </div>
               {threads.length === 0 ? (
                 <p className="px-4 py-8 text-center text-[12px] text-white/30">
-                  Abhi koi chat nahi. Member app se pehla message aayega.
+                  No chats yet. The first message will come from the member app.
                 </p>
               ) : (
                 <ul className="divide-y divide-white/[0.05]">
@@ -332,13 +332,13 @@ export default function MessagesHub({
 
             <div className="flex flex-col rounded-xl border border-white/[0.07] bg-[#0a0e13] lg:col-span-2">
               <div className="border-b border-white/[0.07] px-4 py-3 text-[11px] font-bold tracking-[0.18em] text-white/60 uppercase">
-                {selectedThread ? "Conversation" : "Thread select karo"}
+                {selectedThread ? "Conversation" : "Select a thread"}
               </div>
               <div className="max-h-80 flex-1 space-y-2 overflow-y-auto p-4">
                 {!selectedThread ? (
-                  <p className="py-8 text-center text-[12px] text-white/30">Left se member select karo.</p>
+                  <p className="py-8 text-center text-[12px] text-white/30">Select a member on the left.</p>
                 ) : threadMessages.length === 0 ? (
-                  <p className="py-8 text-center text-[12px] text-white/30">Is thread me koi message nahi.</p>
+                  <p className="py-8 text-center text-[12px] text-white/30">No messages in this thread.</p>
                 ) : (
                   threadMessages.map((msg) => (
                     <div key={msg.id} className={cn("flex", msg.mine ? "justify-end" : "justify-start")}>
@@ -372,7 +372,7 @@ export default function MessagesHub({
                     }
                   }}
                 >
-                  <Input value={chatReply} onChange={(e) => setChatReply(e.target.value)} placeholder="Reply likho…" />
+                  <Input value={chatReply} onChange={(e) => setChatReply(e.target.value)} placeholder="Write a reply…" />
                   <Button type="submit" size="sm">Send</Button>
                 </form>
               )}
@@ -383,7 +383,7 @@ export default function MessagesHub({
         <TabsContent value="automation" className="mt-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <p className="text-[11px] text-white/40">
-              Manual run abhi queue karega; daily schedule (9 AM expiry/due, 8 AM birthdays, 6 PM absent) cron se chalega.
+              Manual run queues now; the daily schedule (9 AM expiry/due, 8 AM birthdays, 6 PM absent) runs via cron.
             </p>
             <Button size="sm" onClick={runRemindersNow} disabled={pending}>
               <BellRing className="h-3.5 w-3.5" /> Run reminders now
@@ -401,7 +401,7 @@ export default function MessagesHub({
               ))}
             </ul>
             <p className="border-t border-white/[0.06] px-4 py-3 text-[10px] text-white/30">
-              Triggers engine (cron) provider ke saath live hoga. Schedule: expiry/due roz 9 AM IST, absent 6 PM, owner digest 9 PM.
+              The triggers engine (cron) goes live with the provider. Schedule: expiry/due daily 9 AM IST, absent 6 PM, owner digest 9 PM.
             </p>
           </div>
         </TabsContent>
@@ -431,7 +431,7 @@ export default function MessagesHub({
             </div>
             <div>
               <Label htmlFor="tpl-body">Message body</Label>
-              <Textarea id="tpl-body" rows={4} placeholder="Hi {name}, aapka plan {expiry_date} tak valid hai…" {...register("body")} />
+              <Textarea id="tpl-body" rows={4} placeholder="Hi {name}, your plan is valid until {expiry_date}…" {...register("body")} />
               {errors.body && <p className="mt-1 text-[11px] text-[#ff8a8a]">{errors.body.message}</p>}
               <p className="mt-1 text-[10px] text-white/30">Variables: {"{name} {plan} {expiry_date} {due_amount} {gym_name}"}</p>
             </div>
@@ -457,7 +457,7 @@ export default function MessagesHub({
       <Dialog open={topupOpen} onOpenChange={setTopupOpen}>
         <DialogModalContent>
           <DialogTitle className="text-[19px] font-semibold tracking-[-0.02em]">Credit Top-up</DialogTitle>
-          <p className="mt-1 text-xs text-white/40">Owner only. Prepaid packs provider ke saath live honge.</p>
+          <p className="mt-1 text-xs text-white/40">Owner only. Prepaid packs go live with the provider.</p>
           <div className="mt-5 space-y-4">
             <div>
               <Label htmlFor="topup-channel">Channel</Label>

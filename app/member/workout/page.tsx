@@ -19,7 +19,7 @@ export default async function MemberWorkoutPage() {
   }
   const memberId = await getMemberIdByUserId(user.gymId, user.id);
   if (!memberId) {
-    return <div className="space-y-4"><h1 className="text-2xl font-semibold text-os-text">Workout</h1><p className="text-[12px] text-os-muted">Pehle gym se join karo.</p><JoinGymCard /></div>;
+    return <div className="space-y-4"><h1 className="text-2xl font-semibold text-os-text">Workout</h1><p className="text-[12px] text-os-muted">Join the gym first.</p><JoinGymCard /></div>;
   }
 
   const [coaching, history, exercises] = await Promise.all([
@@ -36,7 +36,7 @@ export default async function MemberWorkoutPage() {
     <div className="space-y-4">
       <div>
         <p className="text-[11px] font-bold uppercase tracking-wider text-os-muted">Training</p>
-        <h1 className="text-[26px] font-semibold tracking-[-0.03em] text-os-text">Aaj ki workout</h1>
+        <h1 className="text-[26px] font-semibold tracking-[-0.03em] text-os-text">Today's workout</h1>
         <p className="mt-1 text-[12px] text-os-muted">
           {coaching.goal?.experience ?? "beginner"} · {coaching.goal?.equipment ?? "gym"} ·{" "}
           {coaching.goal?.daysPerWeek ?? 4} days/week
@@ -65,7 +65,7 @@ export default async function MemberWorkoutPage() {
             <Trophy className="h-3.5 w-3.5 text-os-success" /> PRs
           </div>
           <p className="mt-2 text-[22px] font-semibold text-os-text tabular-nums">{coaching.recentPrs.length}</p>
-          <p className="mt-1 truncate text-[11px] text-os-muted">{coaching.recentPrs[0] ?? "Pehla PR set karo"}</p>
+          <p className="mt-1 truncate text-[11px] text-os-muted">{coaching.recentPrs[0] ?? "Set your first PR"}</p>
         </div>
       </div>
 
@@ -84,20 +84,20 @@ export default async function MemberWorkoutPage() {
 
       <section className="rounded-2xl border border-os-line bg-os-surface p-4">
         <h2 className="text-[13px] font-semibold text-os-text">Signature programs</h2>
-        <p className="mt-0.5 mb-3 text-[11px] text-os-muted">20 ready-made plans — goal/level se filter karo, weekly split dekho.</p>
+        <p className="mt-0.5 mb-3 text-[11px] text-os-muted">20 ready-made programs — filter by goal/level and view the weekly split.</p>
         <ProgramsPanel exercises={exercises} />
       </section>
 
       <section className="rounded-2xl border border-os-line bg-os-surface p-4">
         <h2 className="text-[13px] font-semibold text-os-text">AI form-check</h2>
-        <p className="mt-0.5 mb-3 text-[11px] text-os-muted">Exercise photo upload karo (side angle) — AI alignment aur safety tips dega.</p>
+        <p className="mt-0.5 mb-3 text-[11px] text-os-muted">Upload an exercise photo (side angle) — AI gives alignment and safety tips.</p>
         <FormCheckPanel exercises={names} />
       </section>
 
       <section className="rounded-2xl border border-os-line bg-os-surface p-4">
         <h2 className="text-[13px] font-semibold text-os-text">Log a set</h2>
         <p className="mt-0.5 mb-3 text-[11px] text-os-muted">
-          Weight/reps daalo — PR aur progressive overload suggestion auto milega.
+          Enter weight/reps — PRs and progressive-overload suggestions come automatically.
         </p>
         <WorkoutLogPanel exercises={names} />
       </section>
@@ -107,7 +107,7 @@ export default async function MemberWorkoutPage() {
           <h2 className="text-[13px] font-semibold text-os-text">Recent sessions</h2>
         </div>
         {history.length === 0 ? (
-          <p className="px-4 py-6 text-center text-[11.5px] text-os-muted">Abhi koi session log nahi hua.</p>
+          <p className="px-4 py-6 text-center text-[11.5px] text-os-muted">No sessions logged yet.</p>
         ) : (
           <div className="divide-y divide-os-line/70">
             {history.map((h) => (

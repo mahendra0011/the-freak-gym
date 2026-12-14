@@ -17,7 +17,7 @@ export default function MetricPanel() {
     const w = weight ? Number(weight) : undefined;
     const wa = waist ? Number(waist) : undefined;
     if (w == null && wa == null) {
-      setError("Weight ya waist me se ek value daalo");
+      setError("Enter a weight or waist value");
       return;
     }
     setError(null);
@@ -28,7 +28,7 @@ export default function MetricPanel() {
         setWeight("");
         setWaist("");
         router.refresh();
-      } else setError(res.error ?? "Metric save nahi hua");
+      } else setError(res.error ?? "Metric could not be saved");
     });
   };
 

@@ -6,7 +6,7 @@ import { isValidIndianPhone, normalizePhone } from "@/lib/auth/phone";
 import { isDbConfigured } from "@/lib/db/client";
 
 const bodySchema = z.object({
-  phone: z.string().min(10, "10 digit mobile number daalo"),
+  phone: z.string().min(10, "Enter a 10-digit mobile number"),
 });
 
 export async function POST(req: Request) {
@@ -14,20 +14,20 @@ export async function POST(req: Request) {
   try {
     json = await req.json();
   } catch {
-    return apiError(400, "INVALID_JSON", "JSON body bhejo");
+    return apiError(400, "INVALID_JSON", "Send a JSON body");
   }
 
   const parsed = bodySchema.safeParse(json);
   if (!parsed.success) {
-    return apiError(400, "INVALID_BODY", "Phone number daalo", parsed.error.flatten());
+    return apiError(400, "INVALID_BODY", "Enter a phone number", parsed.error.flatten());
   }
 
   const phone = normalizePhone(parsed.data.phone);
   if (!isValidIndianPhone(phone)) {
-    return apiError(400, "BAD_PHONE", "Sahi 10 digit mobile number daalo");
+    return apiError(400, "BAD_PHONE", "Enter a valid 10-digit mobile number");
   }
   if (!isDbConfigured()) {
-    return apiError(503, "DB_NOT_CONFIGURED", "Database configured nahi hai");
+    return apiError(503, "DB_NOT_CONFIGURED", "Database is not configured");
   }
 
   const otp = await issueOtp(phone);
@@ -40,10 +40,10 @@ export async function POST(req: Request) {
   if (smsConfigured()) {
     const sent = await sendOtpSms(phone, otp.code);
     if (!sent.sent) {
-      return apiError(502, "SMS_FAILED", "OTP SMS bhejne me dikkat hui. Thodi der baad try karo");
+      return apiError(502, "SMS_FAILED", "Could not send the OTP SMS. Please try again in a moment");
     }
   } else if (process.env.NODE_ENV === "production") {
-    return apiError(503, "SMS_NOT_CONFIGURED", "SMS service configured nahi hai");
+    return apiError(503, "SMS_NOT_CONFIGURED", "SMS service is not configured");
   } else {
     console.log(`[FREAK OS OTP] +91 ${phone} → ${otp.code} (dev only)`);
     devCode = otp.code;

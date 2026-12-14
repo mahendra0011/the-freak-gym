@@ -7,7 +7,7 @@ import { isDbConfigured } from "@/lib/db/client";
 import { BillingError, recordPayment, type PaymentMode } from "@/lib/os/billing";
 
 const inputSchema = z.object({
-  invoiceId: z.string().uuid("Invoice select karo"),
+  invoiceId: z.string().uuid("Select an invoice"),
   amount: z.coerce.number().positive("Amount must be greater than 0"),
   mode: z.enum(["cash", "upi", "card", "netbanking", "cheque", "online"]),
 });

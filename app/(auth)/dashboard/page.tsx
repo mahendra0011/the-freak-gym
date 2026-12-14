@@ -147,7 +147,7 @@ export default async function DashboardPage() {
                 <p className="mt-1 text-xs text-white/45">
                   {home.planEnd
                     ? `Valid till ${formatDateIST(home.planEnd)} · ${home.daysLeft} days left`
-                    : "Reception se plan assign karo."}
+                    : "Ask reception to assign your plan."}
                 </p>
               </div>
               <span
@@ -175,7 +175,7 @@ export default async function DashboardPage() {
             <div className="mt-4 flex flex-wrap gap-2">
               {home.duesPending > 0 ? (
                 <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#ff4d4d]/30 bg-[#ff4d4d]/10 px-3 py-2 text-[11px] font-semibold text-[#ff8a8a]">
-                  <CreditCard className="h-3.5 w-3.5" /> Dues {formatINR(home.duesPending)} — reception par pay karo
+                  <CreditCard className="h-3.5 w-3.5" /> Dues {formatINR(home.duesPending)} — pay at reception
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#00e676]/25 bg-[#00e676]/10 px-3 py-2 text-[11px] font-semibold text-[#7dffb8]">
@@ -212,7 +212,7 @@ export default async function DashboardPage() {
             {home ? (
               home.lastVisits.length === 0 ? (
                 <p className="mt-5 text-xs leading-relaxed text-white/45">
-                  Abhi tak koi check-in nahi. Reception par naam batao — manual check-in ho jayega.
+                  No check-in yet. Tell reception your name — they will check you in manually.
                 </p>
               ) : (
                 <ul className="mt-5 space-y-2">
@@ -286,8 +286,8 @@ export default async function DashboardPage() {
               <p className="mt-2 flex items-start gap-1.5 text-[11px] leading-relaxed text-white/40">
                 <QrCode className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0a8cff]" />
                 {qrDataUrl
-                  ? "Reception gate par ye QR scan karo — har 30 second me naya QR banega."
-                  : "Dynamic QR check-in jald aayega. Abhi reception se check-in karo."}
+                  ? "Scan this QR at the reception gate — a new QR is generated every 30 seconds."
+                  : "Dynamic QR check-in is coming soon. For now, check in at reception."}
               </p>
             </div>
             {qrDataUrl ? (

@@ -41,7 +41,7 @@ export default async function FoodsPage({
       </form>
       <Panel title={`Foods (${rows.length})`}>
         {rows.length === 0 ? (
-          <Empty title="Koi food item nahi mila" hint="Search clear karo ya seed data load karo." />
+          <Empty title="No food items found" hint="Clear the search or load seed data." />
         ) : (
           <Table head={["Food", "Category", "Serving", "Kcal", "P / C / F", "Cost", "Diet"]}>
             {rows.map((f) => (

@@ -29,8 +29,8 @@ export async function createTemplateAction(input: {
   const parsed = z
     .object({
       channel: z.enum(CHANNELS),
-      name: z.string().min(2, "Template ka naam likho"),
-      body: z.string().min(5, "Message body likho"),
+      name: z.string().min(2, "Enter the template name"),
+      body: z.string().min(5, "Enter the message body"),
       approvalStatus: z.enum(["draft", "approved"]).default("draft"),
     })
     .safeParse(input);

@@ -97,7 +97,7 @@ export async function topUpCredits(
   channel: Channel,
   amount: number
 ): Promise<void> {
-  if (!(amount > 0)) throw new MessageError("Amount 0 se zyada hona chahiye");
+  if (!(amount > 0)) throw new MessageError("Amount must be greater than 0");
 
   await withTenant(gymId, async (tx) => {
     const [existing] = await tx
@@ -149,7 +149,7 @@ export async function queueBroadcast(
       .from(messageTemplates)
       .where(eq(messageTemplates.id, input.templateId))
       .limit(1);
-    if (!template) throw new MessageError("Template nahi mila");
+    if (!template) throw new MessageError("Template not found");
 
     const today = todayIST();
     const memberRows = await tx

@@ -165,7 +165,7 @@ export default function MemberChrome({
         <div className="mt-6 rounded-2xl border border-os-line bg-gradient-to-br from-os-accent-soft to-transparent p-4">
           <p className="text-[12px] font-semibold text-os-text">Gate pe QR dikhao</p>
           <p className="mt-1 text-[11px] leading-relaxed text-os-muted">
-            Check-in page se QR scan karke entry lo — attendance auto lag jayega.
+            Scan your QR on the Check-in page to enter — attendance is marked automatically.
           </p>
           <Link
             href="/member/qr"

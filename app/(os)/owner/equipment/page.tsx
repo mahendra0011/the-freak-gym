@@ -12,7 +12,7 @@ export default async function EquipmentPage() {
   const user = await requirePermission("inventory.manage");
 
   if (!user.gymId || !isDbConfigured()) {
-    return <div className="rounded-2xl border border-os-line bg-os-surface p-6 text-[12px] text-os-muted">Database configure karo.</div>;
+    return <div className="rounded-2xl border border-os-line bg-os-surface p-6 text-[12px] text-os-muted">Configure the database first.</div>;
   }
 
   const [equipment, lockers, products, memberOptions, suppliers] = await Promise.all([

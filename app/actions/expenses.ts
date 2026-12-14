@@ -7,7 +7,7 @@ import { isDbConfigured } from "@/lib/db/client";
 import { createExpense, type ExpenseMode } from "@/lib/os/expenses";
 
 const schema = z.object({
-  category: z.string().min(1, "Category select karo"),
+  category: z.string().min(1, "Select a category"),
   amount: z.coerce.number().positive("Amount must be greater than 0"),
   date: z.string().optional(),
   mode: z.enum(["cash", "upi", "card", "netbanking", "cheque", "online"]),

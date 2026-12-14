@@ -29,7 +29,7 @@ export default function QrCard({ qrDataUrl }: { qrDataUrl: string }) {
       </div>
       <p className="mt-3 flex items-center gap-1.5 text-[11px] text-white/45 tabular-nums">
         <RefreshCw className="h-3 w-3 text-[#0a8cff]" />
-        QR refreshes in {seconds}s — reception par scan karo
+        QR refreshes in {seconds}s — scan at reception
       </p>
     </div>
   );

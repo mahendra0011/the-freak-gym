@@ -52,7 +52,7 @@ export async function importHealthSample(
     values.sleepHours == null &&
     values.distanceKm == null
   ) {
-    throw new Error("Koi health metric nahi mila");
+    throw new Error("No health metric found");
   }
 
   await withTenant(gymId, async (tx) => {

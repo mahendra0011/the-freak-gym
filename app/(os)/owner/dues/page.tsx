@@ -26,7 +26,7 @@ export default async function DuesPage() {
     <div className="mx-auto max-w-6xl space-y-4">
       <ModuleHeader
         title="Dues"
-        desc="Pending fees, aging buckets aur one-tap collection. Payment collect karne ke liye billing page kholo."
+        desc="Pending fees, aging buckets and one-tap collection. Open the Billing page to collect payments."
         action={
           <Link href="/owner/billing" className="os-btn os-btn-primary os-btn-sm">
             Collect payment
@@ -52,7 +52,7 @@ export default async function DuesPage() {
       </Panel>
       <Panel title={`Pending dues (${pending.length})`}>
         {pending.length === 0 ? (
-          <Empty title="Koi dues pending nahi" hint="Sab invoices clear hain. Naya invoice billing page se banao." />
+          <Empty title="No pending dues" hint="All invoices are clear. Create a new invoice from the Billing page." />
         ) : (
           <Table head={["Invoice", "Member", "Due date", "Amount", "Paid", "Balance", "Bucket"]}>
             {pending.map((r) => {

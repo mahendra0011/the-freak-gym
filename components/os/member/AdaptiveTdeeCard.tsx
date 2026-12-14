@@ -126,7 +126,7 @@ export default function AdaptiveTdeeCard({
               </button>
             ) : (
               <span className="text-[11px] text-os-muted">
-                {currentTarget ? `Current target ${currentTarget} kcal — already optimal.` : "Apply karne ke liye onboarding complete karo."}
+                {currentTarget ? `Current target ${currentTarget} kcal — already optimal.` : "Complete onboarding to apply."}
               </span>
             )}
             {applied != null && (

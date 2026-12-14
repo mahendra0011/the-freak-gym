@@ -106,8 +106,8 @@ export default function VisualPanel({ mode }: { mode: Mode }) {
             THE <span className="text-[#0a8cff]">FREAK</span> GYM
           </p>
           <p className="mt-2 text-sm leading-relaxed text-white/70">
-            Jabalpur ka sabse bada FREAK. Login karo aur apna plan, progress aur
-            schedule ek jagah dekho.
+            The biggest gym in Jabalpur. Log in to see your plan, progress and
+            schedule in one place.
           </p>
         </div>
 

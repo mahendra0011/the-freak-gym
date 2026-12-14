@@ -105,10 +105,10 @@ export default function AttendanceBoard({
           <div className="mt-3 space-y-1.5">
             {query.trim().length < 2 ? (
               <p className="px-1 py-3 text-[11px] text-white/30">
-                Kam se kam 2 letters type karo.
+                Type at least 2 letters.
               </p>
             ) : results.length === 0 ? (
-              <p className="px-1 py-3 text-[11px] text-white/30">Koi member nahi mila.</p>
+              <p className="px-1 py-3 text-[11px] text-white/30">No member found.</p>
             ) : (
               results.map((m) => (
                 <div
@@ -141,7 +141,7 @@ export default function AttendanceBoard({
           )}
 
           <p className="mt-4 text-[10px] leading-relaxed text-white/25">
-            Dynamic QR check-in (member app) next step me aayega. Abhi reception se
+            Dynamic QR check-in (member app) is coming next. For now, use reception —
             manual entry hoti hai.
           </p>
         </div>
@@ -153,7 +153,7 @@ export default function AttendanceBoard({
           <div className="flex items-center gap-2">
             <CalendarDays className="h-4 w-4 text-[#0a8cff]" />
             <h2 className="font-accent text-[11px] font-bold tracking-[0.18em] text-white/70 uppercase">
-              Aaj Ki Attendance
+              Today's Attendance
             </h2>
           </div>
           <span className="text-[10px] text-white/35">{today.length} entries</span>
@@ -162,8 +162,8 @@ export default function AttendanceBoard({
         {today.length === 0 ? (
           <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
             <CheckCircle2 className="h-6 w-6 text-white/20" />
-            <p className="mt-3 text-sm font-semibold text-white/55">Aaj koi check-in nahi</p>
-            <p className="mt-1 text-[11px] text-white/30">Left panel se member check in karo.</p>
+            <p className="mt-3 text-sm font-semibold text-white/55">No check-ins today</p>
+            <p className="mt-1 text-[11px] text-white/30">Check in a member from the left panel.</p>
           </div>
         ) : (
           <ul className="divide-y divide-white/[0.05]">
@@ -225,7 +225,7 @@ export default function AttendanceBoard({
 
         {absent.length === 0 ? (
           <p className="px-4 py-8 text-center text-[12px] text-white/30">
-            Sab active members aate jaate hain 👍
+            All active members are coming and going 👍
           </p>
         ) : (
           <div className="overflow-x-auto">
@@ -260,7 +260,7 @@ export default function AttendanceBoard({
                       {m.phone ? (
                         <a
                           href={`https://wa.me/91${m.phone}?text=${encodeURIComponent(
-                            `Hi ${m.name.split(" ")[0]}! Kaafi din se gym nahi aaye. Aaj aa jao, aapka plan ready hai 💪 — THE FREAK GYM`
+                            `Hi ${m.name.split(" ")[0]}! We haven't seen you at the gym in a while. Come in today, your plan is ready 💪 — THE FREAK GYM`
                           )}`}
                           target="_blank"
                           rel="noopener noreferrer"
@@ -282,7 +282,7 @@ export default function AttendanceBoard({
 
       {demo && (
         <p className="text-[10px] text-white/30">
-          Demo data · DATABASE_URL connect hone par real attendance dikhegi.
+          Demo data · real attendance will appear once DATABASE_URL is connected.
         </p>
       )}
       </div>

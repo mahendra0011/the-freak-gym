@@ -90,7 +90,7 @@ export default function InventoryBoard({
   const equipForm = useForm<EquipmentValues>({
     resolver: zodResolver(
       z.object({
-        name: z.string().min(2, "Naam likho"),
+        name: z.string().min(2, "Enter a name"),
         brand: z.string().optional(),
         warrantyEnd: z.string().optional(),
         serviceDue: z.string().optional(),
@@ -102,7 +102,7 @@ export default function InventoryBoard({
 
   const lockerForm = useForm<LockerValues>({
     resolver: zodResolver(
-      z.object({ number: z.string().min(1, "Number likho"), rent: z.coerce.number().min(0) })
+      z.object({ number: z.string().min(1, "Enter a number"), rent: z.coerce.number().min(0) })
     ) as unknown as Resolver<LockerValues>,
     defaultValues: { number: "", rent: 300 },
   });
@@ -110,7 +110,7 @@ export default function InventoryBoard({
   const productForm = useForm<ProductValues>({
     resolver: zodResolver(
       z.object({
-        name: z.string().min(2, "Naam likho"),
+        name: z.string().min(2, "Enter a name"),
         sku: z.string().optional(),
         mrp: z.coerce.number().min(0),
         cost: z.coerce.number().min(0),
@@ -128,7 +128,7 @@ export default function InventoryBoard({
       const res = await fn();
       setBusyId(null);
       if (res.ok) router.refresh();
-      else setError(res.error ?? "Update nahi hua");
+      else setError(res.error ?? "Update failed");
     });
   };
 
@@ -139,7 +139,7 @@ export default function InventoryBoard({
       setOpenKind(null);
       equipForm.reset();
       router.refresh();
-    } else setError(res.error ?? "Save nahi hua");
+    } else setError(res.error ?? "Save failed");
   };
 
   const submitLocker = async (data: { number: string; rent: number }) => {
@@ -149,7 +149,7 @@ export default function InventoryBoard({
       setOpenKind(null);
       lockerForm.reset();
       router.refresh();
-    } else setError(res.error ?? "Save nahi hua");
+    } else setError(res.error ?? "Save failed");
   };
 
   const submitProduct = async (data: { name: string; sku?: string; mrp: number; cost: number; stock: number; lowStockAt?: number }) => {
@@ -159,7 +159,7 @@ export default function InventoryBoard({
       setOpenKind(null);
       productForm.reset();
       router.refresh();
-    } else setError(res.error ?? "Save nahi hua");
+    } else setError(res.error ?? "Save failed");
   };
 
   const serviceSoon = equipment.filter((e) => e.serviceInDays != null && e.serviceInDays <= 15 && e.serviceInDays >= 0);
@@ -201,7 +201,7 @@ export default function InventoryBoard({
           </div>
           <div className="overflow-hidden rounded-xl border border-white/[0.07] bg-[#0a0e13]">
             {equipment.length === 0 ? (
-              <p className="px-4 py-10 text-center text-[12px] text-white/30">Koi equipment register nahi hai.</p>
+              <p className="px-4 py-10 text-center text-[12px] text-white/30">No equipment registered yet.</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-[13px] md:min-w-[760px]">
@@ -266,7 +266,7 @@ export default function InventoryBoard({
             </Button>
           </div>
           {lockers.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-white/[0.12] px-4 py-12 text-center text-[12px] text-white/30">Koi locker nahi.</p>
+            <p className="rounded-xl border border-dashed border-white/[0.12] px-4 py-12 text-center text-[12px] text-white/30">No lockers yet.</p>
           ) : (
             <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 lg:grid-cols-6">
               {lockers.map((l) => (
@@ -333,8 +333,8 @@ export default function InventoryBoard({
             {products.length === 0 ? (
               <div className="flex flex-col items-center px-6 py-12 text-center">
                 <ShoppingCart className="h-6 w-6 text-white/20" />
-                <p className="mt-3 text-sm font-semibold text-white/55">Koi product nahi</p>
-                <p className="mt-1 text-[11px] text-white/30">Protein, shaker, water — POS stock add karo.</p>
+                <p className="mt-3 text-sm font-semibold text-white/55">No products yet</p>
+                <p className="mt-1 text-[11px] text-white/30">Protein, shakers, water — add POS stock.</p>
               </div>
             ) : (
               <div className="overflow-x-auto">
@@ -432,7 +432,7 @@ export default function InventoryBoard({
           </div>
           <ul className="mt-3 space-y-1.5">
             {suppliers.length === 0 ? (
-              <li className="text-[12px] text-white/30">Koi supplier nahi.</li>
+              <li className="text-[12px] text-white/30">No suppliers yet.</li>
             ) : (
               suppliers.map((s) => (
                 <li key={s.id} className="rounded-lg border border-white/[0.06] px-3 py-2 text-[12px] text-white/70">
@@ -473,7 +473,7 @@ export default function InventoryBoard({
               Purchase
             </Button>
           </div>
-          <p className="mt-2 text-[10px] text-white/30">Qty stock me jud jayegi, cost per-unit update hoga.</p>
+          <p className="mt-2 text-[10px] text-white/30">Quantity will be added to stock and per-unit cost updated.</p>
         </div>
       </div>
 
@@ -539,7 +539,7 @@ export default function InventoryBoard({
         </DialogModalContent>
       </Dialog>
 
-      {demo && <p className="mt-3 text-[10px] text-white/30">Demo data · DATABASE_URL connect hone par real inventory dikhegi.</p>}
+      {demo && <p className="mt-3 text-[10px] text-white/30">Demo data · real inventory will appear once DATABASE_URL is connected.</p>}
 
       {/* Equipment dialog */}
       <Dialog open={openKind === "equipment"} onOpenChange={(o) => !o && setOpenKind(null)}>

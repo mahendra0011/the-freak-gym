@@ -16,7 +16,7 @@ export default async function ChurnPage() {
     <div className="mx-auto max-w-6xl space-y-4">
       <ModuleHeader
         title="Churn Risk"
-        desc="Rule-based risk score: absence + plan expiry + dues + status. High risk members ko WhatsApp se win-back bhejo."
+        desc="Rule-based risk score: absence + plan expiry + dues + status. Send a WhatsApp win-back to high-risk members."
       />
       <StatGrid
         items={[
@@ -28,7 +28,7 @@ export default async function ChurnPage() {
       />
       <Panel title={`Win-back queue (${rows.length})`}>
         {rows.length === 0 ? (
-          <Empty title="Koi member at-risk nahi" hint="Sab active aur regular hain — achha sign hai." />
+          <Empty title="No at-risk members" hint="Sab active aur regular hain — achha sign hai." />
         ) : (
           <Table head={["Member", "Risk", "Reasons", "Last visit", "Dues", "Action"]}>
             {rows.map((r) => (
@@ -48,7 +48,7 @@ export default async function ChurnPage() {
                 <td className="px-4 py-2.5">
                   {r.phone ? (
                     <a
-                      href={`https://wa.me/91${r.phone.replace(/\D/g, "").slice(-10)}?text=${encodeURIComponent(`Hi ${r.name}, ${"THE FREAK GYM"} se — aapko miss kar rahe hain! Aapka plan/dues check kar lein.`)}`}
+                      href={`https://wa.me/91${r.phone.replace(/\D/g, "").slice(-10)}?text=${encodeURIComponent(`Hi ${r.name}, ${"THE FREAK GYM"} — we miss you! Your plan/dues check kar lein.`)}`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-[11.5px] font-semibold text-os-accent hover:underline"

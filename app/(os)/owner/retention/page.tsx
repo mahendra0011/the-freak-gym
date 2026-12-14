@@ -29,7 +29,7 @@ export default async function RetentionPage() {
       />
       <Panel title={`Renewals due (${stats.renewals.length})`}>
         {stats.renewals.length === 0 ? (
-          <Empty title="Koi renewal due nahi" hint="Agle 30 din me koi active plan expire nahi ho raha." />
+          <Empty title="No renewals due" hint="No active plan expires in the next 30 days." />
         ) : (
           <Table head={["Member", "Plan end", "Days left"]}>
             {stats.renewals.map((r) => (

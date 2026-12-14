@@ -23,12 +23,12 @@ export default async function CashBookPage() {
     <div className="mx-auto max-w-5xl space-y-4">
       <ModuleHeader
         title="Cash Book"
-        desc="Daily cash in/out, counter closing aur shortfall notes. Counted cash daal ke din close karo."
+        desc="Daily cash in/out, counter closing and shortfall notes. Count the cash and close the day."
       />
       <CashBookPanel book={book} />
-      <Panel title="Aaj ke payments">
+      <Panel title="Today's payments">
         {payments.length === 0 ? (
-          <Empty title="Aaj koi payment nahi" hint="Billing page se payment collect karo — yahan auto dikhega." />
+          <Empty title="No payments today" hint="Collect payments from the Billing page — they will show up here automatically." />
         ) : (
           <Table head={["Time", "Member", "Mode", "Amount"]}>
             {payments.map((p) => (

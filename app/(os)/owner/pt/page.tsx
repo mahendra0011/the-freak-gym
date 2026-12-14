@@ -35,7 +35,7 @@ export default async function PtPage() {
       />
       <Panel title={`PT packs (${packs.length})`}>
         {packs.length === 0 ? (
-          <Empty title="Abhi koi PT pack nahi" hint="Member profile se PT pack assign karo — classes page se session schedule hoga." />
+          <Empty title="No PT packs yet" hint="Assign a PT pack from the member profile — schedule sessions from the Classes page." />
         ) : (
           <Table head={["Member", "Trainer", "Total", "Used", "Balance", "Expiry"]}>
             {packs.map((p) => (

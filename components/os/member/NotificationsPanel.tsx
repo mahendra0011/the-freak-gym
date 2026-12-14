@@ -70,7 +70,7 @@ export default function NotificationsPanel({ rows }: { rows: Row[] }) {
 
       {local.length === 0 ? (
         <p className="px-4 py-10 text-center text-[12px] text-os-muted">
-          Abhi koi notification nahi. Diet approve hone ya naya message aane par yahan dikhega.
+          No notifications yet. Diet approvals and new messages will appear here.
         </p>
       ) : (
         <ul className="divide-y divide-os-line">

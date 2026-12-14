@@ -32,7 +32,7 @@ export default function MemberChatPanel() {
       const res = await memberThreadAction();
       setMessages(res.messages as ChatMsg[]);
     } catch {
-      setError("Chat load nahi hua. Thodi der baad try karo.");
+      setError("Chat could not load. Try again in a moment.");
     } finally {
       setLoading(false);
     }
@@ -58,7 +58,7 @@ export default function MemberChatPanel() {
         setText("");
         await load();
       } else {
-        setError(res.error ?? "Message send nahi hua. Try again.");
+        setError(res.error ?? "Message could not be sent. Try again.");
       }
     });
   };
@@ -88,9 +88,9 @@ export default function MemberChatPanel() {
           </p>
         ) : messages.length === 0 ? (
           <div className="py-10 text-center">
-            <p className="text-[13px] font-medium text-os-text">Abhi koi message nahi</p>
+            <p className="text-[13px] font-medium text-os-text">No messages yet</p>
             <p className="mt-1 text-[11px] text-os-muted">
-              Neeche se message bhejo — trainer ko dikh jayega.
+              Send a message below — your trainer will see it.
             </p>
           </div>
         ) : (
@@ -129,7 +129,7 @@ export default function MemberChatPanel() {
           }}
           rows={1}
           maxLength={2000}
-          placeholder="Message likho…"
+          placeholder="Write a message…"
           className="max-h-32 min-h-9 flex-1 resize-none rounded-xl border border-os-line bg-os-raised px-3 py-2 text-[13px] text-os-text outline-none placeholder:text-os-muted focus:border-os-accent/50"
         />
         <button

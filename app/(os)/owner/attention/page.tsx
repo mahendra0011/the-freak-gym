@@ -19,7 +19,7 @@ const DEMO: AttentionItem[] = [
   { memberId: "demo-1", name: "Rahul Verma", phone: "9876543210", reason: "5 din se absent", actionLabel: "WhatsApp nudge", href: "/owner/attendance", tone: "amber", kind: "absent" },
   { memberId: "demo-2", name: "Amit Kumar", phone: "9988776655", reason: "₹2,500 dues · 12 din overdue", actionLabel: "Collect / Call", href: "/owner/billing", tone: "red", kind: "dues" },
   { memberId: "demo-3", name: "Neha Sahu", phone: "9090909090", reason: "Plan 3 din me expire (FRK-0004)", actionLabel: "Renewal offer", href: "/owner/billing", tone: "green", kind: "expiring" },
-  { memberId: "demo-4", name: "Vikas Patel", phone: "9812300011", reason: "Plan 9 din pehle expire (FRK-0007)", actionLabel: "Win-back", href: "/owner/messages", tone: "blue", kind: "expired" },
+  { memberId: "demo-4", name: "Vikas Patel", phone: "9812300011", reason: "Plan expired 9 days ago (FRK-0007)", actionLabel: "Win-back", href: "/owner/messages", tone: "blue", kind: "expired" },
 ];
 
 export default async function AttentionPage() {
@@ -58,7 +58,7 @@ export default async function AttentionPage() {
         <div className="rounded-xl border border-dashed border-white/[0.12] bg-white/[0.015] px-6 py-16 text-center">
           <AlertTriangle className="mx-auto h-7 w-7 text-white/20" />
           <p className="mt-3 text-sm font-semibold text-white/55">Sab kuch sorted hai 🎉</p>
-          <p className="mt-1 text-[11px] text-white/30">Koi member attention nahi maang raha.</p>
+          <p className="mt-1 text-[11px] text-white/30">No member needs attention right now.</p>
         </div>
       ) : (
         <ul className="space-y-2.5">
@@ -78,7 +78,7 @@ export default async function AttentionPage() {
               {item.phone && item.kind === "absent" && (
                 <a
                   href={`https://wa.me/91${item.phone}?text=${encodeURIComponent(
-                    `Hi ${item.name.split(" ")[0]}! Kaafi din se gym nahi aaye. Aaj aa jao — THE FREAK GYM`
+                    `Hi ${item.name.split(" ")[0]}! We haven't seen you at the gym in a while. Come back today — THE FREAK GYM`
                   )}`}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -108,7 +108,7 @@ export default async function AttentionPage() {
 
       {demo && (
         <p className="text-[10px] text-white/30">
-          Demo items · DATABASE_URL connect hone par real rules-engine list dikhegi.
+          Demo items · the real rules-engine list will appear once DATABASE_URL is connected.
         </p>
       )}
     </div>

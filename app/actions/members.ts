@@ -348,7 +348,7 @@ export async function saveMemberNotesAction(input: {
     revalidatePath(`/owner/members/${parsed.data.memberId}`);
     return { ok: true };
   } catch {
-    return { ok: false, error: "Notes save nahi hue. Try again." };
+    return { ok: false, error: "Notes could not be saved. Try again." };
   }
 }
 
@@ -365,7 +365,7 @@ export async function deleteMemberAction(memberId: string): Promise<{ ok: boolea
   } catch (error) {
     return {
       ok: false,
-      error: error instanceof MemberError ? error.message : "Member delete nahi hua. Try again.",
+      error: error instanceof MemberError ? error.message : "Member could not be deleted. Try again.",
     };
   }
 }
@@ -383,7 +383,7 @@ export async function restoreMemberAction(memberId: string): Promise<{ ok: boole
   } catch (error) {
     return {
       ok: false,
-      error: error instanceof MemberError ? error.message : "Member restore nahi hua. Try again.",
+      error: error instanceof MemberError ? error.message : "Member could not be restored. Try again.",
     };
   }
 }

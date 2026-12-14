@@ -29,14 +29,14 @@ export default function DietPlansBoard({
 
   const generate = () => {
     if (!memberId) {
-      setError("Member select karo");
+      setError("Select a member");
       return;
     }
     setError(null);
     startTransition(async () => {
       const res = await generateDietForMemberAction(memberId);
       if (res.ok) router.refresh();
-      else setError(res.error ?? "Diet plan nahi bana");
+      else setError(res.error ?? "Diet plan could not be created");
     });
   };
 
@@ -45,7 +45,7 @@ export default function DietPlansBoard({
     startTransition(async () => {
       const res = await approveDietAction({ planId: plan.id, status, memberId: plan.memberId });
       if (res.ok) router.refresh();
-      else setError(res.error ?? "Update nahi hua");
+      else setError(res.error ?? "Update failed");
     });
   };
 
@@ -82,7 +82,7 @@ export default function DietPlansBoard({
         {error && <p className="mt-2 text-[11.5px] text-os-danger">{error}</p>}
         {selected && !selected.goal && (
           <p className="mt-2 rounded-xl border border-os-warning/30 bg-os-warning-soft px-3 py-2 text-[11.5px] text-os-warning">
-            Member ne onboarding complete nahi kiya — safe diet generate nahi hogi.
+            Member has not completed onboarding — a safe diet cannot be generated.
           </p>
         )}
       </div>
@@ -90,9 +90,9 @@ export default function DietPlansBoard({
       <div className="space-y-2">
         {plans.length === 0 && (
           <div className="rounded-2xl border border-os-line bg-os-surface px-5 py-10 text-center">
-            <p className="text-[13px] font-semibold text-os-text">Abhi koi diet plan nahi hai</p>
+            <p className="text-[13px] font-semibold text-os-text">No diet plans yet</p>
             <p className="mt-1 text-[11.5px] text-os-muted">
-              Member select karke 7-day plan generate karo. Plan draft rahega jab tak approve na ho.
+              Select a member and generate a 7-day plan. The plan stays draft until approved.
             </p>
           </div>
         )}

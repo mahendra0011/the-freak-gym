@@ -29,7 +29,7 @@ export default async function ProgressPage() {
       />
       <Panel title={`Member progress (${rows.length})`}>
         {rows.length === 0 ? (
-          <Empty title="Abhi koi member nahi" hint="Admission ke baad member app se weight log karwao." />
+          <Empty title="No members yet" hint="After admission, get weights logged from the member app." />
         ) : (
           <Table head={["Member", "Start", "Latest", "Change", "Waist", "Last log", "PRs"]}>
             {rows.map((r) => (

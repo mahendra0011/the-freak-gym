@@ -40,7 +40,7 @@ export default function PushToggle() {
     try {
       const permission = await Notification.requestPermission();
       if (permission !== "granted") {
-        setError("Browser ne notification permission deny ki. Site settings se allow karo.");
+        setError("The browser denied notification permission. Allow it from site settings.");
         setState("off");
         return;
       }
@@ -57,7 +57,7 @@ export default function PushToggle() {
       if (!res.ok) throw new Error("subscribe failed");
       setState("on");
     } catch {
-      setError("Push subscribe nahi hua. Browser support check karo.");
+      setError("Push subscription failed. Check browser support.");
       setState("off");
     }
   };
@@ -87,7 +87,7 @@ export default function PushToggle() {
   if (state === "unsupported") {
     return (
       <p className="text-[11px] text-os-muted">
-        Is browser/device pe Web Push supported nahi (iPhone pe pehle "Add to Home Screen" karo).
+        Web Push is not supported on this browser/device (on iPhone, use "Add to Home Screen" first).
       </p>
     );
   }
@@ -100,7 +100,7 @@ export default function PushToggle() {
           onClick={() => void unsubscribe()}
           className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-os-line px-3 text-[11px] font-semibold text-os-secondary"
         >
-          <BellOff className="h-3.5 w-3.5" /> Push OFF karo
+          <BellOff className="h-3.5 w-3.5" /> Turn push OFF
         </button>
       ) : (
         <button
@@ -113,7 +113,7 @@ export default function PushToggle() {
           )}
         >
           {state === "busy" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Bell className="h-3.5 w-3.5" />}
-          Push notifications ON karo
+          Turn push notifications ON
         </button>
       )}
       {state === "on" && <span className="text-[11px] text-os-success">Push ON hai ✓</span>}

@@ -20,7 +20,7 @@ export default async function DietPage() {
     <div className="mx-auto max-w-6xl space-y-4">
       <ModuleHeader
         title="Diet Plans"
-        desc="Member ke goal, calories, allergies aur conditions ke hisaab se 7-day plan generate karo. Allergy hard-block enforced hai. Draft plan tab tak member ko nahi dikhta jab tak approve na ho."
+        desc="Generate a 7-day plan from the member's goal, calories, allergies and conditions. Allergy hard-block is enforced. Draft plans stay hidden from members until approved."
       />
       <StatGrid
         items={[

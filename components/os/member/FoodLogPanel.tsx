@@ -65,7 +65,7 @@ export default function FoodLogPanel() {
     startTransition(async () => {
       const res = await logFoodAction({ label: food.name, qty, source: "search" });
       if (res.ok) router.refresh();
-      else setError(res.error ?? "Food log nahi hua");
+      else setError(res.error ?? "Food could not be logged");
     });
   };
 
@@ -87,7 +87,7 @@ export default function FoodLogPanel() {
       }
       setAiItems(data.items ?? []);
     } catch {
-      setError("AI se connect nahi hua. Try again.");
+      setError("Could not connect to AI. Try again.");
     } finally {
       setAiBusy(false);
     }
@@ -96,14 +96,14 @@ export default function FoodLogPanel() {
   const onPhoto = async (file: File | undefined) => {
     if (!file) return;
     if (!file.type.startsWith("image/")) {
-      setError("Sirf image file chuno");
+      setError("Choose an image file only");
       return;
     }
     try {
       const dataUrl = await downscaleImage(file);
       await runAi({ image: dataUrl, mimeType: "image/jpeg" }, "photo");
     } catch {
-      setError("Photo padh nahi paye. Doosri photo try karo.");
+      setError("Could not read the photo. Try another one.");
     } finally {
       if (fileRef.current) fileRef.current.value = "";
     }
@@ -116,7 +116,7 @@ export default function FoodLogPanel() {
     };
     const Ctor = w.SpeechRecognition ?? w.webkitSpeechRecognition;
     if (!Ctor) {
-      setError("Voice is browser me support nahi hai — text likh do.");
+      setError("Voice is not supported in this browser — type instead.");
       return;
     }
     if (listening) {
@@ -147,7 +147,7 @@ export default function FoodLogPanel() {
       if (res.ok) {
         setAiItems(null);
         router.refresh();
-      } else setError(res.error ?? "Food log nahi hua");
+      } else setError(res.error ?? "Food could not be logged");
     });
   };
 
@@ -157,7 +157,7 @@ export default function FoodLogPanel() {
       if (res.ok) {
         setAiItems((prev) => (prev ? prev.filter((i) => i !== item) : prev));
         router.refresh();
-      } else setError(res.error ?? "Food log nahi hua");
+      } else setError(res.error ?? "Food could not be logged");
     });
   };
 
@@ -200,7 +200,7 @@ export default function FoodLogPanel() {
           ) : (
             <Mic className="h-3.5 w-3.5" />
           )}
-          {listening ? "Sun raha…" : "Voice se log"}
+          {listening ? "Listening…" : "Log by voice"}
         </Button>
         <span className="inline-flex items-center gap-1 self-center text-[10px] text-os-muted">
           <Sparkles className="h-3 w-3 text-os-accent" /> AI estimate
@@ -218,7 +218,7 @@ export default function FoodLogPanel() {
               void runAi({ transcript: aiText.trim() }, "text");
             }
           }}
-          placeholder="Ya likho: 2 roti, dal katori, 1 glass chaas"
+          placeholder="Or type: 2 roti, 1 katori dal, 1 glass chaas"
           className="h-9 w-full rounded-xl border border-os-line bg-os-inset px-3 text-[13px] text-os-text outline-none focus:border-os-accent/50"
         />
         <Button
@@ -277,7 +277,7 @@ export default function FoodLogPanel() {
               search();
             }
           }}
-          placeholder="Ya search karo: dal, paneer, roti…"
+          placeholder="Or search: dal, paneer, roti…"
           className="h-9 w-full rounded-xl border border-os-line bg-os-inset px-3 text-[13px] text-os-text outline-none focus:border-os-accent/50"
         />
         <Button type="button" onClick={search} disabled={pending || query.trim().length < 2}>
@@ -286,7 +286,7 @@ export default function FoodLogPanel() {
       </div>
 
       {searched && results.length === 0 && (
-        <p className="text-[11.5px] text-os-muted">Kuch nahi mila. Doosra naam try karo.</p>
+        <p className="text-[11.5px] text-os-muted">Nothing found. Try another name.</p>
       )}
       {results.length > 0 && (
         <div className="divide-y divide-os-line/70 rounded-xl border border-os-line bg-os-raised">
@@ -307,7 +307,7 @@ export default function FoodLogPanel() {
       )}
 
       <p className="text-[10.5px] text-os-muted">
-        Portions ek serving ke hisaab se hain — 2 roti khaye to 2 baar add karo. AI estimates approximate hain.
+        Portions are per serving — ate 2 roti? Add twice. AI estimates are approximate.
       </p>
     </div>
   );

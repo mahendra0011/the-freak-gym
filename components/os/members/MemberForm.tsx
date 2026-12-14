@@ -146,7 +146,7 @@ export default function MemberForm({
         </div>
       </Section>
 
-      <Section title="Plan & payment" hint="Plan select karne par invoice banega. UPI/cash abhi bharo, baaki dues me jayega. Start date past me daal sakte ho (backdated entry).">
+      <Section title="Plan & payment" hint="Selecting a plan creates an invoice. Pay UPI/cash now; the rest goes to dues. Start date can be in the past (backdated entry).">
         <div className="grid gap-4 sm:grid-cols-2">
           <FormRow label="Membership plan" htmlFor="planId" error={errors.planId?.message}>
             <select id="planId" className={SELECT_CLASS} {...register("planId")}>
@@ -216,7 +216,7 @@ export default function MemberForm({
 
           {plans.length === 0 && (
             <p className="self-end text-[11px] text-white/30 sm:col-span-2">
-              Koi plan configured nahi hai. Settings → Plans se plan banao.
+              No plans configured. Create plans in Settings → Plans.
             </p>
           )}
         </div>
@@ -236,7 +236,7 @@ export default function MemberForm({
         </div>
       </Section>
 
-      <Section title="Health (PAR-Q)" hint="Serious condition ho to trainer ko flag karo.">
+      <Section title="Health (PAR-Q)" hint="Flag serious conditions to the trainer.">
         <div className="grid gap-4 sm:grid-cols-2">
           {PARQ.map((q) => (
             <FormRow key={q.key} label={q.label} htmlFor={`parq-${q.key}`}>
@@ -289,7 +289,7 @@ export default function MemberForm({
         />
         <span>
           Member ne terms &amp; health disclaimer padh ke consent diya hai. Data DPDP
-          policy ke hisaab se store hoga.
+          policy.
           {errors.consent && (
             <span className="mt-1 block text-[11px] text-[#ff8a8a]">
               {errors.consent.message}

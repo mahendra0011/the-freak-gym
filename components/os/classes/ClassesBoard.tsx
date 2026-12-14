@@ -22,9 +22,9 @@ const SELECT_CLASS =
   "flex h-10 w-full rounded-lg border border-input bg-secondary/60 px-3.5 py-2 text-sm text-foreground transition-colors focus:border-primary focus:bg-secondary focus-visible:outline-none";
 
 const classSchema = z.object({
-  title: z.string().min(2, "Naam likho"),
-  days: z.string().min(1, "Days likho"),
-  time: z.string().min(1, "Time likho"),
+  title: z.string().min(2, "Enter a name"),
+  days: z.string().min(1, "Enter days"),
+  time: z.string().min(1, "Enter time"),
   capacity: z.coerce.number().int().min(1).max(200),
   room: z.string().optional(),
   level: z.string().optional(),
@@ -71,12 +71,12 @@ export default function ClassesBoard({
       setOpenKind(null);
       reset();
       router.refresh();
-    } else setError(res.error ?? "Class save nahi hui");
+    } else setError(res.error ?? "Class could not be saved");
   };
 
   const doBook = () => {
     if (!bookingClass || !bookMember) {
-      setError("Member select karo");
+      setError("Select a member");
       return;
     }
     setError(null);
@@ -87,13 +87,13 @@ export default function ClassesBoard({
         setNotice(`Booking ${res.status === "waitlist" ? "waitlist me" : "confirm"} ho gayi`);
         setOpenKind(null);
         router.refresh();
-      } else setError(res.error ?? "Booking nahi hui");
+      } else setError(res.error ?? "Booking failed");
     });
   };
 
   const doPt = () => {
     if (!ptMember) {
-      setError("Member select karo");
+      setError("Select a member");
       return;
     }
     setError(null);
@@ -106,7 +106,7 @@ export default function ClassesBoard({
       if (res.ok) {
         setOpenKind(null);
         router.refresh();
-      } else setError(res.error ?? "PT pack save nahi hua");
+      } else setError(res.error ?? "PT pack could not be saved");
     });
   };
 
@@ -139,8 +139,8 @@ export default function ClassesBoard({
         {classes.length === 0 ? (
           <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-white/[0.12] bg-white/[0.015] px-6 py-14 text-center md:col-span-2 xl:col-span-3">
             <CalendarPlus className="h-6 w-6 text-white/20" />
-            <p className="mt-3 text-sm font-semibold text-white/55">Koi class nahi</p>
-            <p className="mt-1 text-[11px] text-white/30">Yoga, Zumba, HIIT — pehli class add karo.</p>
+            <p className="mt-3 text-sm font-semibold text-white/55">No classes yet</p>
+            <p className="mt-1 text-[11px] text-white/30">Yoga, Zumba, HIIT — add your first class.</p>
           </div>
         ) : (
           classes.map((c) => {
@@ -154,7 +154,7 @@ export default function ClassesBoard({
                   </span>
                 </div>
                 <p className="mt-1 text-[12px] text-white/45">
-                  {c.trainerName ?? "Trainer assign nahi"} · {c.room ?? "Room —"}
+                  {c.trainerName ?? "No trainer assigned"} · {c.room ?? "Room —"}
                 </p>
                 <p className="mt-2 flex items-center gap-1.5 text-[12px] text-white/55">
                   <Clock className="h-3.5 w-3.5 text-[#0a8cff]" /> {c.days} · {c.time} · {c.level}
@@ -190,7 +190,7 @@ export default function ClassesBoard({
           </h2>
         </div>
         {ptPacks.length === 0 ? (
-          <p className="px-5 py-8 text-center text-[12px] text-white/30">Koi PT pack nahi. “PT pack” se banao.</p>
+          <p className="px-5 py-8 text-center text-[12px] text-white/30">No PT packs yet. Create one from "PT packs".</p>
         ) : (
           <ul className="divide-y divide-white/[0.05]">
             {ptPacks.map((p) => (

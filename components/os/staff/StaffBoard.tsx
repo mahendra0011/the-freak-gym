@@ -91,7 +91,7 @@ export default function StaffBoard({
             </h2>
           </div>
           {staffRows.length === 0 ? (
-            <p className="px-5 py-10 text-center text-[12px] text-white/30">Koi staff nahi. Pehla staff add karo.</p>
+            <p className="px-5 py-10 text-center text-[12px] text-white/30">No staff yet. Add your first staff member.</p>
           ) : (
             <ul className="divide-y divide-white/[0.05]">
               {staffRows.map((s) => (
@@ -151,7 +151,7 @@ export default function StaffBoard({
           </div>
           {audit.length === 0 ? (
             <p className="px-5 py-8 text-center text-[12px] text-white/30">
-              Abhi koi activity log nahi. Actions hone par yahan line aayegi.
+              No activity log yet. Entries will appear here as actions happen.
             </p>
           ) : (
             <ul className="divide-y divide-white/[0.05]">
@@ -169,14 +169,14 @@ export default function StaffBoard({
         </div>
       </div>
 
-      {demo && <p className="mt-3 text-[10px] text-white/30">Demo data · DATABASE_URL connect hone par real staff dikhega.</p>}
+      {demo && <p className="mt-3 text-[10px] text-white/30">Demo data · real staff will appear once DATABASE_URL is connected.</p>}
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogModalContent>
           <DialogTitle className="flex items-center gap-2 text-[19px] font-semibold tracking-[-0.02em]">
             <ShieldCheck className="h-5 w-5 text-[#0a8cff]" /> Add Staff
           </DialogTitle>
-          <p className="mt-1 text-xs text-white/40">Staff phone OTP se login karega. Password ki zaroorat nahi.</p>
+          <p className="mt-1 text-xs text-white/40">Staff log in with phone OTP. No password needed.</p>
 
           <form onSubmit={handleSubmit(submit)} className="mt-5 space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
@@ -213,7 +213,7 @@ export default function StaffBoard({
               </div>
               <label className="flex items-center gap-2.5 self-end pb-2 text-[12px] text-white/60">
                 <input type="checkbox" className="h-4 w-4 accent-[#0a8cff]" {...register("revenueVisible")} />
-                Revenue reports dekh sakta hai
+                Can view revenue reports
               </label>
               <div>
                 <Label htmlFor="st-salary">Salary (₹/month, optional)</Label>

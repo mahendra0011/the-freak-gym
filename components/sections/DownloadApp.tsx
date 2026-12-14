@@ -27,7 +27,7 @@ function PhoneMockup() {
             </div>
             <div className="rounded-2xl border border-[#0a8cff]/25 bg-gradient-to-br from-[#0a8cff]/15 to-transparent p-3">
               <div className="flex items-center justify-between">
-                <p className="text-[10px] font-semibold text-white">Aaj ki workout</p>
+                <p className="text-[10px] font-semibold text-white">Today's workout</p>
                 <Flame className="h-3.5 w-3.5 text-[#0a8cff]" />
               </div>
               <p className="mt-1 text-[12px] font-semibold text-white">Upper A — Chest + Back</p>
@@ -122,12 +122,14 @@ export default function DownloadApp() {
         </motion.div>
 
         <motion.div
-          initial={{ opacity: 0, y: 40, rotate: 2 }}
-          whileInView={{ opacity: 1, y: 0, rotate: 0 }}
+          initial={{ opacity: 0, y: 32 }}
+          whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, margin: "-80px" }}
-          transition={{ duration: 0.7 }}
+          transition={{ duration: 0.6 }}
+          className="relative mx-auto max-h-[340px] w-full max-w-[320px] overflow-hidden"
         >
           <PhoneMockup />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#05070a] via-[#05070a]/70 to-transparent" />
         </motion.div>
       </div>
     </section>

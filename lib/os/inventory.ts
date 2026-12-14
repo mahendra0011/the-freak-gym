@@ -165,7 +165,7 @@ export async function adjustStock(
       .from(products)
       .where(eq(products.id, productId))
       .limit(1);
-    if (!row) throw new Error("Product nahi mila");
+    if (!row) throw new Error("Product not found");
     await tx
       .update(products)
       .set({ stock: Math.max(0, row.stock + delta) })

@@ -72,7 +72,7 @@ export async function POST(req: Request) {
       : "image/jpeg";
 
   if (!image && !transcript) {
-    return NextResponse.json({ error: "Photo ya description bhejo" }, { status: 400 });
+    return NextResponse.json({ error: "Send a photo or a description" }, { status: 400 });
   }
   if (image.length > MAX_IMAGE_CHARS) {
     return NextResponse.json({ error: "Photo bahut badi hai (max ~4.5MB)" }, { status: 413 });
@@ -143,14 +143,14 @@ export async function POST(req: Request) {
     items = clampItems(parsed.items);
   } catch {
     return NextResponse.json(
-      { error: "Meal samajh nahi aaya. Photo clear karke ya short description likh ke try karo." },
+      { error: "Could not understand the meal. Try a clearer photo or a short description." },
       { status: 422 }
     );
   }
 
   if (items.length === 0) {
     return NextResponse.json(
-      { error: "Koi food detect nahi hua. Clear photo ya description try karo." },
+      { error: "No food detected. Try a clear photo or description." },
       { status: 422 }
     );
   }

@@ -102,7 +102,7 @@ export default function PreferencesPanel({
       <div className="rounded-xl border border-os-line bg-os-inset/40 p-3">
         <p className="text-[12px] font-semibold text-os-text">Web-push notifications</p>
         <p className="mb-2 mt-0.5 text-[11px] text-os-muted">
-          Diet approve / trainer reply aane par phone pe alert milega (in-app notifications bhi milti rahegi).
+          Get a phone alert on diet approval / trainer replies (in-app notifications keep working too).
         </p>
         <PushToggle />
       </div>
@@ -110,7 +110,7 @@ export default function PreferencesPanel({
       <div className="rounded-xl border border-os-danger/20 bg-os-danger/5 p-3">
         <p className="text-[12px] font-semibold text-os-text">Delete account</p>
         <p className="mt-0.5 text-[11px] text-os-muted">
-          Login band ho jayega. Gym records (invoice, attendance) audit ke liye retain rehte hain.
+          Login will be disabled. Gym records (invoices, attendance) are retained for audit.
         </p>
         {confirmDelete ? (
           <div className="mt-2 flex items-center gap-2">

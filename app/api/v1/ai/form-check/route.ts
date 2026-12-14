@@ -89,7 +89,7 @@ export async function POST(req: Request) {
   }
   const images = rawImages.slice(0, 4).map((img) => (img.includes(",") ? img.split(",").pop() ?? "" : img));
 
-  if (images.length === 0) return NextResponse.json({ error: "Exercise photo bhejo" }, { status: 400 });
+  if (images.length === 0) return NextResponse.json({ error: "Send an exercise photo" }, { status: 400 });
   if (images.some((img) => img.length > MAX_IMAGE_CHARS)) {
     return NextResponse.json({ error: "Photo bahut badi hai (max ~4.5MB)" }, { status: 413 });
   }
@@ -158,7 +158,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ check, model });
   } catch {
     return NextResponse.json(
-      { error: "Photo se form clear nahi hua. Side angle se photo lo jisme poora body dikhe." },
+      { error: "Form was not clear from the photo. Use a side angle showing the full body." },
       { status: 422 }
     );
   }

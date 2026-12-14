@@ -267,7 +267,7 @@ export default function ReportsView({
             </div>
             <div className="w-full space-y-2">
               {data.byMode.length === 0 ? (
-                <p className="text-center text-[12px] text-os-muted">Is mahine koi payment nahi.</p>
+                <p className="text-center text-[12px] text-os-muted">No payments this month.</p>
               ) : (
                 data.byMode.map((m, i) => {
                   const pct = modeTotal > 0 ? Math.round((m.amount / modeTotal) * 100) : 0;
@@ -436,7 +436,7 @@ export default function ReportsView({
             </div>
           </div>
           {data.planDue.length === 0 ? (
-            <p className="px-5 py-10 text-center text-[12px] text-os-muted">Kuch expire nahi ho raha.</p>
+            <p className="px-5 py-10 text-center text-[12px] text-os-muted">Nothing is expiring.</p>
           ) : (
             <ul className="flex-1 divide-y divide-os-line">
               {data.planDue.map((r, i) => (
@@ -468,7 +468,7 @@ export default function ReportsView({
             </div>
           </div>
           {data.ptDue.length === 0 ? (
-            <p className="px-5 py-10 text-center text-[12px] text-os-muted">Koi PT pack nahi.</p>
+            <p className="px-5 py-10 text-center text-[12px] text-os-muted">No PT packs.</p>
           ) : (
             <ul className="flex-1 divide-y divide-os-line">
               {data.ptDue.map((r, i) => (
@@ -583,7 +583,7 @@ export default function ReportsView({
               <p className="rounded-xl border border-os-line bg-os-inset/50 px-3.5 py-2.5 text-[11px] text-os-secondary lg:mt-auto">
                 <span className="font-semibold text-os-text">Best-time suggestion:</span>{" "}
                 {busiest[0].day} · {hourLabel(busiest[0].hour)} sabse busy — promotions/classes isi slot me
-                schedule karo.
+                schedule it.
               </p>
             )}
           </div>
@@ -606,10 +606,9 @@ export default function ReportsView({
             </div>
           </div>
           <div className="min-w-0 flex-1">
-            <h2 className={CARD_TITLE}>Retention · is mahine</h2>
+            <h2 className={CARD_TITLE}>Retention · this month</h2>
             <p className="mt-1.5 text-[12.5px] leading-relaxed text-os-muted">
-              Expired subscriptions me se {data.retention}% renew ho gaye. Retention badhane ke liye
-              expiry se 7 din pehle renewal nudge bhejo.
+              {data.retention}% of expired subscriptions renewed. To improve retention, send a renewal nudge 7 days before expiry.
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
               <span className="os-badge os-badge-success">

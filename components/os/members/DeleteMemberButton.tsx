@@ -35,7 +35,7 @@ export default function DeleteMemberButton({ memberId, memberName }: { memberId:
   return (
     <span className="inline-flex items-center gap-2">
       <span className="text-[11px] text-os-muted">
-        {memberName} ko trash me bhejein? Restore baad me ho sakta hai.
+        {memberName} to trash? You can restore later.
       </span>
       <button
         type="button"

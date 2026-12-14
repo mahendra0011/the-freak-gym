@@ -28,7 +28,7 @@ export default function SmoothScroll({
       smoothWheel: true,
       wheelMultiplier: 0.85,
       touchMultiplier: 1.0,
-      syncTouch: true, // touch se direct follow hota hai, "hand" nahi lagta
+      syncTouch: true, // follows touch directly — no "hand" feel
       overscroll: false,
       autoRaf: false,
       anchors: false,

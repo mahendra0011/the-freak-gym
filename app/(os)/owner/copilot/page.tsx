@@ -33,7 +33,7 @@ export default async function CopilotPage() {
       {stats.length > 0 && <StatGrid items={stats} />}
       {!configured ? (
         <div className="rounded-2xl border border-os-warning/30 bg-os-warning-soft px-4 py-3 text-[12px] text-os-warning">
-          GEMINI_API_KEY environment me set nahi hai. Copilot tab tak jawab nahi dega.
+          GEMINI_API_KEY is not set in the environment. The copilot cannot answer until it is.
         </div>
       ) : (
         <CopilotChat />

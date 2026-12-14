@@ -92,7 +92,7 @@ export default function ProgramsPanel({ exercises }: { exercises: Ex[] }) {
                     ))}
                   </div>
                   <p className="mt-2 text-[10px] text-os-muted">
-                    Ye preset split hai — owner tumhare liye personalize karke assign karega.
+                    This is a preset split — your owner will personalize and assign it for you.
                   </p>
                 </div>
               )}
@@ -100,7 +100,7 @@ export default function ProgramsPanel({ exercises }: { exercises: Ex[] }) {
           );
         })}
         {filtered.length === 0 && (
-          <p className="py-6 text-center text-[11.5px] text-os-muted">Is filter pe koi program nahi. All goals try karo.</p>
+          <p className="py-6 text-center text-[11.5px] text-os-muted">No programs under this filter. Try "All goals".</p>
         )}
       </div>
     </div>

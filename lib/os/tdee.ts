@@ -96,7 +96,7 @@ export function adaptiveTdee(input: AdaptiveTdeeInput): AdaptiveTdeeResult {
     recommendedKcal: null,
     floorKcal: floor,
     goalAdjustment: adjust,
-    reason: "Aur data chahiye — kam se kam 7 din ka weight + food log.",
+    reason: "More data needed — at least 7 days of weight + food logs.",
   };
 
   // Reference "today" = latest date seen in either series so it works for demo data too.
@@ -119,16 +119,16 @@ export function adaptiveTdee(input: AdaptiveTdeeInput): AdaptiveTdeeResult {
   const avgIntake = loggedDays > 0 ? Math.round(avg(intake.map((d) => d.kcal))) : null;
 
   if (weights.length < 2) {
-    return { ...base, loggedDays, avgIntake, reason: "Weight kam se kam 2 baar log karo (7+ din ke gap pe)." };
+    return { ...base, loggedDays, avgIntake, reason: "Log weight at least twice (7+ days apart)." };
   }
   const firstDate = weights[0].date;
   const lastDate = weights[weights.length - 1].date;
   const spanDays = dayDiff(firstDate, lastDate);
   if (spanDays < 7) {
-    return { ...base, loggedDays, avgIntake, spanDays, reason: "Weight trend ke liye 7 din se zyada gap chahiye." };
+    return { ...base, loggedDays, avgIntake, spanDays, reason: "Weight trend needs a span of more than 7 days." };
   }
   if (loggedDays < 5) {
-    return { ...base, loggedDays, avgIntake, spanDays, reason: `Food log kam hai (${loggedDays} din). 5+ din log karo.` };
+    return { ...base, loggedDays, avgIntake, spanDays, reason: `Food logging is low (${loggedDays} days). Log 5+ days.` };
   }
   if (avgIntake == null || avgIntake < 800) {
     return { ...base, loggedDays, avgIntake, spanDays, reason: "Food log bahut kam calories dikha raha hai — incomplete logging." };

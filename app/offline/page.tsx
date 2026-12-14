@@ -12,14 +12,14 @@ export default function OfflinePage() {
       </span>
       <h1 className="mt-5 text-xl font-semibold tracking-tight text-os-text">Internet band hai</h1>
       <p className="mt-2 max-w-sm text-[13px] leading-relaxed text-os-muted">
-        Network wapas aate hi member app phir live chalega. QR check-in ke liye gym pe
+        Once you're back online, the member app goes live again. For QR check-in at the gym,
         reception se manual entry karwa lo.
       </p>
       <Link
         href="/member/dashboard"
         className="mt-5 inline-flex h-10 items-center rounded-xl bg-os-accent px-5 text-[13px] font-semibold text-[#031018] transition hover:bg-os-accent-strong"
       >
-        Retry karo
+        Retry
       </Link>
     </div>
   );

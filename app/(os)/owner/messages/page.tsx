@@ -20,7 +20,7 @@ const DEMO_TEMPLATES: TemplateRow[] = [
     id: "demo-tpl-1",
     channel: "whatsapp",
     name: "Expiry reminder",
-    body: "Hi {name}, aapka {plan} plan {expiry_date} ko expire hoga. Renew karne ke liye gym par aao ya reply karo. — {gym_name}",
+    body: "Hi {name}, your {plan} plan expires on {expiry_date}. Visit the gym or reply to renew. — {gym_name}",
     approvalStatus: "approved",
   },
   {

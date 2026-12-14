@@ -77,7 +77,7 @@ export default function StaffOps({
                 size="sm"
                 className="flex-1 bg-[#00e676] text-[#031018] hover:bg-[#33ff9a]"
                 disabled={pending || !!mine?.inAt}
-                onClick={() => run(() => staffSelfCheckInAction(), "Check-in ho gaya ✓")}
+                onClick={() => run(() => staffSelfCheckInAction(), "Checked in ✓")}
               >
                 <LogIn className="h-3.5 w-3.5" /> Check in
               </Button>
@@ -86,7 +86,7 @@ export default function StaffOps({
                 variant="secondary"
                 className="flex-1"
                 disabled={pending || !mine?.inAt || !!mine?.outAt}
-                onClick={() => run(() => staffSelfCheckOutAction(), "Check-out ho gaya ✓")}
+                onClick={() => run(() => staffSelfCheckOutAction(), "Checked out ✓")}
               >
                 <LogOut className="h-3.5 w-3.5" /> Check out
               </Button>
@@ -94,7 +94,7 @@ export default function StaffOps({
           )}
           <ul className="mt-4 space-y-2">
             {attendance.length === 0 ? (
-              <li className="text-[12px] text-white/30">Koi staff nahi mila.</li>
+              <li className="text-[12px] text-white/30">No staff found.</li>
             ) : (
               attendance.map((a) => (
                 <li key={a.staffId} className="flex items-center justify-between rounded-lg border border-white/[0.06] px-3 py-2 text-[12px]">
@@ -163,7 +163,7 @@ export default function StaffOps({
                       assigneeId: taskAssignee || undefined,
                       dueDate: taskDue || undefined,
                     }),
-                  "Task assign ho gaya ✓"
+                  "Task assigned ✓"
                 )
               }
             >
@@ -173,7 +173,7 @@ export default function StaffOps({
 
           <ul className="mt-4 space-y-1.5">
             {tasks.length === 0 ? (
-              <li className="text-[12px] text-white/30">Koi task nahi.</li>
+              <li className="text-[12px] text-white/30">No tasks.</li>
             ) : (
               tasks.map((t) => (
                 <li key={t.id} className="flex items-center gap-2 rounded-lg border border-white/[0.06] px-3 py-2 text-[12px]">

@@ -206,7 +206,7 @@ export default async function MembersPage() {
                 </span>
               </div>
               <p className="mt-1 text-[11px] text-os-muted">
-                Same naam ya same phone — merge se pehle verify karo.
+                Same name or same phone — verify before merging.
               </p>
               <ul className="mt-3 space-y-2">
                 {duplicates.slice(0, 5).map((g) => (
@@ -243,7 +243,7 @@ export default async function MembersPage() {
       {demo && (
         <p className="flex items-center gap-2 text-[11px] text-os-muted">
           <Users className="h-3.5 w-3.5" />
-          DB connect hone ke baad ye list real members dikhayegi (import/export bhi).
+          Once the DB is connected, this list shows real members, including import/export.
         </p>
       )}
     </div>

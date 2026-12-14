@@ -17,7 +17,7 @@ export default async function CampaignsPage() {
     <div className="mx-auto max-w-5xl space-y-4">
       <ModuleHeader
         title="Campaigns"
-        desc="Festival offers, win-back aur renewal broadcasts. Templates yahan manage hote hain; send karne ke liye Messages page kholo."
+        desc="Festival offers, win-back and renewal broadcasts. Manage templates here; open the Messages page to send."
         action={
           <Link href="/owner/messages" className="os-btn os-btn-primary os-btn-sm">
             Open Messages
@@ -34,7 +34,7 @@ export default async function CampaignsPage() {
       />
       <Panel title={`Templates (${templates.length})`}>
         {templates.length === 0 ? (
-          <Empty title="Koi template nahi" hint="Messages page se WhatsApp/SMS template banao." />
+          <Empty title="No templates yet" hint="Create a WhatsApp/SMS template from the Messages page." />
         ) : (
           <Table head={["Name", "Channel", "Status", "Body"]}>
             {templates.map((t) => (
@@ -50,7 +50,7 @@ export default async function CampaignsPage() {
       </Panel>
       <Panel title="Recent sends">
         {logs.length === 0 ? (
-          <Empty title="Abhi koi message nahi bheja" hint="Broadcast bhejne par delivery queue yahan dikhegi." />
+          <Empty title="No message sent yet" hint="The delivery queue will appear here once you send a broadcast." />
         ) : (
           <Table head={["Member", "Channel", "Status", "Date"]}>
             {logs.map((l) => (

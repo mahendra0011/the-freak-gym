@@ -69,7 +69,7 @@ export default function CashBookCard({ book }: { book: CashBookView }) {
               min={0}
               value={counted}
               onChange={(e) => setCounted(e.target.value)}
-              placeholder="Ginti karke daalo"
+              placeholder="Count and enter"
             />
           </div>
           <Button onClick={close} disabled={pending || counted === ""}>
@@ -79,7 +79,7 @@ export default function CashBookCard({ book }: { book: CashBookView }) {
       )}
       {error && <p className="mt-2 text-[11px] text-os-danger">{error}</p>}
       <p className="mt-2 text-[10px] text-os-muted">
-        Cash payments/expense auto-add hote hain. Din ke end me ginti karke close karo — mismatch red me dikhega.
+        Cash payments/expenses add automatically. Count and close at day-end — mismatches show in red.
       </p>
     </div>
   );

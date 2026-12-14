@@ -35,9 +35,9 @@ export async function createClassAction(input: {
 
   const parsed = z
     .object({
-      title: z.string().min(2, "Class ka naam likho"),
-      days: z.string().min(1, "Days likho (Mon,Wed,Fri)"),
-      time: z.string().min(1, "Time likho (18:00)"),
+      title: z.string().min(2, "Enter the class name"),
+      days: z.string().min(1, "Enter days (Mon,Wed,Fri)"),
+      time: z.string().min(1, "Enter time (18:00)"),
       capacity: z.coerce.number().int().min(1).max(200),
       room: z.string().optional(),
       level: z.string().optional(),
@@ -66,7 +66,7 @@ export async function bookClassAction(input: {
     .object({
       classId: z.string().uuid("Please select a class"),
       memberId: z.string().uuid("Please select a member"),
-      date: z.string().min(10, "Date select karo"),
+      date: z.string().min(10, "Select a date"),
     })
     .safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message };

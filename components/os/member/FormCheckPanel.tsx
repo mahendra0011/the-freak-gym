@@ -48,7 +48,7 @@ export default function FormCheckPanel({ exercises }: { exercises: string[] }) {
   const run = async (file: File | undefined) => {
     if (!file) return;
     if (!file.type.startsWith("image/")) {
-      setError("Sirf image file chuno");
+      setError("Choose an image file only");
       return;
     }
     setError(null);
@@ -68,7 +68,7 @@ export default function FormCheckPanel({ exercises }: { exercises: string[] }) {
       }
       setCheck(data.check ?? null);
     } catch {
-      setError("AI se connect nahi hua. Try again.");
+      setError("Could not connect to AI. Try again.");
     } finally {
       setBusy(false);
       if (fileRef.current) fileRef.current.value = "";
@@ -92,7 +92,7 @@ export default function FormCheckPanel({ exercises }: { exercises: string[] }) {
       }
       setCheck(data.check ?? null);
     } catch {
-      setError("AI se connect nahi hua. Try again.");
+      setError("Could not connect to AI. Try again.");
     } finally {
       setBusy(false);
     }
@@ -102,7 +102,7 @@ export default function FormCheckPanel({ exercises }: { exercises: string[] }) {
   const onVideo = async (file: File | undefined) => {
     if (!file) return;
     if (!file.type.startsWith("video/")) {
-      setError("Sirf video file chuno");
+      setError("Choose a video file only");
       return;
     }
     setError(null);
@@ -140,7 +140,7 @@ export default function FormCheckPanel({ exercises }: { exercises: string[] }) {
       setBusy(false);
       await runFrames(frames);
     } catch {
-      setError("Video se frames nahi nikle. Chhota clip (5-10 sec) try karo.");
+      setError("Could not extract frames from the video. Try a short clip (5-10 sec).");
       setBusy(false);
     } finally {
       URL.revokeObjectURL(url);
@@ -192,7 +192,7 @@ export default function FormCheckPanel({ exercises }: { exercises: string[] }) {
           className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-os-accent px-3.5 text-[12px] font-semibold text-[#031018] transition hover:bg-os-accent-strong disabled:opacity-50"
         >
           {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />}
-          {busy ? "Checking…" : "Photo se check karo"}
+          {busy ? "Checking…" : "Check from photo"}
         </button>
         <button
           type="button"
@@ -201,10 +201,10 @@ export default function FormCheckPanel({ exercises }: { exercises: string[] }) {
           className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-os-line bg-os-raised px-3.5 text-[12px] font-semibold text-os-text transition hover:border-os-accent/50 disabled:opacity-50"
         >
           <Video className="h-3.5 w-3.5 text-os-accent" />
-          Video se check karo
+          Check from video
         </button>
         <span className="inline-flex items-center gap-1 text-[10px] text-os-muted">
-          <ScanEye className="h-3 w-3 text-os-accent" /> Side angle best rahega
+          <ScanEye className="h-3 w-3 text-os-accent" /> Side angle works best
         </span>
       </div>
 
@@ -221,7 +221,7 @@ export default function FormCheckPanel({ exercises }: { exercises: string[] }) {
             )}
             {!check.visible && (
               <span className="rounded-full bg-os-warning/15 px-2 py-0.5 text-[9.5px] font-semibold text-os-warning">
-                Position clear nahi
+                Position not clear
               </span>
             )}
           </div>
@@ -240,7 +240,7 @@ export default function FormCheckPanel({ exercises }: { exercises: string[] }) {
           {check.fix.length > 0 && (
             <div>
               <p className="flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-wider text-os-accent">
-                <Wrench className="h-3 w-3" /> Fix karo
+                <Wrench className="h-3 w-3" /> Fix this
               </p>
               <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[12px] text-os-secondary">
                 {check.fix.map((g, i) => <li key={i}>{g}</li>)}
@@ -248,7 +248,7 @@ export default function FormCheckPanel({ exercises }: { exercises: string[] }) {
             </div>
           )}
 
-          {check.unclear && <p className="text-[11px] text-os-muted">Clear nahi: {check.unclear}</p>}
+          {check.unclear && <p className="text-[11px] text-os-muted">Not clear: {check.unclear}</p>}
           {check.safety && (
             <p className="flex items-start gap-1.5 rounded-lg border border-os-warning/30 bg-os-warning/10 px-2.5 py-2 text-[11.5px] text-os-warning">
               <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {check.safety}
@@ -258,7 +258,7 @@ export default function FormCheckPanel({ exercises }: { exercises: string[] }) {
       )}
 
       <p className="mt-2 text-[10.5px] text-os-muted">
-        Ye AI estimate hai, medical advice nahi. Pain ho to set roko aur trainer se poocho.
+        This is an AI estimate, not medical advice. If it hurts, stop the set and ask your trainer.
       </p>
     </div>
   );

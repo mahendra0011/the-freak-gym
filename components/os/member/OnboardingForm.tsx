@@ -84,7 +84,7 @@ export default function OnboardingForm({
         setDone(true);
         router.refresh();
       } else {
-        setError(res.error ?? "Save nahi hua");
+        setError(res.error ?? "Save failed");
       }
     });
   };
@@ -200,7 +200,7 @@ export default function OnboardingForm({
               <input className={input} inputMode="numeric" placeholder="300" value={values.budget} onChange={(e) => set("budget", e.target.value)} />
             </label>
             <p className="rounded-xl border border-os-warning/30 bg-os-warning-soft px-3 py-2 text-[11px] text-os-warning">
-              Medical condition ho to doctor se clearance zaroor lein. Diet generator in flags ko block karke chalta hai.
+              If you have a medical condition, get doctor clearance first. The diet generator blocks on these flags.
             </p>
           </div>
         )}

@@ -33,7 +33,7 @@ export default async function MemberChallengesPage() {
     return (
       <div className="space-y-4">
         <h1 className="text-2xl font-semibold text-os-text">Challenges</h1>
-        <p className="text-[12px] text-os-muted">Database configure hone par leaderboard dikhega.</p>
+        <p className="text-[12px] text-os-muted">The leaderboard will appear once the database is configured.</p>
         <JoinGymCard />
       </div>
     );
@@ -48,7 +48,7 @@ export default async function MemberChallengesPage() {
     return (
       <div className="space-y-4">
         <h1 className="text-2xl font-semibold text-os-text">Challenges</h1>
-        <p className="text-[12px] text-os-muted">Pehle gym code se join karo.</p>
+        <p className="text-[12px] text-os-muted">Join with your gym code first.</p>
         <JoinGymCard />
       </div>
     );
@@ -74,7 +74,7 @@ export default async function MemberChallengesPage() {
         <p className="text-[11px] font-bold uppercase tracking-wider text-os-muted">Engagement</p>
         <h1 className="text-[26px] font-semibold tracking-[-0.03em] text-os-text">Challenges & XP</h1>
         <p className="mt-1 text-[12px] text-os-muted">
-          Check-in, food log aur PR se XP milta hai. 30-din consistency leaderboard me apni rank dekho.
+          Earn XP from check-ins, food logs and PRs. See your rank on the 30-day consistency leaderboard.
         </p>
       </div>
 
@@ -153,7 +153,7 @@ export default async function MemberChallengesPage() {
         </div>
         {leaders.length === 0 ? (
           <p className="px-4 py-8 text-center text-[12px] text-os-muted">
-            Leaderboard khali hai — check-in karo, ranking auto banegi.
+            Leaderboard is empty — check in and rankings build automatically.
           </p>
         ) : (
           <ul className="divide-y divide-os-line">

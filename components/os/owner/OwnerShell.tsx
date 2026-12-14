@@ -417,7 +417,7 @@ export default function OwnerShell({
               {searchOpen && query.trim().length >= 2 && (
                 <div className="absolute top-full right-0 left-0 z-50 mt-2 overflow-hidden rounded-xl border border-os-line bg-os-surface shadow-2xl">
                   {hits.length === 0 ? (
-                    <p className="px-4 py-3 text-[12px] text-os-muted">Koi member nahi mila</p>
+                    <p className="px-4 py-3 text-[12px] text-os-muted">No member found</p>
                   ) : (
                     hits.map((h) => (
                       <button

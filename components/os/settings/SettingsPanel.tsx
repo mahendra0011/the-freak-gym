@@ -178,7 +178,7 @@ export default function SettingsPanel({
                   </option>
                 ))}
               </select>
-              <p className="mt-1 text-[10px] text-white/30">Invoices aur reports par ye currency code dikhega. Amounts INR me hi record hote hain (v1).</p>
+              <p className="mt-1 text-[10px] text-white/30">This currency code appears on invoices and reports. Amounts are recorded in INR (v1).</p>
             </div>
             <div className="rounded-lg border border-white/[0.07] px-3 py-2.5 text-[12px] text-white/45">
               Gym join code{" "}
@@ -186,7 +186,7 @@ export default function SettingsPanel({
                 {gym.id.replace(/-/g, "").slice(0, 8).toUpperCase()}
               </span>
               <span className="block text-[10px] text-white/30">
-                Member onboarding me ye code daalke gym join karega (poster/QR par lagao).
+                Members enter this code in onboarding to join (put it on posters/QR).
               </span>
             </div>
             <label className="flex items-start gap-2.5 rounded-xl border border-os-line bg-os-inset/40 px-3.5 py-3 text-[12px] leading-relaxed text-os-secondary">
@@ -196,7 +196,7 @@ export default function SettingsPanel({
                 {...register("autoBlockExpired")}
               />
               <span>
-                Auto-block entry on pending dues — dues wala member gate se deny hoga jab tak payment nahi karta.
+                Auto-block entry on pending dues — members with dues are denied at the gate until they pay.
               </span>
             </label>
             <div className="grid grid-cols-2 gap-2.5 text-[12px]">
@@ -230,7 +230,7 @@ export default function SettingsPanel({
           <ul className="mt-4 space-y-2.5">
             {branches.length === 0 ? (
               <li className="rounded-lg border border-dashed border-white/[0.1] px-4 py-8 text-center text-[12px] text-white/30">
-                Koi branch nahi. Pehli branch (Sadar) add karo.
+                No branches yet. Add your first branch (Sadar).
               </li>
             ) : (
               branches.map((b) => (
@@ -245,13 +245,13 @@ export default function SettingsPanel({
 
           <div className="mt-4 rounded-lg border border-white/[0.06] bg-white/[0.02] p-3.5 text-[11px] leading-relaxed text-white/35">
             Invoice template, branding colours aur white-label app (G6) P4 me aayega.
-            Currency INR fixed hai; language Hindi/English/Hinglish member app me milegi.
+            Currency defaults to INR; language options live in the member app.
           </div>
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-os-line bg-os-inset/40 p-3.5">
             <div>
               <p className="text-[12px] font-semibold text-os-text">Backup (owner only)</p>
-              <p className="mt-0.5 text-[10px] text-os-muted">Poora data JSON download karo — members, plans, invoices, payments, expenses, leads.</p>
+              <p className="mt-0.5 text-[10px] text-os-muted">Download the full data as JSON — members, plans, invoices, payments, expenses, leads.</p>
             </div>
             <a
               href="/api/v1/export"

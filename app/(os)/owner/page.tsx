@@ -799,7 +799,7 @@ export default async function OwnerDashboardPage() {
           </div>
           <div className="flex flex-1 flex-col justify-center gap-2.5 p-5">
             {leadPipeline.length === 0 ? (
-              <p className="text-center text-[12px] text-os-muted">Abhi koi lead nahi.</p>
+              <p className="text-center text-[12px] text-os-muted">No leads yet.</p>
             ) : (
               leadPipeline.map((s, i) => (
                 <div key={s.stage}>
@@ -840,7 +840,7 @@ export default async function OwnerDashboardPage() {
               <UserPlus className="h-4 w-4 text-os-accent-3" />
               <div>
                 <h2 className={CARD_TITLE}>Admission source</h2>
-                <p className="text-[11px] text-os-muted">Members kahan se aate hain</p>
+                <p className="text-[11px] text-os-muted">Where members come from</p>
               </div>
             </div>
             <span className="rounded-full bg-os-raised px-2 py-0.5 text-[11px] font-medium text-os-muted tabular-nums">
@@ -943,7 +943,7 @@ export default async function OwnerDashboardPage() {
           </div>
           <div className="flex flex-1 flex-col justify-center gap-2.5 p-5">
             {busiestSlots.length === 0 ? (
-              <p className="text-center text-[12px] text-os-muted">Check-in data abhi nahi hai.</p>
+              <p className="text-center text-[12px] text-os-muted">No check-in data yet.</p>
             ) : (
               busiestSlots.map((slot, i) => (
                 <div key={`${slot.day}-${slot.hour}`} className="flex items-center gap-3">

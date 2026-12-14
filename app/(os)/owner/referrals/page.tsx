@@ -15,7 +15,7 @@ export default async function ReferralsPage() {
     <div className="mx-auto max-w-5xl space-y-4">
       <ModuleHeader
         title="Referrals"
-        desc="Member-to-member referral tracking. Admission form me referredBy set karo — entry yahan automatic aayegi."
+        desc="Member-to-member referral tracking. Set referredBy on the admission form — entries appear here automatically."
       />
       <StatGrid
         items={[
@@ -27,7 +27,7 @@ export default async function ReferralsPage() {
       />
       <Panel title={`Referral history (${rows.length})`}>
         {rows.length === 0 ? (
-          <Empty title="Abhi koi referral nahi" hint="New admission me referrer select karne par yahan record banega." />
+          <Empty title="No referrals yet" hint="A record is created here when a referrer is selected on a new admission." />
         ) : (
           <Table head={["Referrer", "Referred", "Status", "Reward", "Date"]}>
             {rows.map((r) => (

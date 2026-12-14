@@ -25,7 +25,7 @@ export default async function ApprovalsPage() {
       <PageHeader
         eyebrow="THE FREAK GYM · WORKFLOW"
         title="Approvals"
-        subtitle="AI-generated diet plans approve karo — member ko tab hi dikhega jab approve ho. Approve karte hi member ke diet page pe live ho jata hai."
+        subtitle="Approve AI-generated diet plans — members see a plan only after approval. Approval makes it live on the member's diet page instantly."
       />
       <ApprovalsBoard plans={pending} />
     </div>

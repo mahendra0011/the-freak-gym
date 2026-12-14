@@ -858,7 +858,7 @@ export async function restoreMember(gymId: string, memberId: string): Promise<vo
       .where(eq(members.id, memberId))
       .limit(1);
     if (!row) throw new MemberError("Member not found");
-    if (!row.deletedAt) throw new MemberError("Member trash me nahi hai");
+    if (!row.deletedAt) throw new MemberError("Member is not in trash");
     await tx
       .update(members)
       .set({

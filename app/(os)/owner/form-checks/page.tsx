@@ -16,7 +16,7 @@ export default async function FormChecksPage() {
     <div className="mx-auto max-w-5xl space-y-4">
       <ModuleHeader
         title="Form Checks"
-        desc="Exercise-wise coaching cues. Member video review ke liye member Messages/Chat me clip bhejta hai; trainer cues yahan se copy kar sakta hai."
+        desc="Exercise-wise coaching cues. Members send clips via Messages/Chat for video review; trainers can copy cues from here."
         action={
           <Link href="/owner/messages" className="os-btn os-btn-secondary os-btn-sm">
             Open Messages
@@ -25,7 +25,7 @@ export default async function FormChecksPage() {
       />
       <Panel title={`Form cue library (${withCues.length}/${rows.length})`}>
         {rows.length === 0 ? (
-          <Empty title="Exercise library khali hai" hint="Pehle exercise seed karo, phir cues add honge." />
+          <Empty title="Exercise library is empty" hint="Seed exercises first — cues will appear here." />
         ) : (
           <Table head={["Exercise", "Muscle", "Cue / instructions", "Video"]}>
             {rows.map((e) => (
@@ -33,7 +33,7 @@ export default async function FormChecksPage() {
                 <td className="px-4 py-2.5 font-medium text-os-text">{e.name}</td>
                 <td className="px-4 py-2.5 capitalize text-os-secondary">{e.musclePrimary}</td>
                 <td className="max-w-[420px] px-4 py-2.5 text-[11.5px] text-os-secondary">
-                  {e.instructions ?? "Cue pending — exercise library me instructions add karo."}
+                  {e.instructions ?? "Cue pending — add instructions in the exercise library."}
                 </td>
                 <td className="px-4 py-2.5 text-[11px]">
                   {e.videoUrl ? (

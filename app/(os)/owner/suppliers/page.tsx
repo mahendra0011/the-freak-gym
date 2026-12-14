@@ -16,7 +16,7 @@ export default async function SuppliersPage() {
     <div className="mx-auto max-w-5xl space-y-4">
       <ModuleHeader
         title="Suppliers"
-        desc="Vendors ka record, purchase entries aur payable tracking. Stock receive karne ke baad POS page se purchase record karo."
+        desc="Vendor records, purchase entries and payable tracking. Record purchases from the POS page after receiving stock."
         action={
           <Link href="/owner/inventory" className="os-btn os-btn-secondary os-btn-sm">
             Inventory / POS
@@ -26,7 +26,7 @@ export default async function SuppliersPage() {
       <SupplierForm />
       <Panel title={`Vendors (${suppliers.length})`}>
         {suppliers.length === 0 ? (
-          <Empty title="Koi supplier nahi" hint="Upar form se pehla vendor add karo — supplements, equipment ya housekeeping." />
+          <Empty title="No suppliers yet" hint="Add your first vendor with the form above — supplements, equipment or housekeeping." />
         ) : (
           <Table head={["Name", "Phone"]}>
             {suppliers.map((s) => (

@@ -128,7 +128,7 @@ export async function sendPhoneOtp(input: {
   if (smsConfigured()) {
     const sent = await sendOtpSms(phone, otp.code);
     if (!sent.sent) {
-      return { ok: false, error: "OTP SMS bhejne me dikkat hui. Thodi der baad try karo." };
+      return { ok: false, error: "Could not send the OTP SMS. Please try again in a moment." };
     }
     return { ok: true };
   }

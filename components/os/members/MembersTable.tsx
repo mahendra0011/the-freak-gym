@@ -82,8 +82,8 @@ export default function MembersTable({
       {filtered.length === 0 ? (
         <EmptyState
           icon={Users}
-          title="Koi member nahi mila"
-          hint="Search ya filter badlo, ya naya member add karo."
+          title="No member found"
+          hint="Change your search/filter, or add a new member."
           action={
             <Link href="/owner/members/new" className="os-btn os-btn-primary os-btn-sm">
               Add member
@@ -141,19 +141,19 @@ export default function MembersTable({
                             <a
                               href={`tel:+91${row.phone.replace(/\D/g, "").slice(-10)}`}
                               aria-label={`Call ${row.name}`}
-                              title="Call karo"
+                              title="Call"
                               className="inline-flex size-7 items-center justify-center rounded-lg border border-os-line bg-os-raised text-os-secondary transition hover:border-os-accent/50 hover:text-os-accent"
                             >
                               <Phone className="h-3.5 w-3.5" />
                             </a>
                             <a
                               href={`https://wa.me/91${row.phone.replace(/\D/g, "").slice(-10)}?text=${encodeURIComponent(
-                                `Namaste ${row.name}, THE FREAK GYM se.`
+                                `Hi ${row.name}, THE FREAK GYM se.`
                               )}`}
                               target="_blank"
                               rel="noreferrer"
                               aria-label={`WhatsApp ${row.name}`}
-                              title="WhatsApp karo"
+                              title="WhatsApp"
                               className="inline-flex size-7 items-center justify-center rounded-lg border border-emerald-400/30 bg-emerald-400/10 text-emerald-300 transition hover:bg-emerald-400/20"
                             >
                               <MessageCircle className="h-3.5 w-3.5" />

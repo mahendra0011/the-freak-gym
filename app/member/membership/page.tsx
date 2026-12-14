@@ -98,7 +98,7 @@ export default async function MembershipPage() {
               {isExpired
                 ? "Please renew your plan to continue gym access."
                 : isExpiring
-                  ? `Plan ${daysLeft} din me expire ho raha hai. Renew kar lein.`
+                  ? `Your plan expires in ${daysLeft} days. Please renew.`
                   : `Member since ${formatDateIST(joinedOn)}`}
             </p>
           </div>
@@ -149,8 +149,8 @@ export default async function MembershipPage() {
             <div className="rounded-lg border border-white/[0.08] bg-white/[0.03] p-4">
               <p className="text-[12px] text-white/60">
                 {duesPending > 0
-                  ? `Pending dues: ${formatINR(duesPending)}. Renew/payment ke liye reception par sampark karein ya owner ko WhatsApp karein.`
-                  : "Apka plan expire ho chuka hai ya expire hone wala hai. Renew karne ke liye reception par payment karein."}
+                  ? `Pending dues: ${formatINR(duesPending)}. For renewal/payment, contact reception or WhatsApp the owner.`
+                  : "Your plan has expired or is about to expire. Pay at reception to renew."}
               </p>
             </div>
             <Link
@@ -163,7 +163,7 @@ export default async function MembershipPage() {
         ) : (
           <div className="py-8 text-center">
             <p className="text-[12px] text-white/40">
-              Koi urgent dues nahi. Plan active hai.
+              No urgent dues. Your plan is active.
             </p>
           </div>
         )}
@@ -172,7 +172,7 @@ export default async function MembershipPage() {
       {demo && (
         <div className={CARD}>
           <p className="text-[12px] text-white/40">
-            Demo mode — real subscription data DATABASE_URL configure hone ke baad dikhai dega.
+            Demo mode — real subscription data will appear once DATABASE_URL is configured.
           </p>
         </div>
       )}

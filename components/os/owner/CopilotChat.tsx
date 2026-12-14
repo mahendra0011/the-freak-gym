@@ -7,10 +7,10 @@ import { Button } from "@/components/ui/button";
 type Turn = { role: "user" | "assistant"; text: string };
 
 const SUGGESTIONS = [
-  "Aaj ka collection aur profit ka summary do",
-  "Kaunse members churn risk pe hain aur kya karna chahiye?",
-  "Is mahine ki lead conversion kaise improve karun?",
-  "Dues recovery ke liye 3-step plan batao",
+  "Summarize today's collection and profit",
+  "Which members are at churn risk and what should I do?",
+  "How can I improve this month's lead conversion?",
+  "Give me a 3-step dues recovery plan",
 ];
 
 export default function CopilotChat() {
@@ -55,7 +55,7 @@ export default function CopilotChat() {
           <div>
             <p className="text-[13px] font-semibold text-os-text">Ask about your gym</p>
             <p className="mt-0.5 text-[11.5px] text-os-muted">
-              Live collection, dues, retention aur churn data ke saath jawab milta hai.
+              Answers use live collection, dues, retention and churn data.
             </p>
           </div>
         </div>
@@ -78,7 +78,7 @@ export default function CopilotChat() {
       <div className="space-y-2">
         {turns.length === 0 && (
           <div className="rounded-2xl border border-os-line bg-os-surface px-5 py-8 text-center text-[12px] text-os-muted">
-            Koi bhi suggestion tap karo, ya apna sawaal type karo.
+            Tap any suggestion, or type your question.
           </div>
         )}
         {turns.map((t, i) => (
@@ -93,7 +93,7 @@ export default function CopilotChat() {
             {t.text}
           </div>
         ))}
-        {busy && <p className="text-[11.5px] text-os-muted">Copilot soch raha hai…</p>}
+        {busy && <p className="text-[11.5px] text-os-muted">Copilot is thinking…</p>}
       </div>
 
       {error && <p className="text-[11.5px] text-os-danger">{error}</p>}

@@ -29,7 +29,7 @@ export default function ApprovalsBoard({ plans }: { plans: DietPlanRow[] }) {
         setHidden((prev) => new Set(prev).add(plan.id));
         router.refresh();
       } else {
-        setError(res.error ?? "Plan update nahi hua. Try again.");
+        setError(res.error ?? "Plan could not be updated. Try again.");
       }
     });
   };

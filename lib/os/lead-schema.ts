@@ -24,7 +24,7 @@ export const LEAD_STAGE_LABEL: Record<(typeof LEAD_STAGES)[number], string> = {
 
 export const leadSchema = z.object({
   name: z.string().min(2, "Naam likho"),
-  phone: z.string().regex(/^[6-9]\d{9}$/, "Sahi 10 digit mobile number daalo"),
+  phone: z.string().regex(/^[6-9]\d{9}$/, "Enter a valid 10-digit mobile number"),
   source: z.string().optional(),
   interest: z.string().optional(),
   temperature: z.enum(LEAD_TEMPERATURES).default("warm"),

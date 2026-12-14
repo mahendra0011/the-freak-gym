@@ -182,7 +182,7 @@ export function adaptiveTdee(input: {
 }): { adjusted: boolean; calories: number; reason: string } {
   const { currentTarget, avgKcalIn, weightTrendKgPerWeek, goal, loggingPct } = input;
   if (loggingPct < 0.6) {
-    return { adjusted: false, calories: currentTarget, reason: "Logging kam hai — adjust nahi kiya." };
+    return { adjusted: false, calories: currentTarget, reason: "Logging is too low — no adjustment made." };
   }
 
   // 7700 kcal ≈ 1 kg body weight

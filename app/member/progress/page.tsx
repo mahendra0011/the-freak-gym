@@ -16,7 +16,7 @@ export default async function MemberProgressPage() {
   }
   const memberId = await getMemberIdByUserId(user.gymId, user.id);
   if (!memberId) {
-    return <div className="space-y-4"><h1 className="text-2xl font-semibold text-os-text">Progress</h1><p className="text-[12px] text-os-muted">Pehle gym se join karo.</p><JoinGymCard /></div>;
+    return <div className="space-y-4"><h1 className="text-2xl font-semibold text-os-text">Progress</h1><p className="text-[12px] text-os-muted">Join the gym first.</p><JoinGymCard /></div>;
   }
 
   const [coaching, metrics, adaptive] = await Promise.all([
@@ -46,7 +46,7 @@ export default async function MemberProgressPage() {
         <p className="text-[11px] font-bold uppercase tracking-wider text-os-muted">Tracking</p>
         <h1 className="text-[26px] font-semibold tracking-[-0.03em] text-os-text">Progress</h1>
         <p className="mt-1 text-[12px] text-os-muted">
-          {coaching.goal?.goal ? `Goal: ${coaching.goal.goal.replace(/_/g, " ")}` : "Goal onboarding me set karo"}
+          {coaching.goal?.goal ? `Goal: ${coaching.goal.goal.replace(/_/g, " ")}` : "Set your goal in onboarding"}
           {targetW ? ` · target ${toDisplay(targetW)} ${wUnit}` : ""}
         </p>
       </div>
@@ -78,14 +78,14 @@ export default async function MemberProgressPage() {
 
       <section className="rounded-2xl border border-os-line bg-os-surface p-4">
         <h2 className="text-[13px] font-semibold text-os-text">Log today</h2>
-        <p className="mt-0.5 mb-3 text-[11px] text-os-muted">Subah khali pet weight aur waist measure karke daalo.</p>
+        <p className="mt-0.5 mb-3 text-[11px] text-os-muted">Measure your weight and waist first thing in the morning, then log it.</p>
         <MetricPanel />
       </section>
 
       <section className="rounded-2xl border border-os-line bg-os-surface p-4">
         <h2 className="text-[13px] font-semibold text-os-text">Weight trend</h2>
         {weighted.length === 0 ? (
-          <p className="mt-2 text-[11.5px] text-os-muted">Pehla weight log karo — graph yahan dikhega.</p>
+          <p className="mt-2 text-[11.5px] text-os-muted">Log your first weight — the graph will appear here.</p>
         ) : (
           <div className="mt-3 flex h-36 items-end gap-1.5">
             {weighted.slice(-24).map((m, i) => (
@@ -107,7 +107,7 @@ export default async function MemberProgressPage() {
           <h2 className="text-[13px] font-semibold text-os-text">History</h2>
         </div>
         {metrics.length === 0 ? (
-          <p className="px-4 py-6 text-center text-[11.5px] text-os-muted">Abhi koi measurement nahi.</p>
+          <p className="px-4 py-6 text-center text-[11.5px] text-os-muted">No measurements yet.</p>
         ) : (
           <div className="max-h-72 divide-y divide-os-line/70 overflow-y-auto">
             {[...metrics].reverse().map((m, i) => (

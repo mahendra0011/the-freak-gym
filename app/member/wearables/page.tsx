@@ -15,7 +15,7 @@ export default async function MemberWearablesPage() {
     return (
       <div className="space-y-4">
         <h1 className="text-2xl font-semibold text-os-text">Wearables</h1>
-        <p className="text-[12px] text-os-muted">Database configure hone par health data dikhega.</p>
+        <p className="text-[12px] text-os-muted">Health data will appear once the database is configured.</p>
         <JoinGymCard />
       </div>
     );
@@ -26,7 +26,7 @@ export default async function MemberWearablesPage() {
     return (
       <div className="space-y-4">
         <h1 className="text-2xl font-semibold text-os-text">Wearables</h1>
-        <p className="text-[12px] text-os-muted">Pehle gym code se join karo.</p>
+        <p className="text-[12px] text-os-muted">Join with your gym code first.</p>
         <JoinGymCard />
       </div>
     );
@@ -49,7 +49,7 @@ export default async function MemberWearablesPage() {
         <p className="text-[11px] font-bold uppercase tracking-wider text-os-muted">Health sync</p>
         <h1 className="text-[26px] font-semibold tracking-[-0.03em] text-os-text">Wearables</h1>
         <p className="mt-1 text-[12px] text-os-muted">
-          Steps, sleep aur heart-rate — phone/watch se import karo, trends yahan dikhenge.
+          Import steps, sleep and heart rate from your phone/watch — trends will show here.
         </p>
       </div>
 
@@ -69,7 +69,7 @@ export default async function MemberWearablesPage() {
           <Activity className="h-4 w-4 text-os-accent" /> Daily import
         </h2>
         <p className="mb-3 mt-0.5 text-[11px] text-os-muted">
-          Aaj ke steps/sleep manually daalo, ya phone health se sync karo.
+          Enter today's steps/sleep manually, or sync from phone health.
         </p>
         <WearableImportPanel />
       </section>
@@ -77,7 +77,7 @@ export default async function MemberWearablesPage() {
       <section className="rounded-2xl border border-os-line bg-os-surface p-4">
         <h2 className="text-[13px] font-semibold text-os-text">Steps — last 30 days</h2>
         {rows.length === 0 ? (
-          <p className="mt-2 text-[11.5px] text-os-muted">Abhi koi health data nahi. Pehla din import karo.</p>
+          <p className="mt-2 text-[11.5px] text-os-muted">No health data yet. Import your first day.</p>
         ) : (
           <>
             <div className="mt-3 flex h-32 items-end gap-1">

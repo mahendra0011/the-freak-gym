@@ -29,7 +29,7 @@ export default async function InvoicePage({
 
   const remaining = Math.max(0, Number(invoice.total) - invoice.paid);
   const waText = encodeURIComponent(
-    `Namaste ${invoice.memberName}! Aapki invoice ${invoice.invoiceNo} (${formatINR(Number(invoice.total))}) ready hai. Paid: ${formatINR(invoice.paid)}${remaining > 0 ? ` · Balance: ${formatINR(remaining)}` : ""}. — THE FREAK GYM`
+    `Hi ${invoice.memberName}! Aapki invoice ${invoice.invoiceNo} (${formatINR(Number(invoice.total))}) ready hai. Paid: ${formatINR(invoice.paid)}${remaining > 0 ? ` · Balance: ${formatINR(remaining)}` : ""}. — THE FREAK GYM`
   );
 
   return (
@@ -147,7 +147,7 @@ export default async function InvoicePage({
         )}
 
         <p className="mt-8 border-t border-zinc-200 pt-4 text-[10px] leading-relaxed text-zinc-400">
-          Ye computer-generated invoice hai. Payment disputes ke liye reception se sampark karein.
+          This is a computer-generated invoice. For payment disputes, contact reception.
           HSN/SAC: 999962 (fitness services). — {gym?.name ?? "THE FREAK GYM"}
         </p>
       </div>

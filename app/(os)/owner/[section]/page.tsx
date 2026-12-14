@@ -98,7 +98,7 @@ const SECTIONS: Record<string, { title: string; desc: string; soon: string[] }> 
   },
   dues: {
     title: "Dues",
-    desc: "Overdue fees, aging buckets aur one-tap reminder bhejo.",
+    desc: "Overdue fees, aging buckets and one-tap reminders.",
     soon: ["Aging buckets", "Reminders", "Collect link"],
   },
   "cash-book": {
@@ -254,11 +254,11 @@ export default async function OwnerSectionPage({
             <span className="absolute inset-0 rounded-2xl ring-1 ring-os-accent/20" />
           </span>
           <p className="mt-4 text-[15px] font-semibold tracking-[-0.01em] text-os-text">
-            Ye module abhi ban raha hai
+            This module is under construction
           </p>
           <p className="mt-1.5 max-w-sm text-[12px] leading-relaxed text-os-muted">
-            DB schema, permissions aur APIs ready hain. UI step-by-step ship ho rahi
-            hai — data yahan connect karte hi live dikhega.
+            DB schema, permissions and APIs are ready. The UI ships step by step —
+            data will appear here live once connected.
           </p>
 
           <div className="mt-6 flex flex-wrap items-center justify-center gap-2">

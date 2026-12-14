@@ -14,7 +14,7 @@ export default function SupplierForm() {
 
   const save = () => {
     if (name.trim().length < 2) {
-      setError("Supplier ka naam likho");
+      setError("Enter the supplier name");
       return;
     }
     setError(null);
@@ -25,7 +25,7 @@ export default function SupplierForm() {
         setPhone("");
         router.refresh();
       } else {
-        setError(res.error ?? "Supplier save nahi hua");
+        setError(res.error ?? "Supplier could not be saved");
       }
     });
   };

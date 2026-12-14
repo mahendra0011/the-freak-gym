@@ -28,12 +28,12 @@ export default function JoinGymCard() {
       <div className="flex items-center gap-2">
         <KeyRound className="h-4 w-4 text-[#0a8cff]" />
         <h2 className="font-accent text-[11px] font-bold tracking-[0.2em] text-white/70 uppercase">
-          Gym join karo
+          Join your gym
         </h2>
       </div>
       <p className="mt-2 max-w-lg text-[12px] leading-relaxed text-white/45">
-        Gym ka 8-digit join code daalo (reception/poster par milega) — tumhara member
-        account ban jayega aur phir onboarding se calories + diet plan setup hoga.
+        Enter the gym's 8-digit join code (available at reception/on the poster) — your member
+        account will be created, then onboarding sets up calories + diet plan.
       </p>
       <div className="mt-4 flex max-w-md gap-2">
         <div className="flex-1">

@@ -68,7 +68,7 @@ export default function ExtrasManager({
         </label>
         <ul className="mt-4 space-y-1.5">
           {addons.length === 0 ? (
-            <li className="text-[12px] text-white/30">Koi add-on nahi.</li>
+            <li className="text-[12px] text-white/30">No add-ons yet.</li>
           ) : (
             addons.map((a) => (
               <li key={a.id} className="flex items-center justify-between rounded-lg border border-white/[0.06] px-3 py-2 text-[12px]">
@@ -113,7 +113,7 @@ export default function ExtrasManager({
         </div>
         <ul className="mt-4 space-y-1.5">
           {coupons.length === 0 ? (
-            <li className="text-[12px] text-white/30">Koi coupon nahi. Festival offer banao.</li>
+            <li className="text-[12px] text-white/30">No coupons yet. Create a festival offer.</li>
           ) : (
             coupons.map((c) => (
               <li key={c.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-white/[0.06] px-3 py-2 text-[12px]">

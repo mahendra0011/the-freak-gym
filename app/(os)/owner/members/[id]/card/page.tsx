@@ -118,23 +118,23 @@ export default async function MemberCardPage({
         {member.phone && (
           <a
             href={`https://wa.me/91${member.phone.replace(/\D/g, "").slice(-10)}?text=${encodeURIComponent(
-              `Namaste ${member.name}, tumhara THE FREAK GYM membership card ready hai. Member Code: ${member.memberCode}${current ? ` · Plan valid till ${formatDateIST(current.end)}` : ""}. Card PDF owner panel se download karke bhej denge — gate par app QR scan karna.`
+              `Hi ${member.name}, your THE FREAK GYM membership card is ready. Member Code: ${member.memberCode}${current ? ` · Plan valid till ${formatDateIST(current.end)}` : ""}. Card PDF owner panel se download karke bhej denge — gate par app QR scan karna.`
             )}`}
             target="_blank"
             rel="noreferrer"
             className="inline-flex items-center rounded-lg border border-emerald-400/30 bg-emerald-400/10 px-3 py-1.5 text-[11px] font-semibold text-emerald-300 transition hover:bg-emerald-400/20"
           >
-            WhatsApp pe bhejo
+            Send via WhatsApp
           </a>
         )}
         {member.email && (
           <a
             href={`mailto:${member.email}?subject=${encodeURIComponent(`THE FREAK GYM Membership Card — ${member.memberCode}`)}&body=${encodeURIComponent(
-              `Namaste ${member.name},\n\nTumhara membership card taiyaar hai.\nMember Code: ${member.memberCode}${current ? `\nPlan valid till: ${formatDateIST(current.end)}` : ""}\n\nGate entry ke liye member app ka QR scan karo.\n— THE FREAK GYM, Sadar Jabalpur`
+              `Hi ${member.name},\n\nYour membership card is ready.\nMember Code: ${member.memberCode}${current ? `\nPlan valid till: ${formatDateIST(current.end)}` : ""}\n\nGate entry ke liye member app ka QR scan karo.\n— THE FREAK GYM, Sadar Jabalpur`
             )}`}
             className="inline-flex items-center rounded-lg border border-white/15 px-3 py-1.5 text-[11px] font-semibold text-white/70 transition hover:text-white"
           >
-            Email pe bhejo
+            Send via email
           </a>
         )}
       </div>
@@ -203,13 +203,13 @@ export default async function MemberCardPage({
         </div>
 
         <p className={`mt-5 border-t pt-3 text-[10px] leading-relaxed ${theme.border} ${theme.faint}`}>
-          {site.address} · {site.phone} · Entry par reception gate par QR scan karo.
-          Ye card kisi aur ko transfer nahi ho sakta.
+          {site.address} · {site.phone} · Scan your QR at the reception gate on entry.
+          This card cannot be transferred to anyone else.
         </p>
       </div>
 
       <p className="mt-3 text-center text-[10px] text-white/30 print:hidden">
-        Print karke laminate kar do — physical card. App wala QR har 30 sec me badalta hai, gate par wahi prefer karo.
+        Print and laminate it for a physical card. The app QR rotates every 30 seconds — prefer that at the gate.
       </p>
     </div>
   );

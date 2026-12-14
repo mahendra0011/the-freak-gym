@@ -93,7 +93,7 @@ export default function MemberClasses({
         <div className="flex items-center gap-2">
           <CalendarPlus className="h-4 w-4 text-[#0a8cff]" />
           <h2 className="font-accent text-[11px] font-bold tracking-[0.2em] text-white/70 uppercase">
-            Aaj ki classes
+            Today's classes
           </h2>
         </div>
         <button
@@ -164,7 +164,7 @@ export default function MemberClasses({
           <p className="text-[11px] font-semibold text-white/60">Coach / Gym team se chat</p>
           <div className="mt-3 max-h-56 space-y-2 overflow-y-auto pr-1">
             {messages.length === 0 ? (
-              <p className="text-[11px] text-white/30">Abhi koi message nahi. Pehla sawal poochho — diet, workout, timings kuch bhi.</p>
+              <p className="text-[11px] text-white/30">No messages yet. Ask your first question — diet, workouts, timings, anything.</p>
             ) : (
               messages.map((msg) => (
                 <div key={msg.id} className={cn("flex", msg.mine ? "justify-end" : "justify-start")}>
@@ -190,7 +190,7 @@ export default function MemberClasses({
               sendChat();
             }}
           >
-            <Input value={chatText} onChange={(e) => setChatText(e.target.value)} placeholder="Message likho…" />
+            <Input value={chatText} onChange={(e) => setChatText(e.target.value)} placeholder="Write a message…" />
             <Button type="submit" disabled={pending || !chatText.trim()} size="sm">
               <Send className="h-3.5 w-3.5" /> Send
             </Button>

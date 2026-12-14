@@ -139,8 +139,8 @@ export default function GateScreen({
             <h2 className="text-[16px] font-semibold tracking-[-0.02em]">Scan QR</h2>
           </div>
           <p className="mt-1 text-[11px] leading-relaxed text-white/40">
-            Member app ka dynamic QR scanner se scan karo — ya token yahan paste karo
-            (test ke liye). Token har 30 second me badalta hai.
+            Scan with the member app's dynamic QR scanner — or paste a token here
+            (for testing). Tokens rotate every 30 seconds.
           </p>
 
           <div className="mt-4 flex gap-2">
@@ -222,7 +222,7 @@ export default function GateScreen({
               <QrCode className="h-10 w-10 text-white/20" />
               <p className="mt-3 text-[16px] font-semibold tracking-[-0.02em] text-white/50">Waiting for scan…</p>
               <p className="mt-1 max-w-xs text-[11px] leading-relaxed text-white/30">
-                Member ka QR scan karo ya left panel se manual search karo.
+                Scan the member's QR or search manually in the left panel.
               </p>
             </>
           ) : (

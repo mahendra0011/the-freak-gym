@@ -42,7 +42,7 @@ export async function updatePreferencesAction(input: {
     revalidatePath("/member/progress");
     return { ok: true };
   } catch {
-    return { ok: false, error: "Preferences save nahi hui. Try again." };
+    return { ok: false, error: "Preferences could not be saved. Try again." };
   }
 }
 
@@ -68,7 +68,7 @@ export async function requestAccountDeletionAction(): Promise<{ ok: boolean; err
       .where(eq(sessions.userId, user.id));
     await destroySession();
   } catch {
-    return { ok: false, error: "Account delete nahi hua. Gym se contact karo." };
+    return { ok: false, error: "Account could not be deleted. Please contact the gym." };
   }
   redirect("/auth?deleted=1");
 }

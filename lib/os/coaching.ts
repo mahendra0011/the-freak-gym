@@ -729,7 +729,7 @@ export async function generateDietPlan(
     // Medical guardrail: without a profile we cannot safely personalise a plan.
     if (!goal) {
       throw new CoachingError(
-        "Pehle onboarding complete karo (goal, diet type, allergies) — tab hi safe diet ban sakti hai."
+        "Complete onboarding first (goal, diet type, allergies) — only then can a safe diet be built."
       );
     }
 
@@ -756,7 +756,7 @@ export async function generateDietPlan(
     });
     if (allowed.length === 0) {
       throw new CoachingError(
-        "Is diet type/allergy combination ke liye koi safe food nahi mila. Owner se food database update karwao."
+        "No safe food found for this diet type/allergy combination. Ask the owner to update the food database."
       );
     }
 
@@ -1003,7 +1003,7 @@ export async function logWorkoutSet(
     let suggestion: string;
     if (isPr) suggestion = `${input.exerciseName} par naya PR! Agli baar same weight par reps badhao, phir +2.5 kg.`;
     else if (input.reps >= 12 && (input.rpe ?? 7) <= 8)
-      suggestion = `Top reps hit — agli baar weight +2.5 kg karo.`;
+      suggestion = `Top reps hit — try +2.5 kg next time.`;
     else if ((input.rpe ?? 7) >= 9) suggestion = `RPE high hai — weight same rakho ya deload socho.`;
     else suggestion = `Good set — next session reps/weight thoda badhao.`;
 
@@ -1152,7 +1152,7 @@ export async function applyAdaptiveTdee(
 ): Promise<{ calories: number; maintenance: number }> {
   const { result } = await getAdaptiveTdee(gymId, memberId);
   if (result.status !== "ok" || result.maintenanceKcal == null || result.recommendedKcal == null) {
-    throw new CoachingError(result.reason || "Adaptive TDEE ke liye enough data nahi hai.");
+    throw new CoachingError(result.reason || "Not enough data for adaptive TDEE.");
   }
   const calories = result.recommendedKcal;
   const maintenance = result.maintenanceKcal;
@@ -1164,7 +1164,7 @@ export async function applyAdaptiveTdee(
       .where(eq(nutritionTargets.memberId, memberId))
       .limit(1);
     if (!target) {
-      throw new CoachingError("Pehle onboarding complete karo ₗnutrition target banega tab hi adjust hoga.");
+      throw new CoachingError("Complete onboarding first — a nutrition target adjusts only after that.");
     }
     const proteinG = target.proteinG;
     const fatG = Math.round((calories * 0.25) / 9);

@@ -156,7 +156,7 @@ export async function applyAdaptiveTargetAction(): Promise<Result & { calories?:
     refreshMemberViews();
     return { ok: true, calories: res.calories };
   } catch (error) {
-    return fail(error, "Adaptive target apply nahi hua. Try again.");
+    return fail(error, "Adaptive target could not be applied. Try again.");
   }
 }
 

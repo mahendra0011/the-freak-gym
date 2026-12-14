@@ -51,7 +51,7 @@ function DbPending() {
       <Database className="h-7 w-7 text-white/25" />
       <p className="mt-3 font-display text-xl uppercase text-white/75">Database pending</p>
       <p className="mt-1.5 max-w-sm text-xs leading-relaxed text-white/35">
-        Member profile ke liye DATABASE_URL chahiye. Migration + seed ke baad ye page
+        DATABASE_URL is required for member profiles. After migration + seed, this page
         real data dikhayega.
       </p>
       <Link
@@ -189,7 +189,7 @@ export default async function MemberProfilePage({
                 </a>
                 <a
                   href={`https://wa.me/91${member.phone}?text=${encodeURIComponent(
-                    `Hi ${member.name.split(" ")[0]}! THE FREAK GYM se message — aapka plan ${member.subscriptions[0] ? `valid till ${formatDateIST(member.subscriptions[0].end)}` : "confirm karne ke liye call karo"}.`
+                    `Hi ${member.name.split(" ")[0]}! Message from THE FREAK GYM — your plan is ${member.subscriptions[0] ? `valid till ${formatDateIST(member.subscriptions[0].end)}` : "please call to confirm"}.`
                   )}`}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -254,7 +254,7 @@ export default async function MemberProfilePage({
               </h2>
               <p className="mt-3 text-sm text-white/75">{emergency.name ?? "—"}</p>
               <p className="text-[12px] text-white/40">
-                {emergency.phone ? `+91 ${emergency.phone}` : "Phone nahi"}
+                {emergency.phone ? `+91 ${emergency.phone}` : "No phone"}
                 {emergency.relation ? ` · ${emergency.relation}` : ""}
               </p>
             </div>
@@ -290,7 +290,7 @@ export default async function MemberProfilePage({
           <div className="rounded-xl border border-os-danger/20 bg-os-danger/5 p-4">
             <h2 className="text-[11px] font-bold uppercase tracking-wider text-os-danger">Danger zone</h2>
             <p className="mb-3 mt-1 text-[11.5px] text-os-muted">
-              Member ko trash me bhejo — data delete nahi hoga, Members page se restore ho sakta hai.
+              Member to trash — data is never deleted; restore it anytime from the Members page.
             </p>
             <DeleteMemberButton memberId={member.id} memberName={member.name ?? "Member"} />
           </div>
@@ -298,7 +298,7 @@ export default async function MemberProfilePage({
 
         <TabsContent value="membership" className="mt-4">
           {member.subscriptions.length === 0 ? (
-            <Empty icon={CreditCard} title="Koi membership nahi" hint="Billing se plan assign karo." />
+            <Empty icon={CreditCard} title="No membership yet" hint="Assign a plan from Billing." />
           ) : (
             <ul className="space-y-2.5">
               {member.subscriptions.map((sub) => (
@@ -384,14 +384,14 @@ export default async function MemberProfilePage({
           {coaching ? (
             <CoachingPanel memberId={member.id} coaching={coaching} />
           ) : (
-            <Empty icon={FileText} title="Coaching data unavailable" hint="Member onboarding ke baad diet/workout yahan dikhega." />
+            <Empty icon={FileText} title="Coaching data unavailable" hint="Diet/workout will appear here after member onboarding." />
           )}
         </TabsContent>
 
         <TabsContent value="documents" className="mt-4 space-y-4">
           <MemberDocForm memberId={member.id} />
           {documents.length === 0 ? (
-            <Empty icon={FileText} title="No documents yet" hint="Upar se ID proof / medical / agreement link add karo." />
+            <Empty icon={FileText} title="No documents yet" hint="Add an ID proof / medical / agreement link above." />
           ) : (
             <ul className="divide-y divide-white/[0.05] overflow-hidden rounded-xl border border-white/[0.07] bg-[#0a0e13]">
               {documents.map((d) => (

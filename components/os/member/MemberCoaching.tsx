@@ -107,7 +107,7 @@ export default function MemberCoaching({
         <div className="rounded-2xl border border-white/10 bg-[#0b0f14] p-6">
           <div className="flex items-center gap-2">
             <Apple className="h-4 w-4 text-[#00e676]" />
-            <h2 className="font-accent text-[11px] font-bold tracking-[0.2em] text-white/70 uppercase">Aaj ka khana</h2>
+            <h2 className="font-accent text-[11px] font-bold tracking-[0.2em] text-white/70 uppercase">Today's food</h2>
           </div>
 
           {target ? (
@@ -131,13 +131,13 @@ export default function MemberCoaching({
             </div>
           ) : (
             <p className="mt-3 text-[12px] leading-relaxed text-white/45">
-              Abhi calories set nahi hain — neeche onboarding complete karo, target auto banega.
+              Calories are not set yet — complete onboarding below and targets will be created automatically.
             </p>
           )}
 
           {coaching.approvedMealsToday.length > 0 && (
             <div className="mt-4">
-              <p className="text-[11px] font-semibold text-white/50">Coach ka aaj ka diet plan:</p>
+              <p className="text-[11px] font-semibold text-white/50">Coach's diet plan for today:</p>
               <ul className="mt-1.5 space-y-1">
                 {coaching.approvedMealsToday.map((m, i) => (
                   <li key={i} className="flex justify-between rounded-lg bg-white/[0.02] px-3 py-1.5 text-[11px]">
@@ -165,7 +165,7 @@ export default function MemberCoaching({
             <Input type="number" min={0.25} step={0.25} value={foodQty} onChange={(e) => setFoodQty(e.target.value)} aria-label="Quantity" />
             <Button
               disabled={pending || foodLabel.trim().length < 2}
-              onClick={() => run(() => logFoodAction({ label: foodLabel, qty: Number(foodQty), source: foodSource }), "Khana log ho gaya ✓")}
+              onClick={() => run(() => logFoodAction({ label: foodLabel, qty: Number(foodQty), source: foodSource }), "Food logged ✓")}
             >
               Log
             </Button>
@@ -179,7 +179,7 @@ export default function MemberCoaching({
               <option value="barcode">Barcode</option>
             </select>
           </div>
-          <p className="mt-2 text-[10px] text-white/30">AI estimates par &quot;estimate&quot; label lagta hai — galat ho to sahi quantity daalo, feedback system seekhega.</p>
+          <p className="mt-2 text-[10px] text-white/30">AI estimates carry an &quot;estimate&quot; label — enter the correct quantity if wrong; the system learns from feedback.</p>
           <button
             type="button"
             onClick={() => setFoodLabelFromToday()}
@@ -251,7 +251,7 @@ export default function MemberCoaching({
                   rpe: Number(exRpe),
                 });
                 if (res.ok) {
-                  setNotice(res.suggestion ?? "Set log ho gaya ✓");
+                  setNotice(res.suggestion ?? "Set logged ✓");
                   router.refresh();
                 } else setError(res.error ?? "Set could not be logged");
               });
@@ -281,7 +281,7 @@ export default function MemberCoaching({
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-amber-400" />
             <h2 className="font-accent text-[11px] font-bold tracking-[0.2em] text-white/70 uppercase">
-              {coaching.goal ? "Mera goal update karo" : "Onboarding — 30 sec me plan"}
+              {coaching.goal ? "Update my goal" : "Onboarding — plan in 30 sec"}
             </h2>
           </div>
 
@@ -375,7 +375,7 @@ export default function MemberCoaching({
                     equipment,
                     experience: "beginner",
                   }),
-                "Goal save ho gaya — calories auto-calculate ho gayi ✓ Coach approval ke baad diet plan milega."
+                "Goal saved — calories auto-calculated ✓ Your diet plan arrives after coach approval."
               )
             }
           >
@@ -384,7 +384,7 @@ export default function MemberCoaching({
 
           <div className="mt-5 border-t border-white/[0.07] pt-4">
             <p className="flex items-center gap-1.5 text-[11px] font-semibold text-white/50">
-              <Ruler className="h-3.5 w-3.5 text-[#0a8cff]" /> Aaj ka measurement
+              <Ruler className="h-3.5 w-3.5 text-[#0a8cff]" /> Today's measurement
             </p>
             <div className="mt-2 grid grid-cols-2 gap-2">
               <Input type="number" step="0.1" value={mWeight} onChange={(e) => setMWeight(e.target.value)} placeholder="Weight kg" />
@@ -418,7 +418,7 @@ export default function MemberCoaching({
           <div className="mt-5 border-t border-white/[0.07] pt-4">
             <p className="text-[11px] font-semibold text-white/50">Weekly calorie adjust (adaptive TDEE)</p>
             <p className="mt-1 text-[10px] leading-relaxed text-white/35">
-              Pichle 14 din ke logged khane + weight trend se target auto-adjust hoga (max ±150/week). Logging 60%+ din hona chahiye.
+              Targets auto-adjust from the last 14 days of logged food + weight trend (max ±150/week). Log on 60%+ of days.
             </p>
             <Button
               variant="secondary"

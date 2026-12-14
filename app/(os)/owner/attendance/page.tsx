@@ -90,7 +90,7 @@ export default async function AttendancePage() {
 
   const stats = [
     { label: "Aaj check-ins", value: counts.today, icon: CalendarCheck, accent: "text-[#0a8cff]" },
-    { label: "Abhi inside", value: counts.inside, icon: Users, accent: "text-[#00e676]" },
+    { label: "Inside now", value: counts.inside, icon: Users, accent: "text-[#00e676]" },
     { label: "Absent 7+ din", value: absent.length, icon: UserX, accent: "text-amber-400" },
   ];
 

@@ -119,7 +119,7 @@ export default function LeadBoard({
             </span>
           </>
         }
-        subtitle="New enquiry se joined tak — temperature tag ke saath pipeline."
+        subtitle="From new enquiry to joined — pipeline with temperature tags."
         actions={
           <div className="flex items-center gap-2">
           <div className="os-segmented">
@@ -255,7 +255,7 @@ export default function LeadBoard({
 
       {demo && (
         <p className="mt-2 text-[10px] text-white/30">
-          Demo leads · DATABASE_URL connect hone par real pipeline dikhega.
+          Demo leads · the real pipeline will appear once DATABASE_URL is connected.
         </p>
       )}
 
@@ -317,7 +317,7 @@ export default function LeadBoard({
 
               <div className="sm:col-span-2">
                 <Label htmlFor="lead-notes">Notes</Label>
-                <Textarea id="lead-notes" rows={2} placeholder="Budget, goal, kya chahiye…" {...register("notes")} />
+                <Textarea id="lead-notes" rows={2} placeholder="Budget, goal, what they need…" {...register("notes")} />
               </div>
             </div>
 

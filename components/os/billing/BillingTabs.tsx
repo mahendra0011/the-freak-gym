@@ -85,7 +85,7 @@ export default function BillingTabs({
         setCollectFor(null);
         router.refresh();
       } else {
-        setError(res.error ?? "Payment record nahi hua");
+        setError(res.error ?? "Payment could not be recorded");
       }
     });
   };
@@ -103,7 +103,7 @@ export default function BillingTabs({
         <TabsContent value="dues" className="mt-4">
           <div className="overflow-hidden rounded-xl border border-white/[0.07] bg-[#0a0e13]">
             {dues.length === 0 ? (
-              <Empty icon={Wallet} title="Koi dues pending nahi" hint="Sab payments up to date hain." />
+              <Empty icon={Wallet} title="No pending dues" hint="All payments are up to date." />
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-[13px] md:min-w-[760px]">
@@ -166,7 +166,7 @@ export default function BillingTabs({
         <TabsContent value="payments" className="mt-4">
           <div className="overflow-hidden rounded-xl border border-white/[0.07] bg-[#0a0e13]">
             {payments.length === 0 ? (
-              <Empty icon={Banknote} title="Koi payment nahi" hint="Collect karte hi yahan entry aayegi." />
+              <Empty icon={Banknote} title="No payments yet" hint="Entries will appear here as soon as you collect." />
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-[13px] md:min-w-[640px]">
@@ -208,7 +208,7 @@ export default function BillingTabs({
         <TabsContent value="invoices" className="mt-4">
           <div className="overflow-hidden rounded-xl border border-white/[0.07] bg-[#0a0e13]">
             {invoices.length === 0 ? (
-              <Empty icon={FileText} title="Koi invoice nahi" hint="Admission ya renewal par invoice generate hoga." />
+              <Empty icon={FileText} title="No invoices yet" hint="Invoices are generated on admission or renewal." />
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-[13px] md:min-w-[680px]">

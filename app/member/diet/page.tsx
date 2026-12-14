@@ -24,7 +24,7 @@ export default async function MemberDietPage() {
     return (
       <div className="space-y-4">
         <h1 className="text-2xl font-semibold text-os-text">Diet</h1>
-        <p className="text-[12px] text-os-muted">Database configure hone par diet plan dikhega.</p>
+        <p className="text-[12px] text-os-muted">Your diet plan will appear once the database is configured.</p>
         <JoinGymCard />
       </div>
     );
@@ -35,7 +35,7 @@ export default async function MemberDietPage() {
     return (
       <div className="space-y-4">
         <h1 className="text-2xl font-semibold text-os-text">Diet</h1>
-        <p className="text-[12px] text-os-muted">Pehle gym code se join karo.</p>
+        <p className="text-[12px] text-os-muted">Join with your gym code first.</p>
         <JoinGymCard />
       </div>
     );
@@ -55,7 +55,7 @@ export default async function MemberDietPage() {
     <div className="space-y-4">
       <div>
         <p className="text-[11px] font-bold uppercase tracking-wider text-os-muted">Nutrition</p>
-        <h1 className="text-[26px] font-semibold tracking-[-0.03em] text-os-text">Aaj ka diet plan</h1>
+        <h1 className="text-[26px] font-semibold tracking-[-0.03em] text-os-text">Today's diet plan</h1>
         <p className="mt-1 text-[12px] text-os-muted">
           {coaching.goal?.goal ? `Goal: ${coaching.goal.goal.replace(/_/g, " ")} · ` : ""}
           {coaching.goal?.dietType ?? "veg"}
@@ -94,7 +94,7 @@ export default async function MemberDietPage() {
 
       <section className="rounded-2xl border border-os-line bg-os-surface p-4">
         <h2 className="text-[13px] font-semibold text-os-text">Food log</h2>
-        <p className="mt-0.5 mb-3 text-[11px] text-os-muted">Khaya hua food search karke add karo.</p>
+        <p className="mt-0.5 mb-3 text-[11px] text-os-muted">Search and add the food you ate.</p>
         <FoodLogPanel />
         {coaching.todayMeals.length > 0 && (
           <ul className="mt-3 space-y-1 border-t border-os-line pt-3">
@@ -116,9 +116,9 @@ export default async function MemberDietPage() {
         </div>
         {!plan ? (
           <div className="px-5 py-8 text-center">
-            <p className="text-[12.5px] font-semibold text-os-text">Abhi koi approved plan nahi</p>
+            <p className="text-[12.5px] font-semibold text-os-text">No approved plan yet</p>
             <p className="mx-auto mt-1 max-w-sm text-[11.5px] leading-relaxed text-os-muted">
-              Aapka trainer plan banakar approve karega. Tab tak food log se apni tracking rakho.
+              Your trainer will create and approve a plan. Until then, track with the food log.
             </p>
           </div>
         ) : (

@@ -142,7 +142,7 @@ export default function MemberActions({
         <DialogModalContent>
           <DialogTitle className="text-[19px] font-semibold tracking-[-0.02em]">Freeze Membership</DialogTitle>
           <p className="mt-1 text-xs text-white/40">
-            Expiry utne din aage badh jayegi. Plan ke freeze-days allowance ke andar rakho.
+            Expiry moves forward by that many days. Stay within the plan's freeze-days allowance.
           </p>
           <div className="mt-5 space-y-4">
             <div>
@@ -174,7 +174,7 @@ export default function MemberActions({
                 )
               }
             >
-              <PauseCircle className="h-4 w-4" /> Freeze karo
+              <PauseCircle className="h-4 w-4" /> Freeze
             </Button>
           </div>
         </DialogModalContent>
@@ -185,7 +185,7 @@ export default function MemberActions({
         <DialogModalContent>
           <DialogTitle className="text-[19px] font-semibold tracking-[-0.02em]">Renew Plan</DialogTitle>
           <p className="mt-1 text-xs text-white/40">
-            Naya subscription + invoice banega (payment billing se collect karo).
+            A new subscription + invoice will be created (collect payment from Billing).
           </p>
           <div className="mt-5 space-y-4">
             <div>
@@ -222,7 +222,7 @@ export default function MemberActions({
                 )
               }
             >
-              <CalendarClock className="h-4 w-4" /> Renew karo
+              <CalendarClock className="h-4 w-4" /> Renew
             </Button>
             <p className={cn("text-[10px] text-white/30")}>Pro-rata/upgrade difference authority: lib/os/membership.ts</p>
           </div>
@@ -234,7 +234,7 @@ export default function MemberActions({
         <DialogModalContent>
           <DialogTitle className="text-[19px] font-semibold tracking-[-0.02em]">Transfer Membership</DialogTitle>
           <p className="mt-1 text-xs text-white/40">
-            Active subscription selected member ko transfer hogi. Purane member ki membership cancelled ho jayegi.
+            The active subscription transfers to the selected member. The old member's membership is cancelled.
           </p>
           <div className="mt-5 space-y-4">
             <div>
@@ -271,7 +271,7 @@ export default function MemberActions({
                 )
               }
             >
-              Transfer karo
+              Transfer
             </Button>
           </div>
         </DialogModalContent>
@@ -282,7 +282,7 @@ export default function MemberActions({
         <DialogModalContent>
           <DialogTitle className="text-[19px] font-semibold tracking-[-0.02em]">Upgrade Plan</DialogTitle>
           <p className="mt-1 text-xs text-white/40">
-            Pro-rata difference ka invoice banega (bache hue din × rate difference). Naya plan aaj se start hoga.
+            A pro-rata difference invoice will be created (remaining days × rate difference). The new plan starts today.
           </p>
           <div className="mt-5 space-y-4">
             <div>
@@ -307,7 +307,7 @@ export default function MemberActions({
                 )
               }
             >
-              Upgrade karo
+              Upgrade
             </Button>
           </div>
         </DialogModalContent>

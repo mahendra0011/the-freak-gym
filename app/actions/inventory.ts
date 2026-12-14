@@ -33,7 +33,7 @@ export async function createEquipmentAction(input: {
 
   const parsed = z
     .object({
-      name: z.string().min(2, "Equipment ka naam likho"),
+      name: z.string().min(2, "Enter the equipment name"),
       brand: z.string().optional(),
       warrantyEnd: z.string().optional(),
       serviceDue: z.string().optional(),
@@ -84,7 +84,7 @@ export async function createLockerAction(input: {
 
   const parsed = z
     .object({
-      number: z.string().min(1, "Locker number likho"),
+      number: z.string().min(1, "Enter the locker number"),
       rent: z.coerce.number().min(0),
     })
     .safeParse(input);
@@ -112,7 +112,7 @@ export async function createProductAction(input: {
 
   const parsed = z
     .object({
-      name: z.string().min(2, "Product ka naam likho"),
+      name: z.string().min(2, "Enter the product name"),
       sku: z.string().optional(),
       mrp: z.coerce.number().min(0),
       cost: z.coerce.number().min(0),

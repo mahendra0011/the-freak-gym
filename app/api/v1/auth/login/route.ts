@@ -7,8 +7,8 @@ import { createSession } from "@/lib/auth/session";
 import { isDbConfigured } from "@/lib/db/client";
 
 const bodySchema = z.object({
-  email: z.string().email("Sahi email daalo"),
-  password: z.string().min(1, "Password daalo"),
+  email: z.string().email("Enter a valid email"),
+  password: z.string().min(1, "Enter your password"),
 });
 
 /** Owner/staff console login (email + password). */
@@ -17,15 +17,15 @@ export async function POST(req: Request) {
   try {
     json = await req.json();
   } catch {
-    return apiError(400, "INVALID_JSON", "JSON body bhejo");
+    return apiError(400, "INVALID_JSON", "Send a JSON body");
   }
 
   const parsed = bodySchema.safeParse(json);
   if (!parsed.success) {
-    return apiError(400, "INVALID_BODY", "Email aur password daalo", parsed.error.flatten());
+    return apiError(400, "INVALID_BODY", "Enter email and password", parsed.error.flatten());
   }
   if (!isDbConfigured()) {
-    return apiError(503, "DB_NOT_CONFIGURED", "Database configured nahi hai");
+    return apiError(503, "DB_NOT_CONFIGURED", "Database is not configured");
   }
 
   const user = await findUserByEmail(parsed.data.email.toLowerCase());

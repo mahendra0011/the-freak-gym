@@ -149,7 +149,7 @@ export default async function QrPage() {
           ) : (
             <div className="flex items-center justify-between text-[12px]">
               <span className="text-white/50">Plan</span>
-              <span className="text-white/50">Nahi mila</span>
+              <span className="text-white/50">Not found</span>
             </div>
           )}
         </div>
@@ -175,7 +175,7 @@ export default async function QrPage() {
       {demo && (
         <div className={CARD}>
           <p className="text-[12px] text-white/40">
-            Demo mode — real QR token DATABASE_URL configure hone par gate se verify hoga.
+            Demo mode — the real QR token verifies at the gate once DATABASE_URL is configured.
           </p>
         </div>
       )}

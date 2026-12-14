@@ -14,7 +14,7 @@ export default function BatchForm() {
 
   const save = () => {
     if (name.trim().length < 2) {
-      setError("Batch ka naam likho");
+      setError("Enter the batch name");
       return;
     }
     setError(null);
@@ -24,7 +24,7 @@ export default function BatchForm() {
         setName("");
         setTiming("");
         router.refresh();
-      } else setError(res.error ?? "Batch save nahi hua");
+      } else setError(res.error ?? "Batch could not be saved");
     });
   };
 

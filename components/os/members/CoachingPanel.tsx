@@ -86,13 +86,13 @@ export default function CoachingPanel({
             </p>
           ) : (
             <p className="mt-2 text-[12px] text-amber-300">
-              Member ne onboarding nahi kiya — pehle member app se goal set karo (default 2000 kcal use hoga).
+              Member has not completed onboarding — set a goal in the member app first (2000 kcal default will be used).
             </p>
           )}
 
           {coaching.approvedMealsToday.length > 0 && (
             <div className="mt-3">
-              <p className="text-[11px] font-semibold text-white/50">Aaj ka approved plan:</p>
+              <p className="text-[11px] font-semibold text-white/50">Today's approved plan:</p>
               <ul className="mt-1.5 space-y-1">
                 {coaching.approvedMealsToday.map((m, i) => (
                   <li key={i} className="flex justify-between rounded-lg bg-white/[0.02] px-3 py-1.5 text-[11px]">
@@ -110,7 +110,7 @@ export default function CoachingPanel({
             <Button
               size="sm"
               disabled={pending}
-              onClick={() => run(() => generateDietForMemberAction(memberId), "Draft diet plan ban gaya — preview karke approve karo ✓")}
+              onClick={() => run(() => generateDietForMemberAction(memberId), "Draft diet plan created — preview and approve ✓")}
             >
               <RefreshCw className="h-3.5 w-3.5" /> Generate 7-day diet
             </Button>
@@ -152,7 +152,7 @@ export default function CoachingPanel({
               </p>
             </div>
           ) : (
-            <p className="mt-3 text-[12px] text-white/40">Workout generate nahi hua.</p>
+            <p className="mt-3 text-[12px] text-white/40">Workout could not be generated.</p>
           )}
 
           <div className="mt-4 space-y-2.5">

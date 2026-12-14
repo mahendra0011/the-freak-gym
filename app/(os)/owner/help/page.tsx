@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Help" };
 
 const GUIDES = [
   { title: "Member admission", desc: "New Admission → details, plan, batch, PAR-Q → save. Member ID auto banta hai (FRK-####).", href: "/owner/members/new" },
-  { title: "Daily attendance", desc: "Gate Screen kholo → member QR scan → allow/warn/deny. Manual check-in bhi possible.", href: "/owner/attendance/gate" },
+  { title: "Daily attendance", desc: "Open the Gate Screen → scan member QR → allow/warn/deny. Manual check-in is also possible.", href: "/owner/attendance/gate" },
   { title: "Payment collect", desc: "Billing → member select → amount, mode → receipt + GST invoice PDF.", href: "/owner/billing" },
   { title: "Diet plan banana", desc: "Diet Plans → member select → generate → review → approve. Allergy hard-block auto.", href: "/owner/diet" },
   { title: "Member ko onboard karna", desc: "Member app → Onboarding (4 steps) → goals, allergies, equipment save.", href: "/member/onboarding" },
@@ -22,7 +22,7 @@ export default async function HelpPage() {
     <div className="mx-auto max-w-4xl space-y-4">
       <ModuleHeader
         title="Help & Support"
-        desc="Common workflows ke short guides. Koi module atka ho to Guide follow karo."
+        desc="Short guides for common workflows. Follow the guide if a module feels stuck."
       />
       <Panel title="Quick guides">
         <div className="divide-y divide-os-line/70">
@@ -41,7 +41,7 @@ export default async function HelpPage() {
         </div>
       </Panel>
       <p className="text-[11px] text-os-muted">
-        Support: apne gym owner se contact karo. Technical issue ho to audit log ke saath report karo.
+        Support: contact your gym owner. For technical issues, report with the audit log.
       </p>
     </div>
   );

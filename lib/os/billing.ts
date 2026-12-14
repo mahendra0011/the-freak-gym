@@ -171,8 +171,8 @@ export async function recordPayment(  gymId: string,
       .where(eq(invoices.id, input.invoiceId))
       .limit(1);
 
-    if (!invoice) throw new BillingError("Invoice nahi mila");
-    if (!(input.amount > 0)) throw new BillingError("Amount 0 se zyada hona chahiye");
+    if (!invoice) throw new BillingError("Invoice not found");
+    if (!(input.amount > 0)) throw new BillingError("Amount must be greater than 0");
 
     const [paidRow] = await tx
       .select({ v: sql<string>`coalesce(sum(${payments.amount}), 0)::text` })

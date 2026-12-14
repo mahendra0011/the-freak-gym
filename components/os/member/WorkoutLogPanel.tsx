@@ -19,9 +19,9 @@ export default function WorkoutLogPanel({ exercises }: { exercises: string[] }) 
   const save = () => {
     const w = Number(weight);
     const r = Number(reps);
-    if (!exercise) return setError("Exercise select karo");
-    if (!Number.isFinite(w) || w < 0) return setError("Weight daalo (0 for bodyweight)");
-    if (!Number.isFinite(r) || r < 1) return setError("Reps daalo");
+    if (!exercise) return setError("Select an exercise");
+    if (!Number.isFinite(w) || w < 0) return setError("Enter weight (0 for bodyweight)");
+    if (!Number.isFinite(r) || r < 1) return setError("Enter reps");
     setError(null);
     setMessage(null);
     startTransition(async () => {
@@ -37,7 +37,7 @@ export default function WorkoutLogPanel({ exercises }: { exercises: string[] }) 
         );
         setWeight("");
         router.refresh();
-      } else setError(res.error ?? "Set log nahi hua");
+      } else setError(res.error ?? "Set could not be logged");
     });
   };
 

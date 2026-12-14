@@ -213,7 +213,7 @@ export async function listChurnRisk(gymId: string): Promise<ChurnRow[]> {
           reasons.push("no visits logged");
         } else if (daysSinceVisit >= 21) {
           risk += 40;
-          reasons.push(`${daysSinceVisit} din se gym nahi aaya`);
+          reasons.push(`${daysSinceVisit} days since last visit`);
         } else if (daysSinceVisit >= 10) {
           risk += 22;
           reasons.push(`${daysSinceVisit} din se absent`);

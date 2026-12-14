@@ -118,7 +118,7 @@ ${context}`;
     const data = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
     const reply =
       data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("").trim() ||
-      "Abhi jawab generate nahi hua.";
+      "No answer generated yet.";
     return NextResponse.json({ reply, context });
   } catch (err) {
     console.error("[ai/copilot]", err);

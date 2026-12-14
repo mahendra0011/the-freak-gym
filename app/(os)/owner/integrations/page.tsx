@@ -41,7 +41,7 @@ export default async function IntegrationsPage() {
     <div className="mx-auto max-w-4xl space-y-4">
       <ModuleHeader
         title="Integrations"
-        desc="Server environment me kaunsi keys configured hain. Keys kabhi client par expose nahi hoti."
+        desc="Which keys are configured on the server environment. Keys are never exposed to the client."
       />
       {gymCode && (
         <div className="rounded-2xl border border-os-line bg-os-surface p-4">
@@ -73,7 +73,7 @@ export default async function IntegrationsPage() {
         </div>
       </Panel>
       <p className="text-[11px] text-os-muted">
-        Keys badalne ke baad dev server restart karo. Real secrets kabhi repo me commit na karo.
+        Restart the dev server after changing keys. Never commit real secrets to the repo.
       </p>
     </div>
   );

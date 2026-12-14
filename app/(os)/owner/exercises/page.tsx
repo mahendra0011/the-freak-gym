@@ -21,7 +21,7 @@ export default async function ExercisesPage({
     <div className="mx-auto max-w-6xl space-y-4">
       <ModuleHeader
         title="Exercise Library"
-        desc={`${all.length} movements, muscle group aur equipment ke saath. Workout generator inhi se split banata hai.`}
+        desc={`${all.length} movements with muscle group and equipment. The workout generator builds splits from these.`}
       />
       <div className="flex flex-wrap gap-2">
         <a href="/owner/exercises" className={`rounded-full border px-3 py-1 text-[11px] font-semibold ${!muscle ? "border-os-accent bg-os-accent-soft text-os-accent" : "border-os-line bg-os-surface text-os-secondary"}`}>
@@ -39,7 +39,7 @@ export default async function ExercisesPage({
       </div>
       <Panel title={muscle ? `${muscle} exercises (${rows.length})` : `All exercises (${rows.length})`}>
         {rows.length === 0 ? (
-          <Empty title="Koi exercise nahi mila" hint="Seed data load karne ke liye `npm run db:seed` ya kisi member ka coaching page kholo." />
+          <Empty title="No exercises found" hint="Run `npm run db:seed` to load seed data, or open any member's coaching page." />
         ) : (
           <Table head={["Exercise", "Primary", "Secondary", "Equipment", "Level"]}>
             {rows.map((e) => (

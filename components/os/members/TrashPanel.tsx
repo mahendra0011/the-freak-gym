@@ -27,7 +27,7 @@ export default function TrashPanel({ deleted }: { deleted: DeletedMemberRow[] })
     return (
       <div className="rounded-xl border border-dashed border-os-line px-4 py-6 text-center">
         <p className="flex items-center justify-center gap-2 text-[12px] text-os-muted">
-          <Trash2 className="h-4 w-4" /> Trash khali hai — deleted members yahan restore ho sakte hain.
+          <Trash2 className="h-4 w-4" /> Trash is empty — deleted members can be restored here.
         </p>
       </div>
     );

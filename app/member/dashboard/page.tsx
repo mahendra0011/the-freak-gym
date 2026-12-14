@@ -72,7 +72,7 @@ export default async function MemberDashboardPage() {
             Namaste, {user.name.split(" ")[0]}
           </p>
           <h1 className="text-[26px] font-semibold tracking-[-0.03em] text-white">
-            Aapka gym dashboard
+            Your gym dashboard
           </h1>
         </div>
         <div className="flex h-12 w-12 items-center justify-center rounded-full border border-[#0a8cff]/30 bg-[#0a8cff]/20 text-sm font-bold text-[#0a8cff]">
@@ -101,7 +101,7 @@ export default async function MemberDashboardPage() {
               ({daysLeft} din bache)
             </p>
           ) : (
-            <p className="mt-3 text-[11px] text-white/50">Koi active plan nahi.</p>
+            <p className="mt-3 text-[11px] text-white/50">No active plan.</p>
           )}
         </div>
 
@@ -118,7 +118,7 @@ export default async function MemberDashboardPage() {
             </div>
           </div>
           <p className="mt-3 text-[11px] text-white/50">
-            {insideNow > 0 ? `${insideNow} abhi inside (gym-wide)` : "Is mahine ke check-ins"}
+            {insideNow > 0 ? `${insideNow} inside now (gym-wide)` : "This month's check-ins"}
           </p>
         </div>
 
@@ -135,7 +135,7 @@ export default async function MemberDashboardPage() {
             </div>
           </div>
           <p className="mt-3 text-[11px] text-white/50">
-            Dues clear karne ke liye membership page dekho
+            Open the Membership page to clear dues
           </p>
         </div>
 
@@ -184,7 +184,7 @@ export default async function MemberDashboardPage() {
               <p className="text-[10px] font-bold tracking-wider text-[#00e676]/70 uppercase">
                 Renew / Pay
               </p>
-              <p className="mt-1 text-lg font-semibold text-white">Plan renew karo</p>
+              <p className="mt-1 text-lg font-semibold text-white">Renew your plan</p>
             </div>
             <IndianRupee className="h-5 w-5 text-[#00e676]" />
           </div>
@@ -212,8 +212,8 @@ export default async function MemberDashboardPage() {
         <div className={CARD}>
           <p className="text-[12px] text-white/40">
             {isDbConfigured()
-              ? "Aapka member record is gym me nahi mila. Gym code se join karo ya reception se admission karwao."
-              : "Demo mode — database configure nahi hai. Real data ke liye DATABASE_URL set karein."}
+              ? "Your member record was not found in this gym. Join with a gym code or get admitted at reception."
+              : "Demo mode — database is not configured. Set DATABASE_URL for real data."}
           </p>
         </div>
       )}

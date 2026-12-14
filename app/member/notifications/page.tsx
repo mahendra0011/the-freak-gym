@@ -16,7 +16,7 @@ export default async function MemberNotificationsPage() {
         <p className="text-[11px] font-bold uppercase tracking-wider text-os-muted">Updates</p>
         <h1 className="text-[26px] font-semibold tracking-[-0.03em] text-os-text">Notifications</h1>
         <p className="mt-1 text-[12px] text-os-muted">
-          Diet approvals, trainer replies aur membership alerts — sab yahan.
+          Diet approvals, trainer replies and membership alerts — all here.
         </p>
       </div>
       <NotificationsPanel rows={rows} />
