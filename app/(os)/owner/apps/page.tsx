@@ -61,7 +61,7 @@ export default function AppsDownloadPage() {
 
           <div className="mt-5 flex flex-wrap gap-2.5">
             <a
-              href="/downloads/the-freak-gym.apk"
+              href="https://github.com/mahendra0011/the-freak-gym/releases/latest/download/app-release.apk"
               download
               className="inline-flex h-10 items-center gap-2 rounded-xl border border-os-line bg-os-raised px-4 text-xs font-semibold text-os-text transition hover:border-os-accent/40"
             >

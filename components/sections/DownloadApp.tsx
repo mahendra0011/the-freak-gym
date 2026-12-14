@@ -21,7 +21,7 @@ import {
 const RELEASES =
   process.env.NEXT_PUBLIC_RELEASES_URL ||
   "https://github.com/mahendra0011/the-freak-gym/releases/latest/download";
-const APK_URL = `${RELEASES}/the-freak-gym.apk`;
+const APK_URL = `${RELEASES}/app-release.apk`;
 
 function PhoneMockup() {
   return (

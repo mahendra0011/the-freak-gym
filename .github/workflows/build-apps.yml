@@ -7,47 +7,6 @@ on:
   workflow_dispatch:
 
 jobs:
-  build-android-apk:
-    name: Build Android APK
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 21
-
-      - name: Install dependencies & sync Capacitor
-        run: |
-          npm install --no-audit
-          mkdir -p out
-          echo '<!doctype html><html><head><meta http-equiv="refresh" content="0;url=https://the-freak-gym.onrender.com/auth"></head><body>Loading...</body></html>' > out/index.html
-          npm run cap:sync
-
-      - name: Verify Java version
-        run: |
-          java -version
-          echo "JAVA_HOME=$JAVA_HOME"
-          javac -version
-
-      - name: Build Debug APK
-        working-directory: android
-        run: |
-          chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon -Dorg.gradle.java.home="$JAVA_HOME"
-
-      - name: Upload Android APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: the-freak-gym-android-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
-
   build-windows-exe:
     name: Build Windows Installer (.exe)
     runs-on: windows-latest
@@ -101,7 +60,7 @@ jobs:
 
   publish-latest-release:
     name: Attach APK & EXE to GitHub Release
-    needs: [build-android-apk, build-windows-exe, build-flutter-apk]
+    needs: [build-windows-exe, build-flutter-apk]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -117,36 +76,5 @@ jobs:
           name: Latest Build
           make_latest: true
           files: |
-            release-assets/the-freak-gym-android-apk/app-debug.apk
             release-assets/the-freak-gym-flutter-apk/app-release.apk
             release-assets/the-freak-gym-windows-exe/*.exe
-
-  release:
-    name: Attach APK & EXE to GitHub Release
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [build-android-apk, build-windows-exe]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          path: release-assets
-
-      - name: Create release / upload assets
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          mkdir -p dist
-          find release-assets -name "*.apk" -exec cp {} dist/the-freak-gym.apk \;
-          find release-assets -name "*.exe" -exec cp {} dist/the-freak-gym-setup.exe \;
-          TAG="${GITHUB_REF_NAME}"
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/the-freak-gym.apk dist/the-freak-gym-setup.exe --clobber --repo "$GITHUB_REPOSITORY"
-          else
-            gh release create "$TAG" dist/the-freak-gym.apk dist/the-freak-gym-setup.exe \
-              --repo "$GITHUB_REPOSITORY" \
-              --title "THE FREAK GYM $TAG" \
-              --notes "Android APK (member app) aur Windows owner software installer. Members: neeche wala APK download karke install karo (unknown sources allow karna padega pehli baar)."
-          fi
-          ls -lh dist
