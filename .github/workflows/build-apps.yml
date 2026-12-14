@@ -25,7 +25,7 @@ jobs:
 
       - name: Install dependencies & sync Capacitor
         run: |
-          npm ci
+          npm install --no-audit
           mkdir -p out
           echo '<!doctype html><html><head><meta http-equiv="refresh" content="0;url=https://thefreakgym.in"></head><body>Loading...</body></html>' > out/index.html
           npm run cap:sync
@@ -55,7 +55,7 @@ jobs:
 
       - name: Install dependencies & build NSIS installer
         run: |
-          npm ci
+          npm install --no-audit
           npm run electron:installer
 
       - name: Upload Windows Installer
