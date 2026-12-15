@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Check } from "lucide-react";
-import { plans, planOffers } from "@/data/plans";
+import { plans as staticPlans, planOffers, type Plan } from "@/data/plans";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
@@ -13,13 +13,39 @@ import StarBorder from "@/components/reactbits/StarBorder";
 import GlareHover from "@/components/reactbits/GlareHover";
 import GsapStagger from "@/components/ui/GsapStagger";
 
+type PricingPlan = Plan & { gstPercent?: number; joiningFee?: number };
+
 export default function Pricing({
   onSelectPlan,
+  plans = staticPlans,
+  live = false,
 }: {
   onSelectPlan: (label: string) => void;
+  plans?: PricingPlan[];
+  live?: boolean;
 }) {
   const [mode, setMode] = useState<"gym" | "pt">("gym");
   const withPT = mode === "pt";
+
+  const gstRates = Array.from(
+    new Set(plans.map((p) => p.gstPercent ?? 0).filter((g) => g > 0))
+  );
+  const joiningFees = plans
+    .map((p) => p.joiningFee ?? 0)
+    .filter((fee) => fee > 0);
+  const minJoining = joiningFees.length ? Math.min(...joiningFees) : 0;
+
+  const offers = live
+    ? [
+        {
+          label: "Admission Fee",
+          value: minJoining
+            ? `From ₹${minJoining.toLocaleString("en-IN")} (plan-wise)`
+            : "Zero admission",
+        },
+        ...planOffers.slice(1),
+      ]
+    : planOffers;
 
   return (
     <section id="pricing" className="relative bg-background py-20 md:py-28">
@@ -84,6 +110,16 @@ export default function Pricing({
                           (~₹{perMonth.toLocaleString("en-IN")}/mo)
                         </span>
                       </div>
+                      {live && (
+                        <p className="mt-1.5 text-[10.5px] text-muted-foreground">
+                          {plan.gstPercent
+                            ? `+ ${plan.gstPercent}% GST`
+                            : "GST included"}
+                          {plan.joiningFee
+                            ? ` · + ₹${plan.joiningFee.toLocaleString("en-IN")} admission (one-time)`
+                            : " · no admission fee"}
+                        </p>
+                      )}
                     </CardHeader>
 
                     <Separator />
@@ -144,7 +180,7 @@ export default function Pricing({
         {/* Bottom Offers Strip */}
         <Card className="mt-10 border-border bg-card/70">
           <CardContent className="grid gap-4 p-5 sm:grid-cols-3">
-            {planOffers.map((offer) => (
+            {offers.map((offer) => (
               <div key={offer.label} className="text-center sm:text-left">
                 <span className="block text-xs font-semibold tracking-wide text-brand-soft uppercase">
                   {offer.label}

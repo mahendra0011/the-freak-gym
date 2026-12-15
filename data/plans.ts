@@ -2,8 +2,8 @@ export type Plan = {
   id: string;
   name: string;
   durationMonths: number;
-  gymOnlyPrice: number; // ₹ (Confirm final pricing with gym owner)
-  gymPtPrice: number; // ₹ (Confirm final pricing with gym owner)
+  gymOnlyPrice: number; // ₹ — fallback only; live prices come from Plans & Pricing in the OS
+  gymPtPrice: number; // ₹ — fallback PT price, used when no "+ PT" plan exists in the OS
   badge?: string;
   popular?: boolean;
   features: string[];
@@ -27,7 +27,7 @@ export const plans: Plan[] = [
     id: "quarterly",
     name: "QUARTERLY",
     durationMonths: 3,
-    gymOnlyPrice: 3999,
+    gymOnlyPrice: 4000,
     gymPtPrice: 14999,
     badge: "MOST POPULAR",
     popular: true,
@@ -43,7 +43,7 @@ export const plans: Plan[] = [
     id: "yearly",
     name: "ANNUAL BEAST",
     durationMonths: 12,
-    gymOnlyPrice: 11999,
+    gymOnlyPrice: 14000,
     gymPtPrice: 48000,
     badge: "BEST VALUE",
     features: [
@@ -57,7 +57,7 @@ export const plans: Plan[] = [
 ];
 
 export const planOffers = [
-  { label: "Admission Fee", value: "Zero on Quarterly & Annual" },
+  { label: "Admission Fee", value: "₹500 on Monthly & Quarterly · Zero on Annual" },
   { label: "Student Discount", value: "10% OFF with Valid ID" },
   { label: "Couple / Buddy Offer", value: "Special Dual-Member Rates" },
 ];
