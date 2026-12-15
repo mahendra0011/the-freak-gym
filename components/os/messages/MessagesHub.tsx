@@ -210,48 +210,86 @@ export default function MessagesHub({
         </TabsContent>
 
         <TabsContent value="broadcast" className="mt-4">
-          <div className="rounded-xl border border-white/[0.07] bg-[#0a0e13] p-5">
-            <div className="grid gap-4 sm:grid-cols-3">
-              <div>
-                <Label htmlFor="bc-template">Template</Label>
-                <select
-                  id="bc-template"
-                  value={segmentTemplate}
-                  onChange={(e) => setSegmentTemplate(e.target.value)}
-                  className={SELECT_CLASS}
-                >
-                  <option value="">Select template</option>
-                  {templates.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name} ({t.channel})
-                    </option>
-                  ))}
-                </select>
+          <div className="space-y-4 rounded-xl border border-white/[0.07] bg-[#0a0e13] p-5">
+            <div className="grid gap-5 lg:grid-cols-12">
+              <div className="lg:col-span-5">
+                <p className="mb-2 text-[10px] font-bold tracking-[0.18em] text-[#7dffb8] uppercase">
+                  WhatsApp Bubble Preview
+                </p>
+                <div className="rounded-2xl border border-[#25d366]/25 bg-[#0b141a] p-3 shadow-lg">
+                  <div className="max-w-sm rounded-xl rounded-tl-sm border border-[#25d366]/20 bg-[#005c4b]/40 p-2.5 text-white">
+                    <div className="overflow-hidden rounded-lg border border-white/10">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src="/images/generated/whatsapp-offer-banner.jpg"
+                        alt="WhatsApp campaign poster preview"
+                        className="h-32 w-full object-cover"
+                      />
+                    </div>
+                    <p className="mt-2.5 text-[12px] leading-relaxed text-white/90">
+                      {renderTemplate(
+                        templates.find((t) => t.id === segmentTemplate)?.body ||
+                          "Hi {name}, your {plan} plan expires on {expiry_date}. Renew today & get a bonus session! — {gym_name}",
+                        {
+                          name: "Rahul",
+                          plan: "Quarterly Strength",
+                          expiry_date: "20 Dec 2026",
+                          due_amount: "₹1,200",
+                          gym_name: gymName,
+                        }
+                      )}
+                    </p>
+                    <p className="mt-1.5 text-right text-[9px] text-white/50">
+                      {gymName} · 10:30 AM ✓✓
+                    </p>
+                  </div>
+                </div>
               </div>
-              <div>
-                <Label htmlFor="bc-segment">Audience</Label>
-                <select
-                  id="bc-segment"
-                  value={segment}
-                  onChange={(e) => setSegment(e.target.value)}
-                  className={SELECT_CLASS}
-                >
-                  {SEGMENTS.map((s) => (
-                    <option key={s.value} value={s.value}>
-                      {s.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="flex items-end">
-                <Button onClick={sendBroadcast} disabled={pending} className="w-full">
-                  <Send className="h-4 w-4" /> Queue broadcast
-                </Button>
+
+              <div className="flex flex-col justify-between gap-4 lg:col-span-7">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <Label htmlFor="bc-template">Template</Label>
+                    <select
+                      id="bc-template"
+                      value={segmentTemplate}
+                      onChange={(e) => setSegmentTemplate(e.target.value)}
+                      className={SELECT_CLASS}
+                    >
+                      <option value="">Select template</option>
+                      {templates.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.name} ({t.channel})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <Label htmlFor="bc-segment">Audience</Label>
+                    <select
+                      id="bc-segment"
+                      value={segment}
+                      onChange={(e) => setSegment(e.target.value)}
+                      className={SELECT_CLASS}
+                    >
+                      {SEGMENTS.map((s) => (
+                        <option key={s.value} value={s.value}>
+                          {s.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.06] bg-white/[0.02] p-3.5">
+                  <p className="max-w-md text-[11px] leading-relaxed text-white/45">
+                    Once the provider is configured, these rows go to real delivery. Quiet hours (9 PM–8 AM) are respected for marketing sends.
+                  </p>
+                  <Button onClick={sendBroadcast} disabled={pending} className="shrink-0">
+                    <Send className="h-4 w-4" /> Queue broadcast
+                  </Button>
+                </div>
               </div>
             </div>
-            <p className="mt-3 text-[11px] leading-relaxed text-white/30">
-              Once the provider is configured, these rows go to real delivery. Quiet hours (9 PM–8 AM) are respected for marketing sends.
-            </p>
           </div>
         </TabsContent>
 

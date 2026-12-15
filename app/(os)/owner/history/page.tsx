@@ -17,8 +17,8 @@ const DEMO_DATA: HistoryData = {
     { member: "Kabir Patel", id: "FRK-0094", time: "14 Dec · 5:50 PM", method: "Manual" },
   ],
   payments: [
-    { receipt: "FRK-REC-482910", member: "Aarav Sharma", amount: "₹3,500", mode: "UPI", date: "14 Dec 2026" },
-    { receipt: "FRK-REC-482909", member: "Neha Gupta", amount: "₹12,000", mode: "Card", date: "13 Dec 2026" },
+    { id: "demo-pay-1", invoiceId: null, receipt: "FRK-REC-482910", member: "Aarav Sharma", amount: "₹3,500", mode: "UPI", date: "14 Dec 2026" },
+    { id: "demo-pay-2", invoiceId: null, receipt: "FRK-REC-482909", member: "Neha Gupta", amount: "₹12,000", mode: "Card", date: "13 Dec 2026" },
   ],
   plans: [
     { member: "Aarav Sharma", action: "Renewed Quarterly Plan", date: "14 Dec 2026" },
@@ -61,6 +61,8 @@ export default async function OwnerHistoryPage() {
           method: a.method.toUpperCase(),
         })),
         payments: payRows.map((p) => ({
+          id: p.id,
+          invoiceId: p.invoiceId,
           receipt: p.invoiceNo ?? p.id.slice(0, 8).toUpperCase(),
           member: p.memberName,
           amount: formatINR(Number(p.amount)),

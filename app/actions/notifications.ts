@@ -14,6 +14,8 @@ export async function markNotificationReadAction(id: string): Promise<{ ok: bool
   await markNotificationRead(user.id, id);
   revalidatePath("/member/notifications");
   revalidatePath("/member");
+  revalidatePath("/owner/notifications");
+  revalidatePath("/owner");
   return { ok: true };
 }
 
@@ -23,5 +25,7 @@ export async function markAllNotificationsReadAction(): Promise<{ ok: boolean }>
   await markAllNotificationsRead(user.id);
   revalidatePath("/member/notifications");
   revalidatePath("/member");
+  revalidatePath("/owner/notifications");
+  revalidatePath("/owner");
   return { ok: true };
 }

@@ -32,6 +32,7 @@ export type DueRow = {
 
 export type PaymentRow = {
   id: string;
+  invoiceId: string | null;
   amount: string;
   mode: string;
   paidAt: string;
@@ -306,6 +307,7 @@ export async function listRecentPayments(gymId: string): Promise<PaymentRow[]> {
     const rows = await tx
       .select({
         id: payments.id,
+        invoiceId: payments.invoiceId,
         amount: payments.amount,
         mode: payments.mode,
         paidAt: payments.paidAt,
@@ -421,9 +423,32 @@ export async function recordPayment(  gymId: string,
   });
 }
 
+function parseInvoiceItems(raw: unknown): { desc: string; amount: number }[] {
+  let list: unknown = raw;
+  if (typeof raw === "string") {
+    try {
+      list = JSON.parse(raw);
+    } catch {
+      list = [];
+    }
+  }
+  if (!Array.isArray(list)) return [];
+  return list.map((entry) => {
+    const obj = (entry ?? {}) as Record<string, unknown>;
+    const desc =
+      (typeof obj.desc === "string" && obj.desc.trim()) ||
+      (typeof obj.label === "string" && obj.label.trim()) ||
+      (typeof obj.name === "string" && obj.name.trim()) ||
+      (typeof obj.title === "string" && obj.title.trim()) ||
+      "Gym Membership";
+    return { desc, amount: Number(obj.amount ?? 0) };
+  });
+}
+
 export type InvoiceDetail = {
   id: string;
   memberId: string;
+  memberCode: string;
   invoiceNo: string;
   memberName: string;
   phone: string | null;
@@ -447,7 +472,7 @@ export async function getInvoiceById(
     if (!invoice) return null;
 
     const [member] = await tx
-      .select({ name: users.name, phone: users.phone })
+      .select({ memberCode: members.memberCode, name: users.name, phone: users.phone })
       .from(members)
       .innerJoin(users, eq(users.id, members.userId))
       .where(eq(members.id, invoice.memberId))
@@ -459,13 +484,12 @@ export async function getInvoiceById(
       .where(eq(payments.invoiceId, invoiceId))
       .orderBy(asc(payments.paidAt));
 
-    const itemsRaw = Array.isArray(invoice.itemsJson)
-      ? (invoice.itemsJson as { desc: string; amount: number }[])
-      : [];
+    const itemsRaw = parseInvoiceItems(invoice.itemsJson);
 
     return {
       id: invoice.id,
       memberId: invoice.memberId,
+      memberCode: member?.memberCode ?? "—",
       invoiceNo: invoice.invoiceNo,
       memberName: member?.name ?? "Member",
       phone: member?.phone ?? null,
@@ -482,6 +506,94 @@ export async function getInvoiceById(
         mode: p.mode,
         paidAt: p.paidAt.toISOString(),
       })),
+    };
+  });
+}
+
+export type PaymentDetail = {
+  id: string;
+  memberId: string;
+  memberName: string;
+  memberCode: string;
+  phone: string | null;
+  amount: number;
+  mode: string;
+  status: string;
+  txnId: string | null;
+  providerRef: string | null;
+  paidAt: string;
+  invoiceId: string | null;
+  invoiceNo: string | null;
+  invoiceTotal: number | null;
+  invoicePaid: number | null;
+  items: { desc: string; amount: number }[];
+};
+
+export async function getPaymentById(
+  gymId: string,
+  paymentId: string
+): Promise<PaymentDetail | null> {
+  return withTenant(gymId, async (tx) => {
+    const [payment] = await tx
+      .select()
+      .from(payments)
+      .where(eq(payments.id, paymentId))
+      .limit(1);
+    if (!payment) return null;
+
+    const [member] = await tx
+      .select({
+        memberCode: members.memberCode,
+        name: users.name,
+        phone: users.phone,
+      })
+      .from(members)
+      .innerJoin(users, eq(users.id, members.userId))
+      .where(eq(members.id, payment.memberId))
+      .limit(1);
+
+    let invoiceNo: string | null = null;
+    let invoiceTotal: number | null = null;
+    let invoicePaid: number | null = null;
+    let items: { desc: string; amount: number }[] = [];
+
+    if (payment.invoiceId) {
+      const [inv] = await tx
+        .select()
+        .from(invoices)
+        .where(eq(invoices.id, payment.invoiceId))
+        .limit(1);
+      if (inv) {
+        invoiceNo = inv.invoiceNo;
+        invoiceTotal = Number(inv.total);
+        items = parseInvoiceItems(inv.itemsJson);
+        const allInvPays = await tx
+          .select({ amount: payments.amount, status: payments.status })
+          .from(payments)
+          .where(eq(payments.invoiceId, inv.id));
+        invoicePaid = allInvPays
+          .filter((p) => p.status === "paid")
+          .reduce((s, p) => s + Number(p.amount), 0);
+      }
+    }
+
+    return {
+      id: payment.id,
+      memberId: payment.memberId,
+      memberName: member?.name ?? "Member",
+      memberCode: member?.memberCode ?? "—",
+      phone: member?.phone ?? null,
+      amount: Number(payment.amount),
+      mode: payment.mode,
+      status: payment.status,
+      txnId: payment.txnId,
+      providerRef: payment.providerRef,
+      paidAt: payment.paidAt.toISOString(),
+      invoiceId: payment.invoiceId,
+      invoiceNo,
+      invoiceTotal,
+      invoicePaid,
+      items,
     };
   });
 }

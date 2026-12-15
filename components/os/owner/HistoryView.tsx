@@ -1,13 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarClock, Download, IndianRupee, Layers, ScrollText, Search } from "lucide-react";
+import { CalendarClock, Download, FileText, IndianRupee, Layers, Receipt, ScrollText, Search } from "lucide-react";
 
 type Tab = "checkins" | "payments" | "plans" | "audit";
 
 export type HistoryData = {
   checkins: { member: string; id: string; time: string; method: string }[];
-  payments: { receipt: string; member: string; amount: string; mode: string; date: string }[];
+  payments: { id: string; invoiceId: string | null; receipt: string; member: string; amount: string; mode: string; date: string }[];
   plans: { member: string; action: string; date: string }[];
   audit: { actor: string; action: string; time: string }[];
 };
@@ -134,7 +134,10 @@ export default function HistoryView({ data }: { data: HistoryData }) {
           data.payments
             .filter((p) => !q || p.member.toLowerCase().includes(q) || p.receipt.toLowerCase().includes(q))
             .map((p) => (
-              <div key={p.receipt} className="flex items-center justify-between px-5 py-3.5 text-xs">
+              <div
+                key={p.id || p.receipt}
+                className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 text-xs"
+              >
                 <div>
                   <div className="font-semibold text-os-text">
                     {p.member} · {p.amount}
@@ -143,9 +146,27 @@ export default function HistoryView({ data }: { data: HistoryData }) {
                     {p.receipt} · {p.date}
                   </div>
                 </div>
-                <span className="rounded-full bg-os-accent-soft px-2.5 py-0.5 text-[11px] font-semibold text-os-accent">
-                  {p.mode}
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-full bg-os-accent-soft px-2.5 py-0.5 text-[11px] font-semibold text-os-accent">
+                    {p.mode}
+                  </span>
+                  {p.id && !p.id.startsWith("demo-") && (
+                    <a
+                      href={`/api/v1/payments/${p.id}/receipt`}
+                      className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-400 transition hover:bg-emerald-500/20"
+                    >
+                      <Receipt className="h-3 w-3" /> Receipt
+                    </a>
+                  )}
+                  {p.invoiceId && (
+                    <a
+                      href={`/api/v1/invoices/${p.invoiceId}/pdf`}
+                      className="inline-flex items-center gap-1 rounded-lg border border-os-line bg-os-raised px-2.5 py-1 text-[11px] font-semibold text-os-accent transition hover:border-os-accent/40"
+                    >
+                      <FileText className="h-3 w-3" /> Invoice
+                    </a>
+                  )}
+                </div>
               </div>
             ))}
 

@@ -170,9 +170,18 @@ export default async function MemberProfilePage({
 
       {/* Header */}
       <div className="flex flex-wrap items-center gap-4 rounded-xl border border-white/[0.07] bg-[#0a0e13] p-5">
-        <span className="flex h-14 w-14 items-center justify-center rounded-full border border-[#0a8cff]/30 bg-[#0a8cff]/10 font-display text-lg text-[#7cc4ff]">
-          {initials}
-        </span>
+        {member.photoUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={member.photoUrl}
+            alt={member.name}
+            className="h-14 w-14 shrink-0 rounded-full border border-[#0a8cff]/40 object-cover"
+          />
+        ) : (
+          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-[#0a8cff]/30 bg-[#0a8cff]/10 font-display text-lg text-[#7cc4ff]">
+            {initials}
+          </span>
+        )}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="font-display text-2xl uppercase">{member.name}</h1>

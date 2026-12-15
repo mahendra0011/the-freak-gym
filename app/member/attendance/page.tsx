@@ -67,7 +67,7 @@ export default async function AttendancePage() {
                 </tr>
               ) : (
                 rows.map((row) => (
-                  <tr key={row.date} className="transition-colors hover:bg-white/[0.02]">
+                  <tr key={`${row.date}-${row.checkIn}`} className="transition-colors hover:bg-white/[0.02]">
                     <td className="px-5 py-3 text-white/70">
                       {formatDateIST(row.date)}
                     </td>

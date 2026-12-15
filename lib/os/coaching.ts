@@ -27,7 +27,16 @@ import { todayIST } from "./membership";
 
 export class CoachingError extends Error {}
 
+// Per-process cache: seed checks run two full-table name scans (~2s against
+// a remote DB) on EVERY coaching page load. Seeds only grow on deploy
+// (process restart clears this), so a 10-minute TTL is safe and saves ~20%
+// of coaching load time.
+const seedCheckedAt = new Map<string, number>();
+const SEED_CHECK_TTL_MS = 10 * 60 * 1000;
+
 export async function ensureSeeds(gymId: string): Promise<void> {
+  const last = seedCheckedAt.get(gymId);
+  if (last && Date.now() - last < SEED_CHECK_TTL_MS) return;
   await withTenant(gymId, async (tx) => {
     // Idempotent by name: insert only seed rows not already in the DB, so an
     // expanded library (seeds.ts) reaches existing gyms without duplicates.
@@ -68,6 +77,7 @@ export async function ensureSeeds(gymId: string): Promise<void> {
       );
     }
   });
+  seedCheckedAt.set(gymId, Date.now());
 }
 
 export async function findGymIdByCode(code: string): Promise<string | null> {  const clean = code.trim().toLowerCase();

@@ -30,6 +30,7 @@ export type MemberListRow = {
   memberCode: string;
   name: string;
   phone: string | null;
+  photoUrl: string | null;
   status: string;
   joinedOn: string;
   planEnd: string | null;
@@ -45,6 +46,7 @@ export async function listMembers(gymId: string): Promise<MemberListRow[]> {
         memberCode: members.memberCode,
         name: users.name,
         phone: users.phone,
+        photoUrl: users.photoUrl,
         status: members.status,
         joinedOn: members.joinedOn,
         planEnd: sql<
@@ -1011,6 +1013,7 @@ export async function listDeletedMembers(gymId: string): Promise<DeletedMemberRo
         memberCode: members.memberCode,
         name: users.name,
         phone: users.phone,
+        photoUrl: users.photoUrl,
         status: members.status,
         deletedAt: members.deletedAt,
       })

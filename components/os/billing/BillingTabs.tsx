@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Banknote, FileText, Undo2, Wallet } from "lucide-react";
+import { Banknote, FileText, Receipt, Undo2, Wallet } from "lucide-react";
 import Link from "next/link";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -177,6 +177,7 @@ export default function BillingTabs({
                       <th className="px-4 py-2.5 font-medium">Mode</th>
                       <th className="px-4 py-2.5 font-medium">Amount</th>
                       <th className="hidden px-4 py-2.5 font-medium sm:table-cell">Date</th>
+                      <th className="px-4 py-2.5 font-medium text-right">Downloads</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/[0.05]">
@@ -194,6 +195,26 @@ export default function BillingTabs({
                         </td>
                         <td className="hidden px-4 py-3 text-white/45 sm:table-cell">
                           {formatDateTimeIST(p.paidAt)}
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            {!p.id.startsWith("demo-") && (
+                              <a
+                                href={`/api/v1/payments/${p.id}/receipt`}
+                                className="inline-flex items-center gap-1 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-1 text-[11px] font-semibold text-emerald-400 transition hover:bg-emerald-500/20"
+                              >
+                                <Receipt className="h-3 w-3" /> Receipt
+                              </a>
+                            )}
+                            {p.invoiceId && (
+                              <a
+                                href={`/api/v1/invoices/${p.invoiceId}/pdf`}
+                                className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-2 py-1 text-[11px] font-semibold text-[#7cc4ff] transition hover:bg-white/[0.08]"
+                              >
+                                <FileText className="h-3 w-3" /> Invoice
+                              </a>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     ))}

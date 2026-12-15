@@ -2,6 +2,10 @@ import { and, asc, desc, eq, gte, lte, sql } from "drizzle-orm";
 import { withTenant } from "@/lib/db/client";
 import {
   attendance,
+  branches,
+  dues,
+  expenses,
+  invoices,
   leads,
   members,
   membershipPlans,
@@ -10,9 +14,34 @@ import {
   subscriptions,
   users,
 } from "@/lib/db/schema";
-import { addDays, todayIST } from "./membership";
+import { addDays, daysBetween, todayIST } from "./membership";
+
+export type ReportPeriod =
+  | "today"
+  | "7d"
+  | "month"
+  | "last_month"
+  | "3m"
+  | "6m"
+  | "year"
+  | "custom";
+
+export type DueWindow = "7d" | "14d" | "30d" | "expired";
+
+export type ReportsFilter = {
+  period?: ReportPeriod;
+  from?: string;
+  to?: string;
+  mode?: string;
+  dueWindow?: DueWindow;
+  planId?: string;
+  branchId?: string;
+};
 
 export type ReportsData = {
+  periodLabel: string;
+  fromDate: string;
+  toDate: string;
   collectionToday: number;
   collectionMonth: number;
   expensesMonth: number;
@@ -25,12 +54,39 @@ export type ReportsData = {
   leadConversion: number;
   byMode: { label: string; amount: number }[];
   trend: { label: string; amount: number }[];
-  planDue: { name: string; till: string; plan: string | null }[];
+  planDue: { name: string; phone: string | null; till: string; plan: string | null }[];
   ptDue: { name: string; expiry: string | null; balance: number }[];
   sourceBreakdown: { source: string; joins: number }[];
   heatmap: { day: string; hour: number; count: number }[];
   retention: number | null;
+  expenseByCategory: { category: string; amount: number; count: number }[];
+  planBreakdown: { id: string; name: string; members: number; revenue: number }[];
+  duesList: {
+    id: string;
+    invoiceId: string;
+    invoiceNo: string;
+    memberName: string;
+    phone: string | null;
+    amount: number;
+    dueDate: string;
+    daysOverdue: number;
+  }[];
+  memberStatusBreakdown: { status: string; count: number }[];
+  inactiveMembers: {
+    id: string;
+    name: string;
+    phone: string | null;
+    memberCode: string;
+    lastCheckIn: string | null;
+    daysInactive: number;
+  }[];
+  plans: { id: string; name: string }[];
+  branches: { id: string; name: string }[];
 };
+
+const VALID_MODES = new Set(["cash", "upi", "card", "netbanking", "cheque", "online"]);
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 function monthKey(offset: number): string {
   const d = new Date(`${todayIST()}T00:00:00`);
@@ -38,43 +94,192 @@ function monthKey(offset: number): string {
   return d.toISOString().slice(0, 7);
 }
 
-export async function getReports(gymId: string): Promise<ReportsData> {
+export function resolveReportWindow(filter: ReportsFilter = {}): {
+  period: ReportPeriod;
+  from: string;
+  to: string;
+  label: string;
+} {
+  const today = todayIST();
+  const period: ReportPeriod = filter.period ?? "month";
+
+  if (period === "custom" && filter.from && filter.to && DATE_RE.test(filter.from) && DATE_RE.test(filter.to)) {
+    const from = filter.from <= filter.to ? filter.from : filter.to;
+    const to = filter.from <= filter.to ? filter.to : filter.from;
+    return { period: "custom", from, to, label: `${from} to ${to}` };
+  }
+  if (period === "today") {
+    return { period, from: today, to: today, label: "Today" };
+  }
+  if (period === "7d") {
+    return { period, from: addDays(today, -6), to: today, label: "Last 7 days" };
+  }
+  if (period === "last_month") {
+    const d = new Date(`${today.slice(0, 7)}-01T00:00:00Z`);
+    d.setUTCMonth(d.getUTCMonth() - 1);
+    const y = d.getUTCFullYear();
+    const m = d.getUTCMonth();
+    const first = `${y}-${String(m + 1).padStart(2, "0")}-01`;
+    const lastDay = new Date(Date.UTC(y, m + 1, 0)).toISOString().slice(0, 10);
+    return { period, from: first, to: lastDay, label: "Last month" };
+  }
+  if (period === "3m") {
+    return { period, from: `${monthKey(2)}-01`, to: today, label: "Last 3 months" };
+  }
+  if (period === "6m") {
+    return { period, from: `${monthKey(5)}-01`, to: today, label: "Last 6 months" };
+  }
+  if (period === "year") {
+    return { period, from: `${today.slice(0, 4)}-01-01`, to: today, label: "This year" };
+  }
+  return { period: "month", from: `${today.slice(0, 7)}-01`, to: today, label: "This month" };
+}
+
+export async function getReports(
+  gymId: string,
+  filter: ReportsFilter = {}
+): Promise<ReportsData> {
+  const today = todayIST();
+  const win = resolveReportWindow(filter);
+  const dueWindow: DueWindow = filter.dueWindow ?? "14d";
+  const modeFilter = filter.mode && VALID_MODES.has(filter.mode) ? filter.mode : null;
+  const planFilter = filter.planId && UUID_RE.test(filter.planId) ? filter.planId : null;
+  const branchFilter = filter.branchId && UUID_RE.test(filter.branchId) ? filter.branchId : null;
+
   return withTenant(gymId, async (tx) => {
-    const today = todayIST();
+    const dayStartIso = new Date(`${today}T00:00:00+05:30`).toISOString();
+    const fromStartDate = new Date(`${win.from}T00:00:00+05:30`);
+    const toEndDate = new Date(`${win.to}T23:59:59+05:30`);
     const monthStart = `${today.slice(0, 7)}-01`;
-    const dayStart = new Date(`${today}T00:00:00+05:30`);
 
-    const monthStartDate = new Date(`${monthStart}T00:00:00+05:30`);
+    // Dropdown metadata
+    const [planOptions, branchOptions] = await Promise.all([
+      tx
+        .select({ id: membershipPlans.id, name: membershipPlans.name })
+        .from(membershipPlans)
+        .orderBy(asc(membershipPlans.name)),
+      tx
+        .select({ id: branches.id, name: branches.name })
+        .from(branches)
+        .orderBy(asc(branches.name)),
+    ]);
 
-    // One round-trip for all scalar KPIs (was 6 sequential queries).
-    // Raw SQL params must be strings — Date objects break the postgres driver.
-    const dayStartIso = dayStart.toISOString();
-    const monthStartIso = monthStartDate.toISOString();
-    const summaryRows = (await tx.execute(sql`
-      select
-        (select coalesce(sum(amount), 0)::text from payments
-          where paid_at >= ${dayStartIso}::timestamptz and status = 'paid') as today,
-        (select coalesce(sum(amount), 0)::text from payments
-          where paid_at >= ${monthStartIso}::timestamptz and status = 'paid') as month,
-        (select coalesce(sum(amount), 0)::text from expenses
-          where date >= ${monthStart}) as expenses,
-        (select count(*)::int from members where status = 'active') as active,
-        (select count(*)::int from members where joined_on >= ${monthStart}) as joins,
-        (select coalesce(sum(amount), 0)::text from dues
-          where status = 'pending') as dues
-    `)) as unknown as {
-      today: string;
-      month: string;
-      expenses: string;
-      active: number;
-      joins: number;
-      dues: string;
-    }[];
-    const summary = summaryRows[0];
+    // Collection Today (respecting mode/branch if set)
+    const todayConds = [
+      gte(payments.paidAt, new Date(dayStartIso)),
+      eq(payments.status, "paid"),
+    ];
+    if (modeFilter) todayConds.push(eq(payments.mode, modeFilter as typeof payments.mode.enumValues[number]));
+    if (branchFilter) todayConds.push(eq(members.branchId, branchFilter));
 
+    const [todayRow] = await tx
+      .select({ v: sql<string>`coalesce(sum(${payments.amount}), 0)::text` })
+      .from(payments)
+      .innerJoin(members, eq(members.id, payments.memberId))
+      .where(and(...todayConds));
+
+    // Collection in active date window
+    const periodConds = [
+      gte(payments.paidAt, fromStartDate),
+      lte(payments.paidAt, toEndDate),
+      eq(payments.status, "paid"),
+    ];
+    if (modeFilter) periodConds.push(eq(payments.mode, modeFilter as typeof payments.mode.enumValues[number]));
+    if (branchFilter) periodConds.push(eq(members.branchId, branchFilter));
+
+    const modeRows = await tx
+      .select({
+        mode: payments.mode,
+        v: sql<string>`coalesce(sum(${payments.amount}), 0)::text`,
+      })
+      .from(payments)
+      .innerJoin(members, eq(members.id, payments.memberId))
+      .where(and(...periodConds))
+      .groupBy(payments.mode)
+      .orderBy(desc(sql`sum(${payments.amount})`));
+
+    const collectionPeriod = modeRows.reduce((s, r) => s + Number(r.v), 0);
+
+    // Expenses in active date window + category breakdown
+    const expConds = [gte(expenses.date, win.from), lte(expenses.date, win.to)];
+    if (modeFilter) expConds.push(eq(expenses.mode, modeFilter as typeof expenses.mode.enumValues[number]));
+    if (branchFilter) expConds.push(eq(expenses.branchId, branchFilter));
+
+    const expCatRows = await tx
+      .select({
+        category: expenses.category,
+        amount: sql<string>`coalesce(sum(${expenses.amount}), 0)::text`,
+        count: sql<number>`count(*)::int`,
+      })
+      .from(expenses)
+      .where(and(...expConds))
+      .groupBy(expenses.category)
+      .orderBy(desc(sql`sum(${expenses.amount})`));
+
+    const expensesPeriod = expCatRows.reduce((s, r) => s + Number(r.amount), 0);
+
+    // Member status breakdown & joins in active window
+    const memStatusConds = branchFilter ? [eq(members.branchId, branchFilter)] : [];
+    const statusRows = await tx
+      .select({
+        status: members.status,
+        count: sql<number>`count(*)::int`,
+      })
+      .from(members)
+      .where(memStatusConds.length ? and(...memStatusConds) : undefined)
+      .groupBy(members.status);
+
+    const activeMembers =
+      statusRows.find((s) => s.status === "active")?.count ?? 0;
+
+    const joinConds = [gte(members.joinedOn, win.from), lte(members.joinedOn, win.to)];
+    if (branchFilter) joinConds.push(eq(members.branchId, branchFilter));
+    const [joinsRow] = await tx
+      .select({ c: sql<number>`count(*)::int` })
+      .from(members)
+      .where(and(...joinConds));
+
+    // Pending dues list + total
+    const dueConds = [eq(dues.status, "pending")];
+    if (branchFilter) dueConds.push(eq(members.branchId, branchFilter));
+    const dueRows = await tx
+      .select({
+        id: dues.id,
+        invoiceId: dues.invoiceId,
+        invoiceNo: invoices.invoiceNo,
+        memberName: users.name,
+        phone: users.phone,
+        amount: dues.amount,
+        dueDate: sql<string>`to_char(${dues.dueDate}, 'YYYY-MM-DD')`,
+      })
+      .from(dues)
+      .innerJoin(invoices, eq(invoices.id, dues.invoiceId))
+      .innerJoin(members, eq(members.id, invoices.memberId))
+      .innerJoin(users, eq(users.id, members.userId))
+      .where(and(...dueConds))
+      .orderBy(asc(dues.dueDate));
+
+    const duesPending = dueRows.reduce((s, d) => s + Number(d.amount), 0);
+    const duesList = dueRows.slice(0, 15).map((d) => ({
+      id: d.id,
+      invoiceId: d.invoiceId,
+      invoiceNo: d.invoiceNo,
+      memberName: d.memberName,
+      phone: d.phone,
+      amount: Number(d.amount),
+      dueDate: d.dueDate,
+      daysOverdue: Math.max(0, daysBetween(d.dueDate, today)),
+    }));
+
+    // Leads
+    const leadConds = [
+      gte(leads.createdAt, fromStartDate),
+      lte(leads.createdAt, toEndDate),
+    ];
     const leadRows = await tx
       .select({ stage: leads.stage, c: sql<number>`count(*)::int` })
       .from(leads)
+      .where(and(...leadConds))
       .groupBy(leads.stage);
 
     let leadTotal = 0;
@@ -84,17 +289,7 @@ export async function getReports(gymId: string): Promise<ReportsData> {
       if (r.stage === "joined") leadJoined = r.c;
     }
 
-    const modeRows = await tx
-      .select({
-        mode: payments.mode,
-        v: sql<string>`coalesce(sum(${payments.amount}), 0)::text`,
-      })
-      .from(payments)
-      .where(and(gte(payments.paidAt, monthStartDate), eq(payments.status, "paid")))
-      .groupBy(payments.mode)
-      .orderBy(desc(sql`sum(${payments.amount})`));
-
-    // 6-month collection trend — single grouped query, then fill missing months.
+    // 6-month collection trend
     const sixMonthsStartIso = new Date(`${monthKey(5)}-01T00:00:00+05:30`).toISOString();
     const trendRows = (await tx.execute(sql`
       select
@@ -112,10 +307,23 @@ export async function getReports(gymId: string): Promise<ReportsData> {
       trend.push({ label: key, amount: trendMap.get(key) ?? 0 });
     }
 
-    const dueEnd = addDays(today, 14);
+    // Plan due / expiring window
+    const planDueConds = [];
+    if (dueWindow === "expired") {
+      planDueConds.push(lte(subscriptions.end, today));
+    } else {
+      const days = dueWindow === "7d" ? 7 : dueWindow === "30d" ? 30 : 14;
+      planDueConds.push(eq(subscriptions.status, "active"));
+      planDueConds.push(gte(subscriptions.end, today));
+      planDueConds.push(lte(subscriptions.end, addDays(today, days)));
+    }
+    if (planFilter) planDueConds.push(eq(subscriptions.planId, planFilter));
+    if (branchFilter) planDueConds.push(eq(members.branchId, branchFilter));
+
     const planDueRows = await tx
       .select({
         name: users.name,
+        phone: users.phone,
         till: sql<string>`to_char(${subscriptions.end}, 'YYYY-MM-DD')`,
         plan: membershipPlans.name,
       })
@@ -123,15 +331,35 @@ export async function getReports(gymId: string): Promise<ReportsData> {
       .innerJoin(members, eq(members.id, subscriptions.memberId))
       .innerJoin(users, eq(users.id, members.userId))
       .leftJoin(membershipPlans, eq(membershipPlans.id, subscriptions.planId))
-      .where(
+      .where(and(...planDueConds))
+      .orderBy(dueWindow === "expired" ? desc(subscriptions.end) : asc(subscriptions.end))
+      .limit(15);
+
+    // Plan-wise breakdown (active/recent subscriptions & estimated revenue)
+    const planBreakConds = [gte(subscriptions.createdAt, fromStartDate), lte(subscriptions.createdAt, toEndDate)];
+    if (planFilter) planBreakConds.push(eq(membershipPlans.id, planFilter));
+    if (branchFilter) planBreakConds.push(eq(members.branchId, branchFilter));
+
+    const planBreakRows = await tx
+      .select({
+        id: membershipPlans.id,
+        name: membershipPlans.name,
+        members: sql<number>`count(distinct ${subscriptions.memberId})::int`,
+        revenue: sql<string>`coalesce(sum(${membershipPlans.price} + ${membershipPlans.joiningFee}), 0)::text`,
+      })
+      .from(membershipPlans)
+      .leftJoin(
+        subscriptions,
         and(
-          eq(subscriptions.status, "active"),
-          gte(subscriptions.end, today),
-          lte(subscriptions.end, dueEnd)
+          eq(subscriptions.planId, membershipPlans.id),
+          gte(subscriptions.start, win.from),
+          lte(subscriptions.start, win.to)
         )
       )
-      .orderBy(asc(subscriptions.end))
-      .limit(10);
+      .leftJoin(members, eq(members.id, subscriptions.memberId))
+      .where(planFilter ? eq(membershipPlans.id, planFilter) : undefined)
+      .groupBy(membershipPlans.id, membershipPlans.name)
+      .orderBy(desc(sql`coalesce(sum(${membershipPlans.price} + ${membershipPlans.joiningFee}), 0)`));
 
     const ptDueRows = await tx
       .select({
@@ -152,11 +380,11 @@ export async function getReports(gymId: string): Promise<ReportsData> {
         c: sql<number>`count(*)::int`,
       })
       .from(members)
+      .where(branchFilter ? eq(members.branchId, branchFilter) : undefined)
       .groupBy(sql`coalesce(nullif(${members.source}, ''), 'walk-in')`)
       .orderBy(desc(sql`count(*)`));
 
-    // Heatmap by weekday/hour (last 28 days). Group by position (1,2) —
-    // expression GROUP BY with casts fails on Postgres via drizzle.
+    // Peak hours heatmap (last 28 days)
     const heatRows = await tx.execute(sql`
       select
         extract(dow from ${attendance.checkIn} at time zone 'Asia/Kolkata')::int as dow,
@@ -174,7 +402,42 @@ export async function getReports(gymId: string): Promise<ReportsData> {
       count: r.c,
     }));
 
-    // Retention: renewed subs that started this month vs expired this month
+    // Churn / Inactive active members (no check-in in last 7 days)
+    const cutoffIso = new Date(Date.now() - 7 * 86400000).toISOString();
+    const inactiveRows = (await tx.execute(sql`
+      select
+        m.id,
+        u.name,
+        u.phone,
+        m.member_code as "memberCode",
+        max(a.check_in)::text as "lastCheckIn"
+      from members m
+      join users u on u.id = m.user_id
+      left join attendance a on a.member_id = m.id
+      where m.status = 'active'
+      group by m.id, u.name, u.phone, m.member_code, m.joined_on
+      having (max(a.check_in) is null and m.joined_on <= ${addDays(today, -7)})
+         or max(a.check_in) < ${cutoffIso}::timestamptz
+      order by max(a.check_in) asc nulls first
+      limit 12
+    `)) as unknown as {
+      id: string;
+      name: string;
+      phone: string | null;
+      memberCode: string;
+      lastCheckIn: string | null;
+    }[];
+
+    const inactiveMembers = inactiveRows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      phone: r.phone,
+      memberCode: r.memberCode,
+      lastCheckIn: r.lastCheckIn ? r.lastCheckIn.slice(0, 10) : null,
+      daysInactive: r.lastCheckIn ? Math.max(7, daysBetween(r.lastCheckIn.slice(0, 10), today)) : 7,
+    }));
+
+    // Retention
     const retentionRows = (await tx.execute(sql`
       select
         (select count(*)::int from subscriptions
@@ -182,30 +445,34 @@ export async function getReports(gymId: string): Promise<ReportsData> {
         (select count(*)::int from subscriptions
           where "end" >= ${monthStart} and "end" <= ${today} and status = 'expired') as expired
     `)) as unknown as { renewed: number; expired: number }[];
-    const renewedRow = retentionRows[0];
-    const expiredRow = retentionRows[0];
+    const retentionRow = retentionRows[0];
     const retention =
-      (expiredRow?.expired ?? 0) > 0
-        ? Math.round(((renewedRow?.renewed ?? 0) / (expiredRow?.expired ?? 1)) * 100)
+      (retentionRow?.expired ?? 0) > 0
+        ? Math.round(((retentionRow?.renewed ?? 0) / (retentionRow?.expired ?? 1)) * 100)
         : null;
 
-    const collectionMonth = Number(summary?.month ?? 0);
-    const expensesMonth = Number(summary?.expenses ?? 0);
-
     return {
-      collectionToday: Number(summary?.today ?? 0),
-      collectionMonth,
-      expensesMonth,
-      profitMonth: collectionMonth - expensesMonth,
-      activeMembers: summary?.active ?? 0,
-      newJoinsMonth: summary?.joins ?? 0,
-      duesPending: Number(summary?.dues ?? 0),
+      periodLabel: win.label,
+      fromDate: win.from,
+      toDate: win.to,
+      collectionToday: Number(todayRow?.v ?? 0),
+      collectionMonth: collectionPeriod,
+      expensesMonth: expensesPeriod,
+      profitMonth: collectionPeriod - expensesPeriod,
+      activeMembers,
+      newJoinsMonth: joinsRow?.c ?? 0,
+      duesPending,
       leadTotal,
       leadJoined,
       leadConversion: leadTotal > 0 ? Math.round((leadJoined / leadTotal) * 100) : 0,
       byMode: modeRows.map((r) => ({ label: r.mode, amount: Number(r.v) })),
       trend,
-      planDue: planDueRows.map((r) => ({ name: r.name, till: r.till, plan: r.plan })),
+      planDue: planDueRows.map((r) => ({
+        name: r.name,
+        phone: r.phone,
+        till: r.till,
+        plan: r.plan,
+      })),
       ptDue: ptDueRows.map((r) => ({
         name: r.name,
         expiry: r.expiry,
@@ -214,6 +481,25 @@ export async function getReports(gymId: string): Promise<ReportsData> {
       sourceBreakdown: sourceRows.map((r) => ({ source: r.source, joins: r.c })),
       heatmap,
       retention,
+      expenseByCategory: expCatRows.map((e) => ({
+        category: e.category,
+        amount: Number(e.amount),
+        count: e.count,
+      })),
+      planBreakdown: planBreakRows.map((p) => ({
+        id: p.id,
+        name: p.name,
+        members: p.members,
+        revenue: Number(p.revenue),
+      })),
+      duesList,
+      memberStatusBreakdown: statusRows.map((s) => ({
+        status: s.status,
+        count: s.count,
+      })),
+      inactiveMembers,
+      plans: planOptions,
+      branches: branchOptions,
     };
   });
 }

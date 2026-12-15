@@ -1,10 +1,23 @@
-import { AlertTriangle, IndianRupee, Target, TrendingUp, Users, UserPlus, Wallet } from "lucide-react";
+import Link from "next/link";
+import {
+  AlertTriangle,
+  FileText,
+  IndianRupee,
+  MessageCircle,
+  Target,
+  TrendingUp,
+  Users,
+  UserPlus,
+  UserX,
+  Wallet,
+} from "lucide-react";
 import { formatDateIST, formatINR } from "@/lib/os/format";
-import type { ReportsData } from "@/lib/os/reports";
+import type { ReportsData, ReportsFilter } from "@/lib/os/reports";
 import { cn } from "@/lib/utils";
 import PageHeader from "@/components/os/PageHeader";
 import StatCard from "@/components/os/StatCard";
 import { TrendArea, TrendBars } from "@/components/os/charts";
+import ReportsFilters from "./ReportsFilters";
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const HOURS = [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21];
 
@@ -39,21 +52,56 @@ function hourLabel(hour: number) {
 
 export default function ReportsView({
   data,
+  filter = {},
   demo = false,
 }: {
   data: ReportsData;
+  filter?: ReportsFilter;
   demo?: boolean;
 }) {
   const kpis = [
     { label: "Today's collection", value: formatINR(data.collectionToday), icon: IndianRupee, accent: "text-os-success" },
-    { label: "This month's collection", value: formatINR(data.collectionMonth), icon: TrendingUp, accent: "text-os-accent" },
-    { label: "Expenses (month)", value: formatINR(data.expensesMonth), icon: Wallet, accent: "text-os-danger" },
-    { label: "Profit (month)", value: formatINR(data.profitMonth), icon: IndianRupee, accent: data.profitMonth >= 0 ? "text-os-success" : "text-os-danger" },
+    { label: `Collection (${data.periodLabel})`, value: formatINR(data.collectionMonth), icon: TrendingUp, accent: "text-os-accent" },
+    { label: `Expenses (${data.periodLabel})`, value: formatINR(data.expensesMonth), icon: Wallet, accent: "text-os-danger" },
+    { label: `Profit (${data.periodLabel})`, value: formatINR(data.profitMonth), icon: IndianRupee, accent: data.profitMonth >= 0 ? "text-os-success" : "text-os-danger" },
     { label: "Active members", value: String(data.activeMembers), icon: Users, accent: "text-os-accent" },
-    { label: "New joins (month)", value: String(data.newJoinsMonth), icon: UserPlus, accent: "text-os-accent" },
+    { label: `New joins (${data.periodLabel})`, value: String(data.newJoinsMonth), icon: UserPlus, accent: "text-os-accent" },
     { label: "Dues pending", value: formatINR(data.duesPending), icon: AlertTriangle, accent: "text-os-warning" },
     { label: "Lead conversion", value: `${data.leadConversion}%`, icon: Target, accent: "text-os-success" },
   ];
+
+  const exportHref = (kind: string) => {
+    const sp = new URLSearchParams({ kind });
+    if (filter.period) sp.set("period", filter.period);
+    if (data.fromDate) sp.set("from", data.fromDate);
+    if (data.toDate) sp.set("to", data.toDate);
+    if (filter.mode) sp.set("mode", filter.mode);
+    if (filter.dueWindow) sp.set("dueWindow", filter.dueWindow);
+    if (filter.planId) sp.set("planId", filter.planId);
+    if (filter.branchId) sp.set("branchId", filter.branchId);
+    return `/api/v1/reports/export?${sp.toString()}`;
+  };
+
+  const dueWindowLabel =
+    filter.dueWindow === "7d"
+      ? "next 7 days"
+      : filter.dueWindow === "30d"
+        ? "next 30 days"
+        : filter.dueWindow === "expired"
+          ? "expired"
+          : "next 14 days";
+
+  const expTotal = data.expenseByCategory.reduce((s, e) => s + e.amount, 0) || 1;
+  const maxPlanRev = Math.max(1, ...data.planBreakdown.map((p) => p.revenue));
+  const totalStatusCount = data.memberStatusBreakdown.reduce((s, m) => s + m.count, 0) || 1;
+
+  const waHref = (phone: string | null, text: string) => {
+    const digits = (phone ?? "").replace(/\D/g, "");
+    const normalized = digits.length === 10 ? `91${digits}` : digits;
+    return normalized
+      ? `https://wa.me/${normalized}?text=${encodeURIComponent(text)}`
+      : null;
+  };
 
   const trend = data.trend;
   const trendTotal = trend.reduce((s, t) => s + t.amount, 0);
@@ -134,18 +182,29 @@ export default function ReportsView({
               { kind: "gst", label: "GST invoices CSV" },
               { kind: "collection", label: "Collection CSV" },
               { kind: "expenses", label: "Expenses CSV" },
+              { kind: "plan-due", label: "Plan Due CSV" },
+              { kind: "dues", label: "Dues CSV" },
+              { kind: "members", label: "Members CSV" },
             ].map((b) => (
               <a
                 key={b.kind}
-                href={`/api/v1/reports/export?kind=${b.kind}`}
+                href={exportHref(b.kind)}
                 className="os-btn os-btn-secondary os-btn-sm"
               >
                 {b.label}
               </a>
             ))}
+            <a
+              href={exportHref("pl-pdf")}
+              className="os-btn os-btn-primary os-btn-sm inline-flex items-center gap-1.5"
+            >
+              <FileText className="h-3.5 w-3.5" /> P&amp;L PDF
+            </a>
           </div>
         }
       />
+
+      <ReportsFilters initial={filter} plans={data.plans} branches={data.branches} />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {kpis.map(({ label, value, icon: Icon, accent }) => (
@@ -190,8 +249,8 @@ export default function ReportsView({
         <div className={cn(CARD, "flex flex-col lg:col-span-4")}>
           <div className={CARD_HEAD}>
             <div>
-              <h2 className={CARD_TITLE}>P&L snapshot</h2>
-              <p className={`mt-0.5 ${MUTED}`}>This month</p>
+              <h2 className={CARD_TITLE}>P&amp;L snapshot</h2>
+              <p className={`mt-0.5 ${MUTED}`}>{data.periodLabel}</p>
             </div>
             <span
               className={cn(
@@ -431,7 +490,7 @@ export default function ReportsView({
         <div className={cn(CARD, "flex flex-col overflow-hidden")}>
           <div className={CARD_HEAD}>
             <div>
-              <h2 className={CARD_TITLE}>Plan due · next 14 days</h2>
+              <h2 className={CARD_TITLE}>Plan due · {dueWindowLabel}</h2>
               <p className={`mt-0.5 ${MUTED}`}>{data.planDue.length} renewals lined up</p>
             </div>
           </div>
@@ -453,7 +512,7 @@ export default function ReportsView({
             </ul>
           )}
           <div className="mt-auto flex items-center justify-between border-t border-os-line px-5 py-3 text-[11px] text-os-muted">
-            <span>Next 14 days</span>
+            <span className="capitalize">{dueWindowLabel}</span>
             <span className="font-semibold text-os-text tabular-nums">
               {data.planDue.length} renewals
             </span>
@@ -496,6 +555,262 @@ export default function ReportsView({
             <span className="font-semibold text-os-text tabular-nums">
               {data.ptDue.length} packs · {ptBalance} sessions
             </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Expense Category + Plan-wise Revenue */}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className={cn(CARD, "flex flex-col overflow-hidden")}>
+          <div className={CARD_HEAD}>
+            <div>
+              <h2 className={CARD_TITLE}>Expense categories</h2>
+              <p className={`mt-0.5 ${MUTED}`}>{data.periodLabel}</p>
+            </div>
+            <span className="text-[12px] font-semibold text-os-danger tabular-nums">
+              {formatINR(data.expensesMonth)}
+            </span>
+          </div>
+          {data.expenseByCategory.length === 0 ? (
+            <p className="px-5 py-10 text-center text-[12px] text-os-muted">
+              No expenses recorded in this period.
+            </p>
+          ) : (
+            <div className="space-y-3.5 p-5">
+              {data.expenseByCategory.map((e, i) => {
+                const pct = Math.round((e.amount / expTotal) * 100);
+                return (
+                  <div key={e.category}>
+                    <div className="flex items-center justify-between text-[12.5px]">
+                      <span className="font-medium capitalize text-os-text">
+                        {e.category}{" "}
+                        <span className="text-[11px] text-os-muted">({e.count})</span>
+                      </span>
+                      <span className="font-semibold text-os-text tabular-nums">
+                        {formatINR(e.amount)}{" "}
+                        <span className="text-[11px] font-normal text-os-muted">· {pct}%</span>
+                      </span>
+                    </div>
+                    <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-os-inset">
+                      <div
+                        className={cn("h-full rounded-full", PIE_SLICES[i % PIE_SLICES.length])}
+                        style={{ width: `${Math.max(3, pct)}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <div className={cn(CARD, "flex flex-col overflow-hidden")}>
+          <div className={CARD_HEAD}>
+            <div>
+              <h2 className={CARD_TITLE}>Plan-wise revenue &amp; joins</h2>
+              <p className={`mt-0.5 ${MUTED}`}>{data.periodLabel}</p>
+            </div>
+            <span className="text-[11px] text-os-muted">
+              {data.planBreakdown.length} plans
+            </span>
+          </div>
+          {data.planBreakdown.length === 0 ? (
+            <p className="px-5 py-10 text-center text-[12px] text-os-muted">
+              No plan data for this period.
+            </p>
+          ) : (
+            <div className="space-y-3.5 p-5">
+              {data.planBreakdown.map((p) => {
+                const pct = Math.round((p.revenue / maxPlanRev) * 100);
+                return (
+                  <div key={p.id}>
+                    <div className="flex items-center justify-between text-[12.5px]">
+                      <span className="font-medium text-os-text">
+                        {p.name}{" "}
+                        <span className="text-[11px] text-os-muted">
+                          ({p.members} {p.members === 1 ? "member" : "members"})
+                        </span>
+                      </span>
+                      <span className="font-semibold text-os-accent tabular-nums">
+                        {formatINR(p.revenue)}
+                      </span>
+                    </div>
+                    <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-os-inset">
+                      <div
+                        className="h-full rounded-full bg-os-accent"
+                        style={{ width: `${Math.max(3, pct)}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Pending Dues Aging + Member Status & Churn Risk */}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className={cn(CARD, "flex flex-col overflow-hidden")}>
+          <div className={CARD_HEAD}>
+            <div>
+              <h2 className={CARD_TITLE}>Pending dues · aging</h2>
+              <p className={`mt-0.5 ${MUTED}`}>
+                {data.duesList.length} invoices awaiting collection
+              </p>
+            </div>
+            <Link
+              href="/owner/billing"
+              className="text-[11px] font-semibold text-os-accent hover:underline"
+            >
+              Collect in Billing →
+            </Link>
+          </div>
+          {data.duesList.length === 0 ? (
+            <p className="px-5 py-10 text-center text-[12px] text-os-muted">
+              Zero pending dues. All invoices are settled.
+            </p>
+          ) : (
+            <ul className="divide-y divide-os-line">
+              {data.duesList.map((d) => {
+                const wa = waHref(
+                  d.phone,
+                  `Hi ${d.memberName}, friendly reminder from THE FREAK GYM: payment of ${formatINR(d.amount)} for invoice ${d.invoiceNo} is due (${d.dueDate}).`
+                );
+                return (
+                  <li
+                    key={d.id}
+                    className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-[12.5px]"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-medium text-os-text">{d.memberName}</p>
+                      <p className="font-mono text-[11px] text-os-muted">
+                        {d.invoiceNo} · Due {formatDateIST(d.dueDate)}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={cn(
+                          "os-badge tabular-nums",
+                          d.daysOverdue >= 30
+                            ? "os-badge-danger"
+                            : d.daysOverdue > 7
+                              ? "os-badge-warning"
+                              : "os-badge-muted"
+                        )}
+                      >
+                        {d.daysOverdue > 0 ? `${d.daysOverdue}d overdue` : "Due"}
+                      </span>
+                      <span className="font-semibold text-os-warning tabular-nums">
+                        {formatINR(d.amount)}
+                      </span>
+                      {wa && (
+                        <a
+                          href={wa}
+                          target="_blank"
+                          rel="noreferrer"
+                          title="Send WhatsApp reminder"
+                          className="rounded-md border border-emerald-500/30 bg-emerald-500/10 p-1.5 text-emerald-400 transition hover:bg-emerald-500/20"
+                        >
+                          <MessageCircle className="h-3.5 w-3.5" />
+                        </a>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+
+        <div className="flex flex-col gap-4">
+          <div className={cn(CARD, "overflow-hidden")}>
+            <div className={CARD_HEAD}>
+              <div>
+                <h2 className={CARD_TITLE}>Member status breakdown</h2>
+                <p className={`mt-0.5 ${MUTED}`}>Across all registered members</p>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5 p-5 sm:grid-cols-3">
+              {data.memberStatusBreakdown.map((s) => (
+                <div
+                  key={s.status}
+                  className="rounded-xl border border-os-line bg-os-inset/50 px-3 py-2.5"
+                >
+                  <p className="text-[10px] tracking-wide text-os-muted uppercase">
+                    {s.status.replace(/_/g, " ")}
+                  </p>
+                  <p className="mt-0.5 text-[16px] font-semibold text-os-text tabular-nums">
+                    {s.count}{" "}
+                    <span className="text-[11px] font-normal text-os-muted">
+                      ({Math.round((s.count / totalStatusCount) * 100)}%)
+                    </span>
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className={cn(CARD, "flex-1 overflow-hidden")}>
+            <div className={CARD_HEAD}>
+              <div>
+                <h2 className={CARD_TITLE}>Churn alert · inactive 7+ days</h2>
+                <p className={`mt-0.5 ${MUTED}`}>
+                  Active members who haven&apos;t checked in recently
+                </p>
+              </div>
+              <UserX className="h-4 w-4 text-os-warning" />
+            </div>
+            {data.inactiveMembers.length === 0 ? (
+              <p className="px-5 py-8 text-center text-[12px] text-os-muted">
+                All active members checked in within the last 7 days.
+              </p>
+            ) : (
+              <ul className="divide-y divide-os-line">
+                {data.inactiveMembers.slice(0, 6).map((m) => {
+                  const wa = waHref(
+                    m.phone,
+                    `Hi ${m.name}, we missed you at THE FREAK GYM! Let us know if you need help adjusting your workout or diet schedule.`
+                  );
+                  return (
+                    <li
+                      key={m.id}
+                      className="flex items-center justify-between gap-3 px-5 py-2.5 text-[12.5px]"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate font-medium text-os-text">
+                          {m.name}{" "}
+                          <span className="font-mono text-[11px] text-os-muted">
+                            ({m.memberCode})
+                          </span>
+                        </p>
+                        <p className="text-[11px] text-os-muted">
+                          {m.lastCheckIn
+                            ? `Last visit ${formatDateIST(m.lastCheckIn)}`
+                            : "No check-ins yet"}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="os-badge os-badge-warning tabular-nums">
+                          {m.daysInactive}d absent
+                        </span>
+                        {wa && (
+                          <a
+                            href={wa}
+                            target="_blank"
+                            rel="noreferrer"
+                            title="Check in via WhatsApp"
+                            className="rounded-md border border-emerald-500/30 bg-emerald-500/10 p-1.5 text-emerald-400 transition hover:bg-emerald-500/20"
+                          >
+                            <MessageCircle className="h-3.5 w-3.5" />
+                          </a>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </div>
         </div>
       </div>

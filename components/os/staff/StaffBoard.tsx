@@ -137,10 +137,19 @@ export default function StaffBoard({
             <ul className="divide-y divide-white/[0.05]">
               {staffRows.map((s) => (
                 <li key={s.id} className="px-5 py-4">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-white/[0.03] text-[11px] font-bold text-white/55">
-                      {s.name.split(" ").map((p) => p[0]).slice(0, 2).join("")}
-                    </span>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    {s.name.toLowerCase().includes("anshul") || s.preset === "manager" ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src="/images/founder-portrait.webp"
+                        alt={s.name}
+                        className="h-10 w-10 shrink-0 rounded-full border border-[#0a8cff]/40 object-cover"
+                      />
+                    ) : (
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#0a8cff]/30 bg-[#0a8cff]/10 text-[12px] font-bold text-[#7cc4ff]">
+                        {s.name.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase()}
+                      </span>
+                    )}
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[13px] font-semibold text-white">{s.name}</p>
                       <p className="text-[11px] text-white/35">

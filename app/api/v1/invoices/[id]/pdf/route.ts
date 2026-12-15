@@ -40,15 +40,20 @@ export async function GET(
   const doc = buildInvoicePdf({
     invoiceNo: invoice.invoiceNo,
     gymName: gym?.name ?? "THE FREAK GYM",
+    gymAddress: gym?.address ?? null,
+    gymGstNo: gym?.gstNo ?? null,
     memberName: invoice.memberName,
+    memberCode: invoice.memberCode,
     memberPhone: invoice.phone,
     items: invoice.items,
     subtotal: Number(invoice.subtotal),
     discount: Number(invoice.discount),
     gst: Number(invoice.gst),
     total: Number(invoice.total),
+    paid: invoice.paid,
     status: invoice.status,
     issuedAt: invoice.issuedAt,
+    payments: invoice.payments,
     currency: gym?.currency ?? "INR",
   });
 

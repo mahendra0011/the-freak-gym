@@ -499,9 +499,32 @@ export default function GateScreen({
             </>
           ) : (
             <>
-              <span className="flex h-20 w-20 items-center justify-center rounded-full border border-white/15 bg-white/[0.04] text-[19px] font-semibold tracking-[-0.02em] text-white/70">
-                {m.name.split(" ").map((p) => p[0]).slice(0, 2).join("")}
-              </span>
+              {m.photoUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={m.photoUrl}
+                  alt={m.name}
+                  className={cn(
+                    "h-40 w-40 rounded-2xl border-2 object-cover shadow-2xl",
+                    decision === "allow" && "border-[#00e676]/60",
+                    decision === "warn" && "border-amber-400/60",
+                    decision === "deny" && "border-[#ff4d4d]/60",
+                    !decision && "border-white/20"
+                  )}
+                />
+              ) : (
+                <span
+                  className={cn(
+                    "flex h-40 w-40 items-center justify-center rounded-2xl border-2 bg-white/[0.04] text-4xl font-bold tracking-tight text-white/75",
+                    decision === "allow" && "border-[#00e676]/50",
+                    decision === "warn" && "border-amber-400/50",
+                    decision === "deny" && "border-[#ff4d4d]/50",
+                    !decision && "border-white/15"
+                  )}
+                >
+                  {m.name.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase()}
+                </span>
+              )}
               <h2 className="mt-4 text-[26px] font-semibold tracking-[-0.03em]">{m.name}</h2>
               <p className="mt-1 text-[12px] text-white/45">
                 {m.memberCode}

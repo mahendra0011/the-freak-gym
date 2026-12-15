@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  AlertTriangle,
   Bell,
   ChevronDown,
   ChevronRight,
@@ -23,6 +24,7 @@ import { logout } from "@/app/actions/auth";
 import { searchMembersAction } from "@/app/actions/members";
 import { cn } from "@/lib/utils";
 import { OWNER_NAV, QUICK_ADD, ownerCanSee } from "@/lib/os/nav";
+import type { NotificationRow } from "@/lib/os/notifications";
 import CommandPalette from "@/components/os/CommandPalette";
 import ThemeToggle from "@/components/os/ThemeToggle";
 
@@ -37,12 +39,16 @@ export default function OwnerShell({
   perms = [],
   branches = [],
   attentionCount = 0,
+  notifications = [],
+  unreadNotifCount = 0,
   children,
 }: {
   user: { name: string; role: string };
   perms?: readonly string[];
   branches?: { id: string; name: string }[];
   attentionCount?: number;
+  notifications?: NotificationRow[];
+  unreadNotifCount?: number;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -61,6 +67,7 @@ export default function OwnerShell({
   const [searchOpen, setSearchOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const gRef = useRef(0);
 
@@ -498,12 +505,14 @@ export default function OwnerShell({
                 )}
               </div>
 
+              {/* Needs Attention (separate alert icon + count) */}
               <Link
                 href="/owner/attention"
                 aria-label="Needs attention"
+                title="Needs Attention"
                 className="relative rounded-lg border border-os-line bg-os-raised/60 p-2 text-os-secondary transition hover:text-os-text"
               >
-                <Bell className="h-4 w-4" />
+                <AlertTriangle className="h-4 w-4 text-os-warning" />
                 {attentionCount > 0 && (
                   <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-os-warning px-1 text-[9px] font-bold text-black">
                     {attentionCount > 9 ? "9+" : attentionCount}
@@ -511,12 +520,111 @@ export default function OwnerShell({
                 )}
               </Link>
 
+              {/* Notifications (separate bell icon + scrollable dropdown) */}
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNotifOpen((o) => !o);
+                    setProfileOpen(false);
+                    setQuickOpen(false);
+                    setBranchOpen(false);
+                  }}
+                  aria-label="Notifications"
+                  title="Notifications"
+                  aria-haspopup="menu"
+                  aria-expanded={notifOpen}
+                  className="relative rounded-lg border border-os-line bg-os-raised/60 p-2 text-os-secondary transition hover:text-os-text"
+                >
+                  <Bell className="h-4 w-4" />
+                  {unreadNotifCount > 0 && (
+                    <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-os-accent px-1 text-[9px] font-bold text-white">
+                      {unreadNotifCount > 9 ? "9+" : unreadNotifCount}
+                    </span>
+                  )}
+                </button>
+
+                {notifOpen && (
+                  <div
+                    role="menu"
+                    className="absolute right-0 mt-2 w-80 max-w-[90vw] rounded-xl border border-os-line-strong bg-os-surface shadow-2xl z-50 overflow-hidden"
+                  >
+                    <div className="flex items-center justify-between border-b border-os-line px-3.5 py-2.5">
+                      <span className="text-[12px] font-semibold text-os-text">
+                        Notifications
+                      </span>
+                      {unreadNotifCount > 0 && (
+                        <span className="rounded-full bg-os-accent/15 px-2 py-0.5 text-[10px] font-bold text-os-accent">
+                          {unreadNotifCount} unread
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="max-h-72 overflow-y-auto divide-y divide-os-line/60">
+                      {notifications.length > 0 ? (
+                        notifications.map((n) => (
+                          <Link
+                            key={n.id}
+                            href="/owner/notifications"
+                            onClick={() => setNotifOpen(false)}
+                            className={cn(
+                              "block px-3.5 py-2.5 transition hover:bg-os-raised",
+                              !n.read && "bg-os-accent/[0.06]"
+                            )}
+                          >
+                            <div className="flex items-start gap-2">
+                              <span
+                                className={cn(
+                                  "mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full",
+                                  n.read ? "bg-transparent" : "bg-os-accent"
+                                )}
+                              />
+                              <div className="min-w-0 flex-1">
+                                <p className="text-[12px] font-medium text-os-text truncate">
+                                  {n.title}
+                                </p>
+                                {n.body && (
+                                  <p className="mt-0.5 text-[11px] text-os-muted line-clamp-2">
+                                    {n.body}
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+                          </Link>
+                        ))
+                      ) : (
+                        <div className="px-4 py-8 text-center">
+                          <Bell className="mx-auto h-6 w-6 text-os-muted/50" />
+                          <p className="mt-2 text-[12px] font-medium text-os-secondary">
+                            No notifications yet
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-os-muted">
+                            System updates, receipts, and messages will show here.
+                          </p>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="border-t border-os-line bg-os-raised/40 p-2">
+                      <Link
+                        href="/owner/notifications"
+                        onClick={() => setNotifOpen(false)}
+                        className="flex w-full items-center justify-center gap-1.5 rounded-lg py-1.5 text-[12px] font-semibold text-os-accent transition hover:bg-os-accent/10"
+                      >
+                        Go to Notifications →
+                      </Link>
+                    </div>
+                  </div>
+                )}
+              </div>
+
               {/* Profile menu */}
               <div className="relative">
                 <button
                   type="button"
                   onClick={() => {
                     setProfileOpen((o) => !o);
+                    setNotifOpen(false);
                     setQuickOpen(false);
                     setBranchOpen(false);
                   }}

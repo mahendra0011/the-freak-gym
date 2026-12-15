@@ -1,10 +1,15 @@
 import Link from "next/link";
-import { AlertTriangle, CalendarClock, CheckCircle2, RefreshCw } from "lucide-react";
+import { AlertTriangle, CalendarClock, CheckCircle2, FileText, Receipt, RefreshCw } from "lucide-react";
 import { requireUser } from "@/lib/auth/session";
 import { isDbConfigured } from "@/lib/db/client";
 import { getMemberIdByUserId, getMember } from "@/lib/os/members";
 import { getMemberHome } from "@/lib/os/memberView";
-import { getMemberPayableInvoice, type PayableInvoice } from "@/lib/os/billing";
+import {
+  getMemberPayableInvoice,
+  listMemberPayments,
+  type MemberPaymentRow,
+  type PayableInvoice,
+} from "@/lib/os/billing";
 import { getRazorpayKeyId } from "@/lib/os/razorpay";
 import { formatDateIST, formatINR } from "@/lib/os/format";
 import { todayIST, daysBetween } from "@/lib/os/membership";
@@ -30,6 +35,7 @@ export default async function MembershipPage() {
   let duesPending = 0;
   let payable: PayableInvoice | null = null;
   let renewPlans: RenewPlanOption[] = [];
+  let recentPayments: MemberPaymentRow[] = [];
 
   if (user.gymId && isDbConfigured()) {
     // Live gym: demo stays off even if a query fails — honest empty state.
@@ -37,12 +43,14 @@ export default async function MembershipPage() {
     try {
       const memberId = await getMemberIdByUserId(user.gymId, user.id);
       if (memberId) {
-        const [member, home, due, plans] = await Promise.all([
+        const [member, home, due, plans, pays] = await Promise.all([
           getMember(user.gymId, memberId),
           getMemberHome(user.id),
           getMemberPayableInvoice(user.gymId, memberId),
           listPlans(user.gymId).catch(() => []),
+          listMemberPayments(user.gymId, memberId, 10).catch(() => []),
         ]);
+        recentPayments = pays;
         renewPlans = plans.map((p) => ({
           id: p.id,
           name: p.name,
@@ -215,6 +223,60 @@ export default async function MembershipPage() {
             <p className="text-[12px] text-white/40">
               No urgent dues. Your plan is active.
             </p>
+          </div>
+        )}
+      </div>
+
+      <div className={CARD}>
+        <div className="mb-4 flex items-center justify-between">
+          <h3 className="text-[12px] font-bold tracking-wider text-white/50 uppercase">
+            Payment Receipts &amp; Invoices
+          </h3>
+          <Link
+            href="/member/history"
+            className="text-[11px] font-semibold text-[#7cc4ff] hover:underline"
+          >
+            Full history →
+          </Link>
+        </div>
+        {recentPayments.length === 0 ? (
+          <p className="py-4 text-center text-[12px] text-white/40">
+            No payments recorded yet. Receipts and GST invoices appear here after payment.
+          </p>
+        ) : (
+          <div className="divide-y divide-white/[0.06]">
+            {recentPayments.map((p) => (
+              <div
+                key={p.id}
+                className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+              >
+                <div>
+                  <p className="text-[13px] font-semibold text-white">
+                    {formatINR(Number(p.amount))}
+                  </p>
+                  <p className="font-mono text-[11px] text-white/50">
+                    {p.invoiceNo ?? p.id.slice(0, 8).toUpperCase()} ·{" "}
+                    {formatDateIST(String(p.paidAt).slice(0, 10))} · {p.mode.toUpperCase()}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <a
+                    href={`/api/v1/payments/${p.id}/receipt`}
+                    className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-400 transition hover:bg-emerald-500/20"
+                  >
+                    <Receipt className="h-3.5 w-3.5" /> Receipt
+                  </a>
+                  {p.invoiceId && (
+                    <a
+                      href={`/api/v1/invoices/${p.invoiceId}/pdf`}
+                      className="inline-flex items-center gap-1 rounded-lg border border-white/[0.1] bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-semibold text-[#7cc4ff] transition hover:bg-white/[0.08]"
+                    >
+                      <FileText className="h-3.5 w-3.5" /> Invoice
+                    </a>
+                  )}
+                </div>
+              </div>
+            ))}
           </div>
         )}
       </div>

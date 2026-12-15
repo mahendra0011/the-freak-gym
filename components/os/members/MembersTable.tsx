@@ -116,7 +116,7 @@ export default function MembersTable({
                   >
                     <td>
                       <div className="flex items-center gap-2.5">
-                        <Avatar name={row.name} accent={row.status === "active"} />
+                        <Avatar name={row.name} src={row.photoUrl} accent={row.status === "active"} />
                         <div className="min-w-0">
                           <p className="truncate text-[13px] font-semibold text-os-text">
                             {row.name}

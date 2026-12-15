@@ -75,12 +75,22 @@ export default async function MemberChallengesPage() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <p className="text-[11px] font-bold uppercase tracking-wider text-os-muted">Engagement</p>
-        <h1 className="text-[26px] font-semibold tracking-[-0.03em] text-os-text">Challenges & XP</h1>
-        <p className="mt-1 text-[12px] text-os-muted">
-          Earn XP from check-ins, food logs and PRs. See your rank on the 30-day consistency leaderboard.
-        </p>
+      <div className="relative overflow-hidden rounded-2xl border border-os-line bg-os-surface">
+        <img
+          src="/images/generated/challenge-trophy.jpg"
+          alt="Fitness championship trophy"
+          className="h-36 w-full object-cover opacity-55 sm:h-44"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#05070a] via-[#05070a]/80 to-transparent" />
+        <div className="absolute inset-0 flex flex-col justify-center px-5">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-[#7cc4ff]">Engagement</p>
+          <h1 className="mt-0.5 text-[24px] font-semibold tracking-[-0.03em] text-white sm:text-[26px]">
+            Challenges &amp; XP
+          </h1>
+          <p className="mt-1 max-w-md text-[12px] text-white/70">
+            Earn XP from check-ins, food logs and PRs. Climb the 30-day consistency leaderboard.
+          </p>
+        </div>
       </div>
 
       {/* Live custom challenges from the gym */}

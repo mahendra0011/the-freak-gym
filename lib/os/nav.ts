@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Apple,
   BarChart3,
+  Bell,
   BookOpen,
   Boxes,
   CalendarDays,
@@ -63,6 +64,7 @@ export const OWNER_NAV: NavGroup[] = [
     items: [
       { href: "/owner", label: "Dashboard", icon: LayoutDashboard, perm: null, keywords: ["home", "overview", "today"] },
       { href: "/owner/attention", label: "Needs Attention", icon: AlertTriangle, perm: null, badge: "live", keywords: ["alerts", "dues", "expiring"] },
+      { href: "/owner/notifications", label: "Notifications", icon: Bell, perm: null, keywords: ["bell", "updates", "inbox"] },
       { href: "/owner/approvals", label: "Approvals", icon: CheckCheck, perm: null, keywords: ["requests", "leave", "refund"] },
       { href: "/owner/history", label: "Gym History", icon: History, perm: null, keywords: ["logs", "activity", "timeline"] },
     ],

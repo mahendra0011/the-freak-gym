@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarClock, Download, Dumbbell, IndianRupee, Layers } from "lucide-react";
+import { CalendarClock, Download, Dumbbell, FileText, IndianRupee, Layers, Receipt } from "lucide-react";
 import { formatDateIST, formatINR } from "@/lib/os/format";
 
 export type MemberHistoryData = {
@@ -102,20 +102,28 @@ export default function MemberHistoryView({
 
         {tab === "payments" &&
           data.payments.map((p) => (
-            <div key={p.id} className="flex items-center justify-between px-5 py-3.5 text-xs">
+            <div key={p.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 text-xs">
               <div>
                 <div className="font-semibold text-os-text">{formatINR(Number(p.amount))}</div>
                 <div className="font-mono text-[11px] text-os-muted">
                   {p.receipt} · {formatDateIST(p.paidAt.slice(0, 10))} · {p.mode.toUpperCase()}
                 </div>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {!p.id.startsWith("demo-") && (
+                  <a
+                    href={`/api/v1/payments/${p.id}/receipt`}
+                    className="inline-flex items-center gap-1 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-semibold text-emerald-400 transition hover:bg-emerald-500/20"
+                  >
+                    <Receipt className="h-3 w-3" /> Receipt
+                  </a>
+                )}
                 {p.invoiceId && (
                   <a
                     href={`/api/v1/invoices/${p.invoiceId}/pdf`}
-                    className="inline-flex items-center gap-1 rounded-md border border-os-line px-2 py-1 text-[10px] font-semibold text-os-accent transition hover:bg-os-raised"
+                    className="inline-flex items-center gap-1 rounded-md border border-os-line px-2.5 py-1 text-[10px] font-semibold text-os-accent transition hover:bg-os-raised"
                   >
-                    <Download className="h-3 w-3" /> Receipt
+                    <FileText className="h-3 w-3" /> Invoice
                   </a>
                 )}
                 <span className="rounded-full bg-os-success-soft px-2.5 py-0.5 text-[11px] font-semibold text-os-success">

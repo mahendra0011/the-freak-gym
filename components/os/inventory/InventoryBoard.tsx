@@ -29,6 +29,20 @@ const EQUIP_STATUS: Record<string, { label: string; style: string }> = {
   out_of_order: { label: "Out of order", style: "border-[#ff4d4d]/25 bg-[#ff4d4d]/10 text-[#ff8a8a]" },
 };
 
+function equipmentThumb(name: string): string {
+  const n = name.toLowerCase();
+  if (n.includes("stair") || n.includes("treadmill") || n.includes("cycle") || n.includes("cardio")) {
+    return "/images/gym-stair-climber.webp";
+  }
+  if (n.includes("dumbbell") || n.includes("rack") || n.includes("bench")) {
+    return "/images/gym-dumbbell-rack.webp";
+  }
+  if (n.includes("press") || n.includes("smith") || n.includes("squat") || n.includes("leg")) {
+    return "/images/gym-leg-press.webp";
+  }
+  return "/images/gym-blue-led.webp";
+}
+
 import {
   assignLockerAction,
   createSupplierAction,
@@ -221,8 +235,18 @@ export default function InventoryBoard({
                       return (
                         <tr key={e.id} className="transition-colors hover:bg-white/[0.02]">
                           <td className="px-4 py-3">
-                            <p className="font-medium text-white">{e.name}</p>
-                            {e.brand && <p className="text-[10px] text-white/35">{e.brand}</p>}
+                            <div className="flex items-center gap-3">
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={equipmentThumb(e.name)}
+                                alt={e.name}
+                                className="h-10 w-12 shrink-0 rounded-lg border border-white/10 object-cover"
+                              />
+                              <div className="min-w-0">
+                                <p className="font-medium text-white">{e.name}</p>
+                                {e.brand && <p className="text-[10px] text-white/35">{e.brand}</p>}
+                              </div>
+                            </div>
                           </td>
                           <td className="hidden px-4 py-3 text-white/50 tabular-nums md:table-cell">{e.warrantyEnd ? formatDateIST(e.warrantyEnd) : "—"}</td>
                           <td className="px-4 py-3 tabular-nums">
@@ -324,11 +348,30 @@ export default function InventoryBoard({
           )}
         </TabsContent>
 
-        <TabsContent value="pos" className="mt-4">
-          <div className="mb-3 flex justify-end">
-            <Button size="sm" onClick={() => setOpenKind("product")}>
-              <Plus className="h-3.5 w-3.5" /> Add product
-            </Button>
+        <TabsContent value="pos" className="mt-4 space-y-4">
+          <div className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0a0e13]">
+            <img
+              src="/images/generated/supplement-whey-store.jpg"
+              alt="Supplement and POS store"
+              className="h-32 w-full object-cover opacity-55 sm:h-40"
+            />
+            <div className="absolute inset-0 bg-gradient-to-r from-[#05070a] via-[#05070a]/75 to-transparent" />
+            <div className="absolute inset-0 flex items-center justify-between gap-4 px-5">
+              <div>
+                <p className="text-[10px] font-bold tracking-[0.18em] text-[#7cc4ff] uppercase">
+                  Nutrition &amp; Gear Counter
+                </p>
+                <p className="mt-1 text-base font-semibold text-white sm:text-lg">
+                  Supplements &amp; POS Stock
+                </p>
+                <p className="mt-0.5 text-[11px] text-white/60">
+                  Track whey, creatine, shakers and record instant member sales.
+                </p>
+              </div>
+              <Button size="sm" onClick={() => setOpenKind("product")} className="shrink-0">
+                <Plus className="h-3.5 w-3.5" /> Add product
+              </Button>
+            </div>
           </div>
           <div className="overflow-hidden rounded-xl border border-white/[0.07] bg-[#0a0e13]">
             {products.length === 0 ? (
@@ -352,8 +395,18 @@ export default function InventoryBoard({
                     {products.map((p) => (
                       <tr key={p.id} className="transition-colors hover:bg-white/[0.02]">
                         <td className="px-4 py-3">
-                          <p className="font-medium text-white">{p.name}</p>
-                          {p.sku && <p className="text-[10px] text-white/35">{p.sku}</p>}
+                          <div className="flex items-center gap-3">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src="/images/generated/supplement-whey-store.jpg"
+                              alt={p.name}
+                              className="h-9 w-9 shrink-0 rounded-lg border border-white/10 object-cover"
+                            />
+                            <div className="min-w-0">
+                              <p className="font-medium text-white">{p.name}</p>
+                              {p.sku && <p className="text-[10px] text-white/35">{p.sku}</p>}
+                            </div>
+                          </div>
                         </td>
                         <td className="hidden px-4 py-3 text-white/60 tabular-nums sm:table-cell">{formatINR(Number(p.mrp))}</td>
                         <td className="hidden px-4 py-3 text-white/60 tabular-nums md:table-cell">{formatINR(Number(p.cost))}</td>

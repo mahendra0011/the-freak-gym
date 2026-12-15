@@ -59,6 +59,7 @@ const DEMO_DUES: DueRow[] = [
 const DEMO_PAYMENTS: PaymentRow[] = [
   {
     id: "demo-pay-1",
+    invoiceId: null,
     amount: "3000.00",
     mode: "upi",
     paidAt: "2026-12-13T06:30:00.000Z",
@@ -67,6 +68,7 @@ const DEMO_PAYMENTS: PaymentRow[] = [
   },
   {
     id: "demo-pay-2",
+    invoiceId: null,
     amount: "1500.00",
     mode: "cash",
     paidAt: "2026-12-13T04:12:00.000Z",

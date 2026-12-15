@@ -55,13 +55,23 @@ export default async function MemberWorkoutPage() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <p className="text-[11px] font-bold uppercase tracking-wider text-os-muted">Training</p>
-        <h1 className="text-[26px] font-semibold tracking-[-0.03em] text-os-text">Today's workout</h1>
-        <p className="mt-1 text-[12px] text-os-muted">
-          {coaching.goal?.experience ?? "beginner"} · {coaching.goal?.equipment ?? "gym"} ·{" "}
-          {coaching.goal?.daysPerWeek ?? 4} days/week
-        </p>
+      <div className="relative overflow-hidden rounded-2xl border border-os-line bg-os-surface">
+        <img
+          src="/images/generated/workout-session-banner.jpg"
+          alt="Strength workout session"
+          className="h-36 w-full object-cover opacity-45 sm:h-44"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#05070a] via-[#05070a]/80 to-transparent" />
+        <div className="absolute inset-0 flex flex-col justify-center px-5">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-[#7cc4ff]">Training</p>
+          <h1 className="mt-0.5 text-[24px] font-semibold tracking-[-0.03em] text-white sm:text-[26px]">
+            Today&apos;s workout
+          </h1>
+          <p className="mt-1 text-[12px] text-white/70">
+            {coaching.goal?.experience ?? "beginner"} · {coaching.goal?.equipment ?? "gym"} ·{" "}
+            {coaching.goal?.daysPerWeek ?? 4} days/week
+          </p>
+        </div>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-3">

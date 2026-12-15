@@ -34,6 +34,15 @@ const TEMP_STYLE: Record<string, string> = {
   cold: "border-[#0a8cff]/30 bg-[#0a8cff]/10 text-[#7cc4ff]",
 };
 
+function sourceBadge(source: string | null | undefined) {
+  const s = (source || "walk-in").trim().toLowerCase();
+  if (s.includes("insta")) return { label: source || "Instagram", cls: "border-pink-400/30 bg-pink-500/10 text-pink-300" };
+  if (s.includes("ref")) return { label: source || "Referral", cls: "border-emerald-400/30 bg-emerald-500/10 text-emerald-300" };
+  if (s.includes("web") || s.includes("site")) return { label: source || "Website", cls: "border-cyan-400/30 bg-cyan-500/10 text-cyan-300" };
+  if (s.includes("goog")) return { label: source || "Google", cls: "border-amber-400/30 bg-amber-500/10 text-amber-300" };
+  return { label: source || "Walk-in", cls: "border-[#0a8cff]/30 bg-[#0a8cff]/10 text-[#7cc4ff]" };
+}
+
 const SELECT_CLASS =
   "flex h-10 w-full rounded-lg border border-input bg-secondary/60 px-3.5 py-2 text-sm text-foreground transition-colors focus:border-primary focus:bg-secondary focus-visible:outline-none";
 
@@ -181,15 +190,37 @@ export default function LeadBoard({
                       lead.followUpDate <= todayIST() &&
                       stage !== "joined" &&
                       stage !== "lost";
+                    const src = sourceBadge(lead.source);
+                    const initials = lead.name
+                      .split(" ")
+                      .map((p) => p[0])
+                      .slice(0, 2)
+                      .join("")
+                      .toUpperCase();
                     return (
                       <div
                         key={lead.id}
                         className="rounded-lg border border-os-line bg-os-inset/50 p-2.5 transition-colors hover:border-os-line-strong hover:bg-os-raised/60"
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <p className="min-w-0 truncate text-[12px] font-semibold text-os-text">
-                            {lead.name}
-                          </p>
+                          <div className="flex min-w-0 items-center gap-2">
+                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#0a8cff]/30 bg-[#0a8cff]/10 text-[10px] font-bold text-[#7cc4ff]">
+                              {initials}
+                            </span>
+                            <div className="min-w-0">
+                              <p className="truncate text-[12px] font-semibold text-os-text">
+                                {lead.name}
+                              </p>
+                              <span
+                                className={cn(
+                                  "mt-0.5 inline-block rounded border px-1.5 py-px text-[9px] font-semibold",
+                                  src.cls
+                                )}
+                              >
+                                {src.label}
+                              </span>
+                            </div>
+                          </div>
                           <span
                             className={cn(
                               "shrink-0 rounded border px-1.5 py-0.5 text-[9px] font-bold uppercase",

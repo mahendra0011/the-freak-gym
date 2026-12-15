@@ -242,9 +242,30 @@ export function EmptyState({
 }) {
   return (
     <div className={cn("os-empty", className)}>
-      <span className="os-empty-icon">
-        <Icon className="h-5 w-5" />
-      </span>
+      <div className="relative flex h-20 w-20 items-center justify-center">
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 80 80"
+          className="absolute inset-0 h-full w-full"
+          fill="none"
+        >
+          <circle cx="40" cy="40" r="36" fill="#0a8cff" fillOpacity="0.08" />
+          <circle
+            cx="40"
+            cy="40"
+            r="27"
+            stroke="#0a8cff"
+            strokeOpacity="0.28"
+            strokeWidth="1.5"
+            strokeDasharray="4 4"
+          />
+          <circle cx="15" cy="18" r="3" fill="#7cc4ff" fillOpacity="0.45" />
+          <circle cx="66" cy="58" r="2.5" fill="#0a8cff" fillOpacity="0.5" />
+        </svg>
+        <span className="relative flex h-11 w-11 items-center justify-center rounded-xl border border-[#0a8cff]/30 bg-[#0a8cff]/15 text-[#7cc4ff] shadow-sm">
+          <Icon className="h-5 w-5" />
+        </span>
+      </div>
       <p className="mt-3.5 text-[13.5px] font-semibold text-os-text">{title}</p>
       {hint && <p className="mt-1 max-w-sm text-[11.5px] text-os-muted">{hint}</p>}
       {action && <div className="mt-4">{action}</div>}
@@ -254,10 +275,12 @@ export function EmptyState({
 
 export function Avatar({
   name,
+  src,
   accent = false,
   className,
 }: {
   name: string;
+  src?: string | null;
   accent?: boolean;
   className?: string;
 }) {
@@ -267,6 +290,16 @@ export function Avatar({
     .slice(0, 2)
     .join("")
     .toUpperCase();
+  if (src) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={src}
+        alt={name}
+        className={cn("os-avatar object-cover", accent && "os-avatar-accent", className)}
+      />
+    );
+  }
   return (
     <span className={cn("os-avatar", accent && "os-avatar-accent", className)}>
       {initials}

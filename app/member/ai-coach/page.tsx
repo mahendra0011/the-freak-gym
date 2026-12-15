@@ -91,11 +91,18 @@ export default function MemberAiCoachPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <div className="flex items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-os-text">AI Coach &amp; Diet Planner</h1>
-          <p className="mt-1 text-xs text-os-muted">
-            Powered by Gemini · Indian katori/roti portions &amp; safety guardrails
-          </p>
+        <div className="flex items-center gap-3">
+          <img
+            src="/images/generated/ai-coach-avatar.jpg"
+            alt="FitForge AI Coach"
+            className="h-11 w-11 rounded-xl border border-os-accent/40 object-cover shadow-lg"
+          />
+          <div>
+            <h1 className="text-2xl font-bold text-os-text">AI Coach &amp; Diet Planner</h1>
+            <p className="mt-0.5 text-xs text-os-muted">
+              Powered by Gemini · Indian katori/roti portions &amp; safety guardrails
+            </p>
+          </div>
         </div>
         <button
           type="button"
@@ -133,7 +140,7 @@ export default function MemberAiCoachPage() {
           >
             {m.role === "ai" && (
               <div className="mb-1.5 flex items-center gap-1.5 text-[10px] font-semibold text-os-accent">
-                <img src="/images/logo.jpg" alt="FitForge AI" className="h-4 w-4 rounded-full object-cover" />
+                <img src="/images/generated/ai-coach-avatar.jpg" alt="FitForge AI" className="h-4 w-4 rounded-full object-cover" />
                 <Sparkles className="h-3 w-3" /> FitForge AI
               </div>
             )}
