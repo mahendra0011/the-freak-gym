@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/auth/session";
 import { isDbConfigured } from "@/lib/db/client";
 import { getMemberIdByUserId } from "@/lib/os/members";
 import { listClasses, listMemberBookings, type ClassRow, type MemberBookingRow } from "@/lib/os/classes";
+import { getMemberHome } from "@/lib/os/memberView";
 import MemberClasses from "@/components/os/member/MemberClasses";
 import JoinGymCard from "@/components/os/member/JoinGymCard";
 
@@ -33,11 +34,16 @@ export default async function MemberClassesPage() {
 
   let classes: ClassRow[] = [];
   let bookings: MemberBookingRow[] = [];
+  let ptBalance = 0;
   try {
-    [classes, bookings] = await Promise.all([
+    const [cls, bks, home] = await Promise.all([
       listClasses(user.gymId),
       listMemberBookings(user.gymId, memberId),
+      getMemberHome(user.id).catch(() => null),
     ]);
+    classes = cls;
+    bookings = bks;
+    ptBalance = home?.ptBalance ?? 0;
   } catch {
     // ignore — empty state below
   }
@@ -51,7 +57,7 @@ export default async function MemberClassesPage() {
           Book a slot — waitlist is automatic when full. Chat with your trainer from here too.
         </p>
       </div>
-      <MemberClasses classes={classes} bookings={bookings} />
+      <MemberClasses classes={classes} bookings={bookings} ptBalance={ptBalance} />
     </div>
   );
 }

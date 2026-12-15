@@ -88,7 +88,15 @@ export default function MemberActions({
             >
               <PauseCircle className="h-3.5 w-3.5" /> Freeze
             </Button>
-            <Button size="sm" variant="secondary" onClick={() => { setOpenKind("transfer"); setError(null); }}>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                setFreezeSub(activeSubs[0].id);
+                setOpenKind("transfer");
+                setError(null);
+              }}
+            >
               Transfer
             </Button>
             <Button size="sm" variant="secondary" onClick={() => { setOpenKind("upgrade"); setError(null); }}>

@@ -60,6 +60,13 @@ export default async function MemberOnboardingPage() {
                 daysPerWeek: String(g.daysPerWeek),
                 equipment: g.equipment as "gym" | "home" | "dumbbell" | "bodyweight",
                 experience: g.experience as "beginner" | "intermediate" | "advanced",
+                sex:
+                  g.sex === "female" || g.sex === "male"
+                    ? g.sex
+                    : user.gender === "female" || user.gender === "male"
+                      ? user.gender
+                      : undefined,
+                age: g.ageYears != null ? String(g.ageYears) : undefined,
               }
             : undefined
         }

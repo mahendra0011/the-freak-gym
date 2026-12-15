@@ -123,6 +123,7 @@ export async function createPtPackAction(input: {
   memberId: string;
   sessionsTotal: number;
   expiry?: string;
+  trainerId?: string | null;
 }): Promise<Result> {
   const g = await guard();
   if ("error" in g) return { ok: false, error: g.error };
@@ -132,6 +133,7 @@ export async function createPtPackAction(input: {
       memberId: z.string().uuid("Please select a member"),
       sessionsTotal: z.coerce.number().int().min(1).max(100),
       expiry: z.string().optional(),
+      trainerId: z.string().uuid().nullable().optional(),
     })
     .safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message };

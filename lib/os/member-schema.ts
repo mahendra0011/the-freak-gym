@@ -12,9 +12,16 @@ export const newMemberSchema = z.object({
   planId: z.string().optional(),
   batchId: z.string().optional(),
   startDate: z.string().optional(),
-  payNow: z.coerce.number().min(0).optional(),
+  // Empty numeric inputs arrive as NaN from valueAsNumber — treat as unset.
+  payNow: z.preprocess(
+    (v) => (v === "" || v == null || (typeof v === "number" && Number.isNaN(v)) ? undefined : v),
+    z.coerce.number().min(0).optional()
+  ),
   payMode: z.enum(["", "cash", "upi", "card", "netbanking", "cheque", "online"]).optional(),
-  installments: z.coerce.number().int().min(1).max(12).optional(),
+  installments: z.preprocess(
+    (v) => (v === "" || v == null || (typeof v === "number" && Number.isNaN(v)) ? undefined : v),
+    z.coerce.number().int().min(1).max(12).optional()
+  ),
   couponCode: z.string().optional(),
   source: z.string().optional(),
   photoUrl: z.string().optional(),

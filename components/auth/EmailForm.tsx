@@ -9,7 +9,12 @@ import {
   signupEmailSchema,
   type LoginEmail,
 } from "@/lib/auth-schema";
-import { emailLogin, emailSignup } from "@/app/actions/auth";
+import {
+  emailLogin,
+  emailSignup,
+  requestPasswordReset,
+  resetPasswordWithOtp,
+} from "@/app/actions/auth";
 import { Button } from "@/components/ui/button";
 import Field from "./Field";
 import PasswordField from "./PasswordField";
@@ -22,8 +27,46 @@ export default function EmailForm({
   mode: Mode;
   onSuccess: (role?: string) => void;
 }) {
-  const [resetSent, setResetSent] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+  // Password-reset (email OTP) flow state.
+  const [resetMode, setResetMode] = useState(false);
+  const [resetStep, setResetStep] = useState<"email" | "code">("email");
+  const [resetEmail, setResetEmail] = useState("");
+  const [resetCode, setResetCode] = useState("");
+  const [resetPw, setResetPw] = useState("");
+  const [resetDevCode, setResetDevCode] = useState<string | null>(null);
+  const [resetBusy, setResetBusy] = useState(false);
+  const [resetError, setResetError] = useState<string | null>(null);
+  const [resetDone, setResetDone] = useState(false);
+
+  const sendResetCode = async () => {
+    setResetError(null);
+    setResetBusy(true);
+    const res = await requestPasswordReset({ email: resetEmail });
+    setResetBusy(false);
+    if (res.ok) {
+      setResetStep("code");
+      setResetDevCode(res.devCode ?? null);
+    } else {
+      setResetError(res.error ?? "Could not send the reset code");
+    }
+  };
+
+  const submitReset = async () => {
+    setResetError(null);
+    setResetBusy(true);
+    const res = await resetPasswordWithOtp({ email: resetEmail, code: resetCode, newPassword: resetPw });
+    setResetBusy(false);
+    if (res.ok) {
+      setResetDone(true);
+      setResetMode(false);
+      setResetStep("email");
+      setResetCode("");
+      setResetPw("");
+    } else {
+      setResetError(res.error ?? "Could not reset your password");
+    }
+  };
   const schema = mode === "login" ? loginEmailSchema : signupEmailSchema;
 
   const {
@@ -87,15 +130,94 @@ export default function EmailForm({
         {...register("password")}
       />
 
-      {mode === "login" && (
+      {mode === "login" && !resetMode && (
         <div className="flex justify-end">
           <button
             type="button"
-            onClick={() => setResetSent(true)}
+            onClick={() => {
+              setResetMode(true);
+              setResetStep("email");
+              setResetError(null);
+              setResetDone(false);
+            }}
             className="text-xs text-white/45 transition hover:text-white"
           >
-            {resetSent ? "Reset link sent ✓" : "Forgot password?"}
+            Forgot password?
           </button>
+        </div>
+      )}
+
+      {mode === "login" && resetDone && (
+        <p className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs leading-relaxed text-emerald-300">
+          Password updated ✓ Sign in with your new password.
+        </p>
+      )}
+
+      {mode === "login" && resetMode && (
+        <div className="space-y-3 rounded-xl border border-white/10 bg-white/[0.03] p-4">
+          <p className="text-xs leading-relaxed text-white/60">
+            We&apos;ll email a 6-digit reset code to your account email.
+          </p>
+          <Field
+            label="Account email"
+            type="email"
+            placeholder="you@example.com"
+            value={resetEmail}
+            onChange={(e) => setResetEmail(e.target.value)}
+          />
+          {resetStep === "code" && (
+            <>
+              {resetDevCode && (
+                <p className="text-[11px] text-white/45">Dev mode · reset code: {resetDevCode}</p>
+              )}
+              <Field
+                label="Reset code"
+                placeholder="6-digit code"
+                inputMode="numeric"
+                value={resetCode}
+                onChange={(e) => setResetCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+              />
+              <PasswordField
+                label="New password"
+                value={resetPw}
+                onChange={(e) => setResetPw(e.target.value)}
+                placeholder="••••••••"
+                autoComplete="new-password"
+                hint="8+ characters, one capital, one number."
+              />
+            </>
+          )}
+          {resetError && (
+            <p role="alert" className="rounded-lg border border-[#ff4d4d]/30 bg-[#ff4d4d]/10 px-3 py-2 text-xs leading-relaxed text-[#ff8a8a]">
+              {resetError}
+            </p>
+          )}
+          <div className="flex gap-2">
+            {resetStep === "email" ? (
+              <Button type="button" size="sm" disabled={resetBusy || !resetEmail.trim()} onClick={sendResetCode}>
+                {resetBusy ? "Sending…" : "Send reset code"}
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                size="sm"
+                disabled={resetBusy || resetCode.length !== 6 || !resetPw}
+                onClick={submitReset}
+              >
+                {resetBusy ? "Resetting…" : "Reset password"}
+              </Button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setResetMode(false);
+                setResetError(null);
+              }}
+              className="text-xs text-white/45 transition hover:text-white"
+            >
+              Back to sign in
+            </button>
+          </div>
         </div>
       )}
 

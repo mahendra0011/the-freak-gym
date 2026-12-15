@@ -1,11 +1,14 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { Loader2, Plus } from "lucide-react";
 import { importHealthAction } from "@/app/actions/wearables";
+import { todayIST } from "@/lib/os/membership";
 
 export default function WearableImportPanel() {
-  const today = new Date().toISOString().slice(0, 10);
+  const router = useRouter();
+  const today = todayIST();
   const [date, setDate] = useState(today);
   const [steps, setSteps] = useState("");
   const [sleep, setSleep] = useState("");
@@ -18,7 +21,12 @@ export default function WearableImportPanel() {
   const save = () => {
     setError(null);
     setSaved(false);
-    const num = (s: string) => (s.trim() === "" ? null : Number(s));
+    const num = (s: string) => {
+      const clean = s.trim().replace(/,/g, "");
+      if (clean === "") return null;
+      const n = Number(clean);
+      return Number.isFinite(n) ? n : null;
+    };
     startTransition(async () => {
       const res = await importHealthAction({
         date,
@@ -34,6 +42,7 @@ export default function WearableImportPanel() {
         setSleep("");
         setHr("");
         setKcal("");
+        router.refresh();
       } else setError(res.error ?? "Import failed");
     });
   };
@@ -76,14 +85,15 @@ export default function WearableImportPanel() {
           {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
           Save day
         </button>
-        {saved && <span className="text-[11px] text-os-success">Saved ✓ (visible after page refresh)</span>}
+        {saved && <span className="text-[11px] text-os-success">Saved ✓</span>}
         {error && <span className="text-[11px] text-os-danger">{error}</span>}
       </div>
 
       <p className="mt-2 text-[10.5px] text-os-muted">
-        For automatic sync from phone health (Apple Health / Health Connect), a companion app
+        Manual entry above saves to your stats. Automatic sync from phone health (Apple
+        Health / Health Connect) is not built into the app yet — a companion app can
         <code className="mx-1 rounded bg-os-raised px-1 py-0.5 font-mono text-[10px]">POST /api/v1/wearables/import</code>
-        can Post daily samples here (with member login).
+        daily samples here (with member login).
       </p>
     </div>
   );

@@ -1,0 +1,1 @@
+ALTER TABLE "member_goals" ADD COLUMN "active_program" text;

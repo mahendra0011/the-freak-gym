@@ -9,6 +9,8 @@ import { getRazorpayKeyId } from "@/lib/os/razorpay";
 import { formatDateIST, formatINR } from "@/lib/os/format";
 import { todayIST, daysBetween } from "@/lib/os/membership";
 import MemberPayButton from "@/components/os/member/MemberPayButton";
+import MemberRenewPanel, { type RenewPlanOption } from "@/components/os/member/MemberRenewPanel";
+import { listPlans } from "@/lib/os/members";
 import { cn } from "@/lib/utils";
 
 const CARD =
@@ -27,6 +29,7 @@ export default async function MembershipPage() {
   let daysLeft = 0;
   let duesPending = 0;
   let payable: PayableInvoice | null = null;
+  let renewPlans: RenewPlanOption[] = [];
 
   if (user.gymId && isDbConfigured()) {
     // Live gym: demo stays off even if a query fails — honest empty state.
@@ -34,11 +37,20 @@ export default async function MembershipPage() {
     try {
       const memberId = await getMemberIdByUserId(user.gymId, user.id);
       if (memberId) {
-        const [member, home, due] = await Promise.all([
+        const [member, home, due, plans] = await Promise.all([
           getMember(user.gymId, memberId),
           getMemberHome(user.id),
           getMemberPayableInvoice(user.gymId, memberId),
+          listPlans(user.gymId).catch(() => []),
         ]);
+        renewPlans = plans.map((p) => ({
+          id: p.id,
+          name: p.name,
+          priceLabel: formatINR(
+            Math.round((Number(p.price) + Number(p.joiningFee)) * (1 + Number(p.gstPercent) / 100) * 100) / 100
+          ),
+          durationLabel: `${p.durationDays} days`,
+        }));
         if (member) {
           demo = false;
           memberCode = member.memberCode;
@@ -186,7 +198,11 @@ export default async function MembershipPage() {
                   </p>
                 </div>
               )
-            ) : null}
+            ) : (
+              <div className="rounded-lg border border-white/[0.08] bg-white/[0.03] p-4">
+                <MemberRenewPanel plans={renewPlans} />
+              </div>
+            )}
             <Link
               href="/member/qr"
               className="flex w-full items-center justify-center rounded-lg border border-[#0a8cff]/30 bg-[#0a8cff]/10 py-3 text-center text-sm font-semibold text-[#0a8cff] transition hover:bg-[#0a8cff]/20"

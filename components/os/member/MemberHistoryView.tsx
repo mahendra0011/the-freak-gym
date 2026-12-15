@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarClock, Dumbbell, IndianRupee, Layers } from "lucide-react";
+import { CalendarClock, Download, Dumbbell, IndianRupee, Layers } from "lucide-react";
 import { formatDateIST, formatINR } from "@/lib/os/format";
 
 export type MemberHistoryData = {
   checkins: { date: string; time: string }[];
-  payments: { id: string; receipt: string; amount: string; mode: string; status: string; paidAt: string }[];
+  payments: { id: string; invoiceId: string | null; receipt: string; amount: string; mode: string; status: string; paidAt: string }[];
   workouts: { date: string; title: string; volumeKg: number; pr: string | null }[];
   plans: { id: string; planName: string; start: string; end: string; status: string }[];
 };
@@ -109,9 +109,19 @@ export default function MemberHistoryView({
                   {p.receipt} · {formatDateIST(p.paidAt.slice(0, 10))} · {p.mode.toUpperCase()}
                 </div>
               </div>
-              <span className="rounded-full bg-os-success-soft px-2.5 py-0.5 text-[11px] font-semibold text-os-success">
-                {p.status}
-              </span>
+              <div className="flex items-center gap-2">
+                {p.invoiceId && (
+                  <a
+                    href={`/api/v1/invoices/${p.invoiceId}/pdf`}
+                    className="inline-flex items-center gap-1 rounded-md border border-os-line px-2 py-1 text-[10px] font-semibold text-os-accent transition hover:bg-os-raised"
+                  >
+                    <Download className="h-3 w-3" /> Receipt
+                  </a>
+                )}
+                <span className="rounded-full bg-os-success-soft px-2.5 py-0.5 text-[11px] font-semibold text-os-success">
+                  {p.status}
+                </span>
+              </div>
             </div>
           ))}
 

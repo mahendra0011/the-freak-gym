@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Bell, CheckCheck, Loader2 } from "lucide-react";
 import {
@@ -29,6 +29,14 @@ export default function NotificationsPanel({ rows }: { rows: Row[] }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [local, setLocal] = useState(rows);
+ // Layout AutoRefresh delivers fresh rows as props — re-sync (keeping any
+ // optimistic read-state) so new notifications appear without navigation.
+ useEffect(() => {
+  setLocal((prev) => {
+    const readIds = new Set(prev.filter((r) => r.read).map((r) => r.id));
+    return rows.map((r) => (readIds.has(r.id) ? { ...r, read: true } : r));
+  });
+ }, [rows]);
   const unread = local.filter((r) => !r.read).length;
 
   const markOne = (id: string) => {

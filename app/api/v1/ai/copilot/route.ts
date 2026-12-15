@@ -5,6 +5,7 @@ import { getReports } from "@/lib/os/reports";
 import { listChurnRisk, getRetentionStats } from "@/lib/os/insights";
 import { listDues } from "@/lib/os/billing";
 import { formatINR } from "@/lib/os/format";
+import { fetchGemini } from "@/lib/os/gemini";
 
 export const runtime = "nodejs";
 
@@ -89,31 +90,14 @@ Prioritise revenue, retention, and operational fixes.
 LIVE GYM DATA:
 ${context}`;
 
-    const doFetch = () =>
-      fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-          process.env.GEMINI_MODEL?.trim() || "gemini-flash-latest"
-        )}:generateContent`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: system }] },
-            contents: [{ role: "user", parts: [{ text: prompt }] }],
-            generationConfig: { temperature: 0.4, maxOutputTokens: 800 },
-          }),
-          signal: AbortSignal.timeout(TIMEOUT_MS),
-        }
-      );
-
     let res: Response;
     try {
-      res = await doFetch();
-      if (!res.ok && (res.status === 503 || res.status === 429)) {
-        await res.text().catch(() => {});
-        await new Promise((r) => setTimeout(r, 1500));
-        res = await doFetch();
-      }
+      const out = await fetchGemini(apiKey, {
+        systemInstruction: { parts: [{ text: system }] },
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        generationConfig: { temperature: 0.4, maxOutputTokens: 800 },
+      }, TIMEOUT_MS);
+      res = out.res;
     } catch {
       return NextResponse.json({ error: "AI took too long. Try again." }, { status: 504 });
     }

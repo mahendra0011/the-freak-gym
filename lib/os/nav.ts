@@ -11,7 +11,6 @@ import {
   DoorOpen,
   Download,
   Dumbbell,
-  Gift,
   Globe,
   HeartPulse,
   History,
@@ -116,7 +115,6 @@ export const OWNER_NAV: NavGroup[] = [
     items: [
       { href: "/owner/messages", label: "Messages", icon: MessageSquare, perm: "crm.manage", keywords: ["whatsapp", "sms", "chat"] },
       { href: "/owner/campaigns", label: "Campaigns", icon: Megaphone, perm: "crm.manage", keywords: ["broadcast", "offer"] },
-      { href: "/owner/referrals", label: "Referrals", icon: Gift, perm: "crm.manage", keywords: ["refer", "reward"] },
       { href: "/owner/challenges", label: "Challenges", icon: Trophy, perm: "crm.manage", keywords: ["contest", "leaderboard"] },
       { href: "/owner/website", label: "Website", icon: Globe, perm: "settings.manage", keywords: ["site", "seo", "landing"] },
     ],

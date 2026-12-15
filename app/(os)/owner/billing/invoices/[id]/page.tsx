@@ -63,10 +63,17 @@ export default async function InvoicePage({
 
       <div className="rounded-2xl border border-white/10 bg-white p-8 text-zinc-900">
         <div className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-zinc-900 pb-5">
-          <div>
-            <p className="font-display text-3xl uppercase">{gym?.name ?? "THE FREAK GYM"}</p>
-            <p className="mt-1 max-w-sm text-[12px] text-zinc-500">{gym?.address ?? ""}</p>
-            {gym?.gstNo && <p className="text-[12px] text-zinc-500">GSTIN: {gym.gstNo}</p>}
+          <div className="flex items-start gap-3">
+            <img
+              src="/images/logo.jpg"
+              alt="The Freak Gym"
+              className="h-12 w-12 shrink-0 rounded-full object-cover ring-1 ring-zinc-300"
+            />
+            <div>
+              <p className="font-display text-3xl uppercase">{gym?.name ?? "THE FREAK GYM"}</p>
+              <p className="mt-1 max-w-sm text-[12px] text-zinc-500">{gym?.address ?? ""}</p>
+              {gym?.gstNo && <p className="text-[12px] text-zinc-500">GSTIN: {gym.gstNo}</p>}
+            </div>
           </div>
           <div className="text-right">
             <p className="font-display text-2xl uppercase">Tax Invoice</p>

@@ -232,13 +232,19 @@ export default async function OwnerDashboardPage() {
       const urgentDues = dues.filter((d) => daysBetween(d.dueDate, today) >= 7);
 
       const items: typeof DEMO_ATTENTION = [];
+      const waLink = (phone: string | null | undefined, text: string) =>
+        phone
+          ? `https://wa.me/91${phone.replace(/\D/g, "").slice(-10)}?text=${encodeURIComponent(text)}`
+          : null;
       absent.slice(0, 2).forEach((a) =>
         items.push({
           name: a.name,
           reason: a.daysSince === null ? "No check-ins recorded" : `${a.daysSince} days absent`,
           action: "WhatsApp nudge",
           tone: "amber",
-          href: "/owner/attendance",
+          href:
+            waLink(a.phone, `Hello ${a.name}, we missed you at the gym. Come back soon!`) ??
+            `/owner/members/${a.id}`,
         })
       );
       urgentDues.slice(0, 2).forEach((d) =>
@@ -247,7 +253,7 @@ export default async function OwnerDashboardPage() {
           reason: `${formatINR(Number(d.total) - Number(d.paid))} dues · ${daysBetween(d.dueDate, today)} days overdue`,
           action: "Call / Collect",
           tone: "red",
-          href: "/owner/billing",
+          href: `/owner/billing/invoices/${d.invoiceId}`,
         })
       );
       in7.slice(0, 2).forEach((m) =>
@@ -256,7 +262,9 @@ export default async function OwnerDashboardPage() {
           reason: `Plan ${daysBetween(today, m.planEnd!)} days left`,
           action: "Renewal offer",
           tone: "green",
-          href: "/owner/billing",
+          href:
+            waLink(m.phone, `Hello ${m.name}, your plan expires soon. Renew today and keep your streak!`) ??
+            "/owner/billing",
         })
       );
       if (items.length) attention = items;
@@ -452,6 +460,11 @@ export default async function OwnerDashboardPage() {
       {/* Hero Control Card (5 cols) + Collection Trend (7 cols) */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <div className="relative flex flex-col justify-between overflow-hidden rounded-2xl bg-gradient-to-br from-[#0A3BFF] via-[#0A8CFF] to-[#00C8FF] p-6 text-white shadow-[0_24px_60px_-24px_rgba(10,140,255,0.65)] ring-1 ring-white/15 lg:col-span-5">
+          <img
+            src="/images/generated/dashboard-hero.jpg"
+            alt="The Freak Gym"
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-25 mix-blend-overlay"
+          />
           <span
             aria-hidden
             className="pointer-events-none absolute -top-28 -right-20 h-64 w-64 rounded-full bg-white/25 blur-3xl"
@@ -561,7 +574,7 @@ export default async function OwnerDashboardPage() {
             </div>
             <div className="flex items-center gap-3">
               <Link href="/owner/messages" className="text-[12px] font-medium text-os-accent hover:underline">
-                Nudge all
+                Send reminders
               </Link>
               <Link href="/owner/attention" className="text-[12px] font-medium text-os-muted hover:text-os-text">
                 View all →

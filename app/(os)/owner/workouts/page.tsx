@@ -4,6 +4,7 @@ import { requirePermission } from "@/lib/auth/session";
 import { isDbConfigured } from "@/lib/db/client";
 import { listExercises, listMemberCoaching } from "@/lib/os/coaching";
 import { Empty, ModuleHeader, Panel, StatGrid, Table, Tag } from "@/components/os/owner/OwnerModule";
+import ProgramAssignControl from "@/components/os/owner/ProgramAssignControl";
 
 export const metadata: Metadata = { title: "Workout Plans" };
 
@@ -19,7 +20,7 @@ export default async function WorkoutsPage() {
     <div className="mx-auto max-w-6xl space-y-4">
       <ModuleHeader
         title="Workout Plans"
-        desc="Split generator is built from the member's days/week, equipment and experience. Set logging, PR detection and progressive overload are live in the member app."
+        desc="Assign a signature program per member, or leave it on the goal-based split (days/week + equipment from onboarding). The assigned split drives the member's daily workout."
         action={
           <Link href="/owner/exercises" className="os-btn os-btn-secondary os-btn-sm">
             Exercise Library
@@ -38,7 +39,7 @@ export default async function WorkoutsPage() {
         {members.length === 0 ? (
           <Empty title="No members yet" hint="Admit a member first — their goal/equipment will be set then." />
         ) : (
-          <Table head={["Member", "Goal", "Daily target", "Plan status", ""]}>
+          <Table head={["Member", "Goal", "Daily target", "Plan status", "Assigned program", ""]}>
             {members.map((m) => (
               <tr key={m.memberId}>
                 <td className="px-4 py-2.5 font-medium text-os-text">
@@ -52,6 +53,9 @@ export default async function WorkoutsPage() {
                   ) : (
                     <Tag>no plan</Tag>
                   )}
+                </td>
+                <td className="px-4 py-2.5">
+                  <ProgramAssignControl memberId={m.memberId} activeProgramId={m.activeProgram} />
                 </td>
                 <td className="px-4 py-2.5 text-right">
                   <Link href={`/owner/members/${m.memberId}`} className="text-[11.5px] font-semibold text-os-accent hover:underline">

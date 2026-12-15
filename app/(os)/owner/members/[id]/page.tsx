@@ -33,6 +33,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import MemberActions from "@/components/os/members/MemberActions";
 import MemberAccessCard from "@/components/os/members/MemberAccessCard";
 import MemberDocForm from "@/components/os/members/MemberDocForm";
+import DocVerifyButton from "@/components/os/members/DocVerifyButton";
 import MemberNotesEditor from "@/components/os/members/MemberNotesEditor";
 import DeleteMemberButton from "@/components/os/members/DeleteMemberButton";
 
@@ -412,14 +413,17 @@ export default async function MemberProfilePage({
                   >
                     {d.verified ? "Verified" : "Pending"}
                   </span>
-                  <a
-                    href={d.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="ml-auto inline-flex items-center gap-1 text-[#7cc4ff] hover:text-white"
-                  >
-                    Open <ExternalLink className="h-3 w-3" />
-                  </a>
+                  <span className="ml-auto flex items-center gap-2">
+                    <DocVerifyButton documentId={d.id} verified={d.verified} />
+                    <a
+                      href={d.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-[#7cc4ff] hover:text-white"
+                    >
+                      Open <ExternalLink className="h-3 w-3" />
+                    </a>
+                  </span>
                 </li>
               ))}
             </ul>

@@ -35,6 +35,21 @@ export type PtPackRow = {
 
 export class ClassError extends Error {}
 
+/** Does a class scheduled as e.g. "Mon,Wed,Fri" or "Mon-Fri" run on dateISO (YYYY-MM-DD)? Free-text schedules ("Daily") run every day. */
+export function classRunsOn(daysRaw: string, dateISO: string): boolean {
+  const dayNames = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+  const range = daysRaw.match(/(mon|tue|wed|thu|fri|sat|sun)\s*[-–—]\s*(mon|tue|wed|thu|fri|sat|sun)/i);
+  const weekday = new Date(`${dateISO}T12:00:00Z`).getUTCDay();
+  if (range) {
+    const a = dayNames.indexOf(range[1].toLowerCase());
+    const b = dayNames.indexOf(range[2].toLowerCase());
+    return a <= b ? weekday >= a && weekday <= b : weekday >= a || weekday <= b;
+  }
+  const tokens: string[] = daysRaw.toLowerCase().match(/mon|tue|wed|thu|fri|sat|sun/g) ?? [];
+  if (tokens.length === 0) return true;
+  return tokens.includes(dayNames[weekday]);
+}
+
 export async function listClasses(gymId: string): Promise<ClassRow[]> {
   return withTenant(gymId, async (tx) => {
     const today = todayIST();
@@ -105,6 +120,11 @@ export async function bookClass(
       .where(eq(gymClasses.id, classId))
       .limit(1);
     if (!cls) throw new ClassError("Class not found");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new ClassError("Invalid booking date");
+    if (date < todayIST()) throw new ClassError("Cannot book a past date");
+    if (!classRunsOn(cls.days, date)) {
+      throw new ClassError(`This class runs on ${cls.days} — please pick a matching date`);
+    }
 
     const [member] = await tx
       .select({ id: members.id })
@@ -171,15 +191,26 @@ export async function listPtPacks(gymId: string): Promise<PtPackRow[]> {
 
 export async function createPtPack(
   gymId: string,
-  input: { memberId: string; sessionsTotal: number; expiry?: string }
+  input: { memberId: string; sessionsTotal: number; expiry?: string; trainerId?: string | null }
 ): Promise<{ id: string }> {
   void gymId;
   return withTenant(gymId, async (tx) => {
+    // Validate trainer belongs to this gym when provided.
+    let trainerId: string | null = input.trainerId || null;
+    if (trainerId) {
+      const [t] = await tx
+        .select({ id: staff.id })
+        .from(staff)
+        .where(and(eq(staff.id, trainerId), eq(staff.gymId, gymId)))
+        .limit(1);
+      if (!t) throw new ClassError("Trainer not found");
+    }
 
     const [row] = await tx
       .insert(ptPacks)
       .values({
         memberId: input.memberId,
+        trainerId,
         sessionsTotal: input.sessionsTotal,
         expiry: input.expiry || null,
       })

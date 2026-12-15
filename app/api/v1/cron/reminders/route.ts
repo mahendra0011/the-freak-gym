@@ -11,8 +11,15 @@ import { runReminders } from "@/lib/os/reminders";
  * Protect with CRON_SECRET header: x-cron-secret.
  */
 async function handle(req: Request) {
-  const secret = process.env.CRON_SECRET;
-  if (secret && req.headers.get("x-cron-secret") !== secret) {
+  const secret = process.env.CRON_SECRET?.trim();
+  if (!secret) {
+    // Fail closed: without a secret this endpoint must never run unauthenticated.
+    return NextResponse.json(
+      { code: "CRON_NOT_CONFIGURED", message: "CRON_SECRET is not set on the server. Give it to your developer to configure." },
+      { status: 503 }
+    );
+  }
+  if (req.headers.get("x-cron-secret") !== secret) {
     return NextResponse.json({ code: "UNAUTHORIZED", message: "Invalid cron secret" }, { status: 401 });
   }
 

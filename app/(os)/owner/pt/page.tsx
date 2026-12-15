@@ -5,6 +5,7 @@ import { isDbConfigured } from "@/lib/db/client";
 import { listPtPacks } from "@/lib/os/classes";
 import { formatDateIST } from "@/lib/os/format";
 import { Empty, ModuleHeader, Panel, StatGrid, Table, Tag } from "@/components/os/owner/OwnerModule";
+import PtSessionDoneButton from "@/components/os/owner/PtSessionDoneButton";
 
 export const metadata: Metadata = { title: "Personal Training" };
 
@@ -37,7 +38,7 @@ export default async function PtPage() {
         {packs.length === 0 ? (
           <Empty title="No PT packs yet" hint="Assign a PT pack from the member profile — schedule sessions from the Classes page." />
         ) : (
-          <Table head={["Member", "Trainer", "Total", "Used", "Balance", "Expiry"]}>
+          <Table head={["Member", "Trainer", "Total", "Used", "Balance", "Expiry", "Action"]}>
             {packs.map((p) => (
               <tr key={p.id}>
                 <td className="px-4 py-2.5 font-medium text-os-text">{p.memberName}</td>
@@ -48,6 +49,13 @@ export default async function PtPage() {
                   <Tag tone={p.balance <= 2 ? "warn" : "ok"}>{p.balance} left</Tag>
                 </td>
                 <td className="px-4 py-2.5 text-os-secondary">{p.expiry ? formatDateIST(p.expiry) : "—"}</td>
+                <td className="px-4 py-2.5">
+                  {p.balance > 0 ? (
+                    <PtSessionDoneButton packId={p.id} />
+                  ) : (
+                    <span className="text-[11px] text-os-muted">Exhausted</span>
+                  )}
+                </td>
               </tr>
             ))}
           </Table>

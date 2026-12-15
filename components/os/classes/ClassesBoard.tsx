@@ -35,11 +35,13 @@ export default function ClassesBoard({
   ptPacks,
   memberOptions,
   demo = false,
+  trainerOptions = [],
 }: {
   classes: ClassRow[];
   ptPacks: PtPackRow[];
   memberOptions: MemberOption[];
   demo?: boolean;
+  trainerOptions?: { id: string; name: string }[];
 }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
@@ -63,6 +65,7 @@ export default function ClassesBoard({
   const [ptMember, setPtMember] = useState("");
   const [ptSessions, setPtSessions] = useState("10");
   const [ptExpiry, setPtExpiry] = useState("");
+  const [ptTrainer, setPtTrainer] = useState("");
 
   const submitClass = async (data: z.infer<typeof classSchema>) => {
     setError(null);
@@ -102,6 +105,7 @@ export default function ClassesBoard({
         memberId: ptMember,
         sessionsTotal: Number(ptSessions),
         expiry: ptExpiry || undefined,
+        trainerId: ptTrainer || null,
       });
       if (res.ok) {
         setOpenKind(null);
@@ -307,6 +311,17 @@ export default function ClassesBoard({
                 {memberOptions.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.name} ({m.memberCode})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <Label htmlFor="pt-trainer">Trainer (optional)</Label>
+              <select id="pt-trainer" value={ptTrainer} onChange={(e) => setPtTrainer(e.target.value)} className={SELECT_CLASS}>
+                <option value="">Unassigned</option>
+                {trainerOptions.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
                   </option>
                 ))}
               </select>

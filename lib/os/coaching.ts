@@ -16,7 +16,13 @@ import {
 } from "@/lib/db/schema";
 import { calculateTargets, type ActivityLevel, type Goal, type Sex } from "./nutrition";
 import { EXERCISES_SEED, FOODS_SEED } from "./seeds";
-import { generateWorkoutPlan, muscleRecovery, readinessScore, type LoggedSet } from "./workout";
+import {
+  generateWorkoutPlan,
+  muscleRecovery,
+  readinessScore,
+  SIGNATURE_PROGRAMS,
+  type LoggedSet,
+} from "./workout";
 import { todayIST } from "./membership";
 
 export class CoachingError extends Error {}
@@ -123,6 +129,8 @@ export async function saveOnboarding(
         daysPerWeek: input.daysPerWeek,
         equipment: input.equipment,
         experience: input.experience,
+        sex: input.sex,
+        ageYears: input.age,
       })
       .onConflictDoUpdate({
         target: memberGoals.memberId,
@@ -139,6 +147,8 @@ export async function saveOnboarding(
           daysPerWeek: input.daysPerWeek,
           equipment: input.equipment,
           experience: input.experience,
+          sex: input.sex,
+          ageYears: input.age,
           updatedAt: new Date(),
         },
       });
@@ -156,6 +166,11 @@ export async function saveOnboarding(
       validFrom: todayIST(),
     });
 
+    // One body-metric row per day: replace today's instead of duplicating
+    // on every onboarding re-save.
+    await tx
+      .delete(bodyMetrics)
+      .where(and(eq(bodyMetrics.memberId, memberId), eq(bodyMetrics.date, todayIST())));
     await tx.insert(bodyMetrics).values({
       memberId,
       date: todayIST(),
@@ -166,12 +181,44 @@ export async function saveOnboarding(
   return { targetCalories: targets.targetCalories };
 }
 
+/** Start/stop a signature program for a member (drives today's workout). */
+export async function setActiveProgram(
+  gymId: string,
+  memberId: string,
+  programId: string | null
+): Promise<void> {
+  const preset = programId ? SIGNATURE_PROGRAMS.find((p) => p.id === programId) : null;
+  if (programId && !preset) throw new Error("Unknown program");
+  await withTenant(gymId, async (tx) => {
+    const [existing] = await tx
+      .select({ id: memberGoals.id })
+      .from(memberGoals)
+      .where(eq(memberGoals.memberId, memberId))
+      .limit(1);
+    if (!existing) {
+      if (!preset) return;
+      await tx.insert(memberGoals).values({
+        memberId,
+        goal: preset.goal,
+        daysPerWeek: preset.daysPerWeek,
+        equipment: preset.equipment,
+        activeProgram: preset.id,
+      });
+      return;
+    }
+    await tx
+      .update(memberGoals)
+      .set({ activeProgram: preset?.id ?? null, updatedAt: new Date() })
+      .where(eq(memberGoals.memberId, memberId));
+  });
+}
+
 export type CoachingView = {
   goal: (typeof memberGoals.$inferSelect) | null;
   target: (typeof nutritionTargets.$inferSelect) | null;
   todayKcal: number;
   todayProtein: number;
-  todayMeals: { label: string; kcal: number; protein: string }[];
+  todayMeals: { id: string; label: string; kcal: number; protein: string }[];
   approvedMealsToday: { mealType: string; foodName: string; kcal: number; protein: string }[];
   draftPlanId: string | null;
   recovery: { muscle: string; recoveredPct: number }[];
@@ -280,7 +327,13 @@ export async function getCoaching(
       equipment: e.equipment,
       difficulty: e.difficulty,
     }));
-    const plan = generateWorkoutPlan(goal?.daysPerWeek ?? 4, goal?.equipment ?? "gym", pool);
+    // Member-chosen signature program wins over the goal-derived split.
+    const activePreset = goal?.activeProgram
+      ? SIGNATURE_PROGRAMS.find((p) => p.id === goal.activeProgram)
+      : undefined;
+    const plan = activePreset
+      ? generateWorkoutPlan(activePreset.daysPerWeek, activePreset.equipment, pool)
+      : generateWorkoutPlan(goal?.daysPerWeek ?? 4, goal?.equipment ?? "gym", pool);
     const weekday = new Date(`${today}T00:00:00`).getDay();
     const dayIdx = (weekday + 6) % 7;
     const todays = plan[dayIdx % plan.length] ?? null;
@@ -305,7 +358,7 @@ export async function getCoaching(
       target: target ?? null,
       todayKcal: todayLogs.reduce((a, l) => a + l.kcal, 0),
       todayProtein: todayLogs.reduce((a, l) => a + Number(l.protein), 0),
-      todayMeals: todayLogs.map((l) => ({ label: l.label, kcal: l.kcal, protein: l.protein })),
+      todayMeals: todayLogs.map((l) => ({ id: l.id, label: l.label, kcal: l.kcal, protein: l.protein })),
       approvedMealsToday,
       draftPlanId: draft?.id ?? null,
       recovery: recovery.map((r) => ({ muscle: r.muscle, recoveredPct: r.recoveredPct })),
@@ -398,6 +451,24 @@ export type ExerciseRow = {
   instructions: string | null;
 };
 
+/** Update an exercise's coaching cue + demo video URL (owner library edit). */
+export async function updateExerciseCues(
+  gymId: string,
+  exerciseId: string,
+  input: { instructions?: string | null; videoUrl?: string | null }
+): Promise<void> {
+  await ensureSeeds(gymId);
+  await withTenant(gymId, async (tx) => {
+    await tx
+      .update(exercises)
+      .set({
+        instructions: input.instructions?.trim() ? input.instructions.trim().slice(0, 2000) : null,
+        videoUrl: input.videoUrl?.trim() ? input.videoUrl.trim().slice(0, 500) : null,
+      })
+      .where(eq(exercises.id, exerciseId));
+  });
+}
+
 export async function listExercises(gymId: string): Promise<ExerciseRow[]> {
   await ensureSeeds(gymId);
   return withTenant(gymId, async (tx) => {
@@ -483,6 +554,7 @@ export type MemberCoachingRow = {
   calories: number | null;
   proteinG: number | null;
   planStatus: string | null;
+  activeProgram: string | null;
   updatedAt: string | null;
 };
 
@@ -499,6 +571,7 @@ export async function listMemberCoaching(gymId: string): Promise<MemberCoachingR
         conditions: memberGoals.conditions,
         calories: nutritionTargets.calories,
         proteinG: nutritionTargets.proteinG,
+        activeProgram: memberGoals.activeProgram,
         updatedAt: memberGoals.updatedAt,
       })
       .from(members)
@@ -534,6 +607,7 @@ export async function listMemberCoaching(gymId: string): Promise<MemberCoachingR
         calories: r.calories ?? null,
         proteinG: r.proteinG ?? null,
         planStatus: latestPlan.get(r.memberId) ?? null,
+        activeProgram: r.activeProgram ?? null,
         updatedAt: r.updatedAt ? r.updatedAt.toISOString() : null,
       }));
   });
@@ -865,7 +939,7 @@ export type WorkoutHistoryRow = {
   date: string;
   title: string;
   durationMin: number | null;
-  sets: { exerciseName: string; weightKg: string; reps: number; rpe: number | null; isPr: boolean }[];
+  sets: { id: string; exerciseName: string; weightKg: string; reps: number; rpe: number | null; isPr: boolean }[];
 };
 
 export async function listWorkoutHistory(
@@ -895,6 +969,7 @@ export async function listWorkoutHistory(
       sets: sets
         .filter((w) => w.sessionId === s.id)
         .map((w) => ({
+          id: w.id,
           exerciseName: w.exerciseName,
           weightKg: w.weightKg,
           reps: w.reps,
@@ -902,6 +977,46 @@ export async function listWorkoutHistory(
           isPr: w.isPr,
         })),
     }));
+  });
+}
+
+/** Delete one of the member's own food-log entries (undo a mis-log). */
+export async function deleteFoodLog(gymId: string, memberId: string, logId: string): Promise<void> {
+  await withTenant(gymId, async (tx) => {
+    await tx
+      .delete(foodLogs)
+      .where(and(eq(foodLogs.id, logId), eq(foodLogs.memberId, memberId)));
+  });
+}
+
+/** Delete one logged set; removes the session too if it becomes empty. */
+export async function deleteWorkoutSet(gymId: string, memberId: string, setId: string): Promise<void> {
+  await withTenant(gymId, async (tx) => {
+    const [set] = await tx
+      .select({ sessionId: workoutSets.sessionId })
+      .from(workoutSets)
+      .innerJoin(workoutSessions, eq(workoutSessions.id, workoutSets.sessionId))
+      .where(and(eq(workoutSets.id, setId), eq(workoutSessions.memberId, memberId)))
+      .limit(1);
+    if (!set) return;
+    await tx.delete(workoutSets).where(eq(workoutSets.id, setId));
+    const [remaining] = await tx
+      .select({ id: workoutSets.id })
+      .from(workoutSets)
+      .where(eq(workoutSets.sessionId, set.sessionId))
+      .limit(1);
+    if (!remaining) {
+      await tx.delete(workoutSessions).where(eq(workoutSessions.id, set.sessionId));
+    }
+  });
+}
+
+/** Delete one day's body metric entry. */
+export async function deleteBodyMetric(gymId: string, memberId: string, date: string): Promise<void> {
+  await withTenant(gymId, async (tx) => {
+    await tx
+      .delete(bodyMetrics)
+      .where(and(eq(bodyMetrics.memberId, memberId), eq(bodyMetrics.date, date)));
   });
 }
 

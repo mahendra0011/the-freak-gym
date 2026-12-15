@@ -103,9 +103,15 @@ export default async function MemberChallengesPage() {
                   </p>
                   {c.description && <p className="mt-1 text-[11.5px] text-os-secondary">{c.description}</p>}
                 </div>
-                <span className="shrink-0 rounded-full bg-emerald-400/15 px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-wider text-emerald-300">
-                  Live
-                </span>
+                {c.status === "upcoming" ? (
+                  <span className="shrink-0 rounded-full bg-amber-400/15 px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-wider text-amber-300">
+                    Starts {formatDateIST(c.startsOn)}
+                  </span>
+                ) : (
+                  <span className="shrink-0 rounded-full bg-emerald-400/15 px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-wider text-emerald-300">
+                    Live
+                  </span>
+                )}
               </div>
               <div className="mt-3 grid grid-cols-3 gap-2 text-center">
                 <div className="rounded-xl border border-os-line bg-os-surface/70 py-2">

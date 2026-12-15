@@ -1,8 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { CalendarRange, ChevronDown, Dumbbell } from "lucide-react";
+import { useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { CalendarRange, Check, ChevronDown, Dumbbell, Play } from "lucide-react";
 import { SIGNATURE_PROGRAMS } from "@/lib/os/workout";
+import { setActiveProgramAction } from "@/app/actions/coaching";
 import { cn } from "@/lib/utils";
 
 export type SerializedProgramDay = { title: string; exercises: string[] };
@@ -18,14 +20,28 @@ const GOALS: { id: string; label: string }[] = [
 
 export default function ProgramsPanel({
   plans = {},
+  activeProgramId = null,
 }: {
   /** Precomputed on the server (programId -> days with exercise names). Keeps
    *  the 674-exercise pool out of the client payload for a faster APK load. */
   plans?: Record<string, SerializedProgramDay[]>;
+  activeProgramId?: string | null;
 }) {
+  const router = useRouter();
   const [goal, setGoal] = useState("all");
   const [level, setLevel] = useState("all");
   const [openId, setOpenId] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [pending, startTransition] = useTransition();
+
+  const setProgram = (id: string | null) => {
+    setBusy(true);
+    startTransition(async () => {
+      const res = await setActiveProgramAction(id);
+      setBusy(false);
+      if (res.ok) router.refresh();
+    });
+  };
 
   const filtered = useMemo(
     () =>
@@ -97,9 +113,32 @@ export default function ProgramsPanel({
                       </div>
                     ))}
                   </div>
-                  <p className="mt-2 text-[10px] text-os-muted">
-                    This is a preset split — your owner will personalize and assign it for you.
-                  </p>
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    {activeProgramId === p.id ? (
+                      <>
+                        <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-[11px] font-semibold text-emerald-300">
+                          <Check className="h-3.5 w-3.5" /> Active program — today&apos;s workout follows this split
+                        </span>
+                        <button
+                          type="button"
+                          disabled={busy || pending}
+                          onClick={() => setProgram(null)}
+                          className="rounded-lg border border-white/10 px-3 py-1.5 text-[11px] font-semibold text-white/60 transition hover:text-white disabled:opacity-50"
+                        >
+                          Stop program
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={busy || pending}
+                        onClick={() => setProgram(p.id)}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-os-accent px-3.5 py-2 text-[11.5px] font-semibold text-white transition hover:bg-os-accent-strong disabled:opacity-50"
+                      >
+                        <Play className="h-3.5 w-3.5" /> Start this program
+                      </button>
+                    )}
+                  </div>
                 </div>
               )}
             </div>

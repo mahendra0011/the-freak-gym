@@ -80,11 +80,30 @@ export default function WebsiteEditor({ initial }: { initial: Partial<WebsiteSec
     }));
   };
 
-  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  // Real upload: downscale in-browser, persist as a compact data URL in the
+  // CMS record (no external storage needed). Saved images survive reloads
+  // and render on the public site immediately.
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const url = URL.createObjectURL(file);
-    updateField("image", url);
+    setError(null);
+    try {
+      const bitmap = await createImageBitmap(file);
+      const maxDim = 1200;
+      const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("Could not process image");
+      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+      updateField("image", dataUrl);
+    } catch {
+      setError("Could not read that image. Try a JPG/PNG file.");
+    } finally {
+      e.target.value = "";
+    }
   };
 
   const save = () => {
@@ -180,7 +199,7 @@ export default function WebsiteEditor({ initial }: { initial: Partial<WebsiteSec
               )}
               {pending ? "Saving…" : saved ? "Saved!" : `Save ${active} Section`}
             </button>
-            {saved && <span className="text-[11px] text-os-success">Saved to database ✓ Live on the public site (Hero)</span>}
+            {saved && <span className="text-[11px] text-os-success">Saved to database ✓ Live on the public site ({active} section)</span>}
             {error && <span className="text-[11px] text-os-danger">{error}</span>}
           </div>
         </div>
@@ -195,14 +214,14 @@ export default function WebsiteEditor({ initial }: { initial: Partial<WebsiteSec
           </div>
           <input
             id="ws-image-url"
-            value={current.image.startsWith("blob:") ? "" : current.image}
+            value={current.image.startsWith("blob:") || current.image.startsWith("data:") ? "" : current.image}
             onChange={(e) => updateField("image", e.target.value)}
             placeholder="/images/...webp or paste image URL"
             className="h-9 w-full rounded-xl border border-os-line bg-os-inset px-3 text-[11px] text-os-text outline-none"
           />
           <label className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-os-line bg-os-raised px-4 py-2.5 text-xs font-semibold text-os-text transition hover:border-os-accent/40">
             <Upload className="h-4 w-4 text-os-accent" />
-            Upload New Image (preview only — paste a hosted URL to persist)
+            Upload New Image (resized &amp; saved with the section)
             <input type="file" accept="image/*" onChange={handleImageUpload} className="hidden" />
           </label>
         </div>

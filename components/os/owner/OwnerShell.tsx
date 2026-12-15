@@ -35,12 +35,14 @@ function isActive(pathname: string, href: string) {
 export default function OwnerShell({
   user,
   perms = [],
-  branches = [{ id: "demo", name: "Sadar Main" }],
+  branches = [],
+  attentionCount = 0,
   children,
 }: {
   user: { name: string; role: string };
   perms?: readonly string[];
   branches?: { id: string; name: string }[];
+  attentionCount?: number;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -50,7 +52,10 @@ export default function OwnerShell({
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
   const [branchOpen, setBranchOpen] = useState(false);
-  const [branchLabel, setBranchLabel] = useState(branches[0]?.name ?? "Sadar Main");
+  // CRM data is gym-wide (all branches combined) — the header label is
+  // informational only, never a filter that silently does nothing.
+  const branchLabel =
+    branches.length === 0 ? "All branches" : branches.length === 1 ? branches[0].name : "All branches";
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<SearchHit[]>([]);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -446,43 +451,13 @@ export default function OwnerShell({
             </div>
 
             <div className="ml-auto flex items-center gap-2">
-              {/* Branch switch */}
-              <div className="relative hidden sm:block">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setBranchOpen((o) => !o);
-                    setQuickOpen(false);
-                  }}
-                  className="flex items-center gap-2 rounded-lg border border-os-line bg-os-raised/60 px-3 py-2 text-[12px] text-os-secondary transition hover:text-os-text"
-                >
-                  <MapPin className="h-3.5 w-3.5 text-os-accent" />
-                  <span className="max-w-24 truncate">{branchLabel}</span>
-                  <ChevronDown className="h-3 w-3 text-os-muted" />
-                </button>
-                {branchOpen && (
-                  <div className="absolute top-full right-0 z-50 mt-2 w-44 overflow-hidden rounded-xl border border-os-line bg-os-surface shadow-2xl">
-                    {branches.map((b) => (
-                      <button
-                        key={b.id}
-                        type="button"
-                        onClick={() => {
-                          setBranchLabel(b.name);
-                          setBranchOpen(false);
-                        }}
-                        className={cn(
-                          "flex w-full items-center justify-between px-4 py-2.5 text-left text-[12px] transition hover:bg-os-raised",
-                          b.name === branchLabel ? "text-os-text" : "text-os-secondary"
-                        )}
-                      >
-                        {b.name}
-                        {b.name === branchLabel && (
-                          <span className="h-1.5 w-1.5 rounded-full bg-os-accent" />
-                        )}
-                      </button>
-                    ))}
-                  </div>
-                )}
+              {/* Branch scope (informational — CRM data is gym-wide) */}
+              <div
+                className="hidden items-center gap-2 rounded-lg border border-os-line bg-os-raised/60 px-3 py-2 text-[12px] text-os-secondary sm:flex"
+                title="All CRM pages show combined data for every branch of this gym"
+              >
+                <MapPin className="h-3.5 w-3.5 text-os-accent" />
+                <span className="max-w-28 truncate">{branchLabel}</span>
               </div>
 
               <ThemeToggle />
@@ -529,7 +504,11 @@ export default function OwnerShell({
                 className="relative rounded-lg border border-os-line bg-os-raised/60 p-2 text-os-secondary transition hover:text-os-text"
               >
                 <Bell className="h-4 w-4" />
-                <span className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-os-warning" />
+                {attentionCount > 0 && (
+                  <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-os-warning px-1 text-[9px] font-bold text-black">
+                    {attentionCount > 9 ? "9+" : attentionCount}
+                  </span>
+                )}
               </Link>
 
               {/* Profile menu */}

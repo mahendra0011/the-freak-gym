@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireStaff } from "@/lib/auth/session";
+import { requirePermission } from "@/lib/auth/session";
 import { isDbConfigured } from "@/lib/db/client";
 import {
   createBranch,
@@ -28,7 +28,7 @@ export async function updateSettingsAction(input: {
   attendance?: AttendanceMethods;
   attendanceConfig?: AttendanceConfig;
 }): Promise<Result> {
-  const user = await requireStaff();
+  const user = await requirePermission("settings.manage");
   if (!user.gymId) return { ok: false, error: "No gym is assigned to this account" };
   if (!isDbConfigured()) return { ok: false, error: "Database is not configured yet. Please try again later." };
 
@@ -97,7 +97,7 @@ export async function createBranchAction(input: {
   monSat?: string;
   sun?: string;
 }): Promise<Result> {
-  const user = await requireStaff();
+  const user = await requirePermission("settings.manage");
   if (!user.gymId) return { ok: false, error: "No gym is assigned to this account" };
   if (!isDbConfigured()) return { ok: false, error: "Database is not configured yet. Please try again later." };
 
@@ -124,14 +124,15 @@ const websiteSectionSchema = z.object({
   heading: z.string().max(200),
   subheading: z.string().max(500),
   cta: z.string().max(80),
-  image: z.string().max(500),
+  // URL path, or a resized data URL uploaded from the CMS editor.
+  image: z.string().max(800_000),
 });
 
 /** Persist Website CMS sections (owner/staff, settings.manage equivalent via staff guard). */
 export async function saveWebsiteSectionsAction(input: {
   sections: Record<string, { heading: string; subheading: string; cta: string; image: string }>;
 }): Promise<Result> {
-  const user = await requireStaff();
+  const user = await requirePermission("settings.manage");
   if (!user.gymId) return { ok: false, error: "No gym is assigned to this account" };
   if (!isDbConfigured()) return { ok: false, error: "Database is not configured yet. Please try again later." };
 

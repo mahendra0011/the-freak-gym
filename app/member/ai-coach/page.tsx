@@ -1,7 +1,16 @@
 "use client";
 
-import { useState } from "react";
-import { Send, Sparkles } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Send, Sparkles, Trash2 } from "lucide-react";
+
+type Msg = { role: "user" | "ai"; kind?: "error"; text: string };
+
+const WELCOME: Msg = {
+  role: "ai",
+  text: "Hello! I am your FitForge AI Coach powered by Gemini. Ask me for an Indian diet plan, workout split, or calorie advice.",
+};
+
+const STORAGE_KEY = "freak-ai-coach-v1";
 
 const QUICK_PROMPTS = [
   "2200 kcal Veg Fat Loss Indian Diet Plan (katori/roti)",
@@ -12,16 +21,48 @@ const QUICK_PROMPTS = [
 export default function MemberAiCoachPage() {
   const [prompt, setPrompt] = useState("");
   const [loading, setLoading] = useState(false);
-  const [messages, setMessages] = useState<{ role: "user" | "ai"; text: string }[]>([
-    {
-      role: "ai",
-      text: "Hello! I am your FitForge AI Coach powered by Gemini. Ask me for an Indian diet plan, workout split, or calorie advice.",
-    },
-  ]);
+  const [messages, setMessages] = useState<Msg[]>([WELCOME]);
+  const hydrated = useRef(false);
+
+  // Restore the conversation from this device so refresh doesn't wipe it.
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Msg[];
+        if (Array.isArray(parsed) && parsed.length > 0) setMessages(parsed);
+      }
+    } catch {
+      // storage unavailable — start fresh
+    }
+    hydrated.current = true;
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated.current) return;
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(messages.slice(-40)));
+    } catch {
+      // quota/unavailable — conversation still works in-memory
+    }
+  }, [messages]);
+
+  const clearConversation = () => {
+    setMessages([WELCOME]);
+    try {
+      window.localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+  };
 
   const send = async (text: string) => {
     const q = text.trim();
     if (!q || loading) return;
+    const history = messages
+      .filter((m) => !m.kind)
+      .map((m) => ({ role: m.role === "user" ? "user" : "model", text: m.text }))
+      .slice(-12);
     setMessages((prev) => [...prev, { role: "user", text: q }]);
     setPrompt("");
     setLoading(true);
@@ -29,15 +70,19 @@ export default function MemberAiCoachPage() {
       const res = await fetch("/api/v1/ai/coach", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt: q }),
+        body: JSON.stringify({ prompt: q, history }),
       });
-      const data = await res.json();
-      setMessages((prev) => [
-        ...prev,
-        { role: "ai", text: data.reply || data.error || "No response" },
-      ]);
+      const data = (await res.json().catch(() => null)) as { reply?: string; error?: string } | null;
+      if (!res.ok || !data?.reply) {
+        setMessages((prev) => [
+          ...prev,
+          { role: "ai", kind: "error", text: data?.error || "AI coach is unavailable right now. Please try again in a moment." },
+        ]);
+      } else {
+        setMessages((prev) => [...prev, { role: "ai", text: data.reply ?? "" }]);
+      }
     } catch {
-      setMessages((prev) => [...prev, { role: "ai", text: "Network error. Please try again." }]);
+      setMessages((prev) => [...prev, { role: "ai", kind: "error", text: "Network error. Please try again." }]);
     } finally {
       setLoading(false);
     }
@@ -45,11 +90,20 @@ export default function MemberAiCoachPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <div>
-        <h1 className="text-2xl font-bold text-os-text">AI Coach &amp; Diet Planner</h1>
-        <p className="mt-1 text-xs text-os-muted">
-          Powered by Gemini · Indian katori/roti portions &amp; safety guardrails
-        </p>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-os-text">AI Coach &amp; Diet Planner</h1>
+          <p className="mt-1 text-xs text-os-muted">
+            Powered by Gemini · Indian katori/roti portions &amp; safety guardrails
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={clearConversation}
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-os-line px-2.5 py-1.5 text-[11px] font-medium text-os-secondary transition hover:text-os-text"
+        >
+          <Trash2 className="h-3 w-3" /> Clear chat
+        </button>
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -72,7 +126,9 @@ export default function MemberAiCoachPage() {
             className={`rounded-xl p-3 text-xs leading-relaxed whitespace-pre-wrap ${
               m.role === "user"
                 ? "ml-auto max-w-[85%] bg-os-accent text-white"
-                : "mr-auto max-w-[90%] bg-os-inset text-os-text"
+                : m.kind === "error"
+                  ? "mr-auto max-w-[90%] border border-[#ff4d4d]/30 bg-[#ff4d4d]/10 text-[#ff8a8a]"
+                  : "mr-auto max-w-[90%] bg-os-inset text-os-text"
             }`}
           >
             {m.role === "ai" && (

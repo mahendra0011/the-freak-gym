@@ -388,6 +388,38 @@ export async function sellProduct(
 
 export type SupplierRow = { id: string; name: string; phone: string | null };
 
+export type SupplierPayableRow = SupplierRow & {
+  purchasesCount: number;
+  purchasesTotal: number;
+  lastPurchase: string | null;
+};
+
+/** Suppliers with purchase totals (payable view: stock received, qty × cost). */
+export async function listSupplierPayables(gymId: string): Promise<SupplierPayableRow[]> {
+  return withTenant(gymId, async (tx) => {
+    const rows = await tx.select().from(suppliers).orderBy(asc(suppliers.name));
+    const buys = await tx
+      .select({
+        supplierId: purchases.supplierId,
+        qty: purchases.qty,
+        cost: purchases.cost,
+        date: purchases.date,
+      })
+      .from(purchases)
+      .where(eq(purchases.gymId, gymId))
+      .orderBy(desc(purchases.date));
+    return rows.map((s) => {
+      const mine = buys.filter((b) => b.supplierId === s.id);
+      return {
+        ...s,
+        purchasesCount: mine.length,
+        purchasesTotal: mine.reduce((a, b) => a + Number(b.qty) * Number(b.cost), 0),
+        lastPurchase: mine[0]?.date ?? null,
+      };
+    });
+  });
+}
+
 export async function listSuppliers(gymId: string): Promise<SupplierRow[]> {
   return withTenant(gymId, async (tx) => {
     return tx.select().from(suppliers).orderBy(asc(suppliers.name));

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireStaff } from "@/lib/auth/session";
+import { requirePermission } from "@/lib/auth/session";
 import { isDbConfigured } from "@/lib/db/client";
 import {
   AttendanceError,
@@ -15,7 +15,7 @@ const idSchema = z.string().uuid("Invalid ID");
 type Result = { ok: boolean; error?: string };
 
 export async function manualCheckInAction(memberId: string): Promise<Result> {
-  const user = await requireStaff();
+  const user = await requirePermission("attendance.manage");
   if (!user.gymId) return { ok: false, error: "No gym is assigned to this account" };
   if (!isDbConfigured()) {
     return { ok: false, error: "Database is not configured yet. Please try again later." };
@@ -45,7 +45,7 @@ export async function manualCheckInAction(memberId: string): Promise<Result> {
 }
 
 export async function checkOutAction(attendanceId: string): Promise<Result> {
-  const user = await requireStaff();
+  const user = await requirePermission("attendance.manage");
   if (!user.gymId) return { ok: false, error: "No gym is assigned to this account" };
   if (!isDbConfigured()) {
     return { ok: false, error: "Database is not configured yet. Please try again later." };

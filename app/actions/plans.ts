@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireStaff } from "@/lib/auth/session";
+import { requirePermission } from "@/lib/auth/session";
 import { isDbConfigured } from "@/lib/db/client";
 import { createAddon, createCoupon, createPlan, setPlanActive, updatePlan } from "@/lib/os/plans";
 import { planSchema, type PlanValues } from "@/lib/os/plan-schema";
@@ -10,7 +10,7 @@ import { planSchema, type PlanValues } from "@/lib/os/plan-schema";
 type Result = { ok: boolean; error?: string };
 
 export async function savePlanAction(input: PlanValues): Promise<Result> {
-  const user = await requireStaff();
+  const user = await requirePermission("plans.manage");
   if (!user.gymId) return { ok: false, error: "No gym is assigned to this account" };
   if (!isDbConfigured()) {
     return { ok: false, error: "Database is not configured yet. Please try again later." };
@@ -38,7 +38,7 @@ export async function togglePlanAction(
   planId: string,
   active: boolean
 ): Promise<Result> {
-  const user = await requireStaff();
+  const user = await requirePermission("plans.manage");
   if (!user.gymId) return { ok: false, error: "No gym is assigned to this account" };
   if (!isDbConfigured()) {
     return { ok: false, error: "Database is not configured yet. Please try again later." };
@@ -61,7 +61,7 @@ export async function createAddonAction(input: {
   price: number;
   recurring: boolean;
 }): Promise<Result> {
-  const user = await requireStaff();
+  const user = await requirePermission("plans.manage");
   if (!user.gymId) return { ok: false, error: "No gym is assigned to this account" };
   if (!isDbConfigured()) return { ok: false, error: "Database is not configured yet" };
 
@@ -90,7 +90,7 @@ export async function createCouponAction(input: {
   validTo?: string;
   usageLimit?: number;
 }): Promise<Result> {
-  const user = await requireStaff();
+  const user = await requirePermission("plans.manage");
   if (!user.gymId) return { ok: false, error: "No gym is assigned to this account" };
   if (!isDbConfigured()) return { ok: false, error: "Database is not configured yet" };
 

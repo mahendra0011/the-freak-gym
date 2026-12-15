@@ -1026,6 +1026,11 @@ export const memberGoals = pgTable(
     daysPerWeek: integer("days_per_week").notNull().default(4),
     equipment: text("equipment").notNull().default("gym"),
     experience: text("experience").notNull().default("beginner"),
+    /** Persisted from onboarding so re-saves never reset sex/age silently. */
+    sex: text("sex"),
+    ageYears: integer("age_years"),
+    /** Signature program id the member started (memberGoals.activeProgram). */
+    activeProgram: text("active_program"),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index("member_goals_member_idx").on(t.memberId)]

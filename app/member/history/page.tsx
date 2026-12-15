@@ -29,6 +29,7 @@ export default async function MemberHistoryPage() {
     payments: [
       {
         id: "demo-pay-1",
+        invoiceId: null,
         receipt: "FRK-REC-482910",
         amount: "3500",
         mode: "upi",
@@ -70,6 +71,7 @@ export default async function MemberHistoryPage() {
           })),
           payments: payments.map((p) => ({
             id: p.id,
+            invoiceId: p.invoiceId,
             receipt: p.invoiceNo ?? p.id.slice(0, 8).toUpperCase(),
             amount: p.amount,
             mode: p.mode,

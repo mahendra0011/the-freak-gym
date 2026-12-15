@@ -5,10 +5,15 @@ import { useRouter } from "next/navigation";
 import { createBatchAction } from "@/app/actions/members";
 import { Button } from "@/components/ui/button";
 
-export default function BatchForm() {
+export default function BatchForm({
+  trainers = [],
+}: {
+  trainers?: { id: string; name: string }[];
+}) {
   const router = useRouter();
   const [name, setName] = useState("");
   const [timing, setTiming] = useState("");
+  const [trainerId, setTrainerId] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -19,10 +24,15 @@ export default function BatchForm() {
     }
     setError(null);
     startTransition(async () => {
-      const res = await createBatchAction({ name: name.trim(), timing: timing.trim() || undefined });
+      const res = await createBatchAction({
+        name: name.trim(),
+        timing: timing.trim() || undefined,
+        trainerId: trainerId || null,
+      });
       if (res.ok) {
         setName("");
         setTiming("");
+        setTrainerId("");
         router.refresh();
       } else setError(res.error ?? "Batch could not be saved");
     });
@@ -48,6 +58,21 @@ export default function BatchForm() {
             placeholder="6:00 AM – 8:00 AM"
             className="h-9 w-52 rounded-xl border border-os-line bg-os-inset px-3 text-[13px] text-os-text outline-none focus:border-os-accent/50"
           />
+        </label>
+        <label className="block">
+          <span className="mb-1 block text-[11px] font-medium text-os-secondary">Trainer / coach</span>
+          <select
+            value={trainerId}
+            onChange={(e) => setTrainerId(e.target.value)}
+            className="h-9 w-52 rounded-xl border border-os-line bg-os-inset px-3 text-[13px] text-os-text outline-none focus:border-os-accent/50"
+          >
+            <option value="">Unassigned</option>
+            {trainers.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </select>
         </label>
         <Button type="button" onClick={save} disabled={pending}>
           {pending ? "Saving…" : "Add batch"}

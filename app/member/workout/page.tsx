@@ -8,6 +8,8 @@ import WorkoutLogPanel from "@/components/os/member/WorkoutLogPanel";
 import ProgramsPanel, { type SerializedProgramDay } from "@/components/os/member/ProgramsPanel";
 import FormCheckPanel from "@/components/os/member/FormCheckPanel";
 import { generateWorkoutPlan, SIGNATURE_PROGRAMS } from "@/lib/os/workout";
+import { listFormCheckSubmissions } from "@/lib/os/form-checks";
+import { DeleteSetButton } from "@/components/os/member/DeleteButtons";
 import JoinGymCard from "@/components/os/member/JoinGymCard";
 import { formatDateIST } from "@/lib/os/format";
 
@@ -23,10 +25,11 @@ export default async function MemberWorkoutPage() {
     return <div className="space-y-4"><h1 className="text-2xl font-semibold text-os-text">Workout</h1><p className="text-[12px] text-os-muted">Join the gym first.</p><JoinGymCard /></div>;
   }
 
-  const [coaching, history, exercises] = await Promise.all([
+  const [coaching, history, exercises, formChecks] = await Promise.all([
     getCoaching(user.gymId, memberId),
     listWorkoutHistory(user.gymId, memberId, 8),
     listExercises(user.gymId),
+    listFormCheckSubmissions(user.gymId, { memberId, limit: 8 }).catch(() => []),
   ]);
 
   const names = exercises.map((e) => e.name);
@@ -105,13 +108,31 @@ export default async function MemberWorkoutPage() {
       <section className="rounded-2xl border border-os-line bg-os-surface p-4">
         <h2 className="text-[13px] font-semibold text-os-text">Signature programs</h2>
         <p className="mt-0.5 mb-3 text-[11px] text-os-muted">20 ready-made programs — filter by goal/level and view the weekly split.</p>
-        <ProgramsPanel plans={programPlans} />
+        <ProgramsPanel plans={programPlans} activeProgramId={coaching.goal?.activeProgram ?? null} />
       </section>
 
       <section className="rounded-2xl border border-os-line bg-os-surface p-4">
         <h2 className="text-[13px] font-semibold text-os-text">AI form-check</h2>
         <p className="mt-0.5 mb-3 text-[11px] text-os-muted">Upload an exercise photo (side angle) — AI gives alignment and safety tips.</p>
         <FormCheckPanel exercises={names} />
+        {formChecks.length > 0 && (
+          <div className="mt-4 border-t border-os-line pt-3">
+            <p className="mb-2 text-[11px] font-semibold text-os-secondary uppercase tracking-wide">Your past form-checks</p>
+            <ul className="space-y-2">
+              {formChecks.map((f) => (
+                <li key={f.id} className="rounded-lg border border-os-line bg-os-surface px-3 py-2.5 text-[11.5px]">
+                  <span className="font-semibold text-os-text">{f.exercise}</span>
+                  <span className="text-os-muted"> · {formatDateIST(f.createdAt.slice(0, 10))}</span>
+                  {f.score != null && <span className="text-os-muted"> · score {f.score}/10</span>}
+                  <span className="text-os-muted"> · {f.reviewed ? "reviewed by trainer" : "awaiting trainer review"}</span>
+                  {f.fix.length > 0 && (
+                    <p className="mt-1 text-os-secondary">Fix: {f.fix.join("; ")}</p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </section>
 
       <section className="rounded-2xl border border-os-line bg-os-surface p-4">
@@ -136,13 +157,17 @@ export default async function MemberWorkoutPage() {
                   <p className="text-[12.5px] font-semibold text-os-text">{h.title}</p>
                   <p className="text-[10.5px] text-os-muted">{formatDateIST(h.date)}</p>
                 </div>
-                <p className="mt-1 text-[11px] text-os-secondary">
-                  {h.sets.length} sets ·{" "}
-                  {h.sets
-                    .slice(0, 4)
-                    .map((s) => `${s.exerciseName} ${Number(s.weightKg)}kg×${s.reps}${s.isPr ? " PR" : ""}`)
-                    .join(" · ")}
-                </p>
+                <div className="mt-1.5 space-y-1">
+                  {h.sets.map((s) => (
+                    <div key={s.id} className="flex items-center justify-between gap-2 text-[11px] text-os-secondary">
+                      <span>
+                        {s.exerciseName} · {Number(s.weightKg)}kg × {s.reps}
+                        {s.isPr ? " · PR" : ""}
+                      </span>
+                      <DeleteSetButton setId={s.id} />
+                    </div>
+                  ))}
+                </div>
               </div>
             ))}
           </div>

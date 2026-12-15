@@ -19,6 +19,9 @@ export async function POST(req: Request) {
     }
 
     // CRM auto-capture (E5): website lead goes straight into the pipeline.
+    // Honest result: success is only reported when the lead was actually
+    // persisted somewhere (CRM DB or the Sheets webhook).
+    let saved = false;
     try {
       const { getDb } = await import("@/lib/db/client");
       const db = getDb();
@@ -37,6 +40,7 @@ export async function POST(req: Request) {
             stage: "new",
             notes: parsed.data.message || null,
           });
+          saved = true;
         }
       }
     } catch (e) {
@@ -45,21 +49,34 @@ export async function POST(req: Request) {
 
     // Forward to Google Sheets Apps Script webhook if configured
     if (process.env.SHEET_WEBHOOK_URL) {
-      await fetch(process.env.SHEET_WEBHOOK_URL, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...parsed.data,
-          createdAt: new Date().toISOString(),
-        }),
-      });
-    } else {
-      console.log("[FREAK GYM LEAD]", {
-        name: parsed.data.name,
-        phone: parsed.data.phone,
-        goal: parsed.data.goal,
-        message: parsed.data.message,
-      });
+      try {
+        const res = await fetch(process.env.SHEET_WEBHOOK_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            ...parsed.data,
+            createdAt: new Date().toISOString(),
+          }),
+        });
+        if (res.ok) saved = true;
+      } catch (e) {
+        console.error("[FREAK GYM LEAD] Sheets forward failed", e);
+      }
+    }
+
+    console.log("[FREAK GYM LEAD]", {
+      name: parsed.data.name,
+      phone: parsed.data.phone,
+      goal: parsed.data.goal,
+      message: parsed.data.message,
+      saved,
+    });
+
+    if (!saved) {
+      return NextResponse.json(
+        { ok: false, error: "Could not save your enquiry right now. Please call or WhatsApp us." },
+        { status: 503 }
+      );
     }
 
     return NextResponse.json({ ok: true });

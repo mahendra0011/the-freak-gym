@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth/session";
+import { fetchGemini } from "@/lib/os/gemini";
 
 export const runtime = "nodejs";
 
@@ -102,43 +103,29 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "AI form-check is not configured. Add GEMINI_API_KEY." }, { status: 503 });
   }
 
-  const model = process.env.GEMINI_MODEL?.trim() || "gemini-flash-latest";
   const multiNote =
     images.length > 1
       ? " Multiple frames from one short video are provided IN SEQUENCE (start to end of the rep) — judge movement consistency across frames."
       : "";
 
   let res: Response;
-  const doFetch = () =>
-    fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-          contents: [
-            {
-              role: "user",
-              parts: [
-                { text: `Review the form in this photo for: ${exerciseName}.${multiNote}` },
-                ...images.map((data) => ({ inlineData: { mimeType, data } })),
-              ],
-            },
-          ],
-          generationConfig: { temperature: 0.2, maxOutputTokens: 800, responseMimeType: "application/json" },
-        }),
-        signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
-      }
-    );
-
+  let model = "gemini-flash-latest";
   try {
-    res = await doFetch();
-    if (!res.ok && (res.status === 503 || res.status === 429)) {
-      await res.text().catch(() => {});
-      await new Promise((r) => setTimeout(r, 1500));
-      res = await doFetch();
-    }
+    const out = await fetchGemini(apiKey, {
+      systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+      contents: [
+        {
+          role: "user",
+          parts: [
+            { text: `Review the form in this photo for: ${exerciseName}.${multiNote}` },
+            ...images.map((data) => ({ inlineData: { mimeType, data } })),
+          ],
+        },
+      ],
+      generationConfig: { temperature: 0.2, maxOutputTokens: 800, responseMimeType: "application/json" },
+    }, UPSTREAM_TIMEOUT_MS);
+    res = out.res;
+    model = out.model;
   } catch (err) {
     const timedOut = err instanceof Error && err.name === "TimeoutError";
     return NextResponse.json(

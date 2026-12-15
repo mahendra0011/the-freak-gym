@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { requirePermission } from "@/lib/auth/session";
 import { isDbConfigured } from "@/lib/db/client";
 import { getRetentionStats } from "@/lib/os/insights";
@@ -34,7 +35,11 @@ export default async function RetentionPage() {
           <Table head={["Member", "Plan end", "Days left"]}>
             {stats.renewals.map((r) => (
               <tr key={r.memberId}>
-                <td className="px-4 py-2.5 font-medium text-os-text">{r.name}</td>
+                <td className="px-4 py-2.5 font-medium text-os-text">
+                  <Link href={`/owner/members/${r.memberId}`} className="text-os-accent hover:underline">
+                    {r.name}
+                  </Link>
+                </td>
                 <td className="px-4 py-2.5 text-os-secondary">{formatDateIST(r.planEnd)}</td>
                 <td className="px-4 py-2.5">
                   <Tag tone={r.daysLeft <= 3 ? "bad" : r.daysLeft <= 7 ? "warn" : "neutral"}>{r.daysLeft} days</Tag>

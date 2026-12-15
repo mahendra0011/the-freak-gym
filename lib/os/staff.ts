@@ -1,4 +1,4 @@
-import { asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { withTenant } from "@/lib/db/client";
 import { auditLogs, staff, users } from "@/lib/db/schema";
 import { todayIST } from "./membership";
@@ -132,6 +132,76 @@ export async function createStaff(
       .returning({ id: staff.id });
 
     return { id: row.id };
+  });
+}
+
+/** Edit staff details (user row + preset/access/salary). */
+export async function updateStaff(
+  gymId: string,
+  staffId: string,
+  input: {
+    name: string;
+    phone: string;
+    email?: string;
+    preset: StaffPreset;
+    accessLevel: AccessLevel;
+    revenueVisible: boolean;
+    salaryAmount?: number;
+  }
+): Promise<void> {
+  await withTenant(gymId, async (tx) => {
+    const [row] = await tx
+      .select({ userId: staff.userId })
+      .from(staff)
+      .where(and(eq(staff.id, staffId), eq(staff.gymId, gymId)))
+      .limit(1);
+    if (!row) throw new Error("Staff member not found");
+
+    const [dup] = await tx
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.phone, input.phone))
+      .limit(1);
+    if (dup && dup.id !== row.userId) throw new Error("This phone number is already registered");
+
+    await tx
+      .update(users)
+      .set({
+        name: input.name.trim(),
+        phone: input.phone,
+        email: input.email?.trim().toLowerCase() || null,
+      })
+      .where(eq(users.id, row.userId));
+
+    let overrides: Permission[] | null = null;
+    if (!input.revenueVisible) {
+      overrides = permissionsForStaff(input.preset, input.accessLevel).filter(
+        (p) => p !== "reports.revenue"
+      );
+    }
+
+    await tx
+      .update(staff)
+      .set({
+        presetRole: input.preset,
+        accessLevel: input.accessLevel,
+        permissionsJson: overrides,
+        salaryJson: input.salaryAmount ? { amount: input.salaryAmount, basis: "monthly" } : null,
+      })
+      .where(eq(staff.id, staffId));
+  });
+}
+
+/** Activate/deactivate a staff login (deactivated users cannot sign in). */
+export async function setStaffActive(gymId: string, staffId: string, active: boolean): Promise<void> {
+  await withTenant(gymId, async (tx) => {
+    const [row] = await tx
+      .select({ userId: staff.userId })
+      .from(staff)
+      .where(and(eq(staff.id, staffId), eq(staff.gymId, gymId)))
+      .limit(1);
+    if (!row) throw new Error("Staff member not found");
+    await tx.update(users).set({ isActive: active }).where(eq(users.id, row.userId));
   });
 }
 

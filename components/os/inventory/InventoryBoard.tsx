@@ -66,6 +66,7 @@ export default function InventoryBoard({
   const [sellMode, setSellMode] = useState<"cash" | "upi" | "card">("cash");
   const [sellMember, setSellMember] = useState("");
   const [supplierName, setSupplierName] = useState("");
+  const [purchaseSupplier, setPurchaseSupplier] = useState("");
   const [purchaseProduct, setPurchaseProduct] = useState("");
   const [purchaseQty, setPurchaseQty] = useState("10");
   const [purchaseCost, setPurchaseCost] = useState("0");
@@ -448,11 +449,17 @@ export default function InventoryBoard({
           <h3 className="font-accent text-[11px] font-bold tracking-[0.18em] text-white/60 uppercase">
             Purchase entry (stock badhao)
           </h3>
-          <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_80px_110px_auto]">
+          <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_80px_110px_auto]">
             <select value={purchaseProduct} onChange={(e) => setPurchaseProduct(e.target.value)} className="h-10 w-full rounded-lg border border-input bg-secondary/60 px-3 text-sm text-foreground" aria-label="Product">
               <option value="">Product…</option>
               {products.map((p) => (
                 <option key={p.id} value={p.id}>{p.name}</option>
+              ))}
+            </select>
+            <select value={purchaseSupplier} onChange={(e) => setPurchaseSupplier(e.target.value)} className="h-10 w-full rounded-lg border border-input bg-secondary/60 px-3 text-sm text-foreground" aria-label="Supplier">
+              <option value="">No supplier</option>
+              {suppliers.map((s) => (
+                <option key={s.id} value={s.id}>{s.name}</option>
               ))}
             </select>
             <Input type="number" min={1} value={purchaseQty} onChange={(e) => setPurchaseQty(e.target.value)} aria-label="Quantity" />
@@ -466,6 +473,7 @@ export default function InventoryBoard({
                     productId: purchaseProduct,
                     qty: Number(purchaseQty),
                     cost: Number(purchaseCost),
+                    ...(purchaseSupplier ? { supplierId: purchaseSupplier } : {}),
                   })
                 )
               }

@@ -26,14 +26,35 @@ export default function HistoryView({ data }: { data: HistoryData }) {
   ];
 
   const exportCsv = () => {
+    // Export respects the active search filter (same predicates as the tables).
     const rows =
       tab === "checkins"
-        ? [["Member", "Code", "Time", "Method"], ...data.checkins.map((c) => [c.member, c.id, c.time, c.method])]
+        ? [
+            ["Member", "Code", "Time", "Method"],
+            ...data.checkins
+              .filter((c) => !q || c.member.toLowerCase().includes(q) || c.id.toLowerCase().includes(q))
+              .map((c) => [c.member, c.id, c.time, c.method]),
+          ]
         : tab === "payments"
-          ? [["Receipt", "Member", "Amount", "Mode", "Date"], ...data.payments.map((p) => [p.receipt, p.member, p.amount, p.mode, p.date])]
+          ? [
+              ["Receipt", "Member", "Amount", "Mode", "Date"],
+              ...data.payments
+                .filter((p) => !q || p.member.toLowerCase().includes(q) || p.receipt.toLowerCase().includes(q))
+                .map((p) => [p.receipt, p.member, p.amount, p.mode, p.date]),
+            ]
           : tab === "plans"
-            ? [["Member", "Action", "Date"], ...data.plans.map((pl) => [pl.member, pl.action, pl.date])]
-            : [["Actor", "Action", "Time"], ...data.audit.map((a) => [a.actor, a.action, a.time])];
+            ? [
+                ["Member", "Action", "Date"],
+                ...data.plans
+                  .filter((pl) => !q || pl.member.toLowerCase().includes(q) || pl.action.toLowerCase().includes(q))
+                  .map((pl) => [pl.member, pl.action, pl.date]),
+              ]
+            : [
+                ["Actor", "Action", "Time"],
+                ...data.audit
+                  .filter((a) => !q || a.action.toLowerCase().includes(q) || a.actor.toLowerCase().includes(q))
+                  .map((a) => [a.actor, a.action, a.time]),
+              ];
 
     const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });

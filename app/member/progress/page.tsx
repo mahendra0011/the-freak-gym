@@ -4,6 +4,7 @@ import { isDbConfigured } from "@/lib/db/client";
 import { getMemberIdByUserId } from "@/lib/os/members";
 import { getAdaptiveTdee, getCoaching, listMemberBodyMetrics } from "@/lib/os/coaching";
 import MetricPanel from "@/components/os/member/MetricPanel";
+import { DeleteMetricButton } from "@/components/os/member/DeleteButtons";
 import AdaptiveTdeeCard from "@/components/os/member/AdaptiveTdeeCard";
 import JoinGymCard from "@/components/os/member/JoinGymCard";
 
@@ -113,9 +114,12 @@ export default async function MemberProgressPage() {
             {[...metrics].reverse().map((m, i) => (
               <div key={`${m.date}-${i}`} className="flex items-center justify-between px-4 py-2 text-[12px]">
                 <span className="text-os-muted">{m.date}</span>
-                <span className="tabular-nums text-os-secondary">
-                  {m.weightKg ? `${toDisplay(Number(m.weightKg))} ${wUnit}` : "—"}
-                  {m.waistCm ? ` · waist ${Number(m.waistCm)} cm` : ""}
+                <span className="flex items-center gap-2">
+                  <span className="tabular-nums text-os-secondary">
+                    {m.weightKg ? `${toDisplay(Number(m.weightKg))} ${wUnit}` : "—"}
+                    {m.waistCm ? ` · waist ${Number(m.waistCm)} cm` : ""}
+                  </span>
+                  <DeleteMetricButton date={m.date} />
                 </span>
               </div>
             ))}

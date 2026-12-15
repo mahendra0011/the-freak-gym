@@ -6,6 +6,7 @@ import { isDbConfigured } from "@/lib/db/client";
 import { getMemberIdByUserId } from "@/lib/os/members";
 import { getActiveDietPlan, getCoaching } from "@/lib/os/coaching";
 import FoodLogPanel from "@/components/os/member/FoodLogPanel";
+import { DeleteFoodButton } from "@/components/os/member/DeleteButtons";
 import JoinGymCard from "@/components/os/member/JoinGymCard";
 
 export const metadata: Metadata = { title: "Diet" };
@@ -98,11 +99,14 @@ export default async function MemberDietPage() {
         <FoodLogPanel />
         {coaching.todayMeals.length > 0 && (
           <ul className="mt-3 space-y-1 border-t border-os-line pt-3">
-            {coaching.todayMeals.map((m, i) => (
-              <li key={`${m.label}-${i}`} className="flex items-center justify-between text-[12px]">
+            {coaching.todayMeals.map((m) => (
+              <li key={m.id} className="flex items-center justify-between gap-2 text-[12px]">
                 <span className="text-os-secondary">{m.label}</span>
-                <span className="tabular-nums text-os-text">
-                  {m.kcal} kcal · {Math.round(Number(m.protein))} g
+                <span className="flex items-center gap-2">
+                  <span className="tabular-nums text-os-text">
+                    {m.kcal} kcal · {Math.round(Number(m.protein))} g
+                  </span>
+                  <DeleteFoodButton logId={m.id} />
                 </span>
               </li>
             ))}

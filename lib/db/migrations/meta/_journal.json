@@ -71,6 +71,20 @@
       "when": 1797337661023,
       "tag": "0009_jazzy_exiles",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797340103902,
+      "tag": "0010_slim_morg",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797340193188,
+      "tag": "0011_worried_lady_vermin",
+      "breakpoints": true
     }
   ]
 }

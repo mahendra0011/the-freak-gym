@@ -8,7 +8,6 @@ const schema = z.object({
   razorpayPaymentId: z.string(),
   razorpaySignature: z.string(),
   invoiceId: z.string().uuid(),
-  gymId: z.string().uuid(),
 });
 
 export async function POST(req: Request) {
@@ -21,11 +20,13 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Invalid input" }, { status: 400 });
   }
 
-  // We need the staff user id for received_by. Use the authenticated user.
   const user = auth.user;
+  if (!user.gymId) {
+    return NextResponse.json({ error: "No gym assigned to this account" }, { status: 400 });
+  }
 
   const result = await verifyAndRecordPayment({
-    gymId: parsed.data.gymId,
+    gymId: user.gymId,
     razorpayOrderId: parsed.data.razorpayOrderId,
     razorpayPaymentId: parsed.data.razorpayPaymentId,
     razorpaySignature: parsed.data.razorpaySignature,

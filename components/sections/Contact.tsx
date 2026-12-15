@@ -25,6 +25,7 @@ export default function Contact() {
   const cms = useWebsiteSections();
   const contactHeading = cms.Contact?.heading?.trim() || "Start Your Training.";
   const [sent, setSent] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const {
     register,
@@ -37,15 +38,23 @@ export default function Contact() {
   });
 
   const onSubmit = async (data: Lead) => {
-    const res = await fetch("/api/lead", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(data),
-    });
-    if (res.ok) {
-      setSent(true);
-      track("submit_lead", { source: "contact_form" });
-      reset();
+    setSubmitError(null);
+    try {
+      const res = await fetch("/api/lead", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      const json = (await res.json().catch(() => null)) as { error?: string } | null;
+      if (res.ok) {
+        setSent(true);
+        track("submit_lead", { source: "contact_form" });
+        reset();
+      } else {
+        setSubmitError(json?.error ?? "Could not send right now. Please call or WhatsApp us.");
+      }
+    } catch {
+      setSubmitError("Network error. Please call or WhatsApp us.");
     }
   };
 
@@ -146,6 +155,12 @@ export default function Contact() {
                       placeholder="Any questions about timings, fees, or trial..."
                     />
                   </div>
+
+                  {submitError && (
+                    <p className="rounded-lg border border-destructive/40 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive">
+                      {submitError}
+                    </p>
+                  )}
 
                   <Button
                     type="submit"

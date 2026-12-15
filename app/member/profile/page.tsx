@@ -7,6 +7,7 @@ import { getMemberIdByUserId, getMember } from "@/lib/os/members";
 import { getGymSettings } from "@/lib/os/settings";
 import { formatDateIST } from "@/lib/os/format";
 import PreferencesPanel from "@/components/os/member/PreferencesPanel";
+import ProfileEditPanel from "@/components/os/member/ProfileEditPanel";
 
 const CARD =
   "rounded-xl border border-white/[0.07] bg-[#0a0e13] p-5 text-left";
@@ -45,7 +46,7 @@ export default async function ProfilePage() {
     email: sessionUser.email ?? "",
     gender: sessionUser.gender ?? "",
     dob: sessionUser.dob ?? "",
-    address: gymAddress ?? "Jabalpur, MP",
+    address: gymAddress ?? "—",
   };
 
   const units = (sessionUser.unitsJson ?? {}) as { weight?: string };
@@ -111,12 +112,18 @@ export default async function ProfilePage() {
           <div className="flex items-center gap-3 p-3 rounded-lg border border-white/[0.05] bg-white/[0.02]">
             <MapPin className="h-4 w-4 text-white/40" />
             <div>
-              <p className="text-[10px] font-bold text-white/30 uppercase tracking-wider">Address</p>
+              <p className="text-[10px] font-bold text-white/30 uppercase tracking-wider">Gym address</p>
               <p className="text-white">{user.address}</p>
             </div>
           </div>
         </div>
       </div>
+
+      <ProfileEditPanel
+        initialName={user.name}
+        initialPhone={user.phone}
+        initialEmail={user.email}
+      />
 
       <div className={CARD}>
         <h3 className="text-[12px] font-bold tracking-wider text-white/50 uppercase mb-4">

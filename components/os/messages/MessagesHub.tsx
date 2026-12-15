@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { BellRing, MessageSquare, Plus, Send, Wallet } from "lucide-react";
+import { BellRing, MessageSquare, Plus, Send } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogModalContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -15,7 +15,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { formatDateTimeIST } from "@/lib/os/format";
 import { renderTemplate, TRIGGERS, type LogRow, type TemplateRow, type WalletRow } from "@/lib/os/message-types";
-import { broadcastAction, createTemplateAction, runRemindersAction, topUpAction } from "@/app/actions/messages";
+import { broadcastAction, createTemplateAction, runRemindersAction } from "@/app/actions/messages";
 import { ownerReplyChatAction, ownerThreadMessagesAction } from "@/app/actions/ops";
 import { cn } from "@/lib/utils";
 
@@ -62,7 +62,6 @@ export default function MessagesHub({
 }) {
   const router = useRouter();
   const [addOpen, setAddOpen] = useState(false);
-  const [topupOpen, setTopupOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -74,8 +73,6 @@ export default function MessagesHub({
     { id: string; senderRole: string; body: string; createdAt: string; mine: boolean }[]
   >([]);
   const [chatReply, setChatReply] = useState("");
-  const [topupChannel, setTopupChannel] = useState<string>("whatsapp");
-  const [topupAmount, setTopupAmount] = useState("100");
 
   const {
     register,
@@ -129,16 +126,6 @@ export default function MessagesHub({
     });
   };
 
-  const doTopup = () => {    setError(null);
-    startTransition(async () => {
-      const res = await topUpAction({ channel: topupChannel, amount: Number(topupAmount) });
-      if (res.ok) {
-        setTopupOpen(false);
-        router.refresh();
-      } else setError(res.error ?? "Top-up failed");
-    });
-  };
-
   const preview = renderTemplate(bodyValue || "Hi {name}, your plan {plan} is valid until {expiry_date}. Dues: {due_amount}. — {gym_name}", {
     name: "Rahul",
     plan: "3 Months",
@@ -155,9 +142,6 @@ export default function MessagesHub({
         subtitle="Templates, broadcasts and credits. The delivery provider (SMS/WhatsApp) is pending — messages go to the queue."
         actions={
           <div className="flex gap-2">
-            <Button variant="secondary" onClick={() => setTopupOpen(true)}>
-              <Wallet className="h-4 w-4" /> Top-up
-            </Button>
             <Button onClick={() => setAddOpen(true)}>
               <Plus className="h-4 w-4" /> New template
             </Button>
@@ -453,30 +437,6 @@ export default function MessagesHub({
         </DialogModalContent>
       </Dialog>
 
-      {/* Top-up */}
-      <Dialog open={topupOpen} onOpenChange={setTopupOpen}>
-        <DialogModalContent>
-          <DialogTitle className="text-[19px] font-semibold tracking-[-0.02em]">Credit Top-up</DialogTitle>
-          <p className="mt-1 text-xs text-white/40">Owner only. Prepaid packs go live with the provider.</p>
-          <div className="mt-5 space-y-4">
-            <div>
-              <Label htmlFor="topup-channel">Channel</Label>
-              <select id="topup-channel" value={topupChannel} onChange={(e) => setTopupChannel(e.target.value)} className={SELECT_CLASS}>
-                {CHANNELS.map((c) => (
-                  <option key={c} value={c}>{c.toUpperCase()}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <Label htmlFor="topup-amount">Credits</Label>
-              <Input id="topup-amount" type="number" min={1} value={topupAmount} onChange={(e) => setTopupAmount(e.target.value)} />
-            </div>
-            <Button onClick={doTopup} disabled={pending} className="w-full" size="lg">
-              {pending ? "Adding…" : "Add credits"}
-            </Button>
-          </div>
-        </DialogModalContent>
-      </Dialog>
     </>
   );
 }

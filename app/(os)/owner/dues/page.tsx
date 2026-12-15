@@ -54,7 +54,7 @@ export default async function DuesPage() {
         {pending.length === 0 ? (
           <Empty title="No pending dues" hint="All invoices are clear. Create a new invoice from the Billing page." />
         ) : (
-          <Table head={["Invoice", "Member", "Due date", "Amount", "Paid", "Balance", "Bucket"]}>
+          <Table head={["Invoice", "Member", "Due date", "Amount", "Paid", "Balance", "Bucket", "Action"]}>
             {pending.map((r) => {
               const balance = Number(r.amount) - Number(r.paid);
               const days = daysOverdue(r.dueDate);
@@ -73,6 +73,28 @@ export default async function DuesPage() {
                     <Tag tone={days > 30 ? "bad" : days > 0 ? "warn" : "neutral"}>
                       {days > 0 ? `${days}d overdue` : "on time"}
                     </Tag>
+                  </td>
+                  <td className="px-4 py-2.5">
+                    <div className="flex flex-wrap gap-1.5">
+                      <Link
+                        href={`/owner/billing/invoices/${r.invoiceId}`}
+                        className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-1 text-[10px] font-semibold text-emerald-300 transition hover:bg-emerald-500/20"
+                      >
+                        Collect
+                      </Link>
+                      {r.phone && (
+                        <a
+                          href={`https://wa.me/91${r.phone.replace(/\D/g, "").slice(-10)}?text=${encodeURIComponent(
+                            `Hello ${r.memberName}, your gym fee of ${formatINR(balance)} is pending (Invoice ${r.invoiceNo}). Please pay at reception or online. Thank you!`
+                          )}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="rounded-md border border-os-line px-2 py-1 text-[10px] font-semibold text-os-secondary transition hover:bg-os-raised"
+                        >
+                          WhatsApp
+                        </a>
+                      )}
+                    </div>
                   </td>
                 </tr>
               );

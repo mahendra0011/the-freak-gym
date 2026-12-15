@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth/session";
+import { fetchGemini } from "@/lib/os/gemini";
 
 export const runtime = "nodejs";
 
@@ -126,7 +127,6 @@ export async function POST(req: Request) {
     );
   }
 
-  const model = process.env.GEMINI_MODEL?.trim() || "gemini-flash-latest";
   const parts: Record<string, unknown>[] = [{ text: SYSTEM_PROMPT }];
   if (image) {
     const base64 = image.includes(",") ? image.split(",").pop() ?? "" : image;
@@ -136,32 +136,19 @@ export async function POST(req: Request) {
     parts.push({ text: `Meal description: "${transcript}"` });
   }
 
-  const doFetch = () =>
-    fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-        body: JSON.stringify({
-          contents: [{ role: "user", parts }],
-          generationConfig: {
-            temperature: 0.2,
-            maxOutputTokens: 700,
-            responseMimeType: "application/json",
-          },
-        }),
-        signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
-      }
-    );
-
   let res: Response;
+  let model = "gemini-flash-latest";
   try {
-    res = await doFetch();
-    if (!res.ok && (res.status === 503 || res.status === 429)) {
-      await res.text().catch(() => {});
-      await new Promise((r) => setTimeout(r, 1500));
-      res = await doFetch();
-    }
+    const out = await fetchGemini(apiKey, {
+      contents: [{ role: "user", parts }],
+      generationConfig: {
+        temperature: 0.2,
+        maxOutputTokens: 700,
+        responseMimeType: "application/json",
+      },
+    }, UPSTREAM_TIMEOUT_MS);
+    res = out.res;
+    model = out.model;
   } catch (err) {
     const timedOut = err instanceof Error && err.name === "TimeoutError";
     if (!image && transcript) {

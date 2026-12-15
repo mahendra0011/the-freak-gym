@@ -4,6 +4,7 @@ import { getSessionUser } from "@/lib/auth/session";
 import { isDbConfigured, withTenant } from "@/lib/db/client";
 import { memberGoals, nutritionTargets } from "@/lib/db/schema";
 import { getMemberIdByUserId } from "@/lib/os/members";
+import { fetchGemini } from "@/lib/os/gemini";
 
 export const runtime = "nodejs";
 
@@ -172,7 +173,6 @@ export async function POST(req: Request) {
       );
     }
 
-    const model = process.env.GEMINI_MODEL?.trim() || "gemini-flash-latest";
     const profile = await loadProfile(user.id, user.gymId);
     const history = parseHistory(body.history);
 
@@ -187,36 +187,19 @@ export async function POST(req: Request) {
       },
     ];
 
-    const doFetch = () =>
-      fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-goog-api-key": apiKey,
-          },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: BASE_PROMPT }] },
-            contents,
-            generationConfig: {
-              temperature: 0.6,
-              maxOutputTokens: 1024,
-            },
-          }),
-          signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
-        }
-      );
-
     let res: Response;
+    let model = "gemini-flash-latest";
     try {
-      res = await doFetch();
-      // Gemini occasionally returns 503 (high demand) — one retry usually lands.
-      if (!res.ok && (res.status === 503 || res.status === 429)) {
-        await res.text().catch(() => {});
-        await new Promise((r) => setTimeout(r, 1500));
-        res = await doFetch();
-      }
+      const out = await fetchGemini(apiKey, {
+        systemInstruction: { parts: [{ text: BASE_PROMPT }] },
+        contents,
+        generationConfig: {
+          temperature: 0.6,
+          maxOutputTokens: 1024,
+        },
+      }, UPSTREAM_TIMEOUT_MS);
+      res = out.res;
+      model = out.model;
     } catch (err) {
       const timedOut = err instanceof Error && err.name === "TimeoutError";
       console.error("[ai/coach] upstream unreachable", timedOut ? "timeout" : (err as Error)?.message);

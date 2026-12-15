@@ -1,5 +1,4 @@
 import { and, asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
-import { alias } from "drizzle-orm/pg-core";
 import { withTenant } from "@/lib/db/client";
 import {
   attendance,
@@ -7,7 +6,6 @@ import {
   dues,
   invoices,
   members,
-  referrals,
   subscriptions,
   users,
   workoutSets,
@@ -15,60 +13,6 @@ import {
 } from "@/lib/db/schema";
 import { formatINR } from "./format";
 import { addDays, daysBetween, todayIST } from "./membership";
-
-/* ------------------------------------------------------------------ */
-/* Referrals                                                           */
-/* ------------------------------------------------------------------ */
-
-export type ReferralRow = {
-  id: string;
-  referrerName: string;
-  referrerCode: string;
-  referredName: string;
-  referredCode: string;
-  status: string;
-  reward: string | null;
-  createdAt: string;
-};
-
-export async function listReferrals(gymId: string): Promise<ReferralRow[]> {
-  const referrer = alias(members, "referrer");
-  const referred = alias(members, "referred");
-  const referrerUser = alias(users, "referrer_user");
-  const referredUser = alias(users, "referred_user");
-  return withTenant(gymId, async (tx) => {
-    const rows = await tx
-      .select({
-        id: referrals.id,
-        referrerName: referrerUser.name,
-        referrerCode: referrer.memberCode,
-        referredName: referredUser.name,
-        referredCode: referred.memberCode,
-        status: referrals.status,
-        rewardJson: referrals.rewardJson,
-        createdAt: referrals.createdAt,
-      })
-      .from(referrals)
-      .innerJoin(referrer, eq(referrer.id, referrals.referrerId))
-      .innerJoin(referred, eq(referred.id, referrals.referredId))
-      .leftJoin(referrerUser, eq(referrerUser.id, referrer.userId))
-      .leftJoin(referredUser, eq(referredUser.id, referred.userId))
-      .where(eq(referrer.gymId, gymId))
-      .orderBy(desc(referrals.createdAt))
-      .limit(200);
-
-    return rows.map((r) => ({
-      id: r.id,
-      referrerName: r.referrerName ?? "—",
-      referrerCode: r.referrerCode,
-      referredName: r.referredName ?? "—",
-      referredCode: r.referredCode,
-      status: r.status,
-      reward: r.rewardJson ? JSON.stringify(r.rewardJson) : null,
-      createdAt: r.createdAt.toISOString(),
-    }));
-  });
-}
 
 /* ------------------------------------------------------------------ */
 /* Progress                                                            */

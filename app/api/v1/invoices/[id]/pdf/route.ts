@@ -6,13 +6,13 @@ import { getInvoiceById } from "@/lib/os/billing";
 import { getGymSettings } from "@/lib/os/settings";
 import { buildInvoicePdf } from "@/lib/os/pdf";
 
-/** GET — download GST invoice as PDF (B8). Staff/owner only. */
+/** GET — download GST invoice as PDF (B8). Staff/owner, or the member it belongs to. */
 export async function GET(
   _req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const user = await getSessionUser();
-  if (!user || user.role === "member") {
+  if (!user) {
     return NextResponse.json({ code: "UNAUTHORIZED", message: "Login required" }, { status: 401 });
   }
   if (!user.gymId || !isDbConfigured()) {
@@ -26,6 +26,15 @@ export async function GET(
   ]);
   if (!invoice) {
     return NextResponse.json({ code: "NOT_FOUND", message: "Invoice not found" }, { status: 404 });
+  }
+
+  // Members may only download their own invoices.
+  if (user.role === "member") {
+    const { getMemberIdByUserId } = await import("@/lib/os/members");
+    const memberId = await getMemberIdByUserId(user.gymId, user.id).catch(() => null);
+    if (!memberId || memberId !== invoice.memberId) {
+      return NextResponse.json({ code: "FORBIDDEN", message: "This invoice does not belong to you" }, { status: 403 });
+    }
   }
 
   const doc = buildInvoicePdf({

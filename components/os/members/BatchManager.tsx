@@ -9,10 +9,17 @@ import { Label } from "@/components/ui/label";
 import { createBatchAction, importMembersAction } from "@/app/actions/members";
 import type { BatchOption } from "@/lib/os/batch-types";
 
-export default function BatchManager({ batches }: { batches: BatchOption[] }) {
+export default function BatchManager({
+  batches,
+  trainers = [],
+}: {
+  batches: BatchOption[];
+  trainers?: { id: string; name: string }[];
+}) {
   const router = useRouter();
   const [name, setName] = useState("");
   const [timing, setTiming] = useState("");
+  const [trainerId, setTrainerId] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -21,10 +28,11 @@ export default function BatchManager({ batches }: { batches: BatchOption[] }) {
   const addBatch = () => {
     setError(null);
     startTransition(async () => {
-      const res = await createBatchAction({ name, timing: timing || undefined });
+      const res = await createBatchAction({ name, timing: timing || undefined, trainerId: trainerId || null });
       if (res.ok) {
         setName("");
         setTiming("");
+        setTrainerId("");
         router.refresh();
       } else setError(res.error ?? "Batch could not be created");
     });
@@ -70,9 +78,22 @@ export default function BatchManager({ batches }: { batches: BatchOption[] }) {
         <h2 className="flex items-center gap-2 font-accent text-[11px] font-bold tracking-[0.18em] text-white/60 uppercase">
           <Layers className="h-4 w-4 text-[#0a8cff]" /> Batches ({batches.length})
         </h2>
-        <div className="mt-4 grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+        <div className="mt-4 grid gap-2 sm:grid-cols-[1fr_1fr_1fr_auto]">
           <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Morning batch" />
           <Input value={timing} onChange={(e) => setTiming(e.target.value)} placeholder="6–8 AM" />
+          <select
+            value={trainerId}
+            onChange={(e) => setTrainerId(e.target.value)}
+            className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground outline-none"
+            aria-label="Trainer"
+          >
+            <option value="">No trainer</option>
+            {trainers.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </select>
           <Button onClick={addBatch} disabled={pending || !name.trim()}>Add batch</Button>
         </div>
         <ul className="mt-4 space-y-1.5">

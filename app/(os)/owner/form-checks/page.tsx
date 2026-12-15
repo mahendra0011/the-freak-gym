@@ -6,6 +6,7 @@ import { listExercises } from "@/lib/os/coaching";
 import { listFormCheckSubmissions } from "@/lib/os/form-checks";
 import { formatDateTimeIST } from "@/lib/os/format";
 import FormCheckReviewButton from "@/components/os/owner/FormCheckReviewButton";
+import CopyCueButton from "@/components/os/owner/CopyCueButton";
 import { Empty, ModuleHeader, Panel, Table, Tag } from "@/components/os/owner/OwnerModule";
 
 export const metadata: Metadata = { title: "Form Checks" };
@@ -86,7 +87,20 @@ export default async function FormChecksPage() {
                 <td className="px-4 py-2.5 font-medium text-os-text">{e.name}</td>
                 <td className="px-4 py-2.5 capitalize text-os-secondary">{e.musclePrimary}</td>
                 <td className="max-w-[420px] px-4 py-2.5 text-[11.5px] text-os-secondary">
-                  {e.instructions ?? "Cue pending — add instructions in the exercise library."}
+                  {e.instructions ?? (
+                    <>
+                      No cue yet —{" "}
+                      <Link href="/owner/exercises" className="font-semibold text-os-accent hover:underline">
+                        add it in the Exercise Library
+                      </Link>
+                      .
+                    </>
+                  )}
+                  {(e.instructions || e.videoUrl) && (
+                    <span className="ml-2 inline-block align-middle">
+                      <CopyCueButton exerciseName={e.name} instructions={e.instructions} videoUrl={e.videoUrl} />
+                    </span>
+                  )}
                 </td>
                 <td className="px-4 py-2.5 text-[11px]">
                   {e.videoUrl ? (

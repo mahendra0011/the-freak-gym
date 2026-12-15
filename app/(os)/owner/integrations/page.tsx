@@ -17,14 +17,9 @@ const ITEMS = [
     hint: "Member pay-now and gateway webhook. Without keys, only cash/UPI manual collection works.",
   },
   {
-    name: "WhatsApp Business",
-    vars: ["WHATSAPP_TOKEN", "WHATSAPP_PHONE_ID"],
-    hint: "Broadcast and reminders. Without a token, messages stay queued.",
-  },
-  {
     name: "MSG91 SMS",
-    vars: ["MSG91_AUTH_KEY", "MSG91_SENDER_ID"],
-    hint: "OTP and SMS reminders.",
+    vars: ["MSG91_AUTH_KEY", "MSG91_FLOW_ID"],
+    hint: "Phone OTP (Flow API) and SMS reminders. Flow ID is required — sender ID alone is not enough.",
   },
   {
     name: "Database",
@@ -83,9 +78,11 @@ export default async function IntegrationsPage() {
         </div>
       </Panel>
       <p className="text-[11px] text-os-muted">
-        Owner note: the keys above are set by your developer in the server environment —
-        ask your developer to configure any missing key and restart the server. Values are
-        never shown here. Never commit real secrets to the repo.
+        WhatsApp sending is not wired in this build — broadcasts and reminders queue inside
+        the CRM until your developer enables the WhatsApp connector. Owner note: the keys
+        above are set by your developer in the server environment — ask your developer to
+        configure any missing key and restart the server. Values are never shown here.
+        Never commit real secrets to the repo.
       </p>
     </div>
   );

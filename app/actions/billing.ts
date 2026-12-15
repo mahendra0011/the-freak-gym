@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireStaff } from "@/lib/auth/session";
+import { requirePermission } from "@/lib/auth/session";
 import { isDbConfigured } from "@/lib/db/client";
 import { BillingError, recordPayment, type PaymentMode } from "@/lib/os/billing";
 
@@ -17,7 +17,7 @@ export async function collectPaymentAction(input: {
   amount: number;
   mode: string;
 }): Promise<{ ok: boolean; error?: string; invoiceNo?: string }> {
-  const user = await requireStaff();
+  const user = await requirePermission("billing.collect");
 
   if (!user.gymId) return { ok: false, error: "No gym is assigned to this account" };
   if (!isDbConfigured()) {

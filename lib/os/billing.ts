@@ -58,6 +58,7 @@ export type BillingSummary = {
 
 export type MemberPaymentRow = {
   id: string;
+  invoiceId: string | null;
   amount: string;
   mode: string;
   status: string;
@@ -143,6 +144,7 @@ export async function listMemberPayments(
         mode: payments.mode,
         status: payments.status,
         paidAt: payments.paidAt,
+        invoiceId: payments.invoiceId,
         invoiceNo: invoices.invoiceNo,
       })
       .from(payments)
@@ -153,6 +155,7 @@ export async function listMemberPayments(
 
     return rows.map((r) => ({
       id: r.id,
+      invoiceId: r.invoiceId ?? null,
       amount: r.amount,
       mode: r.mode,
       status: r.status,
@@ -420,6 +423,7 @@ export async function recordPayment(  gymId: string,
 
 export type InvoiceDetail = {
   id: string;
+  memberId: string;
   invoiceNo: string;
   memberName: string;
   phone: string | null;
@@ -461,6 +465,7 @@ export async function getInvoiceById(
 
     return {
       id: invoice.id,
+      memberId: invoice.memberId,
       invoiceNo: invoice.invoiceNo,
       memberName: member?.name ?? "Member",
       phone: member?.phone ?? null,

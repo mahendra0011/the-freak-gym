@@ -87,6 +87,98 @@ export async function saveOnboardingAction(input: OnboardingInput): Promise<Resu
   }
 }
 
+/** Start (or stop, programId=null) a signature workout program. */
+export async function setActiveProgramAction(programId: string | null): Promise<Result> {
+  const ctx = await memberContext();
+  if ("error" in ctx) return { ok: false, error: ctx.error };
+
+  const parsed = z
+    .object({ programId: z.string().min(1).max(64).nullable() })
+    .safeParse({ programId });
+  if (!parsed.success) return { ok: false, error: "Invalid program" };
+
+  try {
+    const { setActiveProgram } = await import("@/lib/os/coaching");
+    await setActiveProgram(ctx.gymId, ctx.memberId, parsed.data.programId);
+    refreshMemberViews();
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "Program could not be saved. Please try again" };
+  }
+}
+
+/** Owner/trainer assigns (or clears) a member's signature program. */
+export async function setMemberProgramAction(memberId: string, programId: string | null): Promise<Result> {
+  const user = await requirePermission("training.assign");
+  if (!user.gymId) return { ok: false, error: "No gym is assigned to this account" };
+  if (!isDbConfigured()) return { ok: false, error: "Database is not configured yet" };
+
+  const parsed = z
+    .object({
+      memberId: z.string().uuid("Invalid member"),
+      programId: z.string().min(1).max(64).nullable(),
+    })
+    .safeParse({ memberId, programId });
+  if (!parsed.success) return { ok: false, error: "Invalid program" };
+
+  try {
+    const { setActiveProgram } = await import("@/lib/os/coaching");
+    await setActiveProgram(user.gymId, parsed.data.memberId, parsed.data.programId);
+    refreshMemberViews();
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "Program could not be assigned. Please try again" };
+  }
+}
+
+/** Undo a mis-logged meal. */
+export async function deleteFoodLogAction(logId: string): Promise<Result> {
+  const ctx = await memberContext();
+  if ("error" in ctx) return { ok: false, error: ctx.error };
+  const parsed = z.object({ logId: z.string().uuid() }).safeParse({ logId });
+  if (!parsed.success) return { ok: false, error: "Invalid entry" };
+  try {
+    const { deleteFoodLog } = await import("@/lib/os/coaching");
+    await deleteFoodLog(ctx.gymId, ctx.memberId, parsed.data.logId);
+    refreshMemberViews();
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "Could not remove that entry" };
+  }
+}
+
+/** Undo a mis-logged set. */
+export async function deleteWorkoutSetAction(setId: string): Promise<Result> {
+  const ctx = await memberContext();
+  if ("error" in ctx) return { ok: false, error: ctx.error };
+  const parsed = z.object({ setId: z.string().uuid() }).safeParse({ setId });
+  if (!parsed.success) return { ok: false, error: "Invalid entry" };
+  try {
+    const { deleteWorkoutSet } = await import("@/lib/os/coaching");
+    await deleteWorkoutSet(ctx.gymId, ctx.memberId, parsed.data.setId);
+    refreshMemberViews();
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "Could not remove that set" };
+  }
+}
+
+/** Delete one day's body metric. */
+export async function deleteBodyMetricAction(date: string): Promise<Result> {
+  const ctx = await memberContext();
+  if ("error" in ctx) return { ok: false, error: ctx.error };
+  const parsed = z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).safeParse({ date });
+  if (!parsed.success) return { ok: false, error: "Invalid date" };
+  try {
+    const { deleteBodyMetric } = await import("@/lib/os/coaching");
+    await deleteBodyMetric(ctx.gymId, ctx.memberId, parsed.data.date);
+    refreshMemberViews();
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "Could not remove that entry" };
+  }
+}
+
 export async function logFoodAction(input: {
   label: string;
   qty: number;

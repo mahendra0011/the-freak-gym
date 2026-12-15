@@ -312,3 +312,85 @@ export async function verifyEmailOtp(input: {
   await createSession(user.id);
   return { ok: true, role: user.role };
 }
+
+/* ------------------------------------------------------------------ */
+/* Password reset (email OTP -> set new password)                      */
+/* ------------------------------------------------------------------ */
+
+/** Sends a reset OTP to the account email (purpose="reset", 10-min TTL). */
+export async function requestPasswordReset(input: { email: string }): Promise<Result> {
+  const email = (input.email ?? "").trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return { ok: false, error: "Enter a valid email address" };
+  }
+  if (!getDb()) return NO_DB;
+
+  const existing = await findUserByEmail(email);
+  if (!existing) {
+    return { ok: false, error: "No account found for this email. Please sign up first" };
+  }
+  if (!existing.isActive) {
+    return { ok: false, error: "This account is disabled. Please contact the gym" };
+  }
+
+  const { rateLimited } = await import("@/lib/auth/rate-limit");
+  if (rateLimited(`pw-reset-send:${email}`, 3, 60 * 1000)) {
+    return { ok: false, error: "Please wait a minute before requesting another code." };
+  }
+
+  const otp = await issueOtp(`email:${email}`, "reset");
+  if (!otp.ok) return { ok: false, error: otp.error };
+
+  const { sendOtpEmail, emailConfigured } = await import("@/lib/auth/email");
+  if (emailConfigured()) {
+    const sent = await sendOtpEmail(email, otp.code);
+    if (!sent.sent) {
+      return { ok: false, error: "Could not send the email. Please try again in a moment." };
+    }
+    return { ok: true };
+  }
+
+  console.log(`[FREAK PW RESET] ${email} → ${otp.code}`);
+  if (process.env.NODE_ENV === "production") {
+    return { ok: false, error: "Email service is not configured yet" };
+  }
+  return { ok: true, devCode: otp.code };
+}
+
+/** Verifies the reset OTP and sets a new password for the account. */
+export async function resetPasswordWithOtp(input: {
+  email: string;
+  code: string;
+  newPassword: string;
+}): Promise<Result> {
+  const email = (input.email ?? "").trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return { ok: false, error: "Enter a valid email address" };
+  }
+  const newPassword = input.newPassword ?? "";
+  if (newPassword.length < 8 || !/[A-Z]/.test(newPassword) || !/\d/.test(newPassword)) {
+    return { ok: false, error: "Password needs 8+ characters, one capital letter and one number" };
+  }
+  if (!getDb()) return NO_DB;
+
+  const checked = await checkOtp(`email:${email}`, input.code, "reset");
+  if (!checked.ok) return { ok: false, error: checked.error };
+
+  const db = getDb();
+  if (!db) return NO_DB;
+  const user = await findUserByEmail(email);
+  if (!user) return { ok: false, error: "Account not found" };
+  if (!user.isActive) {
+    return { ok: false, error: "This account is disabled. Please contact the gym" };
+  }
+
+  const { hashPassword } = await import("@/lib/auth/password");
+  const { users } = await import("@/lib/db/schema");
+  const { eq } = await import("drizzle-orm");
+  await db
+    .update(users)
+    .set({ passwordHash: await hashPassword(newPassword) })
+    .where(eq(users.id, user.id));
+
+  return { ok: true };
+}

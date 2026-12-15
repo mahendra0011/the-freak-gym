@@ -33,17 +33,25 @@ export async function getAttentionItems(gymId: string): Promise<AttentionItem[]>
     listMembers(gymId),
   ]);
 
+  const waLink = (phone: string | null, name: string, text: string) =>
+    phone
+      ? `https://wa.me/91${phone.replace(/\D/g, "").slice(-10)}?text=${encodeURIComponent(
+          `Hello ${name}, ${text} — THE FREAK GYM`
+        )}`
+      : null;
+
   for (const a of absent.slice(0, 8)) {
+    const reason =
+      a.daysSince === null ? "No check-in yet" : `${a.daysSince} days absent`;
     items.push({
       memberId: a.id,
       name: a.name,
       phone: a.phone,
-      reason:
-        a.daysSince === null
-          ? "No check-in yet"
-          : `${a.daysSince} days absent`,
+      reason,
       actionLabel: "WhatsApp nudge",
-      href: "/owner/attendance",
+      href:
+        waLink(a.phone, a.name, `we missed you at the gym (${reason}). Come back soon!`) ??
+        `/owner/members/${a.id}`,
       tone: "amber",
       kind: "absent",
     });
@@ -58,7 +66,7 @@ export async function getAttentionItems(gymId: string): Promise<AttentionItem[]>
         phone: d.phone,
         reason: `${formatINR(Math.max(0, Number(d.total) - Number(d.paid)))} dues · ${overdue} days overdue`,
         actionLabel: "Collect / Call",
-        href: "/owner/billing",
+        href: `/owner/billing/invoices/${d.invoiceId}`,
         tone: "red",
         kind: "dues",
       });
@@ -75,7 +83,9 @@ export async function getAttentionItems(gymId: string): Promise<AttentionItem[]>
         phone: m.phone,
         reason: `Plan expires in ${left} days (${m.memberCode})`,
         actionLabel: "Renewal offer",
-        href: "/owner/billing",
+        href:
+          waLink(m.phone, m.name, `your plan expires in ${left} days. Renew today and keep your streak!`) ??
+          "/owner/billing",
         tone: "green",
         kind: "expiring",
       });
@@ -86,7 +96,9 @@ export async function getAttentionItems(gymId: string): Promise<AttentionItem[]>
         phone: m.phone,
         reason: `Plan expired ${Math.abs(left)} days ago (${m.memberCode})`,
         actionLabel: "Win-back",
-        href: "/owner/messages",
+        href:
+          waLink(m.phone, m.name, "we miss you at the gym! Your plan expired — come back and restart with a fresh offer.") ??
+          "/owner/messages",
         tone: "blue",
         kind: "expired",
       });

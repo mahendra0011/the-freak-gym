@@ -8,7 +8,22 @@ import { Input } from "@/components/ui/input";
 import { bookClassForSelfAction, cancelBookingForSelfAction } from "@/app/actions/classes";
 import { memberSendChatAction, memberThreadAction } from "@/app/actions/ops";
 import type { ClassRow, MemberBookingRow } from "@/lib/os/classes";
-import { todayIST } from "@/lib/os/membership";
+import { addDays, todayIST } from "@/lib/os/membership";
+
+/** Mirrors lib/os/classes classRunsOn (client-safe copy). */
+function runsOn(daysRaw: string, dateISO: string): boolean {
+  const names = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+  const range = daysRaw.match(/(mon|tue|wed|thu|fri|sat|sun)\s*[-–—]\s*(mon|tue|wed|thu|fri|sat|sun)/i);
+  const weekday = new Date(`${dateISO}T12:00:00Z`).getUTCDay();
+  if (range) {
+    const a = names.indexOf(range[1].toLowerCase());
+    const b = names.indexOf(range[2].toLowerCase());
+    return a <= b ? weekday >= a && weekday <= b : weekday >= a || weekday <= b;
+  }
+  const tokens: string[] = daysRaw.toLowerCase().match(/mon|tue|wed|thu|fri|sat|sun/g) ?? [];
+  if (tokens.length === 0) return true;
+  return tokens.includes(names[weekday]);
+}
 import { formatDateIST, formatTimeIST } from "@/lib/os/format";
 import { cn } from "@/lib/utils";
 
@@ -17,9 +32,11 @@ type ChatMsg = { id: string; senderRole: string; body: string; createdAt: string
 export default function MemberClasses({
   classes,
   bookings = [],
+  ptBalance,
 }: {
   classes: ClassRow[];
   bookings?: MemberBookingRow[];
+  ptBalance?: number;
 }) {
   const router = useRouter();
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -32,6 +49,8 @@ export default function MemberClasses({
   const [messages, setMessages] = useState<ChatMsg[]>([]);
 
   const today = todayIST();
+  const [selDate, setSelDate] = useState(today);
+  const weekDays = Array.from({ length: 7 }, (_, i) => addDays(today, i));
   const upcoming = bookings.filter((b) => b.date >= today && b.status !== "cancelled");
 
   const loadChat = async () => {
@@ -63,7 +82,7 @@ export default function MemberClasses({
     setNotice(null);
     setBusyId(classId);
     startTransition(async () => {
-      const res = await bookClassForSelfAction(classId, today);
+      const res = await bookClassForSelfAction(classId, selDate);
       setBusyId(null);
       if (res.ok) {
         setNotice(res.status === "waitlist" ? "Class full — you've been added to the waitlist" : "Booking confirmed ✓");
@@ -85,16 +104,19 @@ export default function MemberClasses({
     });
   };
 
-  if (classes.length === 0 && upcoming.length === 0) return null;
-
   return (
     <div id="classes" className="mt-6 scroll-mt-20 rounded-2xl border border-white/10 bg-[#0b0f14] p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <CalendarPlus className="h-4 w-4 text-[#0a8cff]" />
           <h2 className="font-accent text-[11px] font-bold tracking-[0.2em] text-white/70 uppercase">
-            Today's classes
+            Classes &amp; PT
           </h2>
+          {ptBalance !== undefined && (
+            <span className="rounded-full border border-[#0a8cff]/30 bg-[#0a8cff]/10 px-2.5 py-0.5 text-[10px] font-semibold text-[#7cc4ff]">
+              PT balance: {ptBalance} session{ptBalance === 1 ? "" : "s"}
+            </span>
+          )}
         </div>
         <button
           type="button"
@@ -112,10 +134,37 @@ export default function MemberClasses({
         <p className="mt-3 rounded-lg border border-[#ff4d4d]/30 bg-[#ff4d4d]/10 px-3 py-2 text-[11px] text-[#ff8a8a]">{error}</p>
       )}
 
-      {classes.length > 0 && (
+      <div className="mt-4 flex flex-wrap gap-1.5">
+        {weekDays.map((d) => (
+          <button
+            key={d}
+            type="button"
+            onClick={() => setSelDate(d)}
+            className={cn(
+              "rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition",
+              d === selDate
+                ? "border-[#0a8cff]/50 bg-[#0a8cff]/15 text-[#7cc4ff]"
+                : "border-white/[0.08] bg-white/[0.02] text-white/55 hover:text-white"
+            )}
+          >
+            {d === today ? "Today" : formatDateIST(d)}
+          </button>
+        ))}
+      </div>
+      <p className="mt-1.5 text-[10.5px] text-white/35">
+        Booking for {formatDateIST(selDate)}. Seat counts shown are for today.
+        {ptBalance !== undefined && ptBalance > 0 && " PT sessions are marked done by your trainer after each session."}
+      </p>
+
+      {classes.length === 0 ? (
+        <p className="mt-4 rounded-xl border border-dashed border-white/[0.08] px-4 py-6 text-center text-[12px] text-white/40">
+          No classes scheduled yet. New batches will appear here once the gym adds them.
+        </p>
+      ) : (
         <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
           {classes.map((c) => {
             const full = c.bookedToday >= c.capacity;
+            const runs = runsOn(c.days, selDate);
             return (
               <div key={c.id} className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-white/[0.02] px-4 py-3">
                 <div className="min-w-0">
@@ -124,8 +173,8 @@ export default function MemberClasses({
                     <Clock className="h-3 w-3 text-[#0a8cff]" /> {c.days} · {c.time} · {c.bookedToday}/{c.capacity}
                   </p>
                 </div>
-                <Button size="sm" disabled={pending && busyId === c.id} onClick={() => book(c.id)}>
-                  {full ? "Waitlist" : "Book"}
+                <Button size="sm" disabled={(pending && busyId === c.id) || !runs} onClick={() => book(c.id)}>
+                  {!runs ? "Not this day" : full ? "Waitlist" : "Book"}
                 </Button>
               </div>
             );

@@ -16,14 +16,14 @@ export type OtpIssue =
   | { ok: false; error: string };
 
 /** Generates a 6-digit OTP (hash stored only), 60s resend cooldown. */
-export async function issueOtp(phone: string): Promise<OtpIssue> {
+export async function issueOtp(phone: string, purpose = "login"): Promise<OtpIssue> {
   const db = getDb();
   if (!db) return { ok: false, error: "Database is not configured yet. Please try again later." };
 
   const [recent] = await db
     .select({ createdAt: otpCodes.createdAt })
     .from(otpCodes)
-    .where(eq(otpCodes.phone, phone))
+    .where(and(eq(otpCodes.phone, phone), eq(otpCodes.purpose, purpose)))
     .orderBy(desc(otpCodes.createdAt))
     .limit(1);
 
@@ -35,7 +35,7 @@ export async function issueOtp(phone: string): Promise<OtpIssue> {
   await db.insert(otpCodes).values({
     phone,
     codeHash: hashCode(phone, code),
-    purpose: "login",
+    purpose,
     expiresAt: new Date(Date.now() + OTP_TTL_MS),
   });
 
@@ -45,7 +45,7 @@ export async function issueOtp(phone: string): Promise<OtpIssue> {
 export type OtpCheck = { ok: true } | { ok: false; error: string };
 
 /** Verifies the latest OTP; consumes on success, counts attempts on failure. */
-export async function checkOtp(phone: string, code: string): Promise<OtpCheck> {
+export async function checkOtp(phone: string, code: string, purpose = "login"): Promise<OtpCheck> {
   const db = getDb();
   if (!db) return { ok: false, error: "Database is not configured yet. Please try again later." };
 
@@ -55,6 +55,7 @@ export async function checkOtp(phone: string, code: string): Promise<OtpCheck> {
     .where(
       and(
         eq(otpCodes.phone, phone),
+        eq(otpCodes.purpose, purpose),
         isNull(otpCodes.consumedAt),
         gt(otpCodes.expiresAt, new Date())
       )

@@ -12,7 +12,7 @@ import PageHeader from "@/components/os/PageHeader";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatDateTimeIST } from "@/lib/os/format";
-import { createStaffAction } from "@/app/actions/staff";
+import { createStaffAction, setStaffActiveAction, updateStaffAction } from "@/app/actions/staff";
 import type { AuditRow, StaffRow } from "@/lib/os/staff";
 import { cn } from "@/lib/utils";
 
@@ -29,7 +29,11 @@ const schema = z.object({
   preset: z.enum(PRESETS),
   accessLevel: z.enum(LEVELS),
   revenueVisible: z.boolean(),
-  salaryAmount: z.coerce.number().min(0).optional(),
+  // Empty numeric input arrives as NaN via valueAsNumber — treat as unset.
+  salaryAmount: z.preprocess(
+    (v) => (v === "" || v == null || (typeof v === "number" && Number.isNaN(v)) ? undefined : v),
+    z.coerce.number().min(0).optional()
+  ),
 });
 
 export default function StaffBoard({
@@ -44,6 +48,8 @@ export default function StaffBoard({
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   const {
     register,
@@ -57,12 +63,41 @@ export default function StaffBoard({
 
   const submit = async (data: z.infer<typeof schema>) => {
     setError(null);
-    const res = await createStaffAction(data);
+    const res = editingId
+      ? await updateStaffAction({ staffId: editingId, ...data })
+      : await createStaffAction(data);
     if (res.ok) {
       setOpen(false);
+      setEditingId(null);
       reset();
       router.refresh();
     } else setError(res.error ?? "Staff could not be saved. Please try again");
+  };
+
+  const openEdit = (s: StaffRow) => {
+    setEditingId(s.id);
+    setError(null);
+    reset({
+      name: s.name,
+      phone: s.phone ?? "",
+      email: s.email ?? "",
+      preset: (PRESETS as readonly string[]).includes(s.preset) ? (s.preset as (typeof PRESETS)[number]) : "receptionist",
+      accessLevel: (LEVELS as readonly string[]).includes(s.accessLevel)
+        ? (s.accessLevel as (typeof LEVELS)[number])
+        : "no_delete",
+      revenueVisible: s.revenueVisible,
+      salaryAmount: s.salaryAmount ?? undefined,
+    });
+    setOpen(true);
+  };
+
+  const toggleActive = async (s: StaffRow) => {
+    setError(null);
+    setBusyId(s.id);
+    const res = await setStaffActiveAction(s.id, !s.isActive);
+    setBusyId(null);
+    if (res.ok) router.refresh();
+    else setError(res.error ?? "Could not update staff access");
   };
 
   return (
@@ -72,7 +107,13 @@ export default function StaffBoard({
         title="Staff"
         subtitle="Preset roles, permission levels and revenue visibility."
         actions={
-          <Button onClick={() => setOpen(true)}>
+          <Button
+            onClick={() => {
+              setEditingId(null);
+              reset();
+              setOpen(true);
+            }}
+          >
             <Plus className="h-4 w-4" /> Add staff
           </Button>
         }
@@ -136,6 +177,33 @@ export default function StaffBoard({
                       </span>
                     ))}
                   </div>
+                  <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                    {!s.isActive && (
+                      <span className="rounded-md border border-[#ff4d4d]/30 bg-[#ff4d4d]/10 px-2 py-0.5 text-[10px] font-semibold text-[#ff8a8a]">
+                        Inactive — login blocked
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => openEdit(s)}
+                      className="rounded-md border border-white/10 px-2.5 py-1 text-[11px] font-semibold text-white/70 transition hover:bg-white/[0.06] hover:text-white"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyId === s.id}
+                      onClick={() => toggleActive(s)}
+                      className={cn(
+                        "rounded-md border px-2.5 py-1 text-[11px] font-semibold transition disabled:opacity-50",
+                        s.isActive
+                          ? "border-[#ff4d4d]/30 text-[#ff8a8a] hover:bg-[#ff4d4d]/10"
+                          : "border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/10"
+                      )}
+                    >
+                      {busyId === s.id ? "Saving…" : s.isActive ? "Deactivate" : "Reactivate"}
+                    </button>
+                  </div>
                 </li>
               ))}
             </ul>
@@ -171,10 +239,16 @@ export default function StaffBoard({
 
       {demo && <p className="mt-3 text-[10px] text-white/30">Demo data · real staff will appear once DATABASE_URL is connected.</p>}
 
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog
+        open={open}
+        onOpenChange={(v) => {
+          setOpen(v);
+          if (!v) setEditingId(null);
+        }}
+      >
         <DialogModalContent>
           <DialogTitle className="flex items-center gap-2 text-[19px] font-semibold tracking-[-0.02em]">
-            <ShieldCheck className="h-5 w-5 text-[#0a8cff]" /> Add Staff
+            <ShieldCheck className="h-5 w-5 text-[#0a8cff]" /> {editingId ? "Edit Staff" : "Add Staff"}
           </DialogTitle>
           <p className="mt-1 text-xs text-white/40">Staff log in with phone OTP. No password needed.</p>
 
@@ -224,7 +298,7 @@ export default function StaffBoard({
               <p className="rounded-lg border border-[#ff4d4d]/30 bg-[#ff4d4d]/10 px-3 py-2 text-xs text-[#ff8a8a]">{error}</p>
             )}
             <Button type="submit" disabled={isSubmitting} className="w-full" size="lg">
-              {isSubmitting ? "Saving…" : "Add staff"}
+              {isSubmitting ? "Saving…" : editingId ? "Save changes" : "Add staff"}
             </Button>
           </form>
         </DialogModalContent>

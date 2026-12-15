@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireStaff } from "@/lib/auth/session";
+import { requirePermission } from "@/lib/auth/session";
 import { isDbConfigured } from "@/lib/db/client";
 import {
   addMemberDocument,
@@ -21,7 +21,7 @@ import { newMemberSchema, type NewMemberValues } from "@/lib/os/member-schema";
 export async function createMemberAction(
   input: NewMemberValues
 ): Promise<{ ok: boolean; error?: string }> {
-  const user = await requireStaff();
+  const user = await requirePermission("members.create");
 
   if (!user.gymId) return { ok: false, error: "No gym is assigned to this account" };
   if (!isDbConfigured()) {
@@ -57,7 +57,7 @@ export async function createMemberAction(
 type MemberResult = { ok: boolean; error?: string; invoiceNo?: string };
 
 async function memberGuard() {
-  const user = await requireStaff();
+  const user = await requirePermission("members.create");
   if (!user.gymId) return { error: "No gym is assigned to this account" } as const;
   if (!isDbConfigured()) {
     return { error: "Database is not configured yet. Please try again later." } as const;
@@ -155,7 +155,13 @@ export async function addDocumentAction(input: {
     .object({
       memberId: z.string().uuid("Invalid member"),
       type: z.string().min(1),
-      url: z.string().url("Enter a valid URL (Drive/Docs link)"),
+      url: z
+        .string()
+        .max(2_000_000)
+        .refine(
+          (v) => /^https?:\/\//i.test(v) || v.startsWith("data:image/"),
+          "Enter a valid URL (Drive/Docs link) or upload an image"
+        ),
     })
     .safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message };
@@ -172,6 +178,7 @@ export async function addDocumentAction(input: {
 export async function createBatchAction(input: {
   name: string;
   timing?: string;
+  trainerId?: string | null;
 }): Promise<MemberResult> {
   const g = await memberGuard();
   if ("error" in g) return { ok: false, error: g.error };
@@ -180,6 +187,7 @@ export async function createBatchAction(input: {
     .object({
       name: z.string().min(2, "Enter batch name"),
       timing: z.string().optional(),
+      trainerId: z.string().uuid().nullable().optional(),
     })
     .safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message };

@@ -2,12 +2,13 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Apple, Dumbbell, Ruler, Sparkles } from "lucide-react";
+import { Apple, Dumbbell, Ruler, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   adaptiveTdeeAction,
+  deleteFoodLogAction,
   logFoodAction,
   logSetAction,
   recordMetricAction,
@@ -151,10 +152,22 @@ export default function MemberCoaching({
 
           {coaching.todayMeals.length > 0 && (
             <ul className="mt-3 space-y-1">
-              {coaching.todayMeals.map((m, i) => (
-                <li key={i} className="flex justify-between text-[11px]">
+              {coaching.todayMeals.map((m) => (
+                <li key={m.id} className="flex items-center justify-between gap-2 text-[11px]">
                   <span className="text-white/55">{m.label}</span>
-                  <span className="text-white/40 tabular-nums">{m.kcal} kcal</span>
+                  <span className="flex items-center gap-2">
+                    <span className="text-white/40 tabular-nums">{m.kcal} kcal</span>
+                    <button
+                      type="button"
+                      aria-label={`Remove ${m.label}`}
+                      title="Remove this entry"
+                      disabled={pending}
+                      onClick={() => run(() => deleteFoodLogAction(m.id), "Entry removed ✓")}
+                      className="rounded-md border border-os-line p-1 text-white/35 transition hover:border-[#ff4d4d]/40 hover:text-[#ff8a8a] disabled:opacity-50"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  </span>
                 </li>
               ))}
             </ul>

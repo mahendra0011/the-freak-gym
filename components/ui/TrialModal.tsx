@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CheckCircle2, ArrowRight, MessageCircle } from "lucide-react";
@@ -39,6 +39,7 @@ export default function TrialModal({
     handleSubmit,
     reset,
     watch,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<Lead>({
     resolver: zodResolver(leadSchema),
@@ -47,6 +48,19 @@ export default function TrialModal({
       message: planLabel ? `Interested in: ${planLabel}` : "",
     },
   });
+
+  // Fresh context on every open: clear the success screen and re-apply the
+  // current plan/program label (name/phone typed earlier are kept).
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (open && !wasOpen.current) {
+      setSubmitted(false);
+      setServerError("");
+      setValue("goal", defaultGoal);
+      setValue("message", planLabel ? `Interested in: ${planLabel}` : "");
+    }
+    wasOpen.current = open;
+  }, [open, defaultGoal, planLabel, setValue]);
 
   const onSubmit = async (data: Lead) => {
     setServerError("");

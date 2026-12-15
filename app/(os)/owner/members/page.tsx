@@ -13,6 +13,7 @@ import {
   type DuplicateGroup,
   type MemberListRow,
 } from "@/lib/os/members";
+import { listStaff } from "@/lib/os/staff";
 import MembersTable from "@/components/os/members/MembersTable";
 import TrashPanel from "@/components/os/members/TrashPanel";
 import PageHeader from "@/components/os/PageHeader";
@@ -78,6 +79,7 @@ export default async function MembersPage() {
   let birthdays: BirthdayRow[] = [];
   let duplicates: DuplicateGroup[] = [];
   let deleted: DeletedMemberRow[] = [];
+  let trainers: { id: string; name: string }[] = [];
   let demo = false;
 
   if (user.gymId && isDbConfigured()) {
@@ -92,6 +94,10 @@ export default async function MembersPage() {
         listDuplicateSuspects(user.gymId).catch(() => []),
         listDeletedMembers(user.gymId).catch(() => []),
       ]);
+      trainers = (await listStaff(user.gymId).catch(() => [])).map((s) => ({
+        id: s.id,
+        name: s.name ?? "Trainer",
+      }));
     } catch {
       // keep the live empty state; a DB error must never show demo rows
     }
@@ -239,7 +245,7 @@ export default async function MembersPage() {
 
       <MembersTable rows={rows} demo={demo} />
 
-      <BatchManager batches={batches} />
+      <BatchManager batches={batches} trainers={trainers} />
 
       {!demo && <TrashPanel deleted={deleted} />}
 

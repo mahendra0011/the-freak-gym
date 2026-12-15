@@ -29,8 +29,10 @@ const SELECT_CLASS =
   "flex h-10 w-full rounded-lg border border-input bg-secondary/60 px-3.5 py-2 text-sm text-foreground transition-colors focus:border-primary focus:bg-secondary focus-visible:outline-none";
 
 function num(v: string, fallback = 0): number {
-  const n = Number(v);
-  return Number.isFinite(n) ? n : fallback;
+  const clean = v.trim();
+  if (clean === "") return fallback;
+  const n = Number(clean);
+  return Number.isFinite(n) ? Math.max(0, n) : fallback;
 }
 
 function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
@@ -277,7 +279,7 @@ export default function CalculatorsPage() {
               </Link>
             </Button>
             <Button asChild variant="secondary" size="lg">
-              <Link href="/">See plans</Link>
+              <Link href="/#pricing">See plans</Link>
             </Button>
           </div>
         </div>

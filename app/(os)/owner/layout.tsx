@@ -5,6 +5,7 @@ import {
 } from "@/lib/auth/session";
 import { isDbConfigured } from "@/lib/db/client";
 import { listBranches } from "@/lib/os/settings";
+import { getAttentionItems } from "@/lib/os/attention";
 import OwnerShell from "@/components/os/owner/OwnerShell";
 import AutoRefresh from "@/components/os/AutoRefresh";
 
@@ -22,17 +23,27 @@ export default async function OwnerLayout({
   const perms = await currentPermissions(user);
 
   let branches: { id: string; name: string }[] = [{ id: "demo", name: "Sadar Main" }];
+  let attentionCount = 0;
   if (user.gymId && isDbConfigured()) {
     try {
-      const rows = await listBranches(user.gymId);
-      if (rows.length) branches = rows.map((b) => ({ id: b.id, name: b.name }));
+      const [rows, items] = await Promise.all([
+        listBranches(user.gymId),
+        getAttentionItems(user.gymId).catch(() => []),
+      ]);
+      branches = rows.map((b) => ({ id: b.id, name: b.name }));
+      attentionCount = items.length;
     } catch {
-      // keep demo branch label
+      // keep the demo branch label; bell stays badge-less on error
     }
   }
 
   return (
-    <OwnerShell user={{ name: user.name, role: user.role }} perms={perms} branches={branches}>
+    <OwnerShell
+      user={{ name: user.name, role: user.role }}
+      perms={perms}
+      branches={branches}
+      attentionCount={attentionCount}
+    >
       <AutoRefresh intervalMs={30000} />
       {children}
     </OwnerShell>

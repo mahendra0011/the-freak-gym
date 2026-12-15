@@ -165,7 +165,8 @@ export async function listActiveChallengesForMember(
   memberId: string
 ): Promise<MemberChallengeView[]> {
   const all = await listChallenges(gymId);
-  const active = all.filter((c) => c.status === "live");
+  // Live challenges plus upcoming ones (members can see what's starting).
+  const active = all.filter((c) => c.status === "live" || c.status === "upcoming");
   const out: MemberChallengeView[] = [];
   for (const c of active) {
     const leaders = await getChallengeLeaders(gymId, c.id, 500);

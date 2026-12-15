@@ -5,7 +5,8 @@ import { requireUser } from "@/lib/auth/session";
 import { isDbConfigured } from "@/lib/db/client";
 import { getMemberIdByUserId, getMember } from "@/lib/os/members";
 import { getMemberHome } from "@/lib/os/memberView";
-import { createQrToken, qrSecondsLeft, qrWindow } from "@/lib/os/qr";
+import { createQrToken, qrWindow } from "@/lib/os/qr";
+import { QrCountdown, QrWindowRefresh } from "@/components/os/member/QrLive";
 import { getGymSettings } from "@/lib/os/settings";
 import { evaluateGeoFence, parseLatLng } from "@/lib/os/geo";
 import GeoLocator from "@/components/os/member/GeoLocator";
@@ -99,7 +100,6 @@ export default async function QrPage({
   }
 
   // Dynamic QR: same signed 30s token the gate screen verifies (A1).
-  const secondsLeft = qrSecondsLeft(qrExpiry);
   const windowStart = qrWindow(Math.floor(Date.now() / 1000), qrExpiry) * qrExpiry;
   if (memberId && user.gymId && !demo && !geoLocating && !geoBlocked && !qrDisabled) {
     try {
@@ -159,7 +159,7 @@ export default async function QrPage({
                   : "Entry blocked"}
           </span>
           <span className="text-[11px] text-white/40">
-            Window resets every 30s
+            Window resets every {qrExpiry}s
           </span>
         </div>
 
@@ -206,9 +206,10 @@ export default async function QrPage({
             </div>
           )}
           {!qrDisabled && !geoLocating && !geoBlocked && qrData && (
-            <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-[#05070a] px-2 text-[10px] font-bold text-white/40 tabular-nums">
-              {secondsLeft}s
-            </div>
+            <>
+              <QrCountdown expirySeconds={qrExpiry} />
+              <QrWindowRefresh expirySeconds={qrExpiry} />
+            </>
           )}
         </div>
 

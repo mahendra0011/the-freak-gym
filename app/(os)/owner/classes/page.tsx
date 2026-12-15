@@ -3,6 +3,7 @@ import { requirePermission } from "@/lib/auth/session";
 import { isDbConfigured } from "@/lib/db/client";
 import { listClasses, listPtPacks, type ClassRow, type PtPackRow } from "@/lib/os/classes";
 import { listMemberOptions, type MemberOption } from "@/lib/os/attendance";
+import { listStaff } from "@/lib/os/staff";
 import ClassesBoard from "@/components/os/classes/ClassesBoard";
 
 export const metadata: Metadata = { title: "Classes / PT" };
@@ -29,6 +30,7 @@ export default async function ClassesPage() {
   let classes = DEMO_CLASSES;
   let ptPacks = DEMO_PT;
   let memberOptions = DEMO_MEMBERS;
+  let trainerOptions: { id: string; name: string }[] = [];
   let demo = true;
 
   if (user.gymId && isDbConfigured()) {
@@ -37,11 +39,16 @@ export default async function ClassesPage() {
     ptPacks = [];
     memberOptions = [];
     try {
-      [classes, ptPacks, memberOptions] = await Promise.all([
+      const [cls, pts, opts, staff] = await Promise.all([
         listClasses(user.gymId),
         listPtPacks(user.gymId),
         listMemberOptions(user.gymId),
+        listStaff(user.gymId).catch(() => []),
       ]);
+      classes = cls;
+      ptPacks = pts;
+      memberOptions = opts;
+      trainerOptions = staff.map((s) => ({ id: s.id, name: s.name ?? "Trainer" }));
     } catch {
       // keep the live empty state; a DB error must never show demo rows
     }
@@ -49,7 +56,13 @@ export default async function ClassesPage() {
 
   return (
     <div className="mx-auto max-w-7xl">
-      <ClassesBoard classes={classes} ptPacks={ptPacks} memberOptions={memberOptions} demo={demo} />
+      <ClassesBoard
+        classes={classes}
+        ptPacks={ptPacks}
+        memberOptions={memberOptions}
+        demo={demo}
+        trainerOptions={trainerOptions}
+      />
     </div>
   );
 }

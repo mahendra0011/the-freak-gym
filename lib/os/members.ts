@@ -11,6 +11,7 @@ import {
   members,
   membershipPlans,
   payments,
+  staff,
   subscriptions,
   users,
 } from "@/lib/db/schema";
@@ -77,6 +78,8 @@ export async function listPlans(gymId: string) {
         id: membershipPlans.id,
         name: membershipPlans.name,
         price: membershipPlans.price,
+        joiningFee: membershipPlans.joiningFee,
+        gstPercent: membershipPlans.gstPercent,
         durationDays: membershipPlans.durationDays,
         bonusDays: membershipPlans.bonusDays,
       })
@@ -351,12 +354,22 @@ export async function listBatches(gymId: string) {
 
 export async function createBatch(
   gymId: string,
-  input: { name: string; timing?: string }
+  input: { name: string; timing?: string; trainerId?: string | null }
 ): Promise<{ id: string }> {
   return withTenant(gymId, async (tx) => {
+    let trainerId: string | null = input.trainerId || null;
+    if (trainerId) {
+      const [t] = await tx
+        .select({ id: staff.id })
+        .from(staff)
+        .where(and(eq(staff.id, trainerId), eq(staff.gymId, gymId)))
+        .limit(1);
+      if (!t) throw new MemberError("Trainer not found");
+      trainerId = t.id;
+    }
     const [row] = await tx
       .insert(batches)
-      .values({ gymId, name: input.name.trim(), timing: input.timing?.trim() || null })
+      .values({ gymId, name: input.name.trim(), timing: input.timing?.trim() || null, trainerId })
       .returning({ id: batches.id });
     return { id: row.id };
   });
@@ -590,6 +603,27 @@ export type MemberDocumentRow = {
   verified: boolean;
   createdAt: string;
 };
+
+/** Toggle a document's verified flag (owner reviewed the linked file). */
+export async function setDocumentVerified(
+  gymId: string,
+  documentId: string,
+  verified: boolean
+): Promise<void> {
+  await withTenant(gymId, async (tx) => {
+    const [doc] = await tx
+      .select({ id: memberDocuments.id, memberId: memberDocuments.memberId })
+      .from(memberDocuments)
+      .innerJoin(members, eq(members.id, memberDocuments.memberId))
+      .where(and(eq(memberDocuments.id, documentId), eq(members.gymId, gymId)))
+      .limit(1);
+    if (!doc) throw new MemberError("Document not found");
+    await tx
+      .update(memberDocuments)
+      .set({ verified })
+      .where(eq(memberDocuments.id, documentId));
+  });
+}
 
 export async function listMemberDocuments(
   gymId: string,

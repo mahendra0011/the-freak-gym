@@ -45,7 +45,7 @@ export async function saveFormCheckSubmission(
 
 export async function listFormCheckSubmissions(
   gymId: string,
-  opts: { pendingOnly?: boolean; limit?: number } = {}
+  opts: { pendingOnly?: boolean; limit?: number; memberId?: string } = {}
 ): Promise<FormCheckSubmissionRow[]> {
   return withTenant(gymId, async (tx) => {
     const rows = await tx
@@ -64,9 +64,11 @@ export async function listFormCheckSubmissions(
       .innerJoin(members, eq(members.id, formCheckSubmissions.memberId))
       .innerJoin(users, eq(users.id, members.userId))
       .where(
-        opts.pendingOnly
-          ? isNull(formCheckSubmissions.reviewedAt)
-          : undefined
+        opts.memberId
+          ? eq(formCheckSubmissions.memberId, opts.memberId)
+          : opts.pendingOnly
+            ? isNull(formCheckSubmissions.reviewedAt)
+            : undefined
       )
       .orderBy(desc(formCheckSubmissions.createdAt))
       .limit(opts.limit ?? 30);
