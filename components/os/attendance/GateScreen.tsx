@@ -139,8 +139,9 @@ export default function GateScreen({
             <h2 className="text-[16px] font-semibold tracking-[-0.02em]">Scan QR</h2>
           </div>
           <p className="mt-1 text-[11px] leading-relaxed text-white/40">
-            Scan with the member app's dynamic QR scanner — or paste a token here
-            (for testing). Tokens rotate every 30 seconds.
+            Scan the member&apos;s QR with the USB scanner at this counter — paste is
+            disabled so a token sent from home cannot be entered here. Tokens rotate
+            every 30 seconds and only exist while the member is at the gym.
           </p>
 
           <div className="mt-4 flex gap-2">
@@ -148,8 +149,9 @@ export default function GateScreen({
               ref={inputRef}
               value={token}
               onChange={(e) => setToken(e.target.value)}
+              onPaste={(e) => e.preventDefault()}
               onKeyDown={(e) => e.key === "Enter" && verify()}
-              placeholder="Paste QR token…"
+              placeholder="Scan QR token…"
               autoFocus
               className="font-mono text-[11px]"
             />

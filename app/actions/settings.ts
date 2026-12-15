@@ -20,6 +20,9 @@ export async function updateSettingsAction(input: {
   customFields?: string;
   autoBlockExpired?: boolean;
   currency?: string;
+  geoLat?: number | null;
+  geoLng?: number | null;
+  geoRadiusM?: number;
 }): Promise<Result> {
   const user = await requireStaff();
   if (!user.gymId) return { ok: false, error: "No gym is assigned to this account" };
@@ -35,6 +38,9 @@ export async function updateSettingsAction(input: {
       customFields: z.string().optional(),
       autoBlockExpired: z.boolean().optional(),
       currency: z.string().regex(/^[A-Z]{3}$/).optional(),
+      geoLat: z.number().min(-90).max(90).nullable().optional(),
+      geoLng: z.number().min(-180).max(180).nullable().optional(),
+      geoRadiusM: z.number().int().min(50).max(5000).optional(),
     })
     .safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message };

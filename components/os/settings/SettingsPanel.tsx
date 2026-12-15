@@ -24,6 +24,21 @@ const gymSchema = z.object({
   customFields: z.string().optional(),
   autoBlockExpired: z.boolean().optional(),
   currency: z.string().regex(/^[A-Z]{3}$/).optional(),
+  geoLat: z
+    .string()
+    .optional()
+    .refine((v) => !v || (Number.isFinite(Number(v)) && Math.abs(Number(v)) <= 90), "Latitude must be between -90 and 90"),
+  geoLng: z
+    .string()
+    .optional()
+    .refine((v) => !v || (Number.isFinite(Number(v)) && Math.abs(Number(v)) <= 180), "Longitude must be between -180 and 180"),
+  geoRadiusM: z
+    .string()
+    .optional()
+    .refine(
+      (v) => !v || (Number.isInteger(Number(v)) && Number(v) >= 50 && Number(v) <= 5000),
+      "Radius must be a whole number between 50 and 5000 metres"
+    ),
 });
 
 const CURRENCY_CODES: string[] = (() => {
@@ -68,11 +83,13 @@ export default function SettingsPanel({
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [geoMsg, setGeoMsg] = useState<string | null>(null);
   const [branchOpen, setBranchOpen] = useState(false);
 
   const {
     register,
     handleSubmit,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<z.infer<typeof gymSchema>>({
     resolver: zodResolver(gymSchema) as unknown as Resolver<z.infer<typeof gymSchema>>,
@@ -85,6 +102,9 @@ export default function SettingsPanel({
       customFields: (gym.customDefs ?? []).join(", "),
       autoBlockExpired: gym.autoBlockExpired ?? false,
       currency: gym.currency ?? "INR",
+      geoLat: gym.geoLat != null ? String(gym.geoLat) : "",
+      geoLng: gym.geoLng != null ? String(gym.geoLng) : "",
+      geoRadiusM: String(gym.geoRadiusM ?? 250),
     },
   });
 
@@ -98,10 +118,33 @@ export default function SettingsPanel({
     defaultValues: { name: "", address: "", monSat: "", sun: "" },
   });
 
+  /** Fill lat/lng from this device — owner stands at the gym and taps once. */
+  const detectLocation = () => {
+    setGeoMsg(null);
+    if (!("geolocation" in navigator)) {
+      setGeoMsg("Location is not available on this device — type the coordinates manually.");
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setValue("geoLat", pos.coords.latitude.toFixed(6), { shouldValidate: true });
+        setValue("geoLng", pos.coords.longitude.toFixed(6), { shouldValidate: true });
+        setGeoMsg("Location captured from this device. Save profile to activate the geo-fence.");
+      },
+      () => setGeoMsg("Could not get your location — allow location permission, or type coordinates manually."),
+      { enableHighAccuracy: true, timeout: 15000 }
+    );
+  };
+
   const submitGym = async (data: z.infer<typeof gymSchema>) => {
     setError(null);
     setSaved(false);
-    const res = await updateSettingsAction(data);
+    const res = await updateSettingsAction({
+      ...data,
+      geoLat: data.geoLat ? Number(data.geoLat) : null,
+      geoLng: data.geoLng ? Number(data.geoLng) : null,
+      geoRadiusM: data.geoRadiusM ? Number(data.geoRadiusM) : 250,
+    });
     if (res.ok) {
       setSaved(true);
       router.refresh();
@@ -199,6 +242,43 @@ export default function SettingsPanel({
                 Auto-block entry on pending dues — members with dues are denied at the gate until they pay.
               </span>
             </label>
+            <div className="rounded-xl border border-os-line bg-os-inset/40 px-3.5 py-3">
+              <p className="flex items-center gap-1.5 text-[12px] font-semibold text-os-text">
+                <MapPin className="h-3.5 w-3.5 text-os-accent" /> Attendance location (geo-fence)
+              </p>
+              <p className="mt-1 text-[11px] leading-relaxed text-os-muted">
+                Member ka check-in QR sirf tabhi banega jab member gym ke is radius ke andar
+                hoga — ghar se QR bana ke token bhejne wala tareeka band. Lat/lng khali
+                chhodo to geo-fence OFF rahega.
+              </p>
+              <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                <div>
+                  <Label htmlFor="set-geolat">Latitude</Label>
+                  <Input id="set-geolat" inputMode="decimal" placeholder="23.169600" {...register("geoLat")} />
+                </div>
+                <div>
+                  <Label htmlFor="set-geolng">Longitude</Label>
+                  <Input id="set-geolng" inputMode="decimal" placeholder="79.943700" {...register("geoLng")} />
+                </div>
+                <div>
+                  <Label htmlFor="set-georadius">Radius (metres)</Label>
+                  <Input id="set-georadius" inputMode="numeric" placeholder="250" {...register("geoRadiusM")} />
+                </div>
+              </div>
+              {errors.geoLat && <p className="mt-1 text-[11px] text-[#ff8a8a]">{errors.geoLat.message}</p>}
+              {errors.geoLng && <p className="mt-1 text-[11px] text-[#ff8a8a]">{errors.geoLng.message}</p>}
+              {errors.geoRadiusM && <p className="mt-1 text-[11px] text-[#ff8a8a]">{errors.geoRadiusM.message}</p>}
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <Button type="button" size="sm" variant="secondary" onClick={detectLocation}>
+                  <MapPin className="h-3.5 w-3.5" /> Use my current location
+                </Button>
+                {geoMsg && <span className="text-[11px] text-os-muted">{geoMsg}</span>}
+              </div>
+              <p className="mt-2 text-[10px] text-os-muted">
+                Best tareeka: gym premises me khade hoke "Use my current location" dabao, phir
+                Save profile. Members ko apne phone me location permission deni hogi.
+              </p>
+            </div>
             <div className="grid grid-cols-2 gap-2.5 text-[12px]">
               <div className="rounded-xl border border-os-line bg-os-inset/40 px-3.5 py-2.5">
                 <span className="text-[10px] tracking-wide text-os-muted uppercase">Timezone</span>

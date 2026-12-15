@@ -18,6 +18,9 @@ const DEMO_GYM: GymSettings = {
   customDefs: [],
   autoBlockExpired: false,
   currency: "INR",
+  geoLat: null,
+  geoLng: null,
+  geoRadiusM: 250,
 };
 
 const DEMO_BRANCHES: BranchRow[] = [

@@ -6,6 +6,9 @@ import { isDbConfigured } from "@/lib/db/client";
 import { getMemberIdByUserId, getMember } from "@/lib/os/members";
 import { getMemberHome } from "@/lib/os/memberView";
 import { createQrToken, qrSecondsLeft, qrWindow } from "@/lib/os/qr";
+import { getGymSettings } from "@/lib/os/settings";
+import { evaluateGeoFence, parseLatLng } from "@/lib/os/geo";
+import GeoLocator from "@/components/os/member/GeoLocator";
 import { formatDateIST } from "@/lib/os/format";
 import { todayIST, daysBetween } from "@/lib/os/membership";
 import QRCode from "qrcode";
@@ -13,8 +16,14 @@ import QRCode from "qrcode";
 const CARD =
   "rounded-xl border border-white/[0.07] bg-[#0a0e13] p-5 text-left";
 
-export default async function QrPage() {
+export default async function QrPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ lat?: string | string[]; lng?: string | string[] }>;
+}) {
   const user = await requireUser();
+  const sp = await searchParams;
+  const devicePoint = parseLatLng(sp.lat, sp.lng);
 
   let demo = true;
   let memberCode = "—";
@@ -58,10 +67,37 @@ export default async function QrPage() {
     }
   }
 
+  // Geo-fence: if the owner saved the gym location, the QR token is only
+  // rendered when this device reports being inside the gym radius — so a
+  // member at home can no longer mint a QR and pass the token to the gate.
+  let geoLocating = false;
+  let geoBlocked = false;
+  let geoDistanceM: number | null = null;
+  let geoRadiusM = 250;
+  if (!demo && user.gymId && isDbConfigured()) {
+    try {
+      const settings = await getGymSettings(user.gymId);
+      if (settings) {
+        const fence = evaluateGeoFence(devicePoint, settings);
+        if (fence.configured) {
+          geoRadiusM = fence.radiusM;
+          if (!devicePoint) geoLocating = true;
+          else if (!fence.inside) {
+            geoBlocked = true;
+            geoDistanceM = fence.distanceM;
+          }
+        }
+      }
+    } catch {
+      // settings unreadable — do not mint a token for a member we could not load either
+      if (!memberId) geoLocating = true;
+    }
+  }
+
   // Dynamic QR: same signed 30s token the gate screen verifies (A1).
   const secondsLeft = qrSecondsLeft();
   const windowStart = qrWindow() * 30;
-  if (memberId && user.gymId && !demo) {
+  if (memberId && user.gymId && !demo && !geoLocating && !geoBlocked) {
     try {
       const token = createQrToken(memberId, user.gymId);
       qrData = await QRCode.toDataURL(token, { width: 280, margin: 2 });
@@ -101,12 +137,20 @@ export default async function QrPage() {
         <div className="mb-3 flex items-center justify-center gap-2">
           <span
             className={`rounded px-2 py-0.5 text-[10px] font-bold ${
-              canCheckIn
-                ? "border border-[#00e676]/40 bg-[#00e676]/20 text-[#00e676]"
-                : "border border-[#ff4d4d]/40 bg-[#ff4d4d]/20 text-[#ff8a8a]"
+              geoLocating || geoBlocked
+                ? "border border-amber-400/40 bg-amber-400/20 text-amber-400"
+                : canCheckIn
+                  ? "border border-[#00e676]/40 bg-[#00e676]/20 text-[#00e676]"
+                  : "border border-[#ff4d4d]/40 bg-[#ff4d4d]/20 text-[#ff8a8a]"
             }`}
           >
-            {canCheckIn ? "Entry allowed" : "Entry blocked"}
+            {geoLocating
+              ? "Location required"
+              : geoBlocked
+                ? "Not at the gym"
+                : canCheckIn
+                  ? "Entry allowed"
+                  : "Entry blocked"}
           </span>
           <span className="text-[11px] text-white/40">
             Window resets every 30s
@@ -114,7 +158,26 @@ export default async function QrPage() {
         </div>
 
         <div className="relative inline-block">
-          {qrData ? (
+          {geoLocating ? (
+            <GeoLocator />
+          ) : geoBlocked ? (
+            <div className="mx-auto flex max-w-[280px] flex-col items-center gap-2 py-6 text-center">
+              <AlertTriangle className="h-10 w-10 text-amber-400" />
+              <p className="text-[12px] leading-relaxed text-white/60">
+                Attendance QR is only available at the gym premises
+                {geoDistanceM != null && geoDistanceM >= 0
+                  ? ` — you are about ${geoDistanceM >= 1000 ? `${(geoDistanceM / 1000).toFixed(1)} km` : `${geoDistanceM} m`} away.`
+                  : "."}{" "}
+                Please come to the gym and refresh (allowed radius: {geoRadiusM} m).
+              </p>
+              <Link
+                href="/member/qr"
+                className="mt-1 inline-flex h-9 items-center rounded-lg border border-[#0a8cff]/40 bg-[#0a8cff]/10 px-4 text-[12px] font-semibold text-[#7cc4ff] transition hover:bg-[#0a8cff]/20"
+              >
+                <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> Check my location again
+              </Link>
+            </div>
+          ) : qrData ? (
             <Image
               src={qrData}
               alt="QR code"
@@ -128,9 +191,11 @@ export default async function QrPage() {
               <QrCode className="h-12 w-12 text-white/30" />
             </div>
           )}
-          <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-[#05070a] px-2 text-[10px] font-bold text-white/40 tabular-nums">
-            {secondsLeft}s
-          </div>
+          {!geoLocating && !geoBlocked && qrData && (
+            <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-[#05070a] px-2 text-[10px] font-bold text-white/40 tabular-nums">
+              {secondsLeft}s
+            </div>
+          )}
         </div>
 
         <div className="mt-5 space-y-2">

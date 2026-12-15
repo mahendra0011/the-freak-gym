@@ -14,6 +14,10 @@ export type GymSettings = {
   customDefs: string[];
   autoBlockExpired: boolean;
   currency: string;
+  /** Gym premises location for the attendance geo-fence (null = not set). */
+  geoLat: number | null;
+  geoLng: number | null;
+  geoRadiusM: number;
 };
 
 export function gymCodeOf(id: string): string {
@@ -46,13 +50,25 @@ export async function getGymSettings(gymId: string): Promise<GymSettings | null>
         : [],
       autoBlockExpired: branding.autoBlockExpired === true,
       currency: typeof branding.currency === "string" && branding.currency.trim() ? branding.currency.trim().toUpperCase() : "INR",
+      geoLat:
+        typeof branding.geoLat === "number" && Number.isFinite(branding.geoLat) && Math.abs(branding.geoLat) <= 90
+          ? branding.geoLat
+          : null,
+      geoLng:
+        typeof branding.geoLng === "number" && Number.isFinite(branding.geoLng) && Math.abs(branding.geoLng) <= 180
+          ? branding.geoLng
+          : null,
+      geoRadiusM:
+        typeof branding.geoRadiusM === "number" && Number.isFinite(branding.geoRadiusM)
+          ? Math.min(5000, Math.max(50, Math.round(branding.geoRadiusM)))
+          : 250,
     };
   });
 }
 
 export async function updateGymSettings(
   gymId: string,
-  input: { name: string; gstNo?: string; address?: string; holidays?: string; rules?: string; customFields?: string; autoBlockExpired?: boolean; currency?: string }
+  input: { name: string; gstNo?: string; address?: string; holidays?: string; rules?: string; customFields?: string; autoBlockExpired?: boolean; currency?: string; geoLat?: number | null; geoLng?: number | null; geoRadiusM?: number }
 ): Promise<void> {
   await withTenant(gymId, async (tx) => {
     const [existing] = await tx
@@ -70,6 +86,18 @@ export async function updateGymSettings(
         .filter(Boolean),
       autoBlockExpired: input.autoBlockExpired === true,
       currency: (input.currency?.trim().toUpperCase() || "INR").slice(0, 3),
+      geoLat:
+        typeof input.geoLat === "number" && Number.isFinite(input.geoLat) && Math.abs(input.geoLat) <= 90
+          ? input.geoLat
+          : null,
+      geoLng:
+        typeof input.geoLng === "number" && Number.isFinite(input.geoLng) && Math.abs(input.geoLng) <= 180
+          ? input.geoLng
+          : null,
+      geoRadiusM:
+        typeof input.geoRadiusM === "number" && Number.isFinite(input.geoRadiusM)
+          ? Math.min(5000, Math.max(50, Math.round(input.geoRadiusM)))
+          : 250,
     };
 
     await tx

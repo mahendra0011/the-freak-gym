@@ -344,4 +344,40 @@ test("email OTP sender reports unconfigured without API key", async () => {
   } finally {
     if (prev) process.env.RESEND_API_KEY = prev;
   }
-});
+});
+import { haversineMeters, parseLatLng, evaluateGeoFence } from "../lib/os/geo.ts";
+
+test("geo-fence: member inside gym radius passes, outside fails", () => {
+  const gym = { geoLat: 23.1696, geoLng: 79.9437, geoRadiusM: 250 };
+  // ~110m away
+  const inside = evaluateGeoFence({ lat: 23.1706, lng: 79.9437 }, gym);
+  assert.equal(inside.configured, true);
+  assert.equal(inside.inside, true);
+  assert.ok(inside.distanceM >= 90 && inside.distanceM <= 140);
+  // ~2.8km away (at home across town)
+  const outside = evaluateGeoFence({ lat: 23.19, lng: 79.965 }, gym);
+  assert.equal(outside.configured, true);
+  assert.equal(outside.inside, false);
+  // no coordinates yet -> not inside (QR must not render)
+  const noPoint = evaluateGeoFence(null, gym);
+  assert.equal(noPoint.configured, true);
+  assert.equal(noPoint.inside, false);
+  assert.equal(noPoint.distanceM, -1);
+});
+
+test("geo-fence: unconfigured gym imposes no restriction", () => {
+  const gym = { geoLat: null, geoLng: null, geoRadiusM: 250 };
+  assert.deepEqual(evaluateGeoFence(null, gym), { configured: false });
+  assert.deepEqual(evaluateGeoFence({ lat: 0, lng: 0 }, gym), { configured: false });
+});
+
+test("geo helpers: haversine sanity + lat/lng parsing", () => {
+  assert.equal(haversineMeters({ lat: 23.1696, lng: 79.9437 }, { lat: 23.1696, lng: 79.9437 }), 0);
+  // 0.01 degree latitude ˜ 1.11 km
+  const d = haversineMeters({ lat: 23.17, lng: 79.94 }, { lat: 23.18, lng: 79.94 });
+  assert.ok(d >= 1000 && d <= 1250);
+  assert.deepEqual(parseLatLng("23.1696", "79.9437"), { lat: 23.1696, lng: 79.9437 });
+  assert.equal(parseLatLng(undefined, "79.9"), null);
+  assert.equal(parseLatLng("999", "79.9"), null);
+  assert.equal(parseLatLng("abc", "79.9"), null);
+});
