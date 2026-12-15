@@ -44,6 +44,11 @@ export async function emailLogin(input: {
   const parsed = loginEmailSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Please enter a valid email and password" };
 
+  const { rateLimited } = await import("@/lib/auth/rate-limit");
+  if (rateLimited(`action-login:${parsed.data.email.toLowerCase()}`, 10, 15 * 60 * 1000)) {
+    return { ok: false, error: "Too many login attempts. Please wait a few minutes and try again." };
+  }
+
   if (!getDb()) return NO_DB;
 
   const user = await findUserByEmail(parsed.data.email);
@@ -220,4 +225,90 @@ export async function demoLogin(
 export async function logout(): Promise<void> {
   await destroySession();
   redirect("/auth");
+}
+
+/** Email OTP: issue a 6-digit code to the user's inbox (Resend). */
+export async function sendEmailOtp(input: {
+  email: string;
+  mode: "login" | "signup";
+}): Promise<Result> {
+  const email = (input.email ?? "").trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return { ok: false, error: "Enter a valid email address" };
+  }
+  if (!getDb()) return NO_DB;
+
+  const { rateLimited } = await import("@/lib/auth/rate-limit");
+  if (rateLimited(`email-otp-send:${email}`, 3, 60 * 1000)) {
+    return { ok: false, error: "Please wait a minute before requesting another code." };
+  }
+
+  const existing = await findUserByEmail(email);
+  if (input.mode === "login" && !existing) {
+    return { ok: false, error: "No account found for this email. Please sign up first" };
+  }
+  if (input.mode === "signup" && existing) {
+    return { ok: false, error: "This email is already registered. Please sign in" };
+  }
+
+  const otp = await issueOtp(`email:${email}`);
+  if (!otp.ok) return { ok: false, error: otp.error };
+
+  const { sendOtpEmail, emailConfigured } = await import("@/lib/auth/email");
+  if (emailConfigured()) {
+    const sent = await sendOtpEmail(email, otp.code);
+    if (!sent.sent) {
+      return { ok: false, error: "Could not send the email. Please try again in a moment." };
+    }
+    return { ok: true };
+  }
+
+  console.log(`[FREAK EMAIL OTP] ${email} → ${otp.code}`);
+  if (process.env.NODE_ENV === "production") {
+    return { ok: false, error: "Email service is not configured yet" };
+  }
+  return { ok: true, devCode: otp.code };
+}
+
+/** Email OTP: verify code, create account on signup, sign in. */
+export async function verifyEmailOtp(input: {
+  email: string;
+  code: string;
+  mode: "login" | "signup";
+  name?: string;
+}): Promise<Result> {
+  const email = (input.email ?? "").trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return { ok: false, error: "Enter a valid email address" };
+  }
+  if (!getDb()) return NO_DB;
+
+  const checked = await checkOtp(`email:${email}`, input.code);
+  if (!checked.ok) return { ok: false, error: checked.error };
+
+  const db = getDb();
+  if (!db) return NO_DB;
+
+  let user = await findUserByEmail(email);
+  if (!user) {
+    if (input.mode === "login") {
+      return { ok: false, error: "No account found for this email. Please sign up first" };
+    }
+    const [created] = await db
+      .insert(users)
+      .values({
+        name: input.name?.trim() || "Member",
+        email,
+        role: "member",
+      })
+      .returning();
+    user = created;
+  }
+  if (!user) return { ok: false, error: "Could not create your account" };
+  if (!user.isActive) {
+    return { ok: false, error: "This account is disabled. Please contact the gym" };
+  }
+
+  await createSession(user.id);
+  return { ok: true, role: user.role };
 }

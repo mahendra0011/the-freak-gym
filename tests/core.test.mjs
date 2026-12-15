@@ -32,6 +32,11 @@ import { generateWorkoutPlan, muscleRecovery, readinessScore, SIGNATURE_PROGRAMS
 import { adaptiveTdee as adaptiveEnergy, calorieFloor } from "../lib/os/tdee.ts";
 import { summarizeHealth } from "../lib/os/wearables-summary.ts";
 import { normalizeLang, t } from "../lib/os/i18n.ts";
+import { toCsv } from "../lib/os/csv.ts";
+import { formatMoney, formatINR } from "../lib/os/format.ts";
+import { goalCalorieAdjustment } from "../lib/os/tdee.ts";
+import { rateLimited } from "../lib/auth/rate-limit.ts";
+import { emailConfigured, sendOtpEmail } from "../lib/auth/email.ts";
 import { EXERCISES_SEED, FOODS_SEED } from "../lib/os/seeds.ts";
 import { createQrToken, verifyQrToken } from "../lib/os/qr.ts";
 
@@ -289,6 +294,54 @@ test("wearable summary averages nullable fields", () => {
 test("member i18n normalizes and translates", () => {
   assert.equal(normalizeLang("hi"), "hi");
   assert.equal(normalizeLang("fr"), "en");
+  assert.equal(normalizeLang("pa"), "pa");
+  assert.equal(normalizeLang("ta"), "ta");
   assert.equal(t("hi", "diet"), "आहार");
   assert.equal(t("en", "diet"), "Diet");
+  assert.ok(t("pa", "home").length > 0);
+  assert.ok(t("mr", "home").length > 0);
+  assert.ok(t("gu", "home").length > 0);
+  assert.ok(t("ta", "home").length > 0);
+});
+
+test("csv writer quotes commas, quotes and newlines", () => {
+  const csv = toCsv([["a", "b"], ["x,y", 'say "hi"'], ["line1\nline2", "plain"]]);
+  assert.ok(csv.includes('"x,y"'));
+  assert.ok(csv.includes('"say ""hi"""'));
+  assert.ok(csv.includes('"line1\nline2"'));
+  assert.ok(csv.endsWith("plain"));
+});
+
+test("formatMoney uses gym currency with INR fallback", () => {
+  assert.ok(formatINR(1500).includes("₹") || formatINR(1500).includes("INR"));
+  assert.ok(formatMoney(1500, "USD").includes("$"));
+  assert.ok(formatMoney(1500, "XX").includes("₹") || formatMoney(1500, "XX").includes("INR"));
+  assert.ok(formatMoney(1500, null).includes("₹") || formatMoney(1500, null).includes("INR"));
+});
+
+test("goal calorie adjustments are sane", () => {
+  assert.ok(goalCalorieAdjustment("fat_loss") < 0);
+  assert.ok(goalCalorieAdjustment("bulk") > 0);
+  assert.equal(goalCalorieAdjustment("maintain"), 0);
+  assert.equal(goalCalorieAdjustment(null), 0);
+});
+
+test("rate limiter blocks after limit in window", () => {
+  const key = `test:${Date.now()}`;
+  assert.equal(rateLimited(key, 3, 60000), false);
+  assert.equal(rateLimited(key, 3, 60000), false);
+  assert.equal(rateLimited(key, 3, 60000), false);
+  assert.equal(rateLimited(key, 3, 60000), true);
+});
+
+test("email OTP sender reports unconfigured without API key", async () => {
+  const prev = process.env.RESEND_API_KEY;
+  delete process.env.RESEND_API_KEY;
+  try {
+    assert.equal(emailConfigured(), false);
+    const res = await sendOtpEmail("someone@example.com", "123456");
+    assert.deepEqual(res, { sent: false, configured: false });
+  } finally {
+    if (prev) process.env.RESEND_API_KEY = prev;
+  }
 });

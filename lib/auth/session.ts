@@ -112,8 +112,11 @@ export async function createDemoSession(
 }
 
 export function demoLoginEnabled(): boolean {
-  // On by default (including production builds) so the demo accounts are
-  // always reachable for testing. Set DEMO_LOGIN_ENABLED=false to disable.
+  // Production-safe default: demo accounts are OFF unless explicitly enabled.
+  // Set DEMO_LOGIN_ENABLED=true only for staging/demo deployments.
+  if (process.env.NODE_ENV === "production") {
+    return process.env.DEMO_LOGIN_ENABLED === "true";
+  }
   return process.env.DEMO_LOGIN_ENABLED !== "false";
 }
 

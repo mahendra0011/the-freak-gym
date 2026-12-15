@@ -24,6 +24,11 @@ export async function POST(req: Request) {
   if (!parsed.success) {
     return apiError(400, "INVALID_BODY", "Enter email and password", parsed.error.flatten());
   }
+
+  const { rateLimited, clientKey } = await import("@/lib/auth/rate-limit");
+  if (rateLimited(`login:${clientKey(req)}:${parsed.data.email.toLowerCase()}`, 10, 15 * 60 * 1000)) {
+    return apiError(429, "RATE_LIMITED", "Too many login attempts. Please wait a few minutes and try again.");
+  }
   if (!isDbConfigured()) {
     return apiError(503, "DB_NOT_CONFIGURED", "Database is not configured");
   }
