@@ -50,11 +50,13 @@ function beep(ok: boolean) {
 export default function GateScreen({
   memberOptions,
   insideCount,
-  methods = { qr: true, manual: true, card: false, pin: false },
+  methods = { qr: true, manual: true, card: false, pin: false, gateQr: true },
+  gateQrInitial = null,
 }: {
   memberOptions: MemberOption[];
   insideCount: number;
-  methods?: { qr: boolean; manual: boolean; card: boolean; pin: boolean };
+  methods?: { qr: boolean; manual: boolean; card: boolean; pin: boolean; gateQr: boolean };
+  gateQrInitial?: { pin: string; qrDataUrl: string; secondsLeft: number } | null;
 }) {
   const router = useRouter();
   const [token, setToken] = useState("");
@@ -175,6 +177,28 @@ export default function GateScreen({
       setScanning(false);
     }
   };
+
+  /* Gate QR (member self check-in): rotating payload refreshed from the API. */
+  const [gateQr, setGateQr] = useState(gateQrInitial);
+  useEffect(() => {
+    if (!methods.gateQr) return;
+    let cancelled = false;
+    const refresh = async () => {
+      try {
+        const res = await fetch("/api/v1/attendance/gate-qr");
+        if (!res.ok) return;
+        const json = (await res.json()) as { data?: { pin: string; qrDataUrl: string; secondsLeft: number } };
+        if (!cancelled && json.data) setGateQr(json.data);
+      } catch {
+        // keep the last QR; the next tick retries
+      }
+    };
+    const timer = window.setInterval(refresh, 25000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [methods.gateQr]);
 
   const lookup = (memberId: string) => {
     setError(null);
@@ -415,6 +439,30 @@ export default function GateScreen({
               </Button>
               <p className="mt-1.5 text-[10px] text-white/30">
                 Wrong PINs lock after the limit set in Settings.
+              </p>
+            </div>
+          )}
+
+          {methods.gateQr && gateQr && (
+            <div className="mt-5 rounded-xl border border-[#0a8cff]/25 bg-[#0a8cff]/5 p-4 text-center">
+              <p className="text-[10px] font-bold tracking-[0.18em] text-[#7cc4ff] uppercase">
+                Gate QR — member scan
+              </p>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={gateQr.qrDataUrl}
+                alt="Gate QR code for member app scan"
+                className="mx-auto mt-3 h-[180px] w-[180px] rounded-lg bg-white p-1.5"
+              />
+              <p className="mt-2 text-[10px] tracking-wide text-white/40 uppercase">
+                Today&apos;s PIN (changes daily, QR every minute)
+              </p>
+              <p className="font-mono text-[26px] font-bold tracking-[0.35em] text-white">
+                {gateQr.pin}
+              </p>
+              <p className="mx-auto mt-1 max-w-[280px] text-[10.5px] leading-relaxed text-white/40">
+                Members scan this with the app&apos;s Scan page and enter the PIN. Forwarded
+                screenshots stop working after a minute and outside the gym.
               </p>
             </div>
           )}

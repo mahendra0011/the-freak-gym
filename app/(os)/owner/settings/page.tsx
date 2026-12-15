@@ -21,7 +21,7 @@ const DEMO_GYM: GymSettings = {
   geoLat: null,
   geoLng: null,
   geoRadiusM: 250,
-  attendance: { qr: true, manual: true, biometric: false, geoFence: true, card: false, pin: false },
+  attendance: { qr: true, manual: true, biometric: false, geoFence: true, card: false, pin: false, gateQr: true },
   attendanceConfig: {
     qr: { expirySeconds: 30, oneTimeUse: true },
     face: { deviceSn: "", deviceName: "Main Gate", duplicateMinutes: 10, autoRemoveExpired: true },

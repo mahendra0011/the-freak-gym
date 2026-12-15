@@ -385,13 +385,13 @@ test("geo helpers: haversine sanity + lat/lng parsing", () => {
 import { normalizeAttendanceMethods, DEFAULT_ATTENDANCE_METHODS } from "../lib/os/attendanceSettings.ts";
 
 test("attendance methods: defaults and normalization", () => {
-  assert.deepEqual(DEFAULT_ATTENDANCE_METHODS, { qr: true, manual: true, biometric: false, geoFence: true, card: false, pin: false });
+  assert.deepEqual(DEFAULT_ATTENDANCE_METHODS, { qr: true, manual: true, biometric: false, geoFence: true, card: false, pin: false, gateQr: true });
   assert.deepEqual(normalizeAttendanceMethods(undefined), DEFAULT_ATTENDANCE_METHODS);
   assert.deepEqual(normalizeAttendanceMethods(null), DEFAULT_ATTENDANCE_METHODS);
   assert.deepEqual(normalizeAttendanceMethods({}), DEFAULT_ATTENDANCE_METHODS);
   assert.deepEqual(
-    normalizeAttendanceMethods({ qr: false, manual: true, biometric: true, geoFence: false, card: false, pin: false }),
-    { qr: false, manual: true, biometric: true, geoFence: false, card: false, pin: false }
+    normalizeAttendanceMethods({ qr: false, manual: true, biometric: true, geoFence: false, card: false, pin: false, gateQr: true }),
+    { qr: false, manual: true, biometric: true, geoFence: false, card: false, pin: false, gateQr: true }
   );
   // non-boolean junk falls back to defaults per key
   assert.deepEqual(normalizeAttendanceMethods({ qr: "no", biometric: 1 }), DEFAULT_ATTENDANCE_METHODS);
@@ -434,4 +434,30 @@ test("qr token honours configured window and rejects wrong-window tokens", () =>
   assert.ok(verifyQrToken(tok30));
   assert.equal(verifyQrToken(tok30 + "x"), null);
   assert.equal(verifyQrToken("garbage"), null);
+});
+
+import { deriveDailyPin, createGateQrToken, verifyGateQrToken } from "../lib/os/gatePin.ts";
+
+test("gate pin: daily derivation stable within a day, changes next day", () => {
+  const gym = "9957324a-b203-4332-914d-9071965a5743";
+  const a = deriveDailyPin(gym, "2026-12-15");
+  assert.equal(a, deriveDailyPin(gym, "2026-12-15"));
+  assert.match(a, /^\d{6}$/);
+  assert.notEqual(a, deriveDailyPin(gym, "2026-12-16"));
+  assert.notEqual(a, deriveDailyPin("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", "2026-12-15"));
+});
+
+test("gate qr token: verifies fresh, previous window ok, stale/tampered rejected", () => {
+  const gym = "9957324a-b203-4332-914d-9071965a5743";
+  const base = Math.floor(Date.now() / 1000 / 60) * 60; // aligned to a 1-minute window
+  const token = createGateQrToken(gym, base);
+  const ok = verifyGateQrToken(token, base);
+  assert.ok(ok);
+  assert.equal(ok.gymId, gym);
+  assert.equal(ok.pin, deriveDailyPin(gym));
+  assert.ok(verifyGateQrToken(token, base + 119)); // previous window still accepted
+  assert.equal(verifyGateQrToken(token, base + 121), null); // stale screenshot dead
+  const tampered = token.replace(/\.(\d{6})\./, ".000000.");
+  assert.equal(verifyGateQrToken(tampered, base), null);
+  assert.equal(verifyGateQrToken("FGATE1.nope", base), null);
 });

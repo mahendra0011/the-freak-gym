@@ -8,7 +8,8 @@ import { createHmac, timingSafeEqual } from "node:crypto";
  * NOTE: create and verify MUST use the same windowSeconds for a gym.
  */
 
-function secret(): string {
+/** Shared HMAC secret for all QR tokens (member QR + gate QR). Server-only. */
+export function tokenSecret(): string {
   const value = process.env.SESSION_SECRET;
   if (value) return value;
   if (process.env.NODE_ENV === "production") {
@@ -38,7 +39,7 @@ export function qrSecondsLeft(windowSeconds: number = DEFAULT_QR_WINDOW_SECONDS)
 }
 
 function sign(payload: string): string {
-  return createHmac("sha256", secret()).update(payload).digest("base64url");
+  return createHmac("sha256", tokenSecret()).update(payload).digest("base64url");
 }
 
 export function createQrToken(

@@ -11,7 +11,7 @@ import { usePathname, useRouter } from "next/navigation";
  * form field, while a dialog is open, or on screens with a time-sensitive
  * token (gate scanner / member QR) so live data never interrupts input.
  */
-const SKIP_PREFIXES = ["/owner/attendance/gate", "/member/qr", "/auth"];
+const SKIP_PREFIXES = ["/owner/attendance/gate", "/member/qr", "/member/scan", "/auth"];
 
 export default function AutoRefresh({
   intervalMs = 30000,

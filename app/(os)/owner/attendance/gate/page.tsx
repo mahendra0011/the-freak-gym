@@ -3,6 +3,7 @@ import { requirePermission } from "@/lib/auth/session";
 import { isDbConfigured } from "@/lib/db/client";
 import { attendanceSummary, listMemberOptions } from "@/lib/os/attendance";
 import { getGymSettings } from "@/lib/os/settings";
+import { getGateQrPayload, type GateQrPayload } from "@/lib/os/gatePin";
 import GateScreen from "@/components/os/attendance/GateScreen";
 
 export const metadata: Metadata = { title: "Gate Screen" };
@@ -12,7 +13,8 @@ export default async function GatePage() {
 
   let memberOptions: Awaited<ReturnType<typeof listMemberOptions>> = [];
   let insideCount = 0;
-  let methods = { qr: true, manual: true, card: false, pin: false };
+  let methods = { qr: true, manual: true, card: false, pin: false, gateQr: true };
+  let gateQrInitial: GateQrPayload | null = null;
 
   if (user.gymId && isDbConfigured()) {
     try {
@@ -29,11 +31,22 @@ export default async function GatePage() {
           manual: settings.attendance.manual,
           card: settings.attendance.card,
           pin: settings.attendance.pin,
+          gateQr: settings.attendance.gateQr,
         };
+      if (methods.gateQr) {
+        gateQrInitial = await getGateQrPayload(user.gymId).catch(() => null);
+      }
     } catch {
       // DB unreachable — gate opens empty, actions will report the error
     }
   }
 
-  return <GateScreen memberOptions={memberOptions} insideCount={insideCount} methods={methods} />;
+  return (
+    <GateScreen
+      memberOptions={memberOptions}
+      insideCount={insideCount}
+      methods={methods}
+      gateQrInitial={gateQrInitial}
+    />
+  );
 }

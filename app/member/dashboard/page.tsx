@@ -7,6 +7,7 @@ import {
   Flame,
   MessageSquare,
   QrCode,
+  ScanLine,
   Sparkles,
   TrendingUp,
   Trophy,
@@ -102,6 +103,7 @@ export default async function MemberDashboardPage() {
 
   const quickActions = [
     { href: "/member/qr", label: "QR Check-in", icon: QrCode, color: "text-os-accent" },
+    { href: "/member/scan", label: "Gate Scan", icon: ScanLine, color: "text-[#0a8cff]" },
     { href: "/member/diet", label: "Diet Plan", icon: Apple, color: "text-emerald-400" },
     { href: "/member/workout", label: "Workout", icon: Dumbbell, color: "text-os-accent" },
     { href: "/member/ai-coach", label: "AI Coach", icon: Sparkles, color: "text-violet-400" },

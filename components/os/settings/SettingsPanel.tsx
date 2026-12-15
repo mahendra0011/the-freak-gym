@@ -31,6 +31,7 @@ const gymSchema = z.object({
     geoFence: z.boolean(),
     card: z.boolean(),
     pin: z.boolean(),
+    gateQr: z.boolean(),
   }),
   attendanceConfig: z.object({
     qr: z.object({
@@ -147,6 +148,7 @@ export default function SettingsPanel({
         geoFence: true,
         card: false,
         pin: false,
+        gateQr: true,
       },
       attendanceConfig: {
         qr: {
@@ -446,6 +448,28 @@ export default function SettingsPanel({
                         <input type="checkbox" className="h-4 w-4 shrink-0 cursor-pointer rounded border-os-line accent-[#0a8cff]" {...register("attendanceConfig.card.allowCardReplace")} />
                         Allow card replacement (lost card)
                       </label>
+                    </div>
+                  )}
+                </div>
+
+                {/* Gate QR self check-in */}
+                <div className="rounded-lg border border-os-line bg-os-surface px-3 py-2.5">
+                  <label className="flex items-start gap-2.5 text-[12px] leading-relaxed text-os-secondary">
+                    <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded border-os-line accent-[#0a8cff]" {...register("attendance.gateQr")} />
+                    <span><span className="font-semibold text-os-text">Gate QR self check-in</span> — Members scan the rotating gate QR with their app, enter the PIN shown, and check in themselves. Works only inside the gym location below (forwards expire in ~1 minute).</span>
+                  </label>
+                  {attWatch?.gateQr && (
+                    <div className="mt-2 pl-6">
+                      {!envStatus.sessionSecret ? (
+                        <div className="rounded-lg border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-[11px] leading-relaxed text-amber-200">
+                          This method will not work yet. <b>Give credentials to your developer for making it functional.</b>
+                          <div className="mt-0.5 font-mono">Required: SESSION_SECRET</div>
+                        </div>
+                      ) : (
+                        <p className="text-[11px] leading-relaxed text-os-muted">
+                          Daily PIN + rotating QR appear on the gate screen (staff only). Needs the gym location saved below.
+                        </p>
+                      )}
                     </div>
                   )}
                 </div>

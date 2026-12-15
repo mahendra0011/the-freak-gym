@@ -53,6 +53,7 @@ export async function updateSettingsAction(input: {
           geoFence: z.boolean(),
           card: z.boolean(),
           pin: z.boolean(),
+          gateQr: z.boolean(),
         })
         .optional(),
       attendanceConfig: z

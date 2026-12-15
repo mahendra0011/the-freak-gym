@@ -96,6 +96,7 @@ export const attendanceMethodEnum = pgEnum("attendance_method", [
   "geo",
   "card",
   "pin",
+  "gateqr",
 ]);
 
 export const leadStageEnum = pgEnum("lead_stage", [

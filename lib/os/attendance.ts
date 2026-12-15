@@ -124,7 +124,7 @@ export async function listAbsentMembers(
   });
 }
 
-export type AttendanceMethod = "qr" | "face" | "fingerprint" | "manual" | "geo" | "card" | "pin";
+export type AttendanceMethod = "qr" | "face" | "fingerprint" | "manual" | "geo" | "card" | "pin" | "gateqr";
 
 export async function checkInMember(
   gymId: string,

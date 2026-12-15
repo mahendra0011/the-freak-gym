@@ -19,6 +19,11 @@ export type AttendanceMethods = {
   card: boolean;
   /** Membership ID + PIN at the gate. */
   pin: boolean;
+  /**
+   * Member self check-in: scan the rotating gate QR with the app, enter the
+   * PIN shown, check in from inside the gym geo-fence.
+   */
+  gateQr: boolean;
 };
 
 export const DEFAULT_ATTENDANCE_METHODS: AttendanceMethods = {
@@ -28,6 +33,7 @@ export const DEFAULT_ATTENDANCE_METHODS: AttendanceMethods = {
   geoFence: true,
   card: false,
   pin: false,
+  gateQr: true,
 };
 
 export function normalizeAttendanceMethods(raw: unknown): AttendanceMethods {
@@ -41,6 +47,7 @@ export function normalizeAttendanceMethods(raw: unknown): AttendanceMethods {
     geoFence: pick("geoFence"),
     card: pick("card"),
     pin: pick("pin"),
+    gateQr: pick("gateQr"),
   };
 }
 
@@ -142,4 +149,5 @@ export const METHOD_ENV_REQUIREMENTS: Record<string, string[]> = {
   geoFence: [],
   card: [],
   pin: [],
+  gateQr: ["SESSION_SECRET"],
 };
