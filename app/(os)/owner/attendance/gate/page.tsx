@@ -12,7 +12,7 @@ export default async function GatePage() {
 
   let memberOptions: Awaited<ReturnType<typeof listMemberOptions>> = [];
   let insideCount = 0;
-  let methods = { qr: true, manual: true };
+  let methods = { qr: true, manual: true, card: false, pin: false };
 
   if (user.gymId && isDbConfigured()) {
     try {
@@ -23,7 +23,13 @@ export default async function GatePage() {
       ]);
       memberOptions = options;
       insideCount = summary.inside;
-      if (settings) methods = { qr: settings.attendance.qr, manual: settings.attendance.manual };
+      if (settings)
+        methods = {
+          qr: settings.attendance.qr,
+          manual: settings.attendance.manual,
+          card: settings.attendance.card,
+          pin: settings.attendance.pin,
+        };
     } catch {
       // DB unreachable — gate opens empty, actions will report the error
     }

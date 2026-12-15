@@ -73,6 +73,7 @@ export default async function QrPage({
   let geoLocating = false;
   let geoBlocked = false;
   let qrDisabled = false;
+  let qrExpiry = 30;
   let geoDistanceM: number | null = null;
   let geoRadiusM = 250;
   if (!demo && user.gymId && isDbConfigured()) {
@@ -80,6 +81,7 @@ export default async function QrPage({
       const settings = await getGymSettings(user.gymId);
       if (settings) {
         qrDisabled = !settings.attendance.qr;
+        qrExpiry = settings.attendanceConfig.qr.expirySeconds;
         const fence = evaluateGeoFence(devicePoint, settings);
         if (fence.configured && settings.attendance.geoFence) {
           geoRadiusM = fence.radiusM;
@@ -97,11 +99,11 @@ export default async function QrPage({
   }
 
   // Dynamic QR: same signed 30s token the gate screen verifies (A1).
-  const secondsLeft = qrSecondsLeft();
-  const windowStart = qrWindow() * 30;
+  const secondsLeft = qrSecondsLeft(qrExpiry);
+  const windowStart = qrWindow(Math.floor(Date.now() / 1000), qrExpiry) * qrExpiry;
   if (memberId && user.gymId && !demo && !geoLocating && !geoBlocked && !qrDisabled) {
     try {
-      const token = createQrToken(memberId, user.gymId);
+      const token = createQrToken(memberId, user.gymId, qrExpiry);
       qrData = await QRCode.toDataURL(token, { width: 280, margin: 2 });
     } catch {
       qrData = "";

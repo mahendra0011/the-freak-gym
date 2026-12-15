@@ -24,6 +24,7 @@ const bodySchema = z.object({
   gymCode: z.string().min(4),
   memberCode: z.string().optional(),
   phone: z.string().optional(),
+  deviceSn: z.string().optional(),
   type: z.enum(["in", "out"]),
 });
 
@@ -77,6 +78,12 @@ export async function POST(req: Request) {
     );
   }
 
+  // If the owner pinned a device serial in Settings, only that device may push.
+  const expectedSn = gymSettings?.attendanceConfig.face.deviceSn?.trim();
+  if (expectedSn && parsed.data.deviceSn?.trim() !== expectedSn) {
+    return NextResponse.json({ error: "Unknown device serial number" }, { status: 403 });
+  }
+
   const memberId = await findMemberIdByCodeOrPhone(gym.id, identifier);
   if (!memberId) return NextResponse.json({ error: "Member not found" }, { status: 404 });
 
@@ -96,7 +103,9 @@ export async function POST(req: Request) {
 
   try {
     if (type === "in") {
-      const row = await checkInMember(gym.id, memberId, null, "fingerprint");
+      const row = await checkInMember(gym.id, memberId, null, "fingerprint", {
+        duplicateMinutes: gymSettings?.attendanceConfig.face.duplicateMinutes ?? 10,
+      });
       return NextResponse.json({ ok: true, decision: info.status === "frozen" ? "warn" : "allow", attendanceId: row.id, member: info.name, memberCode: info.memberCode });
     }
     await checkoutByMember(gym.id, memberId);

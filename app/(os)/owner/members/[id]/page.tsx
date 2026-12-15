@@ -31,6 +31,7 @@ import { addDays, todayIST } from "@/lib/os/membership";
 import { formatDateIST } from "@/lib/os/format";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import MemberActions from "@/components/os/members/MemberActions";
+import MemberAccessCard from "@/components/os/members/MemberAccessCard";
 import MemberDocForm from "@/components/os/members/MemberDocForm";
 import MemberNotesEditor from "@/components/os/members/MemberNotesEditor";
 import DeleteMemberButton from "@/components/os/members/DeleteMemberButton";
@@ -225,6 +226,10 @@ export default async function MemberProfilePage({
           plans={plans}
           memberOptions={memberOptions}
         />
+
+        <div className="mt-4">
+          <MemberAccessCard memberId={member.id} initialCard={member.cardNumber} hasPin={member.hasPin} />
+        </div>
       </div>
 
       <Tabs defaultValue="overview">

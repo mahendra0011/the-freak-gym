@@ -29,6 +29,34 @@ const gymSchema = z.object({
     manual: z.boolean(),
     biometric: z.boolean(),
     geoFence: z.boolean(),
+    card: z.boolean(),
+    pin: z.boolean(),
+  }),
+  attendanceConfig: z.object({
+    qr: z.object({
+      expirySeconds: z
+        .string()
+        .refine((v) => Number.isInteger(Number(v)) && Number(v) >= 15 && Number(v) <= 300, "QR expiry must be 15-300 seconds"),
+      oneTimeUse: z.boolean(),
+    }),
+    face: z.object({
+      deviceSn: z.string().max(64),
+      deviceName: z.string().max(64),
+      duplicateMinutes: z
+        .string()
+        .refine((v) => Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= 1440, "Duplicate window must be 1-1440 minutes"),
+      autoRemoveExpired: z.boolean(),
+    }),
+    card: z.object({
+      readerType: z.string().max(64),
+      allowCardReplace: z.boolean(),
+    }),
+    pin: z.object({
+      pinLength: z.enum(["4", "5", "6"]),
+      maxAttempts: z
+        .string()
+        .refine((v) => Number.isInteger(Number(v)) && Number(v) >= 3 && Number(v) <= 20, "Attempts must be 3-20"),
+    }),
   }),
   geoLat: z
     .string()
@@ -81,10 +109,13 @@ export default function SettingsPanel({
   gym,
   branches,
   demo = false,
+  envStatus = { sessionSecret: false, deviceSecret: false },
 }: {
   gym: GymSettings;
   branches: BranchRow[];
   demo?: boolean;
+  /** Server env presence (booleans only — key values never reach the client). */
+  envStatus?: { sessionSecret: boolean; deviceSecret: boolean };
 }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
@@ -96,6 +127,7 @@ export default function SettingsPanel({
     register,
     handleSubmit,
     setValue,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm<z.infer<typeof gymSchema>>({
     resolver: zodResolver(gymSchema) as unknown as Resolver<z.infer<typeof gymSchema>>,
@@ -108,12 +140,41 @@ export default function SettingsPanel({
       customFields: (gym.customDefs ?? []).join(", "),
       autoBlockExpired: gym.autoBlockExpired ?? false,
       currency: gym.currency ?? "INR",
-      attendance: gym.attendance ?? { qr: true, manual: true, biometric: false, geoFence: true },
+      attendance: gym.attendance ?? {
+        qr: true,
+        manual: true,
+        biometric: false,
+        geoFence: true,
+        card: false,
+        pin: false,
+      },
+      attendanceConfig: {
+        qr: {
+          expirySeconds: String(gym.attendanceConfig?.qr.expirySeconds ?? 30),
+          oneTimeUse: gym.attendanceConfig?.qr.oneTimeUse ?? true,
+        },
+        face: {
+          deviceSn: gym.attendanceConfig?.face.deviceSn ?? "",
+          deviceName: gym.attendanceConfig?.face.deviceName ?? "Main Gate",
+          duplicateMinutes: String(gym.attendanceConfig?.face.duplicateMinutes ?? 10),
+          autoRemoveExpired: gym.attendanceConfig?.face.autoRemoveExpired ?? true,
+        },
+        card: {
+          readerType: gym.attendanceConfig?.card.readerType ?? "USB (keyboard)",
+          allowCardReplace: gym.attendanceConfig?.card.allowCardReplace ?? true,
+        },
+        pin: {
+          pinLength: String(gym.attendanceConfig?.pin.pinLength ?? 4) as "4" | "5" | "6",
+          maxAttempts: String(gym.attendanceConfig?.pin.maxAttempts ?? 5),
+        },
+      },
       geoLat: gym.geoLat != null ? String(gym.geoLat) : "",
       geoLng: gym.geoLng != null ? String(gym.geoLng) : "",
       geoRadiusM: String(gym.geoRadiusM ?? 250),
     },
   });
+
+  const attWatch = watch("attendance");
 
   const {
     register: registerBranch,
@@ -151,6 +212,26 @@ export default function SettingsPanel({
       geoLat: data.geoLat ? Number(data.geoLat) : null,
       geoLng: data.geoLng ? Number(data.geoLng) : null,
       geoRadiusM: data.geoRadiusM ? Number(data.geoRadiusM) : 250,
+      attendanceConfig: {
+        qr: {
+          expirySeconds: Number(data.attendanceConfig.qr.expirySeconds),
+          oneTimeUse: data.attendanceConfig.qr.oneTimeUse,
+        },
+        face: {
+          deviceSn: data.attendanceConfig.face.deviceSn,
+          deviceName: data.attendanceConfig.face.deviceName,
+          duplicateMinutes: Number(data.attendanceConfig.face.duplicateMinutes),
+          autoRemoveExpired: data.attendanceConfig.face.autoRemoveExpired,
+        },
+        card: {
+          readerType: data.attendanceConfig.card.readerType,
+          allowCardReplace: data.attendanceConfig.card.allowCardReplace,
+        },
+        pin: {
+          pinLength: Number(data.attendanceConfig.pin.pinLength),
+          maxAttempts: Number(data.attendanceConfig.pin.maxAttempts),
+        },
+      },
     });
     if (res.ok) {
       setSaved(true);
@@ -258,28 +339,145 @@ export default function SettingsPanel({
                 the member app and gate screen.
               </p>
               <div className="mt-3 space-y-2">
-                {(
-                  [
-                    ["qr", "QR scan check-in", "Member app dynamic QR scanned at the gate (camera or USB scanner)."],
-                    ["manual", "Manual check-in", "Staff search by name/phone and check in from the gate screen or Attendance page."],
-                    ["biometric", "Biometric device", "Fingerprint machine push attendance. Needs DEVICE_SYNC_SECRET in the server environment — ask your developer to configure it (see Integrations)."],
-                    ["geoFence", "Geo-fence for QR", "Generate the member QR only inside the gym location radius below. Needs latitude/longitude saved."],
-                  ] as const
-                ).map(([key, title, desc]) => (
-                  <label
-                    key={key}
-                    className="flex items-start gap-2.5 rounded-lg border border-os-line bg-os-surface px-3 py-2.5 text-[12px] leading-relaxed text-os-secondary"
-                  >
-                    <input
-                      type="checkbox"
-                      className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded border-os-line accent-[#0a8cff]"
-                      {...register(`attendance.${key}`)}
-                    />
-                    <span>
-                      <span className="font-semibold text-os-text">{title}</span> — {desc}
-                    </span>
+                {/* QR */}
+                <div className="rounded-lg border border-os-line bg-os-surface px-3 py-2.5">
+                  <label className="flex items-start gap-2.5 text-[12px] leading-relaxed text-os-secondary">
+                    <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded border-os-line accent-[#0a8cff]" {...register("attendance.qr")} />
+                    <span><span className="font-semibold text-os-text">QR scan check-in</span> — Member app dynamic QR scanned at the gate (camera or USB scanner).</span>
                   </label>
-                ))}
+                  {attWatch?.qr && (
+                    <div className="mt-3 space-y-2.5 pl-6">
+                      {!envStatus.sessionSecret && (
+                        <div className="rounded-lg border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-[11px] leading-relaxed text-amber-200">
+                          This method will not work yet. <b>Give credentials to your developer for making it functional.</b>
+                          <div className="mt-0.5 font-mono">Required: SESSION_SECRET</div>
+                        </div>
+                      )}
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <div>
+                          <Label htmlFor="att-qrexpiry">QR expiry (seconds)</Label>
+                          <Input id="att-qrexpiry" inputMode="numeric" placeholder="30" {...register("attendanceConfig.qr.expirySeconds")} />
+                          <p className="mt-1 text-[10px] text-os-muted">15-300. Screenshots expire with the token.</p>
+                        </div>
+                      </div>
+                      <label className="flex items-center gap-2 text-[12px] text-os-secondary">
+                        <input type="checkbox" className="h-4 w-4 shrink-0 cursor-pointer rounded border-os-line accent-[#0a8cff]" {...register("attendanceConfig.qr.oneTimeUse")} />
+                        One-time use only (block re-scan of the same QR)
+                      </label>
+                      {errors.attendanceConfig?.qr?.expirySeconds && <p className="text-[11px] text-[#ff8a8a]">{errors.attendanceConfig.qr.expirySeconds.message}</p>}
+                    </div>
+                  )}
+                </div>
+
+                {/* Manual */}
+                <div className="rounded-lg border border-os-line bg-os-surface px-3 py-2.5">
+                  <label className="flex items-start gap-2.5 text-[12px] leading-relaxed text-os-secondary">
+                    <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded border-os-line accent-[#0a8cff]" {...register("attendance.manual")} />
+                    <span><span className="font-semibold text-os-text">Manual check-in</span> — Staff search by name/phone and check in from the gate screen or Attendance page.</span>
+                  </label>
+                  {attWatch?.manual && <p className="mt-2 pl-6 text-[11px] text-emerald-300">No developer credentials needed.</p>}
+                </div>
+
+                {/* Face / Fingerprint */}
+                <div className="rounded-lg border border-os-line bg-os-surface px-3 py-2.5">
+                  <label className="flex items-start gap-2.5 text-[12px] leading-relaxed text-os-secondary">
+                    <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded border-os-line accent-[#0a8cff]" {...register("attendance.biometric")} />
+                    <span><span className="font-semibold text-os-text">Face / Fingerprint device</span> — ZKTeco/eSSL machine pushes attendance via the bridge API.</span>
+                  </label>
+                  {attWatch?.biometric && (
+                    <div className="mt-3 space-y-2.5 pl-6">
+                      {!envStatus.deviceSecret && (
+                        <div className="rounded-lg border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-[11px] leading-relaxed text-amber-200">
+                          This method will not work yet. <b>Give credentials to your developer for making it functional.</b>
+                          <div className="mt-0.5 font-mono">Required: DEVICE_SYNC_SECRET</div>
+                        </div>
+                      )}
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <div>
+                          <Label htmlFor="att-devsn">Device serial number</Label>
+                          <Input id="att-devsn" placeholder="Leave empty to allow any device" {...register("attendanceConfig.face.deviceSn")} />
+                          <p className="mt-1 text-[10px] text-os-muted">From the device menu (Device Info). Only this device may push.</p>
+                        </div>
+                        <div>
+                          <Label htmlFor="att-devname">Device name</Label>
+                          <Input id="att-devname" placeholder="Main Gate" {...register("attendanceConfig.face.deviceName")} />
+                        </div>
+                        <div>
+                          <Label htmlFor="att-dup">Duplicate punch ignore (minutes)</Label>
+                          <Input id="att-dup" inputMode="numeric" placeholder="10" {...register("attendanceConfig.face.duplicateMinutes")} />
+                        </div>
+                      </div>
+                      <label className="flex items-center gap-2 text-[12px] text-os-secondary">
+                        <input type="checkbox" className="h-4 w-4 shrink-0 cursor-pointer rounded border-os-line accent-[#0a8cff]" {...register("attendanceConfig.face.autoRemoveExpired")} />
+                        Auto-remove expired members from device (bridge script)
+                      </label>
+                      {errors.attendanceConfig?.face?.duplicateMinutes && <p className="text-[11px] text-[#ff8a8a]">{errors.attendanceConfig.face.duplicateMinutes.message}</p>}
+                    </div>
+                  )}
+                </div>
+
+                {/* Geo-fence */}
+                <div className="rounded-lg border border-os-line bg-os-surface px-3 py-2.5">
+                  <label className="flex items-start gap-2.5 text-[12px] leading-relaxed text-os-secondary">
+                    <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded border-os-line accent-[#0a8cff]" {...register("attendance.geoFence")} />
+                    <span><span className="font-semibold text-os-text">Geo-fence for QR</span> — Generate the member QR only inside the gym location radius below. Needs latitude/longitude saved.</span>
+                  </label>
+                </div>
+
+                {/* RFID Card */}
+                <div className="rounded-lg border border-os-line bg-os-surface px-3 py-2.5">
+                  <label className="flex items-start gap-2.5 text-[12px] leading-relaxed text-os-secondary">
+                    <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded border-os-line accent-[#0a8cff]" {...register("attendance.card")} />
+                    <span><span className="font-semibold text-os-text">RFID / NFC card</span> — Member taps card at the gate reader. Assign card numbers from each member profile.</span>
+                  </label>
+                  {attWatch?.card && (
+                    <div className="mt-3 space-y-2.5 pl-6">
+                      <p className="text-[11px] text-emerald-300">No developer credentials needed.</p>
+                      <div>
+                        <Label htmlFor="att-reader">Reader type</Label>
+                        <select id="att-reader" className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground outline-none" {...register("attendanceConfig.card.readerType")}>
+                          <option>USB (keyboard)</option>
+                          <option>NFC phone</option>
+                          <option>Serial / other</option>
+                        </select>
+                        <p className="mt-1 text-[10px] text-os-muted">USB readers type the card number like a keyboard — that is all this screen needs.</p>
+                      </div>
+                      <label className="flex items-center gap-2 text-[12px] text-os-secondary">
+                        <input type="checkbox" className="h-4 w-4 shrink-0 cursor-pointer rounded border-os-line accent-[#0a8cff]" {...register("attendanceConfig.card.allowCardReplace")} />
+                        Allow card replacement (lost card)
+                      </label>
+                    </div>
+                  )}
+                </div>
+
+                {/* PIN */}
+                <div className="rounded-lg border border-os-line bg-os-surface px-3 py-2.5">
+                  <label className="flex items-start gap-2.5 text-[12px] leading-relaxed text-os-secondary">
+                    <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded border-os-line accent-[#0a8cff]" {...register("attendance.pin")} />
+                    <span><span className="font-semibold text-os-text">PIN / Membership ID</span> — Member enters ID + PIN at the gate keypad. Set member PINs from each profile.</span>
+                  </label>
+                  {attWatch?.pin && (
+                    <div className="mt-3 space-y-2.5 pl-6">
+                      <p className="text-[11px] text-emerald-300">No developer credentials needed.</p>
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <div>
+                          <Label htmlFor="att-pinlen">PIN length</Label>
+                          <select id="att-pinlen" className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground outline-none" {...register("attendanceConfig.pin.pinLength")}>
+                            <option value="4">4 digits</option>
+                            <option value="5">5 digits</option>
+                            <option value="6">6 digits</option>
+                          </select>
+                        </div>
+                        <div>
+                          <Label htmlFor="att-pinatt">Lock after wrong attempts</Label>
+                          <Input id="att-pinatt" inputMode="numeric" placeholder="5" {...register("attendanceConfig.pin.maxAttempts")} />
+                          <p className="mt-1 text-[10px] text-os-muted">Locks the PIN for 15 minutes.</p>
+                        </div>
+                      </div>
+                      {errors.attendanceConfig?.pin?.maxAttempts && <p className="text-[11px] text-[#ff8a8a]">{errors.attendanceConfig.pin.maxAttempts.message}</p>}
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
             <div className="rounded-xl border border-os-line bg-os-inset/40 px-3.5 py-3">

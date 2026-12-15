@@ -373,7 +373,7 @@ test("geo-fence: unconfigured gym imposes no restriction", () => {
 
 test("geo helpers: haversine sanity + lat/lng parsing", () => {
   assert.equal(haversineMeters({ lat: 23.1696, lng: 79.9437 }, { lat: 23.1696, lng: 79.9437 }), 0);
-  // 0.01 degree latitude ˜ 1.11 km
+  // 0.01 degree latitude ï¿½ 1.11 km
   const d = haversineMeters({ lat: 23.17, lng: 79.94 }, { lat: 23.18, lng: 79.94 });
   assert.ok(d >= 1000 && d <= 1250);
   assert.deepEqual(parseLatLng("23.1696", "79.9437"), { lat: 23.1696, lng: 79.9437 });
@@ -385,14 +385,53 @@ test("geo helpers: haversine sanity + lat/lng parsing", () => {
 import { normalizeAttendanceMethods, DEFAULT_ATTENDANCE_METHODS } from "../lib/os/attendanceSettings.ts";
 
 test("attendance methods: defaults and normalization", () => {
-  assert.deepEqual(DEFAULT_ATTENDANCE_METHODS, { qr: true, manual: true, biometric: false, geoFence: true });
+  assert.deepEqual(DEFAULT_ATTENDANCE_METHODS, { qr: true, manual: true, biometric: false, geoFence: true, card: false, pin: false });
   assert.deepEqual(normalizeAttendanceMethods(undefined), DEFAULT_ATTENDANCE_METHODS);
   assert.deepEqual(normalizeAttendanceMethods(null), DEFAULT_ATTENDANCE_METHODS);
   assert.deepEqual(normalizeAttendanceMethods({}), DEFAULT_ATTENDANCE_METHODS);
   assert.deepEqual(
-    normalizeAttendanceMethods({ qr: false, manual: true, biometric: true, geoFence: false }),
-    { qr: false, manual: true, biometric: true, geoFence: false }
+    normalizeAttendanceMethods({ qr: false, manual: true, biometric: true, geoFence: false, card: false, pin: false }),
+    { qr: false, manual: true, biometric: true, geoFence: false, card: false, pin: false }
   );
   // non-boolean junk falls back to defaults per key
   assert.deepEqual(normalizeAttendanceMethods({ qr: "no", biometric: 1 }), DEFAULT_ATTENDANCE_METHODS);
+});
+
+import { normalizeAttendanceConfig, DEFAULT_ATTENDANCE_CONFIG } from "../lib/os/attendanceSettings.ts";
+import { clampQrWindow } from "../lib/os/qr.ts";
+
+test("attendance config: defaults, clamping and junk fallback", () => {
+  assert.deepEqual(normalizeAttendanceConfig(undefined), DEFAULT_ATTENDANCE_CONFIG);
+  const cfg = normalizeAttendanceConfig({
+    qr: { expirySeconds: 9999, oneTimeUse: false },
+    face: { deviceSn: "ABC123", duplicateMinutes: 0, autoRemoveExpired: false },
+    card: { readerType: "NFC phone", allowCardReplace: false },
+    pin: { pinLength: 9, maxAttempts: 2 },
+  });
+  assert.equal(cfg.qr.expirySeconds, 300);
+  assert.equal(cfg.qr.oneTimeUse, false);
+  assert.equal(cfg.face.deviceSn, "ABC123");
+  assert.equal(cfg.face.duplicateMinutes, 1);
+  assert.equal(cfg.face.autoRemoveExpired, false);
+  assert.equal(cfg.face.deviceName, "Main Gate");
+  assert.equal(cfg.card.readerType, "NFC phone");
+  assert.equal(cfg.card.allowCardReplace, false);
+  assert.equal(cfg.pin.pinLength, 6);
+  assert.equal(cfg.pin.maxAttempts, 3);
+});
+
+test("qr token honours configured window and rejects wrong-window tokens", () => {
+  assert.equal(clampQrWindow(45), 45);
+  assert.equal(clampQrWindow(5), 15);
+  assert.equal(clampQrWindow(undefined), 30);
+  const memberId = "2d6d3a26-f69c-4888-8aa1-66e9fccdf8b0";
+  const gymId = "9957324a-b203-4332-914d-9071965a5743";
+  const tok45 = createQrToken(memberId, gymId, 45);
+  assert.deepEqual(verifyQrToken(tok45, 45), { memberId, gymId });
+  // verified against a different window -> window number differs -> rejected
+  assert.equal(verifyQrToken(tok45, 30), null);
+  const tok30 = createQrToken(memberId, gymId);
+  assert.ok(verifyQrToken(tok30));
+  assert.equal(verifyQrToken(tok30 + "x"), null);
+  assert.equal(verifyQrToken("garbage"), null);
 });

@@ -9,6 +9,8 @@ import {
   Ban,
   Camera,
   CheckCircle2,
+  CreditCard,
+  KeyRound,
   QrCode,
   ScanLine,
   Search,
@@ -20,7 +22,9 @@ import { Input } from "@/components/ui/input";
 import { formatDateIST, formatINR } from "@/lib/os/format";
 import {
   gateAllowAction,
+  gateCardAction,
   gateLookupAction,
+  gatePinAction,
   verifyGateQrAction,
   type GateResult,
 } from "@/app/actions/gate";
@@ -46,14 +50,17 @@ function beep(ok: boolean) {
 export default function GateScreen({
   memberOptions,
   insideCount,
-  methods = { qr: true, manual: true },
+  methods = { qr: true, manual: true, card: false, pin: false },
 }: {
   memberOptions: MemberOption[];
   insideCount: number;
-  methods?: { qr: boolean; manual: boolean };
+  methods?: { qr: boolean; manual: boolean; card: boolean; pin: boolean };
 }) {
   const router = useRouter();
   const [token, setToken] = useState("");
+  const [cardNo, setCardNo] = useState("");
+  const [pinCode, setPinCode] = useState("");
+  const [pinValue, setPinValue] = useState("");
   const [query, setQuery] = useState("");
   const [result, setResult] = useState<GateResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -173,6 +180,29 @@ export default function GateScreen({
     setError(null);
     startTransition(async () => {
       show(await gateLookupAction(memberId));
+    });
+  };
+
+  const verifyCard = () => {
+    if (!cardNo.trim()) return;
+    setError(null);
+    startTransition(async () => {
+      const res = await gateCardAction(cardNo);
+      show(res);
+      if (res.ok) setCardNo("");
+    });
+  };
+
+  const verifyPin = () => {
+    if (!pinCode.trim() || !pinValue.trim()) return;
+    setError(null);
+    startTransition(async () => {
+      const res = await gatePinAction(pinCode, pinValue);
+      show(res);
+      if (res.ok) {
+        setPinCode("");
+        setPinValue("");
+      }
     });
   };
 
@@ -328,6 +358,65 @@ export default function GateScreen({
             ))}
           </div>
             </>
+          )}
+
+          {methods.card && (
+            <div className="mt-5">
+              <div className="flex items-center gap-3">
+                <span className="h-px flex-1 bg-white/[0.08]" />
+                <span className="text-[10px] tracking-wide text-white/30 uppercase">RFID card</span>
+                <span className="h-px flex-1 bg-white/[0.08]" />
+              </div>
+              <div className="mt-3 flex gap-2">
+                <Input
+                  value={cardNo}
+                  onChange={(e) => setCardNo(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && verifyCard()}
+                  placeholder="Tap card on reader…"
+                  className="font-mono text-[11px]"
+                />
+                <Button onClick={verifyCard} disabled={pending || !cardNo.trim()}>
+                  <CreditCard className="h-4 w-4" /> Verify
+                </Button>
+              </div>
+              <p className="mt-1.5 text-[10px] text-white/30">
+                USB readers type the card number automatically; press Enter or Verify.
+              </p>
+            </div>
+          )}
+
+          {methods.pin && (
+            <div className="mt-5">
+              <div className="flex items-center gap-3">
+                <span className="h-px flex-1 bg-white/[0.08]" />
+                <span className="text-[10px] tracking-wide text-white/30 uppercase">PIN check-in</span>
+                <span className="h-px flex-1 bg-white/[0.08]" />
+              </div>
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <input
+                  value={pinCode}
+                  onChange={(e) => setPinCode(e.target.value)}
+                  placeholder="Member ID (FRK-0001)"
+                  className="h-9 rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 font-mono text-[12px] text-white placeholder:text-white/30 focus:border-[#0a8cff]/50 focus:outline-none"
+                />
+                <input
+                  value={pinValue}
+                  onChange={(e) => setPinValue(e.target.value.replace(/\D/g, ""))}
+                  onKeyDown={(e) => e.key === "Enter" && verifyPin()}
+                  placeholder="PIN"
+                  inputMode="numeric"
+                  type="password"
+                  autoComplete="off"
+                  className="h-9 rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 font-mono text-[12px] text-white placeholder:text-white/30 focus:border-[#0a8cff]/50 focus:outline-none"
+                />
+              </div>
+              <Button className="mt-2 w-full" onClick={verifyPin} disabled={pending || !pinCode.trim() || !pinValue.trim()}>
+                <KeyRound className="h-4 w-4" /> Verify PIN
+              </Button>
+              <p className="mt-1.5 text-[10px] text-white/30">
+                Wrong PINs lock after the limit set in Settings.
+              </p>
+            </div>
           )}
 
           {error && (

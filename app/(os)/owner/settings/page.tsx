@@ -21,7 +21,13 @@ const DEMO_GYM: GymSettings = {
   geoLat: null,
   geoLng: null,
   geoRadiusM: 250,
-  attendance: { qr: true, manual: true, biometric: false, geoFence: true },
+  attendance: { qr: true, manual: true, biometric: false, geoFence: true, card: false, pin: false },
+  attendanceConfig: {
+    qr: { expirySeconds: 30, oneTimeUse: true },
+    face: { deviceSn: "", deviceName: "Main Gate", duplicateMinutes: 10, autoRemoveExpired: true },
+    card: { readerType: "USB (keyboard)", allowCardReplace: true },
+    pin: { pinLength: 4, maxAttempts: 5 },
+  },
 };
 
 const DEMO_BRANCHES: BranchRow[] = [
@@ -54,7 +60,15 @@ export default async function SettingsPage() {
 
   return (
     <div className="mx-auto max-w-7xl">
-      <SettingsPanel gym={gym} branches={branches} demo={demo} />
+      <SettingsPanel
+        gym={gym}
+        branches={branches}
+        demo={demo}
+        envStatus={{
+          sessionSecret: Boolean(process.env.SESSION_SECRET),
+          deviceSecret: Boolean(process.env.DEVICE_SYNC_SECRET),
+        }}
+      />
     </div>
   );
 }

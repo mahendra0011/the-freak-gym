@@ -94,6 +94,8 @@ export const attendanceMethodEnum = pgEnum("attendance_method", [
   "fingerprint",
   "manual",
   "geo",
+  "card",
+  "pin",
 ]);
 
 export const leadStageEnum = pgEnum("lead_stage", [
@@ -332,6 +334,12 @@ export const members = pgTable(
       onDelete: "set null",
     }),
     notes: text("notes"),
+    /** RFID/NFC card number for card-tap check-in (gym-unique when set). */
+    cardNumber: text("card_number"),
+    /** Check-in PIN (scrypt hash, never the plain PIN). Null = PIN not set. */
+    pinHash: text("pin_hash"),
+    pinFailedAttempts: integer("pin_failed_attempts").notNull().default(0),
+    pinLockedUntil: timestamp("pin_locked_until", { withTimezone: true }),
     /** Soft-delete (trash). Non-null = deleted, hidden from lists, restorable. */
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
@@ -339,6 +347,7 @@ export const members = pgTable(
   },
   (t) => [
     uniqueIndex("members_gym_code_uq").on(t.gymId, t.memberCode),
+    uniqueIndex("members_gym_card_uq").on(t.gymId, t.cardNumber),
     index("members_gym_status_idx").on(t.gymId, t.status),
     index("members_user_idx").on(t.userId),
   ]

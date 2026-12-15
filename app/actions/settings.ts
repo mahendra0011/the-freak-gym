@@ -8,6 +8,7 @@ import {
   createBranch,
   updateGymSettings,
   type AttendanceMethods,
+  type AttendanceConfig,
 } from "@/lib/os/settings";
 
 type Result = { ok: boolean; error?: string };
@@ -25,6 +26,7 @@ export async function updateSettingsAction(input: {
   geoLng?: number | null;
   geoRadiusM?: number;
   attendance?: AttendanceMethods;
+  attendanceConfig?: AttendanceConfig;
 }): Promise<Result> {
   const user = await requireStaff();
   if (!user.gymId) return { ok: false, error: "No gym is assigned to this account" };
@@ -49,6 +51,30 @@ export async function updateSettingsAction(input: {
           manual: z.boolean(),
           biometric: z.boolean(),
           geoFence: z.boolean(),
+          card: z.boolean(),
+          pin: z.boolean(),
+        })
+        .optional(),
+      attendanceConfig: z
+        .object({
+          qr: z.object({
+            expirySeconds: z.number().int().min(15).max(300),
+            oneTimeUse: z.boolean(),
+          }),
+          face: z.object({
+            deviceSn: z.string().max(64),
+            deviceName: z.string().max(64),
+            duplicateMinutes: z.number().int().min(1).max(1440),
+            autoRemoveExpired: z.boolean(),
+          }),
+          card: z.object({
+            readerType: z.string().max(64),
+            allowCardReplace: z.boolean(),
+          }),
+          pin: z.object({
+            pinLength: z.number().int().min(4).max(6),
+            maxAttempts: z.number().int().min(3).max(20),
+          }),
         })
         .optional(),
     })

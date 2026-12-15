@@ -1,9 +1,11 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 /**
- * Dynamic QR token (A1): HMAC-signed payload that rotates every 30 seconds.
+ * Dynamic QR token (A1): HMAC-signed payload that rotates every
+ * `windowSeconds` (owner-configurable in Settings, default 30).
  * Payload: memberId.gymId.window — reception verifies signature + window
  * (current window or the previous one, so scans near a boundary still work).
+ * NOTE: create and verify MUST use the same windowSeconds for a gym.
  */
 
 function secret(): string {
@@ -15,28 +17,45 @@ function secret(): string {
   return "freak-os-dev-secret-change-me";
 }
 
-const WINDOW_SECONDS = 30;
+export const DEFAULT_QR_WINDOW_SECONDS = 30;
 
-export function qrWindow(nowSeconds: number = Math.floor(Date.now() / 1000)): number {
-  return Math.floor(nowSeconds / WINDOW_SECONDS);
+export function clampQrWindow(seconds?: number | null): number {
+  const s = Math.round(seconds ?? DEFAULT_QR_WINDOW_SECONDS);
+  if (!Number.isFinite(s)) return DEFAULT_QR_WINDOW_SECONDS;
+  return Math.min(300, Math.max(15, s));
 }
 
-export function qrSecondsLeft(): number {
-  return WINDOW_SECONDS - (Math.floor(Date.now() / 1000) % WINDOW_SECONDS);
+export function qrWindow(
+  nowSeconds: number = Math.floor(Date.now() / 1000),
+  windowSeconds: number = DEFAULT_QR_WINDOW_SECONDS
+): number {
+  return Math.floor(nowSeconds / clampQrWindow(windowSeconds));
+}
+
+export function qrSecondsLeft(windowSeconds: number = DEFAULT_QR_WINDOW_SECONDS): number {
+  const w = clampQrWindow(windowSeconds);
+  return w - (Math.floor(Date.now() / 1000) % w);
 }
 
 function sign(payload: string): string {
   return createHmac("sha256", secret()).update(payload).digest("base64url");
 }
 
-export function createQrToken(memberId: string, gymId: string): string {
-  const payload = `${memberId}.${gymId}.${qrWindow()}`;
+export function createQrToken(
+  memberId: string,
+  gymId: string,
+  windowSeconds: number = DEFAULT_QR_WINDOW_SECONDS
+): string {
+  const payload = `${memberId}.${gymId}.${qrWindow(Math.floor(Date.now() / 1000), windowSeconds)}`;
   return `${payload}.${sign(payload)}`;
 }
 
 export type QrPayload = { memberId: string; gymId: string };
 
-export function verifyQrToken(token: string): QrPayload | null {
+export function verifyQrToken(
+  token: string,
+  windowSeconds: number = DEFAULT_QR_WINDOW_SECONDS
+): QrPayload | null {
   const parts = token.trim().split(".");
   if (parts.length !== 4) return null;
   const [memberId, gymId, windowStr, signature] = parts;
@@ -48,7 +67,7 @@ export function verifyQrToken(token: string): QrPayload | null {
   if (given.length !== want.length || !timingSafeEqual(given, want)) return null;
 
   const window = Number(windowStr);
-  const now = qrWindow();
+  const now = qrWindow(Math.floor(Date.now() / 1000), windowSeconds);
   if (window !== now && window !== now - 1) return null;
 
   return { memberId, gymId };

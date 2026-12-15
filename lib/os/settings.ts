@@ -3,11 +3,18 @@ import { withTenant } from "@/lib/db/client";
 import { branches, gyms } from "@/lib/db/schema";
 import {
   normalizeAttendanceMethods,
+  normalizeAttendanceConfig,
   type AttendanceMethods,
+  type AttendanceConfig,
 } from "./attendanceSettings";
 
-export { normalizeAttendanceMethods, DEFAULT_ATTENDANCE_METHODS } from "./attendanceSettings";
-export type { AttendanceMethods } from "./attendanceSettings";
+export {
+  normalizeAttendanceMethods,
+  normalizeAttendanceConfig,
+  DEFAULT_ATTENDANCE_METHODS,
+  DEFAULT_ATTENDANCE_CONFIG,
+} from "./attendanceSettings";
+export type { AttendanceMethods, AttendanceConfig } from "./attendanceSettings";
 
 export type GymSettings = {
   id: string;
@@ -27,6 +34,8 @@ export type GymSettings = {
   geoRadiusM: number;
   /** Which attendance methods this gym allows (owner-selected in Settings). */
   attendance: AttendanceMethods;
+  /** Per-method config fields the owner filled in Settings. */
+  attendanceConfig: AttendanceConfig;
 };
 
 export function gymCodeOf(id: string): string {
@@ -72,13 +81,14 @@ export async function getGymSettings(gymId: string): Promise<GymSettings | null>
           ? Math.min(5000, Math.max(50, Math.round(branding.geoRadiusM)))
           : 250,
       attendance: normalizeAttendanceMethods(branding.attendanceMethods),
+      attendanceConfig: normalizeAttendanceConfig(branding.attendanceConfig),
     };
   });
 }
 
 export async function updateGymSettings(
   gymId: string,
-  input: { name: string; gstNo?: string; address?: string; holidays?: string; rules?: string; customFields?: string; autoBlockExpired?: boolean; currency?: string; geoLat?: number | null; geoLng?: number | null; geoRadiusM?: number; attendance?: AttendanceMethods }
+  input: { name: string; gstNo?: string; address?: string; holidays?: string; rules?: string; customFields?: string; autoBlockExpired?: boolean; currency?: string; geoLat?: number | null; geoLng?: number | null; geoRadiusM?: number; attendance?: AttendanceMethods; attendanceConfig?: AttendanceConfig }
 ): Promise<void> {
   await withTenant(gymId, async (tx) => {
     const [existing] = await tx
@@ -111,6 +121,9 @@ export async function updateGymSettings(
       attendanceMethods: input.attendance
         ? normalizeAttendanceMethods(input.attendance)
         : normalizeAttendanceMethods(((existing?.brandingJson ?? {}) as Record<string, unknown>).attendanceMethods),
+      attendanceConfig: input.attendanceConfig
+        ? normalizeAttendanceConfig(input.attendanceConfig)
+        : normalizeAttendanceConfig(((existing?.brandingJson ?? {}) as Record<string, unknown>).attendanceConfig),
     };
 
     await tx

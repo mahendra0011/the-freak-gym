@@ -124,11 +124,14 @@ export async function listAbsentMembers(
   });
 }
 
+export type AttendanceMethod = "qr" | "face" | "fingerprint" | "manual" | "geo" | "card" | "pin";
+
 export async function checkInMember(
   gymId: string,
   memberId: string,
   staffId: string | null,
-  method: "qr" | "face" | "fingerprint" | "manual" | "geo" = "manual"
+  method: AttendanceMethod = "manual",
+  opts?: { duplicateMinutes?: number }
 ): Promise<{ id: string }> {
   return withTenant(gymId, async (tx) => {
     const [member] = await tx
@@ -157,8 +160,11 @@ export async function checkInMember(
       .limit(1);
 
     if (open) {
-      if (Date.now() - open.checkIn.getTime() < 2 * 60 * 1000) {
-        throw new AttendanceError("Member checked in less than 2 minutes ago");
+      const dupMs = Math.max(0, Math.round(opts?.duplicateMinutes ?? 2)) * 60 * 1000;
+      if (dupMs > 0 && Date.now() - open.checkIn.getTime() < dupMs) {
+        throw new AttendanceError(
+          `Member checked in less than ${Math.max(1, Math.round(dupMs / 60000))} minute(s) ago`
+        );
       }
       // auto-close the stale open session
       await tx.update(attendance).set({ checkOut: new Date() }).where(eq(attendance.id, open.id));
@@ -268,6 +274,94 @@ export async function findMemberIdByCodeOrPhone(
     }
     return null;
   });
+}
+
+/** RFID/NFC card check-in: resolve member by card number (gym-scoped). */
+export async function findMemberIdByCard(
+  gymId: string,
+  cardNumber: string
+): Promise<string | null> {
+  const card = cardNumber.trim();
+  if (!card) return null;
+  return withTenant(gymId, async (tx) => {
+    const [row] = await tx
+      .select({ id: members.id })
+      .from(members)
+      .where(and(eq(members.gymId, gymId), eq(members.cardNumber, card), sql`${members.deletedAt} is null`))
+      .limit(1);
+    return row?.id ?? null;
+  });
+}
+
+/**
+ * PIN check-in verification by member code.
+ * Wrong PINs increment a counter; at `maxAttempts` the PIN locks for
+ * 15 minutes. A correct PIN resets the counter. Hashes use scrypt
+ * (lib/auth/password) — the plain PIN is never stored.
+ */
+export async function verifyMemberPin(
+  gymId: string,
+  memberCode: string,
+  pin: string,
+  opts: { maxAttempts: number }
+): Promise<{ ok: true; memberId: string } | { ok: false; error: string }> {
+  const code = memberCode.trim();
+  if (!code || !pin.trim()) return { ok: false, error: "Enter member ID and PIN" };
+
+  const found = await withTenant(gymId, async (tx) => {
+    const [row] = await tx
+      .select({
+        id: members.id,
+        pinHash: members.pinHash,
+        attempts: members.pinFailedAttempts,
+        lockedUntil: members.pinLockedUntil,
+        deletedAt: members.deletedAt,
+      })
+      .from(members)
+      .where(sql`lower(${members.memberCode}) = lower(${code})`)
+      .limit(1);
+    return row ?? null;
+  });
+  if (!found || found.deletedAt) return { ok: false, error: "Member not found" };
+  if (!found.pinHash) return { ok: false, error: "PIN is not set for this member. Ask reception to set one." };
+
+  const now = new Date();
+  if (found.lockedUntil && found.lockedUntil > now) {
+    const mins = Math.max(1, Math.ceil((found.lockedUntil.getTime() - now.getTime()) / 60000));
+    return { ok: false, error: `PIN locked — too many wrong attempts. Try again in ${mins} minute(s).` };
+  }
+
+  const { verifyPassword } = await import("@/lib/auth/password");
+  const correct = await verifyPassword(pin.trim(), found.pinHash);
+
+  if (!correct) {
+    const attempts = (found.attempts ?? 0) + 1;
+    const locked = attempts >= opts.maxAttempts;
+    await withTenant(gymId, async (tx) => {
+      await tx
+        .update(members)
+        .set({
+          pinFailedAttempts: locked ? 0 : attempts,
+          pinLockedUntil: locked ? new Date(now.getTime() + 15 * 60 * 1000) : found.lockedUntil,
+          updatedAt: now,
+        })
+        .where(eq(members.id, found.id));
+    });
+    return {
+      ok: false,
+      error: locked
+        ? "Wrong PIN — too many attempts. PIN locked for 15 minutes."
+        : `Wrong PIN. ${Math.max(0, opts.maxAttempts - attempts)} attempt(s) left.`,
+    };
+  }
+
+  await withTenant(gymId, async (tx) => {
+    await tx
+      .update(members)
+      .set({ pinFailedAttempts: 0, pinLockedUntil: null, updatedAt: now })
+      .where(eq(members.id, found.id));
+  });
+  return { ok: true, memberId: found.id };
 }
 
 export async function checkoutByMember(

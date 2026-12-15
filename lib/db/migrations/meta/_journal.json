@@ -57,6 +57,13 @@
       "when": 1797285363770,
       "tag": "0007_challenges",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797336313848,
+      "tag": "0008_big_blackheart",
+      "breakpoints": true
     }
   ]
 }

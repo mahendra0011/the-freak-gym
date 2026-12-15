@@ -1,4 +1,4 @@
-import { asc, count, desc, eq, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, sql } from "drizzle-orm";
 import { withTenant } from "@/lib/db/client";
 import {
   attendance,
@@ -96,6 +96,8 @@ export async function getMember(gymId: string, memberId: string) {
         joinedOn: members.joinedOn,
         source: members.source,
         notes: members.notes,
+        cardNumber: members.cardNumber,
+        pinHash: members.pinHash,
         customFieldsJson: members.customFieldsJson,
         batchId: members.batchId,
         medicalFlagsJson: members.medicalFlagsJson,
@@ -121,7 +123,53 @@ export async function getMember(gymId: string, memberId: string) {
       .where(eq(subscriptions.memberId, memberId))
       .orderBy(desc(subscriptions.start));
 
-    return { ...row, subscriptions: subs };
+    // Never expose the PIN hash to client components — only whether one is set.
+    const { pinHash, ...rest } = row;
+    return { ...rest, hasPin: Boolean(pinHash), subscriptions: subs };
+  });
+}
+
+/** Assign/clear a member's RFID card number (must be unique within the gym). */
+export async function setMemberCard(
+  gymId: string,
+  memberId: string,
+  cardNumber: string | null
+): Promise<void> {
+  const card = cardNumber?.trim() ? cardNumber.trim().slice(0, 64) : null;
+  await withTenant(gymId, async (tx) => {
+    if (card) {
+      const [existing] = await tx
+        .select({ id: members.id })
+        .from(members)
+        .where(and(eq(members.gymId, gymId), eq(members.cardNumber, card)))
+        .limit(1);
+      if (existing && existing.id !== memberId) {
+        throw new Error("This card number is already assigned to another member");
+      }
+    }
+    await tx
+      .update(members)
+      .set({ cardNumber: card, updatedAt: new Date() })
+      .where(eq(members.id, memberId));
+  });
+}
+
+/** Set/clear a member's check-in PIN hash and reset lockout state. */
+export async function setMemberPinHash(
+  gymId: string,
+  memberId: string,
+  pinHash: string | null
+): Promise<void> {
+  await withTenant(gymId, async (tx) => {
+    await tx
+      .update(members)
+      .set({
+        pinHash,
+        pinFailedAttempts: 0,
+        pinLockedUntil: null,
+        updatedAt: new Date(),
+      })
+      .where(eq(members.id, memberId));
   });
 }
 

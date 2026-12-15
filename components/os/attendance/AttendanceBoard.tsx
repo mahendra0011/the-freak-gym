@@ -193,7 +193,7 @@ export default function AttendanceBoard({
                   </p>
                   <p className="text-[10px] text-white/35">
                     {row.memberCode} · in {formatTimeIST(row.checkIn)}
-                    {row.checkOut ? ` · out ${formatTimeIST(row.checkOut)}` : ""}
+                    {row.checkOut ? ` · out ${formatTimeIST(row.checkOut)}` : ""} · {row.method}
                   </p>
                 </div>
 

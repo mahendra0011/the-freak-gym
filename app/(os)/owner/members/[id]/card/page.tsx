@@ -7,6 +7,7 @@ import { ArrowLeft, IdCard } from "lucide-react";
 import { requirePermission } from "@/lib/auth/session";
 import { isDbConfigured } from "@/lib/db/client";
 import { getMember } from "@/lib/os/members";
+import { getGymSettings } from "@/lib/os/settings";
 import { createQrToken } from "@/lib/os/qr";
 import { formatDateIST } from "@/lib/os/format";
 import PrintButton from "@/components/os/billing/PrintButton";
@@ -70,7 +71,8 @@ export default async function MemberCardPage({
   try {
     // Static fallback token: memberId.gymId.window signature still verifies
     // through the gate when scanned shortly after printing; the app QR rotates.
-    const token = createQrToken(member.id, user.gymId);
+    const gymSettings = await getGymSettings(user.gymId).catch(() => null);
+    const token = createQrToken(member.id, user.gymId, gymSettings?.attendanceConfig.qr.expirySeconds ?? 30);
     qrDataUrl = await QRCode.toDataURL(token, { margin: 1, width: 320 });
   } catch {
     qrDataUrl = null;
