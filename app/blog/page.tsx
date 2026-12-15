@@ -20,7 +20,7 @@ export default function BlogIndex() {
       <span className="mt-6 block font-accent text-xs font-bold tracking-[0.25em] text-[#0a8cff] uppercase">
         THE FREAK GYM · BLOG
       </span>
-      <h1 className="mt-2 font-display text-5xl uppercase text-white md:text-7xl">
+      <h1 className="mt-2 font-display text-5xl uppercase text-foreground md:text-7xl">
         Train Smarter
       </h1>
 
@@ -29,15 +29,15 @@ export default function BlogIndex() {
           <Link
             key={post.slug}
             href={`/blog/${post.slug}`}
-            className="group block rounded-2xl border border-white/10 bg-[#0b0f14] p-6 transition hover:border-[#0a8cff]/50 md:p-8"
+            className="group block rounded-2xl border border-border bg-card p-6 transition hover:border-[#0a8cff]/50 md:p-8"
           >
-            <span className="font-accent text-[11px] tracking-widest text-[#8a96a3] uppercase">
+            <span className="font-accent text-[11px] tracking-widest text-muted-foreground uppercase">
               {post.date} · {post.readMins} min read
             </span>
-            <h2 className="mt-2 font-display text-3xl uppercase text-white transition group-hover:text-[#0a8cff] md:text-4xl">
+            <h2 className="mt-2 font-display text-3xl uppercase text-foreground transition group-hover:text-[#0a8cff] md:text-4xl">
               {post.title}
             </h2>
-            <p className="mt-2 text-sm leading-relaxed text-[#8a96a3]">
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
               {post.excerpt}
             </p>
           </Link>

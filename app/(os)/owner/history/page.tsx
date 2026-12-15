@@ -4,8 +4,9 @@ import HistoryView, { type HistoryData } from "@/components/os/owner/HistoryView
 import { requireStaff } from "@/lib/auth/session";
 import { isDbConfigured } from "@/lib/db/client";
 import { listTodayAttendance } from "@/lib/os/attendance";
-import { listRecentPayments } from "@/lib/os/billing";
-import { formatDateIST, formatINR } from "@/lib/os/format";
+import { listRecentPayments, listRecentPlanEvents } from "@/lib/os/billing";
+import { listAuditLogs } from "@/lib/os/staff";
+import { formatDateIST, formatDateTimeIST, formatINR } from "@/lib/os/format";
 
 export const metadata: Metadata = { title: "History" };
 
@@ -35,9 +36,11 @@ export default async function OwnerHistoryPage() {
 
   if (user.gymId && isDbConfigured()) {
     try {
-      const [attRows, payRows] = await Promise.all([
+      const [attRows, payRows, planRows, auditRows] = await Promise.all([
         listTodayAttendance(user.gymId),
         listRecentPayments(user.gymId),
+        listRecentPlanEvents(user.gymId, 20),
+        listAuditLogs(user.gymId),
       ]);
       data = {
         checkins: attRows.map((a) => ({
@@ -59,8 +62,16 @@ export default async function OwnerHistoryPage() {
           mode: p.mode.toUpperCase(),
           date: formatDateIST(String(p.paidAt).slice(0, 10)),
         })),
-        plans: DEMO_DATA.plans,
-        audit: DEMO_DATA.audit,
+        plans: planRows.map((pl) => ({
+          member: pl.memberName,
+          action: pl.action,
+          date: formatDateIST(pl.date),
+        })),
+        audit: auditRows.map((a) => ({
+          actor: a.actorName ?? "System",
+          action: `${a.action} · ${a.entity}`,
+          time: formatDateTimeIST(a.at),
+        })),
       };
     } catch {
       // fallback to demo data

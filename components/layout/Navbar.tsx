@@ -29,7 +29,7 @@ import {
 import { useLang } from "@/lib/i18n";
 import { track } from "@/lib/analytics";
 
-const APK_URL = `${process.env.NEXT_PUBLIC_RELEASES_URL || "https://github.com/mahendra0011/the-freak-gym/releases/latest/download"}/the-freak-gym.apk`;
+const APK_URL = `${process.env.NEXT_PUBLIC_RELEASES_URL || "https://github.com/mahendra0011/the-freak-gym/releases/latest/download"}/app-release.apk`;
 
 const navLinks = [
   { key: "home", href: "#hero" },

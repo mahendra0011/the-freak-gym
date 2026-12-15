@@ -9,10 +9,12 @@ import {
   CheckCheck,
   ClipboardList,
   DoorOpen,
+  Download,
   Dumbbell,
   Gift,
   Globe,
   HeartPulse,
+  History,
   IndianRupee,
   LayoutDashboard,
   LifeBuoy,
@@ -63,6 +65,7 @@ export const OWNER_NAV: NavGroup[] = [
       { href: "/owner", label: "Dashboard", icon: LayoutDashboard, perm: null, keywords: ["home", "overview", "today"] },
       { href: "/owner/attention", label: "Needs Attention", icon: AlertTriangle, perm: null, badge: "live", keywords: ["alerts", "dues", "expiring"] },
       { href: "/owner/approvals", label: "Approvals", icon: CheckCheck, perm: null, keywords: ["requests", "leave", "refund"] },
+      { href: "/owner/history", label: "Gym History", icon: History, perm: null, keywords: ["logs", "activity", "timeline"] },
     ],
   },
   {
@@ -135,6 +138,7 @@ export const OWNER_NAV: NavGroup[] = [
       { href: "/owner/integrations", label: "Integrations", icon: Plug, perm: "settings.manage", keywords: ["razorpay", "whatsapp", "api"] },
       { href: "/owner/audit", label: "Audit Log", icon: ScrollText, perm: "audit.view", keywords: ["history", "activity"] },
       { href: "/owner/help", label: "Help", icon: LifeBuoy, perm: null, keywords: ["support", "guide", "faq"] },
+      { href: "/owner/apps", label: "Apps & Software", icon: Download, perm: null, keywords: ["apk", "exe", "desktop", "android"] },
     ],
   },
 ];

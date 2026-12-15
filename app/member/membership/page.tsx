@@ -128,7 +128,7 @@ export default async function MembershipPage() {
           <div className="flex items-center justify-between text-[13px]">
             <span className="text-white/50">Days remaining</span>
             <span className="font-mono text-white tabular-nums">
-              {planEnd ? `${Math.max(0, daysLeft)} din` : "—"}
+              {planEnd ? `${Math.max(0, daysLeft)} days` : "—"}
             </span>
           </div>
           <div className="flex items-center justify-between text-[13px]">

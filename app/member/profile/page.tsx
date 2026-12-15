@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { User, Phone, Mail, MapPin, LogOut, Shield, Edit, IndianRupee, CalendarClock } from "lucide-react";
+import { User, Phone, Mail, MapPin, LogOut, Shield, Edit, IndianRupee, CalendarClock, Layers } from "lucide-react";
 import { requireUser } from "@/lib/auth/session";
 import { logout } from "@/app/actions/auth";
 import { isDbConfigured } from "@/lib/db/client";
@@ -136,6 +136,13 @@ export default async function ProfilePage() {
           >
             <CalendarClock className="h-4 w-4 text-[#7cc4ff]" />
             <span className="text-white">Attendance history</span>
+          </Link>
+          <Link
+            href="/member/history"
+            className="flex items-center gap-3 p-3 rounded-lg border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.06] transition"
+          >
+            <Layers className="h-4 w-4 text-[#7cc4ff]" />
+            <span className="text-white">Payments & activity history</span>
           </Link>
           <Link
             href="#preferences"

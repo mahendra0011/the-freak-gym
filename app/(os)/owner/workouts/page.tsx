@@ -38,7 +38,7 @@ export default async function WorkoutsPage() {
         {members.length === 0 ? (
           <Empty title="No members yet" hint="Admit a member first — their goal/equipment will be set then." />
         ) : (
-          <Table head={["Member", "Goal", "Experience", "Plan status", ""]}>
+          <Table head={["Member", "Goal", "Daily target", "Plan status", ""]}>
             {members.map((m) => (
               <tr key={m.memberId}>
                 <td className="px-4 py-2.5 font-medium text-os-text">

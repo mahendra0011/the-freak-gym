@@ -24,7 +24,7 @@ export type Segment = "all_active" | "expiring" | "expired" | "due";
 
 export const TRIGGERS = [
   { trigger: "New admission", message: "Welcome + app link + invoice", channel: "WhatsApp" },
-  { trigger: "Expiry −7 / −3 / 0 / +3 / +7 din", message: "Renewal reminder (offer −3 par)", channel: "SMS/WA/Push" },
+  { trigger: "Expiry −7 / −3 / 0 / +3 / +7 days", message: "Renewal reminder (offer on day −3)", channel: "SMS/WA/Push" },
   { trigger: "Payment due", message: "Due reminder with pay link", channel: "WhatsApp/SMS" },
   { trigger: "Payment received", message: "Receipt", channel: "WhatsApp" },
   { trigger: "Birthday / anniversary", message: "Wish + small offer", channel: "WhatsApp" },

@@ -244,8 +244,9 @@ export default function SettingsPanel({
           </ul>
 
           <div className="mt-4 rounded-lg border border-white/[0.06] bg-white/[0.02] p-3.5 text-[11px] leading-relaxed text-white/35">
-            Invoice template, branding colours and the white-label app (G6) arrive in P4.
-            Currency defaults to INR; language options live in the member app.
+            Invoices use your gym name, branch address and GST settings. Brand colours
+            and public site content are managed in Website. Currency defaults to INR;
+            language options live in the member app.
           </div>
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-os-line bg-os-inset/40 p-3.5">

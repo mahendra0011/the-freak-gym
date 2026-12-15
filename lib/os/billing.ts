@@ -4,8 +4,10 @@ import {
   cashBook,
   dues,
   invoices,
+  membershipPlans,
   members,
   payments,
+  subscriptions,
   users,
 } from "@/lib/db/schema";
 import type { paymentModeEnum } from "@/lib/db/schema";
@@ -53,6 +55,131 @@ export type BillingSummary = {
   duesPending: number;
   duesCount: number;
 };
+
+export type MemberPaymentRow = {
+  id: string;
+  amount: string;
+  mode: string;
+  status: string;
+  paidAt: string;
+  invoiceNo: string | null;
+};
+
+export type MemberPlanRow = {
+  id: string;
+  planName: string;
+  start: string;
+  end: string;
+  status: string;
+  frozenDays: number;
+};
+
+/** Payment receipts for one member (member app history screen). */
+export async function listMemberPayments(
+  gymId: string,
+  memberId: string,
+  limit = 25
+): Promise<MemberPaymentRow[]> {
+  return withTenant(gymId, async (tx) => {
+    const rows = await tx
+      .select({
+        id: payments.id,
+        amount: payments.amount,
+        mode: payments.mode,
+        status: payments.status,
+        paidAt: payments.paidAt,
+        invoiceNo: invoices.invoiceNo,
+      })
+      .from(payments)
+      .leftJoin(invoices, eq(invoices.id, payments.invoiceId))
+      .where(eq(payments.memberId, memberId))
+      .orderBy(desc(payments.paidAt))
+      .limit(limit);
+
+    return rows.map((r) => ({
+      id: r.id,
+      amount: r.amount,
+      mode: r.mode,
+      status: r.status,
+      paidAt: r.paidAt.toISOString(),
+      invoiceNo: r.invoiceNo ?? null,
+    }));
+  });
+}
+
+/** Plan timeline (past and current subscriptions) for one member. */
+export async function listMemberPlans(
+  gymId: string,
+  memberId: string,
+  limit = 12
+): Promise<MemberPlanRow[]> {
+  return withTenant(gymId, async (tx) => {
+    const rows = await tx
+      .select({
+        id: subscriptions.id,
+        planName: membershipPlans.name,
+        start: subscriptions.start,
+        end: subscriptions.end,
+        status: subscriptions.status,
+        frozenDays: subscriptions.frozenDays,
+      })
+      .from(subscriptions)
+      .innerJoin(membershipPlans, eq(membershipPlans.id, subscriptions.planId))
+      .where(eq(subscriptions.memberId, memberId))
+      .orderBy(desc(subscriptions.start))
+      .limit(limit);
+
+    return rows;
+  });
+}
+
+export type PlanEventRow = {
+  id: string;
+  memberName: string;
+  action: string;
+  date: string;
+};
+
+/** Latest subscription/plan events across the gym (owner history screen). */
+export async function listRecentPlanEvents(
+  gymId: string,
+  limit = 20
+): Promise<PlanEventRow[]> {
+  return withTenant(gymId, async (tx) => {
+    const rows = await tx
+      .select({
+        id: subscriptions.id,
+        memberName: users.name,
+        planName: membershipPlans.name,
+        start: subscriptions.start,
+        status: subscriptions.status,
+        frozenDays: subscriptions.frozenDays,
+      })
+      .from(subscriptions)
+      .innerJoin(members, eq(members.id, subscriptions.memberId))
+      .innerJoin(users, eq(users.id, members.userId))
+      .innerJoin(membershipPlans, eq(membershipPlans.id, subscriptions.planId))
+      .orderBy(desc(subscriptions.createdAt))
+      .limit(limit);
+
+    return rows.map((r) => {
+      const label =
+        r.status === "frozen"
+          ? `Frozen for ${r.frozenDays} days`
+          : r.status === "active"
+            ? `${r.planName} started`
+            : r.status === "expired"
+              ? `${r.planName} expired`
+              : `${r.planName} cancelled`;
+      return {
+        id: r.id,
+        memberName: r.memberName ?? "Member",
+        action: label,
+        date: r.start,
+      };
+    });
+  });
+}
 
 const PAID_FOR_INVOICE = sql<string>`(
   select coalesce(sum(p.amount), 0)::text from payments p

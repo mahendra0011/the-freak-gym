@@ -297,10 +297,10 @@ export default function MemberCoaching({
               </select>
             </div>
             <div>
-              <Label htmlFor="ob-days">Din / week</Label>
+              <Label htmlFor="ob-days">Days / week</Label>
               <select id="ob-days" value={days} onChange={(e) => setDays(e.target.value)} className={SELECT_CLASS}>
                 {[2, 3, 4, 5, 6].map((n) => (
-                  <option key={n} value={n}>{n} din</option>
+                  <option key={n} value={n}>{n} days</option>
                 ))}
               </select>
             </div>
@@ -320,9 +320,9 @@ export default function MemberCoaching({
               <Label htmlFor="ob-activity">Activity</Label>
               <select id="ob-activity" value={activity} onChange={(e) => setActivity(e.target.value)} className={SELECT_CLASS}>
                 <option value="sedentary">Sedentary</option>
-                <option value="light">Light 1-3 din</option>
+                <option value="light">Light 1-3 days</option>
                 <option value="moderate">Moderate 3-5 days/week</option>
-                <option value="very">Very active 6-7 din</option>
+                <option value="very">Very active 6-7 days</option>
                 <option value="extra">Extra active</option>
               </select>
             </div>

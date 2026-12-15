@@ -81,7 +81,8 @@ export default function AppsDownloadPage() {
         </div>
         <p className="mt-1.5 text-xs text-os-muted">
           Workflow file <code className="font-mono text-os-text">.github/workflows/build-apps.yml</code> automatically builds both{" "}
-          <code className="font-mono">app-debug.apk</code> and <code className="font-mono">The Freak Gym OS Setup 0.1.0.exe</code> as downloadable artifacts.
+          <code className="font-mono">app-release.apk</code> and the Windows <code className="font-mono">.exe</code> installer, then attaches both to the{" "}
+          <code className="font-mono">latest</code> GitHub Release.
         </p>
         <div className="mt-3">
           <Link href="/owner" className="text-xs font-semibold text-os-accent hover:underline">

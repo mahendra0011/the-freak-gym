@@ -35,24 +35,24 @@ export default async function BlogPost({
       >
         ← All posts
       </Link>
-      <span className="mt-6 block font-accent text-[11px] tracking-widest text-[#8a96a3] uppercase">
+      <span className="mt-6 block font-accent text-[11px] tracking-widest text-muted-foreground uppercase">
         {post.date} · {post.readMins} min read
       </span>
-      <h1 className="mt-2 font-display text-4xl uppercase text-white md:text-6xl">
+      <h1 className="mt-2 font-display text-4xl uppercase text-foreground md:text-6xl">
         {post.title}
       </h1>
 
-      <div className="mt-8 space-y-5 text-base leading-relaxed text-white/75">
+      <div className="mt-8 space-y-5 text-base leading-relaxed text-muted-foreground">
         {post.body.map((p, i) => (
           <p key={i}>{p}</p>
         ))}
       </div>
 
-      <div className="mt-12 rounded-2xl border border-[#0a8cff]/40 bg-[#0b0f14] p-6">
-        <p className="font-display text-2xl uppercase text-white">
+      <div className="mt-12 rounded-2xl border border-[#0a8cff]/40 bg-card p-6">
+        <p className="font-display text-2xl uppercase text-foreground">
           Ready to start?
         </p>
-        <p className="mt-1 text-sm text-[#8a96a3]">
+        <p className="mt-1 text-sm text-muted-foreground">
           Book a free trial at The Freak Gym, Sadar — meet our certified coaches.
         </p>
         <Link

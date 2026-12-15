@@ -10,6 +10,7 @@ import {
   CalendarClock,
   CalendarDays,
   Dumbbell,
+  History,
   Home,
   IndianRupee,
   LogOut,
@@ -41,6 +42,7 @@ const NAV = [
   { href: "/member/membership", labelKey: "membership", icon: IndianRupee },
   { href: "/member/qr", labelKey: "checkinQr", icon: QrCode },
   { href: "/member/attendance", labelKey: "attendance", icon: CalendarClock },
+  { href: "/member/history", labelKey: "history", icon: History },
   { href: "/member/wearables", labelKey: "wearables", icon: Activity },
   { href: "/member/profile", labelKey: "profile", icon: User },
 ] as const;

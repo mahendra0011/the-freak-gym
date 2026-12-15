@@ -97,7 +97,7 @@ export default function AttendanceBoard({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               type="search"
-              placeholder="Naam, phone ya member ID…"
+              placeholder="Name, phone or member ID…"
               className="h-9 w-full rounded-lg border border-white/[0.08] bg-white/[0.03] pl-9 pr-3 text-[13px] text-white placeholder:text-white/30 focus:border-[#0a8cff]/50 focus:outline-none"
             />
           </label>
@@ -216,7 +216,7 @@ export default function AttendanceBoard({
           <div className="flex items-center gap-2">
             <UserX className="h-4 w-4 text-amber-400" />
             <h2 className="font-accent text-[11px] font-bold tracking-[0.18em] text-white/70 uppercase">
-              Absent 7+ Din
+              Absent 7+ days
             </h2>
           </div>
           <span className="text-[10px] text-white/35">{absent.length} members</span>

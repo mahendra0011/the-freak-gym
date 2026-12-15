@@ -117,6 +117,12 @@ export default function Footer() {
             <Link href="/tools/calculators" className="transition-colors hover:text-foreground">
               Calculators
             </Link>
+            <Link href="/terms" className="transition-colors hover:text-foreground">
+              Terms
+            </Link>
+            <Link href="/refund" className="transition-colors hover:text-foreground">
+              Refunds
+            </Link>
             <Link
               href="/privacy"
               className="transition-colors hover:text-foreground"

@@ -1,125 +1,110 @@
-"use client";
+import { requireUser } from "@/lib/auth/session";
+import { isDbConfigured } from "@/lib/db/client";
+import { getMemberAttendance, getMemberIdByUserId } from "@/lib/os/members";
+import { listMemberPayments, listMemberPlans } from "@/lib/os/billing";
+import { listWorkoutHistory } from "@/lib/os/coaching";
+import { formatTimeIST } from "@/lib/os/format";
+import { todayIST, addDays } from "@/lib/os/membership";
+import MemberHistoryView, {
+  type MemberHistoryData,
+} from "@/components/os/member/MemberHistoryView";
 
-import { useState } from "react";
-import { CalendarClock, Dumbbell, IndianRupee, Layers } from "lucide-react";
+export default async function MemberHistoryPage() {
+  const user = await requireUser();
+  const today = todayIST();
 
-type Tab = "checkins" | "payments" | "workouts" | "plans";
+  const empty: MemberHistoryData = {
+    checkins: [],
+    payments: [],
+    workouts: [],
+    plans: [],
+  };
 
-const CHECKINS = [
-  { date: "14 Dec 2026", time: "6:42 PM", method: "QR Gate", status: "Checked in" },
-  { date: "13 Dec 2026", time: "7:05 PM", method: "QR Gate", status: "Checked in" },
-  { date: "11 Dec 2026", time: "6:50 PM", method: "Manual", status: "Checked in" },
-];
+  const demo: MemberHistoryData = {
+    checkins: [
+      { date: today, time: "6:42 pm" },
+      { date: addDays(today, -1), time: "7:05 pm" },
+      { date: addDays(today, -3), time: "6:50 pm" },
+    ],
+    payments: [
+      {
+        id: "demo-pay-1",
+        receipt: "FRK-REC-482910",
+        amount: "3500",
+        mode: "upi",
+        status: "paid",
+        paidAt: new Date().toISOString(),
+      },
+    ],
+    workouts: [
+      { date: today, title: "Upper A — Chest + Back", volumeKg: 6420, pr: "Bench Press 80 kg" },
+    ],
+    plans: [
+      {
+        id: "demo-plan-1",
+        planName: "Quarterly Plan",
+        start: addDays(today, -30),
+        end: addDays(today, 60),
+        status: "active",
+      },
+    ],
+  };
 
-const PAYMENTS = [
-  { id: "FRK-REC-482910", date: "20 Nov 2026", plan: "Quarterly Plan", amount: "₹3,500", mode: "UPI", status: "Paid" },
-  { id: "FRK-REC-319044", date: "20 Aug 2026", plan: "Quarterly Plan", amount: "₹3,500", mode: "Cash", status: "Paid" },
-];
+  let data = empty;
+  let demoMode = false;
 
-const WORKOUTS = [
-  { date: "14 Dec 2026", title: "Upper A — Chest + Back", volume: "6,420 kg", pr: "Bench Press 80 kg" },
-  { date: "13 Dec 2026", title: "Lower A — Quads + Hamstrings", volume: "8,150 kg", pr: "Squat 110 kg" },
-];
+  if (user.gymId && isDbConfigured()) {
+    try {
+      const memberId = await getMemberIdByUserId(user.gymId, user.id);
+      if (memberId) {
+        const [attendance, payments, workouts, plans] = await Promise.all([
+          getMemberAttendance(user.gymId, memberId, 60),
+          listMemberPayments(user.gymId, memberId, 25),
+          listWorkoutHistory(user.gymId, memberId, 12),
+          listMemberPlans(user.gymId, memberId, 12),
+        ]);
+        data = {
+          checkins: attendance.map((a) => ({
+            date: a.date,
+            time: formatTimeIST(a.checkIn),
+          })),
+          payments: payments.map((p) => ({
+            id: p.id,
+            receipt: p.invoiceNo ?? p.id.slice(0, 8).toUpperCase(),
+            amount: p.amount,
+            mode: p.mode,
+            status: p.status,
+            paidAt: p.paidAt,
+          })),
+          workouts: workouts.map((w) => {
+            const volumeKg = w.sets.reduce(
+              (sum, s) => sum + Number(s.weightKg || 0) * s.reps,
+              0
+            );
+            const prSet = w.sets.find((s) => s.isPr);
+            return {
+              date: w.date,
+              title: w.title,
+              volumeKg: Math.round(volumeKg),
+              pr: prSet ? `${prSet.exerciseName} ${Number(prSet.weightKg)} kg` : null,
+            };
+          }),
+          plans: plans.map((pl) => ({
+            id: pl.id,
+            planName: pl.planName,
+            start: pl.start,
+            end: pl.end,
+            status: pl.status,
+          })),
+        };
+      }
+    } catch {
+      data = empty;
+    }
+  } else {
+    data = demo;
+    demoMode = true;
+  }
 
-const PLANS = [
-  { date: "20 Nov 2026", event: "Renewed Quarterly Plan", validTill: "20 Feb 2027" },
-  { date: "20 Aug 2026", event: "Joined The Freak Gym", validTill: "20 Nov 2026" },
-];
-
-export default function MemberHistoryPage() {
-  const [tab, setTab] = useState<Tab>("checkins");
-
-  const tabs: { id: Tab; label: string; icon: typeof CalendarClock }[] = [
-    { id: "checkins", label: "Check-ins", icon: CalendarClock },
-    { id: "payments", label: "Payments", icon: IndianRupee },
-    { id: "workouts", label: "Workouts & PRs", icon: Dumbbell },
-    { id: "plans", label: "Plans & Freezes", icon: Layers },
-  ];
-
-  return (
-    <div className="mx-auto max-w-4xl space-y-5">
-      <div>
-        <h1 className="text-2xl font-bold text-os-text">Activity History</h1>
-        <p className="mt-1 text-xs text-os-muted">
-          Your complete check-ins, payment receipts, workout PRs, and plan timeline.
-        </p>
-      </div>
-
-      <div className="flex flex-wrap gap-2">
-        {tabs.map((t) => {
-          const Icon = t.icon;
-          const active = tab === t.id;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setTab(t.id)}
-              className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
-                active
-                  ? "border-os-accent bg-os-accent-soft text-os-accent"
-                  : "border-os-line bg-os-surface text-os-muted hover:text-os-text"
-              }`}
-            >
-              <Icon className="h-3.5 w-3.5" />
-              {t.label}
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="rounded-2xl border border-os-line bg-os-surface divide-y divide-os-line">
-        {tab === "checkins" &&
-          CHECKINS.map((c, i) => (
-            <div key={i} className="flex items-center justify-between px-5 py-3.5 text-xs">
-              <div>
-                <div className="font-semibold text-os-text">{c.date} · {c.time}</div>
-                <div className="text-os-muted">{c.method}</div>
-              </div>
-              <span className="rounded-full bg-os-success-soft px-2.5 py-0.5 text-[11px] font-semibold text-os-success">
-                {c.status}
-              </span>
-            </div>
-          ))}
-
-        {tab === "payments" &&
-          PAYMENTS.map((p) => (
-            <div key={p.id} className="flex items-center justify-between px-5 py-3.5 text-xs">
-              <div>
-                <div className="font-semibold text-os-text">{p.plan} · {p.amount}</div>
-                <div className="font-mono text-[11px] text-os-muted">{p.id} · {p.date} · {p.mode}</div>
-              </div>
-              <span className="rounded-full bg-os-success-soft px-2.5 py-0.5 text-[11px] font-semibold text-os-success">
-                {p.status}
-              </span>
-            </div>
-          ))}
-
-        {tab === "workouts" &&
-          WORKOUTS.map((w, i) => (
-            <div key={i} className="flex items-center justify-between px-5 py-3.5 text-xs">
-              <div>
-                <div className="font-semibold text-os-text">{w.title}</div>
-                <div className="text-os-muted">{w.date} · Volume {w.volume}</div>
-              </div>
-              <span className="rounded-full bg-os-accent-soft px-2.5 py-0.5 text-[11px] font-semibold text-os-accent">
-                PR: {w.pr}
-              </span>
-            </div>
-          ))}
-
-        {tab === "plans" &&
-          PLANS.map((pl, i) => (
-            <div key={i} className="flex items-center justify-between px-5 py-3.5 text-xs">
-              <div>
-                <div className="font-semibold text-os-text">{pl.event}</div>
-                <div className="text-os-muted">{pl.date}</div>
-              </div>
-              <span className="text-[11px] font-medium text-os-secondary">
-                Valid till {pl.validTill}
-              </span>
-            </div>
-          ))}
-      </div>
-    </div>
-  );
+  return <MemberHistoryView data={data} demo={demoMode} />;
 }

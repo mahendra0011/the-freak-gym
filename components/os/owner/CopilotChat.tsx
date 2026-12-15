@@ -108,7 +108,7 @@ export default function CopilotChat() {
               void ask(prompt);
             }
           }}
-          placeholder="Puchho: collection, churn, offers…"
+          placeholder="Ask: collection, churn, offers…"
           className="h-10 w-full rounded-xl border border-os-line bg-os-surface px-3 text-[13px] text-os-text outline-none focus:border-os-accent/50"
         />
         <Button type="button" onClick={() => ask(prompt)} disabled={busy || !prompt.trim()}>
