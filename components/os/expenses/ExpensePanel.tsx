@@ -69,11 +69,11 @@ export default function ExpensePanel({
   return (
     <>
       <PageHeader
-        eyebrow="Kharcha"
+        eyebrow="Spending"
         title="Expenses"
         subtitle={
           <>
-            Is mahine: <span className="font-semibold text-white">{formatINR(monthTotal)}</span>
+            This month: <span className="font-semibold text-white">{formatINR(monthTotal)}</span>
           </>
         }
         actions={
@@ -90,7 +90,7 @@ export default function ExpensePanel({
       <div className="mt-5 grid gap-4 lg:grid-cols-3">
         <div className="rounded-xl border border-white/[0.07] bg-[#0a0e13] p-5">
           <h2 className="font-accent text-[11px] font-bold tracking-[0.18em] text-white/60 uppercase">
-            Is mahine category-wise
+            This month by category
           </h2>
           <div className="mt-4 space-y-3">
             {byCategory.length === 0 ? (
@@ -164,7 +164,7 @@ export default function ExpensePanel({
         </div>
       </div>
 
-      {demo && <p className="mt-3 text-[10px] text-white/30">Demo data · DATABASE_URL connect hone par real expenses dikhenge.</p>}
+      {demo && <p className="mt-3 text-[10px] text-white/30">Demo data · connect DATABASE_URL to see real expenses.</p>}
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogModalContent>
@@ -200,7 +200,7 @@ export default function ExpensePanel({
               </div>
               <div>
                 <Label htmlFor="exp-vendor">Vendor</Label>
-                <Input id="exp-vendor" placeholder="Vendor ka naam" {...register("vendor")} />
+                <Input id="exp-vendor" placeholder="Vendor name" {...register("vendor")} />
               </div>
               <div>
                 <Label htmlFor="exp-recurring">Recurring?</Label>

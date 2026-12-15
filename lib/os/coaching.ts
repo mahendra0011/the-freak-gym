@@ -1001,11 +1001,11 @@ export async function logWorkoutSet(
 
     // Progressive overload suggestion (W6, double-progression)
     let suggestion: string;
-    if (isPr) suggestion = `${input.exerciseName} par naya PR! Agli baar same weight par reps badhao, phir +2.5 kg.`;
+    if (isPr) suggestion = `${input.exerciseName} — new PR! Next time add reps at the same weight, then +2.5 kg.`;
     else if (input.reps >= 12 && (input.rpe ?? 7) <= 8)
       suggestion = `Top reps hit — try +2.5 kg next time.`;
-    else if ((input.rpe ?? 7) >= 9) suggestion = `RPE high hai — weight same rakho ya deload socho.`;
-    else suggestion = `Good set — next session reps/weight thoda badhao.`;
+    else if ((input.rpe ?? 7) >= 9) suggestion = `RPE is high — keep the same weight or consider a deload.`;
+    else suggestion = `Good set — add a little reps/weight next session.`;
 
     return { isPr, sessionId: session.id, suggestion };
   });
@@ -1039,7 +1039,7 @@ export async function joinGymForUser(
   code: string
 ): Promise<{ gymId: string; memberId: string }> {
   const gymId = await findGymIdByCode(code);
-  if (!gymId) throw new CoachingError("Invalid gym code. Gym se sahi code lo.");
+  if (!gymId) throw new CoachingError("Invalid gym code. Please check the code shared by your gym.");
 
   return withTenant(gymId, async (tx) => {
     const [existing] = await tx

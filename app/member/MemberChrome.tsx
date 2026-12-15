@@ -163,7 +163,7 @@ export default function MemberChrome({
         </div>
 
         <div className="mt-6 rounded-2xl border border-os-line bg-gradient-to-br from-os-accent-soft to-transparent p-4">
-          <p className="text-[12px] font-semibold text-os-text">Gate pe QR dikhao</p>
+          <p className="text-[12px] font-semibold text-os-text">Show QR at the gate</p>
           <p className="mt-1 text-[11px] leading-relaxed text-os-muted">
             Scan your QR on the Check-in page to enter — attendance is marked automatically.
           </p>
@@ -172,7 +172,7 @@ export default function MemberChrome({
             onClick={() => setDrawerOpen(false)}
             className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-os-accent px-3 py-1.5 text-[11px] font-semibold text-[#031018] transition hover:bg-os-accent-strong"
           >
-            <QrCode className="h-3.5 w-3.5" /> Mera QR
+            <QrCode className="h-3.5 w-3.5" /> My QR code
           </Link>
         </div>
       </nav>

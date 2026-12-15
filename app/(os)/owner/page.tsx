@@ -143,6 +143,7 @@ export default async function OwnerDashboardPage() {
   let insideNow = 12;
   let newJoins = 3;
   let totalMembers = 186;
+  let activeMembers = 175;
   let expiringCount = 9;
   let expiredCount = 6;
   let attention: typeof DEMO_ATTENTION = DEMO_ATTENTION;
@@ -186,6 +187,7 @@ export default async function OwnerDashboardPage() {
       checkinsToday = att.today;
       insideNow = att.inside;
       totalMembers = memberRows.length;
+      activeMembers = memberRows.filter((m) => (m.status || "active").toLowerCase() === "active").length;
 
       const in7 = memberRows.filter(
         (m) => m.planEnd && daysBetween(today, m.planEnd) >= 0 && daysBetween(today, m.planEnd) <= 7
@@ -393,12 +395,12 @@ export default async function OwnerDashboardPage() {
         />
         <StatCard
           label="Active members"
-          value={String(totalMembers)}
-          hint={`+${newJoins} new joins today`}
+          value={String(activeMembers)}
+          hint={`${totalMembers} total · +${newJoins} joined today`}
           icon={Users}
           accent="text-os-accent"
           href="/owner/members"
-          count={totalMembers}
+          count={activeMembers}
           live
         />
         <StatCard
@@ -790,7 +792,7 @@ export default async function OwnerDashboardPage() {
               <Target className="h-4 w-4 text-os-accent" />
               <div>
                 <h2 className={CARD_TITLE}>Lead pipeline</h2>
-                <p className="text-[11px] text-os-muted">Enquiry se joined tak</p>
+                <p className="text-[11px] text-os-muted">Enquiry to joined</p>
               </div>
             </div>
             <span className="rounded-full bg-os-success-soft px-2 py-0.5 text-[11px] font-semibold text-os-success tabular-nums">
@@ -903,7 +905,7 @@ export default async function OwnerDashboardPage() {
               <Users className="h-4 w-4 text-os-accent" />
               <div>
                 <h2 className={CARD_TITLE}>Weekday footfall</h2>
-                <p className="text-[11px] text-os-muted">Check-ins · pichle 28 din</p>
+                <p className="text-[11px] text-os-muted">Check-ins · last 28 days</p>
               </div>
             </div>
             <span className="rounded-full bg-os-raised px-2 py-0.5 text-[11px] font-medium text-os-muted tabular-nums">
@@ -932,7 +934,7 @@ export default async function OwnerDashboardPage() {
               <Timer className="h-4 w-4 text-os-warning" />
               <div>
                 <h2 className={CARD_TITLE}>Peak slots &amp; retention</h2>
-                <p className="text-[11px] text-os-muted">Rush windows · is mahine</p>
+                <p className="text-[11px] text-os-muted">Rush windows · this month</p>
               </div>
             </div>
             {retention != null && (

@@ -84,7 +84,7 @@ export default function ClassesBoard({
     startTransition(async () => {
       const res = await bookClassAction({ classId: bookingClass.id, memberId: bookMember, date: bookDate });
       if (res.ok) {
-        setNotice(`Booking ${res.status === "waitlist" ? "waitlist me" : "confirm"} ho gayi`);
+        setNotice(`Booking ${res.status === "waitlist" ? "added to waitlist" : "confirmed"}`);
         setOpenKind(null);
         router.refresh();
       } else setError(res.error ?? "Booking failed");
@@ -115,7 +115,7 @@ export default function ClassesBoard({
       <PageHeader
         eyebrow="Schedule"
         title="Classes / PT"
-        subtitle="Batch-wise classes, booking/waitlist aur PT packs."
+        subtitle="Batch-wise classes, booking/waitlist and PT packs."
         actions={
           <div className="flex gap-2">
             <Button variant="secondary" onClick={() => setOpenKind("pt")}>
@@ -150,7 +150,7 @@ export default function ClassesBoard({
                 <div className="flex items-start justify-between gap-2">
                   <h2 className="text-[19px] font-semibold tracking-[-0.02em]">{c.title}</h2>
                   <span className={cn("rounded-md border px-2 py-0.5 text-[10px] font-semibold", full ? "border-amber-400/25 bg-amber-400/10 text-amber-300" : "border-[#00e676]/25 bg-[#00e676]/10 text-[#7dffb8]")}>
-                    {c.bookedToday}/{c.capacity} aaj
+                    {c.bookedToday}/{c.capacity} today
                   </span>
                 </div>
                 <p className="mt-1 text-[12px] text-white/45">
@@ -222,7 +222,7 @@ export default function ClassesBoard({
         )}
       </div>
 
-      {demo && <p className="mt-3 text-[10px] text-white/30">Demo data · DATABASE_URL connect hone par real classes dikhengi.</p>}
+      {demo && <p className="mt-3 text-[10px] text-white/30">Demo data · connect DATABASE_URL to see real classes.</p>}
 
       {/* Add class */}
       <Dialog open={openKind === "class"} onOpenChange={(o) => !o && setOpenKind(null)}>
@@ -271,7 +271,7 @@ export default function ClassesBoard({
       <Dialog open={openKind === "book"} onOpenChange={(o) => !o && setOpenKind(null)}>
         <DialogModalContent>
           <DialogTitle className="text-[19px] font-semibold tracking-[-0.02em]">Book Member</DialogTitle>
-          <p className="mt-1 text-xs text-white/40">{bookingClass?.title} · full hone par auto-waitlist.</p>
+          <p className="mt-1 text-xs text-white/40">{bookingClass?.title} · auto-waitlist when full.</p>
           <div className="mt-5 space-y-4">
             <div>
               <Label htmlFor="bk-member">Member</Label>

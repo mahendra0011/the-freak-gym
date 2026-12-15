@@ -60,7 +60,7 @@ export const OWNER_NAV: NavGroup[] = [
   {
     label: "Home",
     items: [
-      { href: "/owner", label: "Dashboard", icon: LayoutDashboard, perm: null, keywords: ["home", "overview", "aaj"] },
+      { href: "/owner", label: "Dashboard", icon: LayoutDashboard, perm: null, keywords: ["home", "overview", "today"] },
       { href: "/owner/attention", label: "Needs Attention", icon: AlertTriangle, perm: null, badge: "live", keywords: ["alerts", "dues", "expiring"] },
       { href: "/owner/approvals", label: "Approvals", icon: CheckCheck, perm: null, keywords: ["requests", "leave", "refund"] },
     ],
@@ -69,7 +69,7 @@ export const OWNER_NAV: NavGroup[] = [
     label: "People",
     items: [
       { href: "/owner/members", label: "Members", icon: Users, perm: "members.view", keywords: ["member", "list", "admission"] },
-      { href: "/owner/members/new", label: "New Admission", icon: UserPlus, perm: "members.create", keywords: ["add", "join", "naya"] },
+      { href: "/owner/members/new", label: "New Admission", icon: UserPlus, perm: "members.create", keywords: ["add", "join", "new"] },
       { href: "/owner/batches", label: "Batches", icon: ClipboardList, perm: "members.view", keywords: ["group", "slot"] },
       { href: "/owner/leads", label: "Leads", icon: Target, perm: "crm.manage", keywords: ["enquiry", "follow up", "pipeline"] },
       { href: "/owner/staff", label: "Staff", icon: UserCog, perm: "staff.manage", keywords: ["team", "trainer", "salary"] },

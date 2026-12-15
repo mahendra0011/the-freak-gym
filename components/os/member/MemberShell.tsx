@@ -206,7 +206,7 @@ export default function MemberShell({
               </button>
             </form>
             {lockError && <p className="mt-2 text-[11px] text-[#ff8a8a]">{lockError}</p>}
-            <p className="mt-3 text-[10px] text-white/25">PIN is device par hi save hota hai.</p>
+            <p className="mt-3 text-[10px] text-white/25">The PIN is stored only on this device.</p>
           </div>
         </div>
       )}

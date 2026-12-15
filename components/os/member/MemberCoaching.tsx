@@ -198,7 +198,7 @@ export default function MemberCoaching({
 
           {coaching.todayWorkout && (
             <div className="mt-3">
-              <p className="text-[13px] font-semibold text-white">Aaj: {coaching.todayWorkout.title}</p>
+              <p className="text-[13px] font-semibold text-white">Today: {coaching.todayWorkout.title}</p>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {coaching.todayWorkout.exercises.map((e) => (
                   <button

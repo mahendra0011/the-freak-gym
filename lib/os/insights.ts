@@ -216,7 +216,7 @@ export async function listChurnRisk(gymId: string): Promise<ChurnRow[]> {
           reasons.push(`${daysSinceVisit} days since last visit`);
         } else if (daysSinceVisit >= 10) {
           risk += 22;
-          reasons.push(`${daysSinceVisit} din se absent`);
+          reasons.push(`${daysSinceVisit} days absent`);
         }
         if (sub) {
           const left = daysBetween(today, sub.end);
@@ -225,7 +225,7 @@ export async function listChurnRisk(gymId: string): Promise<ChurnRow[]> {
             reasons.push("plan expired");
           } else if (left <= 7) {
             risk += 16;
-            reasons.push(`plan ${left} din me khatam`);
+            reasons.push(`plan ends in ${left} days`);
           }
         } else {
           risk += 18;

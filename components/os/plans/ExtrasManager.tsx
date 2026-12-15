@@ -64,7 +64,7 @@ export default function ExtrasManager({
         </div>
         <label className="mt-2 flex items-center gap-2 text-[11px] text-white/45">
           <input type="checkbox" checked={addonRecurring} onChange={(e) => setAddonRecurring(e.target.checked)} className="h-3.5 w-3.5 accent-[#0a8cff]" />
-          Recurring (har mahine)
+          Recurring (every month)
         </label>
         <ul className="mt-4 space-y-1.5">
           {addons.length === 0 ? (

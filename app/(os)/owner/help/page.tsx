@@ -6,12 +6,12 @@ import { ModuleHeader, Panel } from "@/components/os/owner/OwnerModule";
 export const metadata: Metadata = { title: "Help" };
 
 const GUIDES = [
-  { title: "Member admission", desc: "New Admission → details, plan, batch, PAR-Q → save. Member ID auto banta hai (FRK-####).", href: "/owner/members/new" },
+  { title: "Member admission", desc: "New Admission → details, plan, batch, PAR-Q → save. Member ID is auto-generated (FRK-####).", href: "/owner/members/new" },
   { title: "Daily attendance", desc: "Open the Gate Screen → scan member QR → allow/warn/deny. Manual check-in is also possible.", href: "/owner/attendance/gate" },
   { title: "Payment collect", desc: "Billing → member select → amount, mode → receipt + GST invoice PDF.", href: "/owner/billing" },
-  { title: "Diet plan banana", desc: "Diet Plans → member select → generate → review → approve. Allergy hard-block auto.", href: "/owner/diet" },
-  { title: "Member ko onboard karna", desc: "Member app → Onboarding (4 steps) → goals, allergies, equipment save.", href: "/member/onboarding" },
-  { title: "Dues recover karna", desc: "Dues page → aging buckets → WhatsApp reminder ya billing se collect.", href: "/owner/dues" },
+  { title: "Create a diet plan", desc: "Diet Plans → member select → generate → review → approve. Allergy hard-block is automatic.", href: "/owner/diet" },
+  { title: "Onboarding a member", desc: "Member app → Onboarding (4 steps) → goals, allergies, equipment save.", href: "/member/onboarding" },
+  { title: "Recover dues", desc: "Dues page → aging buckets → WhatsApp reminder or collect from billing.", href: "/owner/dues" },
   { title: "Churn rescue", desc: "Churn Risk → high risk list → WhatsApp win-back message.", href: "/owner/churn" },
   { title: "Reports & GST", desc: "Reports → collection, P&L, retention, GST CSV export.", href: "/owner/reports" },
 ];

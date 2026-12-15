@@ -21,7 +21,7 @@ export function getDb(): Db | null {
   if (!process.env.DATABASE_URL) return null;
   if (!db) {
     client = postgres(process.env.DATABASE_URL, {
-      max: 5,
+      max: 10,
       idle_timeout: 20,
       prepare: false, // required for Supabase transaction pooler
     });

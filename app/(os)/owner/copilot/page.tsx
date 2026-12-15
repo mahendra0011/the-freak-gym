@@ -28,7 +28,7 @@ export default async function CopilotPage() {
     <div className="mx-auto max-w-4xl space-y-4">
       <ModuleHeader
         title="AI Copilot"
-        desc="Apne gym ke live numbers se puchho — collection, dues, churn aur growth. AI ko sirf server-side aggregate data milta hai."
+        desc="Ask about your gym's live numbers — collection, dues, churn and growth. The AI only receives server-side aggregate data."
       />
       {stats.length > 0 && <StatGrid items={stats} />}
       {!configured ? (

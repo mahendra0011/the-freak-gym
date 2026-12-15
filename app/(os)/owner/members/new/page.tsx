@@ -44,7 +44,7 @@ export default async function NewMemberPage() {
       <PageHeader
         eyebrow="Admission"
         title="Add Member"
-        subtitle="Basic details, plan + payment, emergency contact aur health declaration."
+        subtitle="Basic details, plan + payment, emergency contact and health declaration."
       />
 
       <div className="mt-6">

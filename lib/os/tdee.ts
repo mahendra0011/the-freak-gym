@@ -131,7 +131,7 @@ export function adaptiveTdee(input: AdaptiveTdeeInput): AdaptiveTdeeResult {
     return { ...base, loggedDays, avgIntake, spanDays, reason: `Food logging is low (${loggedDays} days). Log 5+ days.` };
   }
   if (avgIntake == null || avgIntake < 800) {
-    return { ...base, loggedDays, avgIntake, spanDays, reason: "Food log bahut kam calories dikha raha hai — incomplete logging." };
+    return { ...base, loggedDays, avgIntake, spanDays, reason: "Food log shows too few calories — incomplete logging." };
   }
 
   // Smooth endpoints: average of first/last up to 3 weigh-ins.
@@ -168,6 +168,6 @@ export function adaptiveTdee(input: AdaptiveTdeeInput): AdaptiveTdeeResult {
     recommendedKcal,
     floorKcal: floor,
     goalAdjustment: adjust,
-    reason: "Weight trend aur average intake se estimate kiya gaya (approximate).",
+    reason: "Estimated from weight trend and average intake (approximate).",
   };
 }

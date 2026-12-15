@@ -20,7 +20,7 @@ export default async function FoodsPage({
     <div className="mx-auto max-w-6xl space-y-4">
       <ModuleHeader
         title="Food Database"
-        desc="Indian foods with katori/roti portions, macros aur cost estimate. Diet generator inhi items se plan banata hai."
+        desc="Indian foods with katori/roti portions, macros and cost estimate. The diet generator builds plans from these items."
       />
       <StatGrid
         items={[

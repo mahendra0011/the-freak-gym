@@ -95,7 +95,7 @@ export default function OnboardingForm({
         <CheckCircle2 className="mx-auto h-12 w-12 text-os-success" />
         <h2 className="mt-3 text-xl font-semibold text-os-text">Profile saved</h2>
         <p className="mt-1 text-[12px] text-os-muted">
-          Calorie/macro targets calculate ho gaye. Ab diet aur workout pages live hain.
+          Calorie/macro targets are calculated. Your diet and workout pages are live now.
         </p>
         <div className="mt-4 flex flex-wrap justify-center gap-2">
           <a href="/member/diet" className="os-btn os-btn-primary os-btn-sm">Open diet plan</a>

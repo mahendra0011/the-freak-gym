@@ -360,11 +360,11 @@ export default async function MemberProfilePage({
                 );
               })}
             </div>
-            <p className="mt-3 text-[10px] text-white/30">Green = check-in hua tha. Aaj = blue outline.</p>
+            <p className="mt-3 text-[10px] text-white/30">Green = was checked in. Today = blue outline.</p>
           </div>
 
           {visits.length === 0 ? (
-            <Empty icon={CalendarDays} title="No visits yet" hint="Gate screen ya manual check-in se history banegi." />
+            <Empty icon={CalendarDays} title="No visits yet" hint="History builds from gate-screen or manual check-ins." />
           ) : (
             <ul className="divide-y divide-white/[0.05] rounded-xl border border-white/[0.07] bg-[#0a0e13]">
               {visits.slice(0, 15).map((v, i) => (

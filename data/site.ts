@@ -1,7 +1,7 @@
 export const site = {
   name: "THE FREAK GYM",
   shortName: "FREAK",
-  tagline: "Jabalpur ka Sabse Bada FREAK",
+  tagline: "Jabalpur's Biggest FREAK",
   description:
     "The Freak Gym in Sadar, Cantt, Jabalpur — high-intensity strength training, bodybuilding, weight loss, functional CrossFit, and certified personal coaching.",
   address:

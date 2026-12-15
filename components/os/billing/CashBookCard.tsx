@@ -39,7 +39,7 @@ export default function CashBookCard({ book }: { book: CashBookView }) {
     <div className="rounded-2xl border border-os-line bg-os-surface p-5">
       <div className="flex items-center justify-between">
         <h2 className="flex items-center gap-2 text-[11px] font-semibold tracking-[0.16em] text-os-muted uppercase">
-          <BookOpen className="h-4 w-4 text-os-accent" /> Cash book — aaj
+          <BookOpen className="h-4 w-4 text-os-accent" /> Cash book — today
         </h2>
         {book.closed && (
           <span className="os-badge os-badge-success">

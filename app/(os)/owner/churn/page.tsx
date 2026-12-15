@@ -28,7 +28,7 @@ export default async function ChurnPage() {
       />
       <Panel title={`Win-back queue (${rows.length})`}>
         {rows.length === 0 ? (
-          <Empty title="No at-risk members" hint="Sab active aur regular hain — achha sign hai." />
+          <Empty title="No at-risk members" hint="Everyone is active and regular — that's a good sign." />
         ) : (
           <Table head={["Member", "Risk", "Reasons", "Last visit", "Dues", "Action"]}>
             {rows.map((r) => (
@@ -48,7 +48,7 @@ export default async function ChurnPage() {
                 <td className="px-4 py-2.5">
                   {r.phone ? (
                     <a
-                      href={`https://wa.me/91${r.phone.replace(/\D/g, "").slice(-10)}?text=${encodeURIComponent(`Hi ${r.name}, ${"THE FREAK GYM"} — we miss you! Your plan/dues check kar lein.`)}`}
+                      href={`https://wa.me/91${r.phone.replace(/\D/g, "").slice(-10)}?text=${encodeURIComponent(`Hi ${r.name}, ${"THE FREAK GYM"} — we miss you! Please check your plan/dues.`)}`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-[11.5px] font-semibold text-os-accent hover:underline"

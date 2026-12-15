@@ -116,7 +116,7 @@ export default function PushToggle() {
           Turn push notifications ON
         </button>
       )}
-      {state === "on" && <span className="text-[11px] text-os-success">Push ON hai ✓</span>}
+      {state === "on" && <span className="text-[11px] text-os-success">Push notifications ON ✓</span>}
       {error && <span className="text-[11px] text-os-danger">{error}</span>}
     </div>
   );

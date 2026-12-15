@@ -9,10 +9,14 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     const isProd = process.env.NODE_ENV === "production";
+    // React's dev-mode debugging needs eval(); never allow it in production.
+    const scriptSrc = isProd
+      ? "script-src 'self' 'unsafe-inline' https://checkout.razorpay.com https://www.googletagmanager.com"
+      : "script-src 'self' 'unsafe-eval' 'unsafe-inline' https://checkout.razorpay.com https://www.googletagmanager.com";
     const csp = [
       "default-src 'self'",
       // Next.js injects inline flight scripts; Razorpay checkout is framed/served externally.
-      "script-src 'self' 'unsafe-inline' https://checkout.razorpay.com https://www.googletagmanager.com",
+      scriptSrc,
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: blob: https:",
       "font-src 'self' data:",

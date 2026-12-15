@@ -153,7 +153,7 @@ export default async function BillingPage() {
       <PageHeader
         eyebrow="Money"
         title="Billing"
-        subtitle="Payments, dues aging, invoices aur cash book."
+        subtitle="Payments, dues aging, invoices and cash book."
       />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

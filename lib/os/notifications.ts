@@ -99,7 +99,7 @@ export async function notifyMemberOfReply(
   await createNotification({
     gymId,
     userId: row.userId,
-    title: "Naya message gym se",
+    title: "New message from your gym",
     body: preview,
   });
 }

@@ -28,7 +28,7 @@ export const TRIGGERS = [
   { trigger: "Payment due", message: "Due reminder with pay link", channel: "WhatsApp/SMS" },
   { trigger: "Payment received", message: "Receipt", channel: "WhatsApp" },
   { trigger: "Birthday / anniversary", message: "Wish + small offer", channel: "WhatsApp" },
-  { trigger: "Absent 5/10 days", message: "“Kaise ho?” + free PT offer", channel: "WA/Push" },
+  { trigger: "Absent 5/10 days", message: "\"How are you?\" + free PT offer", channel: "WA/Push" },
   { trigger: "Trial day 1 / end", message: "Follow-up", channel: "WhatsApp" },
   { trigger: "Class booked / reminder", message: "Info + waitlist promote", channel: "Push" },
   { trigger: "Plan freeze/unfreeze", message: "Confirmation", channel: "WhatsApp" },

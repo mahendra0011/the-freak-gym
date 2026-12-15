@@ -76,7 +76,8 @@ export default function MemberAiCoachPage() {
             }`}
           >
             {m.role === "ai" && (
-              <div className="mb-1 flex items-center gap-1 text-[10px] font-semibold text-os-accent">
+              <div className="mb-1.5 flex items-center gap-1.5 text-[10px] font-semibold text-os-accent">
+                <img src="/images/logo.jpg" alt="FitForge AI" className="h-4 w-4 rounded-full object-cover" />
                 <Sparkles className="h-3 w-3" /> FitForge AI
               </div>
             )}

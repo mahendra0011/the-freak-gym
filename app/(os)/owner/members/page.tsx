@@ -116,7 +116,7 @@ export default async function MembersPage() {
             </span>
           </>
         }
-        subtitle="Admission, plans, attendance aur payments — sab ek jagah."
+        subtitle="Admission, plans, attendance and payments — all in one place."
         actions={
           <ButtonLink href="/owner/members/new">
             <Plus className="h-4 w-4" /> Add member

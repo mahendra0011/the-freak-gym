@@ -162,7 +162,7 @@ export default async function ProfilePage() {
           <LogOut className="h-4 w-4 text-[#ff8a8a]" />
           <div className="flex-1">
             <p className="font-medium text-white">Logout</p>
-            <p className="text-[11px] text-[#ff8a8a]/70">Session se niklein</p>
+            <p className="text-[11px] text-[#ff8a8a]/70">End your session</p>
           </div>
           <button
             type="submit"

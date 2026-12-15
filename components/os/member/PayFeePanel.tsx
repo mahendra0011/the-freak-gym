@@ -29,7 +29,8 @@ export default function PayFeePanel({
     return (
       <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-6">
         <div className="flex items-center gap-3">
-          <CheckCircle2 className="h-8 w-8 shrink-0 text-emerald-400" />
+          <img src="/images/logo.jpg" alt="The Freak Gym" className="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-emerald-500/30" />
+          <CheckCircle2 className="h-7 w-7 shrink-0 text-emerald-400" />
           <div>
             <h3 className="text-base font-bold text-os-text">Payment Successful</h3>
             <p className="text-xs text-os-muted">

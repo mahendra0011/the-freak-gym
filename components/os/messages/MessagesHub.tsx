@@ -109,7 +109,7 @@ export default function MessagesHub({
     startTransition(async () => {
       const res = await broadcastAction({ templateId: segmentTemplate, segment });
       if (res.ok) {
-        setNotice(`${res.queued ?? 0} messages queue ho gaye (provider pending — status: queued)`);
+        setNotice(`${res.queued ?? 0} messages queued (provider pending — status: queued)`);
         router.refresh();
       } else setError(res.error ?? "Broadcast failed");
     });
@@ -407,7 +407,7 @@ export default function MessagesHub({
         </TabsContent>
       </Tabs>
 
-      {demo && <p className="mt-3 text-[10px] text-white/30">Demo data · DATABASE_URL connect hone par real templates/logs dikhenge.</p>}
+      {demo && <p className="mt-3 text-[10px] text-white/30">Demo data · connect DATABASE_URL to see real templates/logs.</p>}
 
       {/* New template */}
       <Dialog open={addOpen} onOpenChange={setAddOpen}>

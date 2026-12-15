@@ -13,7 +13,7 @@ export default async function MemberChatPage() {
     return (
       <div className="space-y-4">
         <h1 className="text-2xl font-semibold text-os-text">Chat</h1>
-        <p className="text-[12px] text-os-muted">Database configure hone par chat khulega.</p>
+        <p className="text-[12px] text-os-muted">Chat opens once the database is configured.</p>
         <JoinGymCard />
       </div>
     );

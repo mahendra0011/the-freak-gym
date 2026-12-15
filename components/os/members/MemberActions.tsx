@@ -207,8 +207,8 @@ export default function MemberActions({
                 onChange={(e) => setRenewMode(e.target.value as "continue" | "today")}
                 className={SELECT_CLASS}
               >
-                <option value="continue">Purane plan ke end se continue (gap-free)</option>
-                <option value="today">Aaj se start</option>
+                <option value="continue">Continue from end of current plan (gap-free)</option>
+                <option value="today">Start today</option>
               </select>
             </div>
             <Button
@@ -218,7 +218,7 @@ export default function MemberActions({
               onClick={() =>
                 run(
                   () => renewAction({ memberId, planId: renewPlan, mode: renewMode }),
-                  "Renewal done — invoice billing me ban gaya ✓"
+                  "Renewal done — invoice created in Billing ✓"
                 )
               }
             >
@@ -303,7 +303,7 @@ export default function MemberActions({
               onClick={() =>
                 run(
                   () => upgradeAction({ memberId, newPlanId: upgradePlan }),
-                  "Upgrade done — difference invoice billing me ban gaya ✓"
+                  "Upgrade done — difference invoice created in Billing ✓"
                 )
               }
             >

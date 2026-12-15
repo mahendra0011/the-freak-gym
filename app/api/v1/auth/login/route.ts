@@ -36,13 +36,13 @@ export async function POST(req: Request) {
   const user = await findUserByEmail(parsed.data.email.toLowerCase());
   const ok = await verifyPassword(parsed.data.password, user?.passwordHash);
   if (!user || !ok) {
-    return apiError(401, "INVALID_CREDENTIALS", "Email ya password galat hai");
+    return apiError(401, "INVALID_CREDENTIALS", "Email or password is incorrect");
   }
   if (!user.isActive) {
-    return apiError(403, "ACCOUNT_DISABLED", "Ye account band hai");
+    return apiError(403, "ACCOUNT_DISABLED", "This account is disabled");
   }
   if (user.role === "member") {
-    return apiError(403, "MEMBER_USE_OTP", "Members phone OTP se login karte hain");
+    return apiError(403, "MEMBER_USE_OTP", "Members sign in with phone OTP");
   }
 
   await createSession(user.id);

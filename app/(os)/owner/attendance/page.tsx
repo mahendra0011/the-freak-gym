@@ -89,7 +89,7 @@ export default async function AttendancePage() {
   }
 
   const stats = [
-    { label: "Aaj check-ins", value: counts.today, icon: CalendarCheck, accent: "text-[#0a8cff]" },
+    { label: "Today's check-ins", value: counts.today, icon: CalendarCheck, accent: "text-[#0a8cff]" },
     { label: "Inside now", value: counts.inside, icon: Users, accent: "text-[#00e676]" },
     { label: "Absent 7+ din", value: absent.length, icon: UserX, accent: "text-amber-400" },
   ];
@@ -99,7 +99,7 @@ export default async function AttendancePage() {
       <PageHeader
         eyebrow="Floor"
         title="Attendance"
-        subtitle="Check-in / check-out, live crowd count aur absent follow-up."
+        subtitle="Check-in / check-out, live crowd count and absent follow-up."
       />
 
       <div className="grid grid-cols-3 gap-3">

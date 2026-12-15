@@ -15,7 +15,7 @@ export default async function AuditPage() {
     <div className="mx-auto max-w-5xl space-y-4">
       <ModuleHeader
         title="Audit Log"
-        desc="Refunds, member edits, deletes aur staff actions ka trail. Har critical action server-side log hota hai."
+        desc="Refunds, member edits, deletes and staff actions trail. Every critical action is logged server-side."
       />
       <Panel title={`Recent activity (${rows.length})`}>
         {rows.length === 0 ? (

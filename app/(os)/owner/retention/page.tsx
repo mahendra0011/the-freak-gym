@@ -17,7 +17,7 @@ export default async function RetentionPage() {
     <div className="mx-auto max-w-5xl space-y-4">
       <ModuleHeader
         title="Retention"
-        desc="Renewal rate, engagement aur at-risk save plays. Neeche 30 din me expire hone wale plans ki list hai."
+        desc="Renewal rate, engagement and at-risk save plays. Below is the list of plans expiring in the next 30 days."
       />
       <StatGrid
         items={[

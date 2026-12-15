@@ -66,7 +66,7 @@ export default function MemberClasses({
       const res = await bookClassForSelfAction(classId, today);
       setBusyId(null);
       if (res.ok) {
-        setNotice(res.status === "waitlist" ? "Class full hai — waitlist me add ho gaye" : "Booking confirm ho gayi ✓");
+        setNotice(res.status === "waitlist" ? "Class full — you've been added to the waitlist" : "Booking confirmed ✓");
         router.refresh();
       } else setError(res.error ?? "Booking failed. Please try again");
     });
@@ -101,7 +101,7 @@ export default function MemberClasses({
           onClick={toggleChat}
           className="inline-flex items-center gap-1.5 rounded-lg border border-[#0a8cff]/30 bg-[#0a8cff]/10 px-3 py-1.5 text-[11px] font-semibold text-[#7cc4ff] transition hover:bg-[#0a8cff]/20"
         >
-          <MessageCircle className="h-3.5 w-3.5" /> Coach se chat
+          <MessageCircle className="h-3.5 w-3.5" /> Chat with coach
         </button>
       </div>
 
@@ -135,7 +135,7 @@ export default function MemberClasses({
 
       {upcoming.length > 0 && (
         <div className="mt-4">
-          <p className="text-[11px] font-semibold text-white/50 uppercase tracking-wide">Meri upcoming bookings</p>
+          <p className="text-[11px] font-semibold text-white/50 uppercase tracking-wide">My upcoming bookings</p>
           <ul className="mt-2 space-y-1.5">
             {upcoming.map((b) => (
               <li key={b.id} className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.06] px-3 py-2 text-[12px]">
@@ -161,7 +161,7 @@ export default function MemberClasses({
 
       {chatOpen && (
         <div className="mt-4 rounded-xl border border-white/[0.08] bg-white/[0.02] p-4">
-          <p className="text-[11px] font-semibold text-white/60">Coach / Gym team se chat</p>
+          <p className="text-[11px] font-semibold text-white/60">Chat with coach / gym team</p>
           <div className="mt-3 max-h-56 space-y-2 overflow-y-auto pr-1">
             {messages.length === 0 ? (
               <p className="text-[11px] text-white/30">No messages yet. Ask your first question — diet, workouts, timings, anything.</p>

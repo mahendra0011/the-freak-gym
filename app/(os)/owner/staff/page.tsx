@@ -118,7 +118,7 @@ export default async function StaffPage() {
       />
       {demo && (
         <p className="mt-3 text-[10px] text-white/30">
-          Demo ops data · DATABASE_URL connect hone par real attendance/checklist/tasks dikhenge.
+          Demo ops data · connect DATABASE_URL to see real attendance/checklist/tasks.
         </p>
       )}
     </div>

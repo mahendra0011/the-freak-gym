@@ -2,8 +2,6 @@ import { and, asc, desc, eq, gte, lte, sql } from "drizzle-orm";
 import { withTenant } from "@/lib/db/client";
 import {
   attendance,
-  dues,
-  expenses,
   leads,
   members,
   membershipPlans,
@@ -48,35 +46,31 @@ export async function getReports(gymId: string): Promise<ReportsData> {
 
     const monthStartDate = new Date(`${monthStart}T00:00:00+05:30`);
 
-    const [todayRow] = await tx
-      .select({ v: sql<string>`coalesce(sum(${payments.amount}), 0)::text` })
-      .from(payments)
-      .where(and(gte(payments.paidAt, dayStart), eq(payments.status, "paid")));
-
-    const [monthRow] = await tx
-      .select({ v: sql<string>`coalesce(sum(${payments.amount}), 0)::text` })
-      .from(payments)
-      .where(and(gte(payments.paidAt, monthStartDate), eq(payments.status, "paid")));
-
-    const [expRow] = await tx
-      .select({ v: sql<string>`coalesce(sum(${expenses.amount}), 0)::text` })
-      .from(expenses)
-      .where(gte(expenses.date, monthStart));
-
-    const [activeRow] = await tx
-      .select({ c: sql<number>`count(*)::int` })
-      .from(members)
-      .where(eq(members.status, "active"));
-
-    const [joinsRow] = await tx
-      .select({ c: sql<number>`count(*)::int` })
-      .from(members)
-      .where(gte(members.joinedOn, monthStart));
-
-    const [duesRow] = await tx
-      .select({ v: sql<string>`coalesce(sum(${dues.amount}), 0)::text` })
-      .from(dues)
-      .where(eq(dues.status, "pending"));
+    // One round-trip for all scalar KPIs (was 6 sequential queries).
+    // Raw SQL params must be strings — Date objects break the postgres driver.
+    const dayStartIso = dayStart.toISOString();
+    const monthStartIso = monthStartDate.toISOString();
+    const summaryRows = (await tx.execute(sql`
+      select
+        (select coalesce(sum(amount), 0)::text from payments
+          where paid_at >= ${dayStartIso}::timestamptz and status = 'paid') as today,
+        (select coalesce(sum(amount), 0)::text from payments
+          where paid_at >= ${monthStartIso}::timestamptz and status = 'paid') as month,
+        (select coalesce(sum(amount), 0)::text from expenses
+          where date >= ${monthStart}) as expenses,
+        (select count(*)::int from members where status = 'active') as active,
+        (select count(*)::int from members where joined_on >= ${monthStart}) as joins,
+        (select coalesce(sum(amount), 0)::text from dues
+          where status = 'pending') as dues
+    `)) as unknown as {
+      today: string;
+      month: string;
+      expenses: string;
+      active: number;
+      joins: number;
+      dues: string;
+    }[];
+    const summary = summaryRows[0];
 
     const leadRows = await tx
       .select({ stage: leads.stage, c: sql<number>`count(*)::int` })
@@ -100,22 +94,22 @@ export async function getReports(gymId: string): Promise<ReportsData> {
       .groupBy(payments.mode)
       .orderBy(desc(sql`sum(${payments.amount})`));
 
-    // 6-month collection trend
+    // 6-month collection trend — single grouped query, then fill missing months.
+    const sixMonthsStartIso = new Date(`${monthKey(5)}-01T00:00:00+05:30`).toISOString();
+    const trendRows = (await tx.execute(sql`
+      select
+        to_char(date_trunc('month', paid_at at time zone 'Asia/Kolkata'), 'YYYY-MM') as label,
+        coalesce(sum(amount), 0)::text as amount
+      from payments
+      where status = 'paid' and paid_at >= ${sixMonthsStartIso}::timestamptz
+      group by 1
+      order by 1
+    `)) as unknown as { label: string; amount: string }[];
+    const trendMap = new Map(trendRows.map((r) => [r.label, Number(r.amount)]));
     const trend: { label: string; amount: number }[] = [];
     for (let i = 5; i >= 0; i--) {
       const key = monthKey(i);
-      const start = new Date(`${key}-01T00:00:00+05:30`);
-      const [row] = await tx
-        .select({ v: sql<string>`coalesce(sum(${payments.amount}), 0)::text` })
-        .from(payments)
-        .where(
-          and(
-            gte(payments.paidAt, start),
-            lte(payments.paidAt, new Date(start.getTime() + 32 * 86400000)),
-            eq(payments.status, "paid")
-          )
-        );
-      trend.push({ label: key, amount: Number(row?.v ?? 0) });
+      trend.push({ label: key, amount: trendMap.get(key) ?? 0 });
     }
 
     const dueEnd = addDays(today, 14);
@@ -169,7 +163,7 @@ export async function getReports(gymId: string): Promise<ReportsData> {
         extract(hour from ${attendance.checkIn} at time zone 'Asia/Kolkata')::int as hour,
         count(*)::int as c
       from ${attendance}
-      where ${attendance.checkIn} >= ${new Date(Date.now() - 28 * 86400000)}
+      where ${attendance.checkIn} >= ${new Date(Date.now() - 28 * 86400000).toISOString()}::timestamptz
       group by 1, 2
       order by 1, 2
     `);
@@ -181,34 +175,31 @@ export async function getReports(gymId: string): Promise<ReportsData> {
     }));
 
     // Retention: renewed subs that started this month vs expired this month
-    const [renewedRow] = await tx
-      .select({ c: sql<number>`count(*)::int` })
-      .from(subscriptions)
-      .where(
-        and(gte(subscriptions.start, monthStart), sql`${subscriptions.parentSubId} is not null`)
-      );
-    const [expiredRow] = await tx
-      .select({ c: sql<number>`count(*)::int` })
-      .from(subscriptions)
-      .where(
-        and(gte(subscriptions.end, monthStart), lte(subscriptions.end, today), eq(subscriptions.status, "expired"))
-      );
+    const retentionRows = (await tx.execute(sql`
+      select
+        (select count(*)::int from subscriptions
+          where "start" >= ${monthStart} and parent_sub_id is not null) as renewed,
+        (select count(*)::int from subscriptions
+          where "end" >= ${monthStart} and "end" <= ${today} and status = 'expired') as expired
+    `)) as unknown as { renewed: number; expired: number }[];
+    const renewedRow = retentionRows[0];
+    const expiredRow = retentionRows[0];
     const retention =
-      (expiredRow?.c ?? 0) > 0
-        ? Math.round(((renewedRow?.c ?? 0) / (expiredRow?.c ?? 1)) * 100)
+      (expiredRow?.expired ?? 0) > 0
+        ? Math.round(((renewedRow?.renewed ?? 0) / (expiredRow?.expired ?? 1)) * 100)
         : null;
 
-    const collectionMonth = Number(monthRow?.v ?? 0);
-    const expensesMonth = Number(expRow?.v ?? 0);
+    const collectionMonth = Number(summary?.month ?? 0);
+    const expensesMonth = Number(summary?.expenses ?? 0);
 
     return {
-      collectionToday: Number(todayRow?.v ?? 0),
+      collectionToday: Number(summary?.today ?? 0),
       collectionMonth,
       expensesMonth,
       profitMonth: collectionMonth - expensesMonth,
-      activeMembers: activeRow?.c ?? 0,
-      newJoinsMonth: joinsRow?.c ?? 0,
-      duesPending: Number(duesRow?.v ?? 0),
+      activeMembers: summary?.active ?? 0,
+      newJoinsMonth: summary?.joins ?? 0,
+      duesPending: Number(summary?.dues ?? 0),
       leadTotal,
       leadJoined,
       leadConversion: leadTotal > 0 ? Math.round((leadJoined / leadTotal) * 100) : 0,

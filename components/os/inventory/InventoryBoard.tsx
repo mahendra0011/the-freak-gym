@@ -169,7 +169,7 @@ export default function InventoryBoard({
       <PageHeader
         eyebrow="Floor Ops"
         title="Inventory"
-        subtitle="Equipment register, lockers aur supplement POS stock."
+        subtitle="Equipment register, lockers and supplement POS stock."
       />
 
       {error && (
@@ -415,7 +415,7 @@ export default function InventoryBoard({
             Suppliers ({suppliers.length})
           </h3>
           <div className="mt-3 flex gap-2">
-            <Input value={supplierName} onChange={(e) => setSupplierName(e.target.value)} placeholder="Supplier / wholesaler naam" />
+            <Input value={supplierName} onChange={(e) => setSupplierName(e.target.value)} placeholder="Supplier / wholesaler name" />
             <Button
               size="sm"
               disabled={pending || supplierName.trim().length < 2}

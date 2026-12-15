@@ -130,7 +130,7 @@ export default async function MemberCardPage({
         {member.email && (
           <a
             href={`mailto:${member.email}?subject=${encodeURIComponent(`THE FREAK GYM Membership Card — ${member.memberCode}`)}&body=${encodeURIComponent(
-              `Hi ${member.name},\n\nYour membership card is ready.\nMember Code: ${member.memberCode}${current ? `\nPlan valid till: ${formatDateIST(current.end)}` : ""}\n\nGate entry ke liye member app ka QR scan karo.\n— THE FREAK GYM, Sadar Jabalpur`
+              `Hi ${member.name},\n\nYour membership card is ready.\nMember Code: ${member.memberCode}${current ? `\nPlan valid till: ${formatDateIST(current.end)}` : ""}\n\nScan your member app QR at the gate for entry.\n— THE FREAK GYM, Sadar Jabalpur`
             )}`}
             className="inline-flex items-center rounded-lg border border-white/15 px-3 py-1.5 text-[11px] font-semibold text-white/70 transition hover:text-white"
           >
@@ -142,9 +142,11 @@ export default async function MemberCardPage({
       <div className={`overflow-hidden rounded-2xl border p-6 ${theme.wrap}`}>
         <div className="flex items-start justify-between">
           <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#0a8cff] font-display text-xl text-[#031018]">
-              F
-            </span>
+            <img
+              src="/images/logo.jpg"
+              alt="The Freak Gym"
+              className="h-10 w-10 rounded-full object-cover ring-1 ring-white/20"
+            />
             <div>
               <p className="font-display text-xl leading-none uppercase">
                 THE FREAK <span className="text-[#0a8cff]">GYM</span>

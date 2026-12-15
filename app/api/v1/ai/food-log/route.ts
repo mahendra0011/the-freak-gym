@@ -112,10 +112,10 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Send a photo or a description" }, { status: 400 });
   }
   if (image.length > MAX_IMAGE_CHARS) {
-    return NextResponse.json({ error: "Photo bahut badi hai (max ~4.5MB)" }, { status: 413 });
+    return NextResponse.json({ error: "Photo is too large (max ~4.5MB)" }, { status: 413 });
   }
   if (transcript.length > MAX_TRANSCRIPT) {
-    return NextResponse.json({ error: "Description bahut lambi hai" }, { status: 413 });
+    return NextResponse.json({ error: "Description is too long" }, { status: 413 });
   }
 
   const apiKey = process.env.GEMINI_API_KEY;

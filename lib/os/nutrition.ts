@@ -214,7 +214,7 @@ export function adaptiveTdee(input: {
     return {
       adjusted: false,
       calories: currentTarget,
-      reason: `Trend goal ke hisaab se chal raha hai (${weightTrendKgPerWeek.toFixed(2)} kg/week) — target same rakha.`,
+      reason: `Trend is on track with the goal (${weightTrendKgPerWeek.toFixed(2)} kg/week) — target kept the same.`,
     };
   }
 
@@ -222,6 +222,6 @@ export function adaptiveTdee(input: {
   return {
     adjusted: true,
     calories: next,
-    reason: `Avg intake ${avgKcalIn} kcal, trend ${weightTrendKgPerWeek.toFixed(2)} kg/week → target ${currentTarget} se ${next} kcal adjust kiya.`,
+    reason: `Avg intake ${avgKcalIn} kcal, trend ${weightTrendKgPerWeek.toFixed(2)} kg/week → target adjusted from ${currentTarget} to ${next} kcal.`,
   };
 }

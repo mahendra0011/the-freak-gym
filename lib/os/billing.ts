@@ -184,7 +184,7 @@ export async function recordPayment(  gymId: string,
     const remaining = Math.max(0, total - alreadyPaid);
 
     if (input.amount > remaining + 0.01) {
-      throw new BillingError(`Amount ₹${remaining.toFixed(0)} remaining se zyada hai`);
+      throw new BillingError(`Amount ₹${remaining.toFixed(0)} is more than the remaining balance`);
     }
 
     await tx.insert(payments).values({

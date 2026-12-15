@@ -41,7 +41,7 @@ export async function getAttentionItems(gymId: string): Promise<AttentionItem[]>
       reason:
         a.daysSince === null
           ? "No check-in yet"
-          : `${a.daysSince} din se absent`,
+          : `${a.daysSince} days absent`,
       actionLabel: "WhatsApp nudge",
       href: "/owner/attendance",
       tone: "amber",
@@ -56,7 +56,7 @@ export async function getAttentionItems(gymId: string): Promise<AttentionItem[]>
         memberId: d.invoiceId,
         name: d.memberName,
         phone: d.phone,
-        reason: `${formatINR(Math.max(0, Number(d.total) - Number(d.paid)))} dues · ${overdue} din overdue`,
+        reason: `${formatINR(Math.max(0, Number(d.total) - Number(d.paid)))} dues · ${overdue} days overdue`,
         actionLabel: "Collect / Call",
         href: "/owner/billing",
         tone: "red",
@@ -73,7 +73,7 @@ export async function getAttentionItems(gymId: string): Promise<AttentionItem[]>
         memberId: m.id,
         name: m.name,
         phone: m.phone,
-        reason: `Plan ${left} din me expire (${m.memberCode})`,
+        reason: `Plan expires in ${left} days (${m.memberCode})`,
         actionLabel: "Renewal offer",
         href: "/owner/billing",
         tone: "green",
@@ -84,7 +84,7 @@ export async function getAttentionItems(gymId: string): Promise<AttentionItem[]>
         memberId: m.id,
         name: m.name,
         phone: m.phone,
-        reason: `Plan ${Math.abs(left)} din pehle expire (${m.memberCode})`,
+        reason: `Plan expired ${Math.abs(left)} days ago (${m.memberCode})`,
         actionLabel: "Win-back",
         href: "/owner/messages",
         tone: "blue",

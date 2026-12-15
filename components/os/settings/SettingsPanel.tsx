@@ -123,14 +123,14 @@ export default function SettingsPanel({
       <PageHeader
         eyebrow="Setup"
         title="Settings"
-        subtitle="Gym profile, GST, branches, timing, holidays aur rules."
+        subtitle="Gym profile, GST, branches, timing, holidays and rules."
       />
 
       {error && (
         <p className="mt-4 rounded-lg border border-[#ff4d4d]/30 bg-[#ff4d4d]/10 px-3.5 py-2.5 text-xs text-[#ff8a8a]">{error}</p>
       )}
       {saved && (
-        <p className="mt-4 rounded-lg border border-[#00e676]/25 bg-[#00e676]/10 px-3.5 py-2.5 text-xs text-[#7dffb8]">Settings save ho gaye ✓</p>
+        <p className="mt-4 rounded-lg border border-[#00e676]/25 bg-[#00e676]/10 px-3.5 py-2.5 text-xs text-[#7dffb8]">Settings saved ✓</p>
       )}
 
       <div className="mt-5 grid gap-4 lg:grid-cols-2">
@@ -158,7 +158,7 @@ export default function SettingsPanel({
             </div>
             <div>
               <Label htmlFor="set-rules">Gym rules / terms</Label>
-              <Textarea id="set-rules" rows={3} placeholder="Towel laana compulsory hai. Workout shoes…" {...register("rules")} />
+              <Textarea id="set-rules" rows={3} placeholder="Towels are compulsory. Training shoes required…" {...register("rules")} />
             </div>
             <div>
               <Label htmlFor="set-custom">Custom admission fields (comma-separated)</Label>
@@ -244,7 +244,7 @@ export default function SettingsPanel({
           </ul>
 
           <div className="mt-4 rounded-lg border border-white/[0.06] bg-white/[0.02] p-3.5 text-[11px] leading-relaxed text-white/35">
-            Invoice template, branding colours aur white-label app (G6) P4 me aayega.
+            Invoice template, branding colours and the white-label app (G6) arrive in P4.
             Currency defaults to INR; language options live in the member app.
           </div>
 
@@ -263,7 +263,7 @@ export default function SettingsPanel({
         </div>
       </div>
 
-      {demo && <p className="mt-3 text-[10px] text-white/30">Demo data · DATABASE_URL connect hone par real settings dikhenge.</p>}
+      {demo && <p className="mt-3 text-[10px] text-white/30">Demo data · connect DATABASE_URL to see real settings.</p>}
 
       <Dialog open={branchOpen} onOpenChange={setBranchOpen}>
         <DialogModalContent>

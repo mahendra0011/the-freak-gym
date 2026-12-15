@@ -72,8 +72,8 @@ const PARQ = [
   { key: "bp", label: "BP / dizziness issue?" },
   { key: "joint", label: "Joint / bone problem?" },
   { key: "breath", label: "Breathing / asthma issue?" },
-  { key: "meds", label: "Regular medicines lete ho?" },
-  { key: "doctor", label: "Doctor ne exercise mana kiya?" },
+  { key: "meds", label: "Taking regular medicines?" },
+  { key: "doctor", label: "Has a doctor advised against exercise?" },
   { key: "pregnant", label: "Pregnant / breastfeeding?" },
 ] as const;
 
@@ -106,10 +106,10 @@ export default function MemberForm({
 
   return (
     <form onSubmit={handleSubmit(submit)} className="space-y-4" noValidate>
-      <Section title="Basic details" hint="Reception se member add kar rahe ho — app account optional hai.">
+      <Section title="Basic details" hint="Adding a member from reception — the app account is optional.">
         <div className="grid gap-4 sm:grid-cols-2">
           <FormRow label="Full name *" htmlFor="name" error={errors.name?.message}>
-            <Input id="name" placeholder="Member ka naam" autoComplete="name" {...register("name")} />
+            <Input id="name" placeholder="Member's name" autoComplete="name" {...register("name")} />
           </FormRow>
 
           <FormRow label="Phone *" htmlFor="phone" error={errors.phone?.message}>
@@ -205,9 +205,9 @@ export default function MemberForm({
             <Input id="couponCode" placeholder="DIWALI20 (optional)" {...register("couponCode")} />
           </FormRow>
 
-          <FormRow label="Installments (baaki amount)" htmlFor="installments" error={errors.installments?.message}>
+          <FormRow label="Installments (remaining balance)" htmlFor="installments" error={errors.installments?.message}>
             <select id="installments" className={SELECT_CLASS} {...register("installments", { valueAsNumber: true })}>
-              <option value={1}>1 — ek saath</option>
+              <option value={1}>1 — full payment</option>
               <option value={2}>2 installments</option>
               <option value={3}>3 installments</option>
               <option value={6}>6 installments</option>
@@ -270,7 +270,7 @@ export default function MemberForm({
       </Section>
 
       {customDefs.length > 0 && (
-        <Section title="Custom fields" hint="Settings me define kiye gaye owner fields.">
+        <Section title="Custom fields" hint="Owner-defined fields configured in Settings.">
           <div className="grid gap-4 sm:grid-cols-2">
             {customDefs.map((label) => (
               <FormRow key={label} label={label} htmlFor={`cf-${label}`}>
@@ -288,7 +288,7 @@ export default function MemberForm({
           {...register("consent")}
         />
         <span>
-          Member ne terms &amp; health disclaimer padh ke consent diya hai. Data DPDP
+          The member has read the terms &amp; health disclaimer and given consent. Data DPDP
           policy.
           {errors.consent && (
             <span className="mt-1 block text-[11px] text-[#ff8a8a]">

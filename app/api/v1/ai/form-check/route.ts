@@ -91,10 +91,10 @@ export async function POST(req: Request) {
 
   if (images.length === 0) return NextResponse.json({ error: "Send an exercise photo" }, { status: 400 });
   if (images.some((img) => img.length > MAX_IMAGE_CHARS)) {
-    return NextResponse.json({ error: "Photo bahut badi hai (max ~4.5MB)" }, { status: 413 });
+    return NextResponse.json({ error: "Photo is too large (max ~4.5MB)" }, { status: 413 });
   }
   if (exerciseName.length > MAX_EXERCISE_CHARS) {
-    return NextResponse.json({ error: "Exercise naam bahut lamba hai" }, { status: 413 });
+    return NextResponse.json({ error: "Exercise name is too long" }, { status: 413 });
   }
 
   const apiKey = process.env.GEMINI_API_KEY;

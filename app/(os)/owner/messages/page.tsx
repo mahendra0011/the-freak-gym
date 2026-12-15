@@ -27,14 +27,14 @@ const DEMO_TEMPLATES: TemplateRow[] = [
     id: "demo-tpl-2",
     channel: "whatsapp",
     name: "Dues reminder",
-    body: "Hi {name}, ₹{due_amount} dues pending hain. Payment link: {link} — {gym_name}",
+    body: "Hi {name}, ₹{due_amount} in dues is pending. Payment link: {link} — {gym_name}",
     approvalStatus: "draft",
   },
   {
     id: "demo-tpl-3",
     channel: "sms",
     name: "Welcome",
-    body: "Welcome to THE FREAK GYM, {name}! Aaj se aapki training shuru. App link: {link}",
+    body: "Welcome to THE FREAK GYM, {name}! Your training starts today. App link: {link}",
     approvalStatus: "approved",
   },
 ];

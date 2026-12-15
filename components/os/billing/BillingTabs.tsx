@@ -292,7 +292,7 @@ export default function BillingTabs({
 
       {demo && (
         <p className="mt-3 text-[10px] text-white/30">
-          Demo data · DATABASE_URL connect hone par real dues/payments dikhenge.
+          Demo data · connect DATABASE_URL to see real dues/payments.
         </p>
       )}
 

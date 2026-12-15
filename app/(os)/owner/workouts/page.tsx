@@ -19,7 +19,7 @@ export default async function WorkoutsPage() {
     <div className="mx-auto max-w-6xl space-y-4">
       <ModuleHeader
         title="Workout Plans"
-        desc="Split generator member ke days/week, equipment aur experience se banta hai. Set logging, PR detection aur progressive overload member app me live hai."
+        desc="Split generator is built from the member's days/week, equipment and experience. Set logging, PR detection and progressive overload are live in the member app."
         action={
           <Link href="/owner/exercises" className="os-btn os-btn-secondary os-btn-sm">
             Exercise Library

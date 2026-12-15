@@ -157,7 +157,7 @@ export default async function MembershipPage() {
               href="/member/qr"
               className="flex w-full items-center justify-center rounded-lg border border-[#0a8cff]/30 bg-[#0a8cff]/10 py-3 text-center text-sm font-semibold text-[#0a8cff] transition hover:bg-[#0a8cff]/20"
             >
-              <CalendarClock className="mr-2 h-4 w-4" /> Gate screen par QR dikhayein
+              <CalendarClock className="mr-2 h-4 w-4" /> Show your QR on the gate screen
             </Link>
           </div>
         ) : (

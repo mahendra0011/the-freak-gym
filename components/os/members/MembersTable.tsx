@@ -154,7 +154,7 @@ export default function MembersTable({
                             </a>
                             <a
                               href={`https://wa.me/91${row.phone.replace(/\D/g, "").slice(-10)}?text=${encodeURIComponent(
-                                `Hi ${row.name}, THE FREAK GYM se.`
+                                `Hi ${row.name}, this is THE FREAK GYM.`
                               )}`}
                               target="_blank"
                               rel="noreferrer"
@@ -185,7 +185,7 @@ export default function MembersTable({
 
       {demo && (
         <p className="border-t border-os-line px-4 py-2.5 text-[10px] text-os-muted">
-          Demo rows · DATABASE_URL connect hone par real members dikhenge.
+          Demo rows · connect DATABASE_URL to see real members.
         </p>
       )}
     </div>

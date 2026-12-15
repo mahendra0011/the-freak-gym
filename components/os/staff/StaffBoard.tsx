@@ -70,7 +70,7 @@ export default function StaffBoard({
       <PageHeader
         eyebrow="Team"
         title="Staff"
-        subtitle="Preset roles, permission levels aur revenue visibility."
+        subtitle="Preset roles, permission levels and revenue visibility."
         actions={
           <Button onClick={() => setOpen(true)}>
             <Plus className="h-4 w-4" /> Add staff
@@ -182,7 +182,7 @@ export default function StaffBoard({
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <Label htmlFor="st-name">Name</Label>
-                <Input id="st-name" placeholder="Staff ka naam" {...register("name")} />
+                <Input id="st-name" placeholder="Staff name" {...register("name")} />
                 {errors.name && <p className="mt-1 text-[11px] text-[#ff8a8a]">{errors.name.message}</p>}
               </div>
               <div>

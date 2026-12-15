@@ -45,8 +45,8 @@ export default function ReportsView({
   demo?: boolean;
 }) {
   const kpis = [
-    { label: "Aaj collection", value: formatINR(data.collectionToday), icon: IndianRupee, accent: "text-os-success" },
-    { label: "Is mahine collection", value: formatINR(data.collectionMonth), icon: TrendingUp, accent: "text-os-accent" },
+    { label: "Today's collection", value: formatINR(data.collectionToday), icon: IndianRupee, accent: "text-os-success" },
+    { label: "This month's collection", value: formatINR(data.collectionMonth), icon: TrendingUp, accent: "text-os-accent" },
     { label: "Expenses (month)", value: formatINR(data.expensesMonth), icon: Wallet, accent: "text-os-danger" },
     { label: "Profit (month)", value: formatINR(data.profitMonth), icon: IndianRupee, accent: data.profitMonth >= 0 ? "text-os-success" : "text-os-danger" },
     { label: "Active members", value: String(data.activeMembers), icon: Users, accent: "text-os-accent" },
@@ -122,9 +122,9 @@ export default function ReportsView({
         title="Reports"
         subtitle={
           <>
-            Collection, admission, plan/PT due, retention aur peak-hours.
+            Collection, admission, plan/PT due, retention and peak-hours.
             {data.retention != null && (
-              <> Retention is month: <span className="font-semibold text-os-text">{data.retention}%</span></>
+              <> Retention this month: <span className="font-semibold text-os-text">{data.retention}%</span></>
             )}
           </>
         }
@@ -334,7 +334,7 @@ export default function ReportsView({
           <div className={CARD_HEAD}>
             <div>
               <h2 className={CARD_TITLE}>Lead funnel</h2>
-              <p className={`mt-0.5 ${MUTED}`}>Enquiry se admission tak</p>
+              <p className={`mt-0.5 ${MUTED}`}>Enquiry to admission</p>
             </div>
             <span className="os-badge os-badge-accent tabular-nums">{data.leadConversion}%</span>
           </div>
@@ -378,7 +378,7 @@ export default function ReportsView({
           <div className={CARD_HEAD}>
             <div>
               <h2 className={CARD_TITLE}>Weekday footfall</h2>
-              <p className={`mt-0.5 ${MUTED}`}>Check-ins · pichle 28 din</p>
+              <p className={`mt-0.5 ${MUTED}`}>Check-ins · last 28 days</p>
             </div>
             <span className="os-badge os-badge-muted tabular-nums">
               {weekday.reduce((s, d) => s + d.count, 0)} visits
@@ -504,8 +504,8 @@ export default function ReportsView({
       <div className={cn(CARD, "overflow-hidden")}>
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-os-line px-5 py-4">
           <div>
-            <h2 className={CARD_TITLE}>Peak hours · pichle 28 din</h2>
-            <p className={`mt-0.5 ${MUTED}`}>Gada rang = zyada crowd. Isi se best-time suggestion banta hai.</p>
+            <h2 className={CARD_TITLE}>Peak hours · last 28 days</h2>
+            <p className={`mt-0.5 ${MUTED}`}>Darker colour = more crowd. This drives the best-time suggestion.</p>
           </div>
           <div className="flex items-center gap-1.5 text-[10px] text-os-muted">
             <span>Low</span>
@@ -582,8 +582,7 @@ export default function ReportsView({
             {busiest[0] && (
               <p className="rounded-xl border border-os-line bg-os-inset/50 px-3.5 py-2.5 text-[11px] text-os-secondary lg:mt-auto">
                 <span className="font-semibold text-os-text">Best-time suggestion:</span>{" "}
-                {busiest[0].day} · {hourLabel(busiest[0].hour)} sabse busy — promotions/classes isi slot me
-                schedule it.
+                {busiest[0].day} · {hourLabel(busiest[0].hour)} is the busiest — schedule promotions/classes in this slot.
               </p>
             )}
           </div>
@@ -640,7 +639,7 @@ export default function ReportsView({
 
       {demo && (
         <p className="text-[10px] text-os-muted">
-          Demo data · DATABASE_URL connect hone par real reports dikhenge.
+          Demo data · connect DATABASE_URL to see real reports.
         </p>
       )}
     </div>

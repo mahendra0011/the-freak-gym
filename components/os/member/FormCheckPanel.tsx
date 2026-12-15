@@ -247,7 +247,7 @@ export default function FormCheckPanel({ exercises }: { exercises: string[] }) {
           {check.good.length > 0 && (
             <div>
               <p className="flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-wider text-os-success">
-                <Check className="h-3 w-3" /> Sahi hai
+                <Check className="h-3 w-3" /> Looking good
               </p>
               <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[12px] text-os-secondary">
                 {check.good.map((g, i) => <li key={i}>{g}</li>)}

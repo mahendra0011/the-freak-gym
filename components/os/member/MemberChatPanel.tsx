@@ -68,8 +68,8 @@ export default function MemberChatPanel() {
       <div className="flex items-center gap-2 border-b border-os-line px-4 py-3">
         <MessageSquare className="h-4 w-4 text-os-accent" />
         <div className="min-w-0">
-          <p className="text-[13px] font-semibold text-os-text">Gym se chat</p>
-          <p className="text-[10px] text-os-muted">Owner / trainer ko seedha message</p>
+          <p className="text-[13px] font-semibold text-os-text">Chat with gym</p>
+          <p className="text-[10px] text-os-muted">Message the owner / trainer directly</p>
         </div>
         <button
           type="button"

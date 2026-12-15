@@ -10,10 +10,10 @@ export default function OfflinePage() {
       <span className="grid size-16 place-items-center rounded-2xl bg-os-accent-soft text-os-accent">
         <WifiOff className="h-7 w-7" />
       </span>
-      <h1 className="mt-5 text-xl font-semibold tracking-tight text-os-text">Internet band hai</h1>
+      <h1 className="mt-5 text-xl font-semibold tracking-tight text-os-text">You&apos;re offline</h1>
       <p className="mt-2 max-w-sm text-[13px] leading-relaxed text-os-muted">
-        Once you're back online, the member app goes live again. For QR check-in at the gym,
-        reception se manual entry karwa lo.
+        Once you&apos;re back online, the member app goes live again. For QR check-in at the gym,
+        ask reception for a manual entry.
       </p>
       <Link
         href="/member/dashboard"

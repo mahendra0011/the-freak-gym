@@ -9,22 +9,22 @@ const ITEMS = [
   {
     name: "Google Gemini (AI Coach + Copilot)",
     vars: ["GEMINI_API_KEY"],
-    hint: "Member AI coach aur owner copilot isi key se chalte hain. Model default: gemini-flash-latest.",
+    hint: "The member AI coach and owner copilot run on this key. Default model: gemini-flash-latest.",
   },
   {
     name: "Razorpay (online payments)",
     vars: ["RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "RAZORPAY_WEBHOOK_SECRET"],
-    hint: "Member pay-now aur gateway webhook. Keys na hone par sirf cash/UPI manual collection kaam karega.",
+    hint: "Member pay-now and gateway webhook. Without keys, only cash/UPI manual collection works.",
   },
   {
     name: "WhatsApp Business",
     vars: ["WHATSAPP_TOKEN", "WHATSAPP_PHONE_ID"],
-    hint: "Broadcast aur reminders. Token na hone par messages queue me rahenge.",
+    hint: "Broadcast and reminders. Without a token, messages stay queued.",
   },
   {
     name: "MSG91 SMS",
     vars: ["MSG91_AUTH_KEY", "MSG91_SENDER_ID"],
-    hint: "OTP aur SMS reminders.",
+    hint: "OTP and SMS reminders.",
   },
   {
     name: "Database",
@@ -48,7 +48,7 @@ export default async function IntegrationsPage() {
           <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-os-muted">Member join code</p>
           <p className="mt-1 font-mono text-[15px] font-semibold text-os-accent">{gymCode}</p>
           <p className="mt-1 text-[11.5px] text-os-muted">
-            Members is code se app me gym join kar sakte hain.
+            Members can use this code to join the gym in the app.
           </p>
         </div>
       )}

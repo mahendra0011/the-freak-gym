@@ -166,8 +166,8 @@ export default async function QrPage() {
         <div className="flex items-center gap-3 text-[12px]">
           <Smartphone className="h-4 w-4 text-[#0a8cff]" />
           <div>
-            <p className="font-medium text-white">Reception se scan karwayein</p>
-            <p className="text-[11px] text-white/40">Gate screen par ye QR dikhayein</p>
+            <p className="font-medium text-white">Ask reception to scan</p>
+            <p className="text-[11px] text-white/40">Show this QR on the gate screen</p>
           </div>
         </div>
       </div>

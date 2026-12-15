@@ -893,7 +893,7 @@ export async function deleteMember(gymId: string, memberId: string): Promise<voi
       .where(eq(members.id, memberId))
       .limit(1);
     if (!row) throw new MemberError("Member not found");
-    if (row.deletedAt) throw new MemberError("Member pehle se trash me hai");
+    if (row.deletedAt) throw new MemberError("Member is already in the trash");
     await tx
       .update(members)
       .set({ deletedAt: new Date(), updatedAt: new Date() })

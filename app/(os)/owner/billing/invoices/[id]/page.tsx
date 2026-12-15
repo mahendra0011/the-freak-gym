@@ -29,7 +29,7 @@ export default async function InvoicePage({
 
   const remaining = Math.max(0, Number(invoice.total) - invoice.paid);
   const waText = encodeURIComponent(
-    `Hi ${invoice.memberName}! Aapki invoice ${invoice.invoiceNo} (${formatINR(Number(invoice.total))}) ready hai. Paid: ${formatINR(invoice.paid)}${remaining > 0 ? ` · Balance: ${formatINR(remaining)}` : ""}. — THE FREAK GYM`
+    `Hi ${invoice.memberName}! Your invoice ${invoice.invoiceNo} (${formatINR(Number(invoice.total))}) is ready. Paid: ${formatINR(invoice.paid)}${remaining > 0 ? ` · Balance: ${formatINR(remaining)}` : ""}. — THE FREAK GYM`
   );
 
   return (

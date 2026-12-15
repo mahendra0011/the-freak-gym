@@ -95,7 +95,7 @@ export default function BatchManager({ batches }: { batches: BatchOption[] }) {
         </h2>
         <p className="mt-2 text-[11px] leading-relaxed text-white/35">
           CSV columns: <span className="font-mono text-white/55">name,phone,email,gender,dob</span>.
-          Duplicate phone rows skip ho jayenge. Export me saare members aayenge.
+          Duplicate phone rows will be skipped. The export includes all members.
         </p>
 
         <div className="mt-4 flex flex-wrap gap-2">

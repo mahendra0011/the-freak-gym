@@ -102,7 +102,7 @@ export default function CalculatorsPage() {
           Fitness Calculators
         </h1>
         <p className="mt-2 max-w-xl text-sm leading-relaxed text-white/45">
-          Free tools — calorie target, BMI, body-fat, 1RM aur goal-date. Ye general
+          Free tools — calorie target, BMI, body-fat, 1RM and goal-date. These are general
           fitness estimates, not medical advice.
         </p>
 
@@ -178,7 +178,7 @@ export default function CalculatorsPage() {
                   </span>
                 </>
               ) : (
-                "Target weight current weight se alag rakho."
+                "Set a target weight different from your current weight."
               )}
             </p>
           </div>

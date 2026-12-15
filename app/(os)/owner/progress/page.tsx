@@ -17,7 +17,7 @@ export default async function ProgressPage() {
     <div className="mx-auto max-w-6xl space-y-4">
       <ModuleHeader
         title="Progress"
-        desc="Member weight, waist aur strength PR trends. Data member app ke progress page se log hota hai."
+        desc="Member weight, waist and strength PR trends. Data is logged from the member app's progress page."
       />
       <StatGrid
         items={[

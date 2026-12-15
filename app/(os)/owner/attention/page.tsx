@@ -16,9 +16,9 @@ const TONE: Record<AttentionItem["tone"], string> = {
 };
 
 const DEMO: AttentionItem[] = [
-  { memberId: "demo-1", name: "Rahul Verma", phone: "9876543210", reason: "5 din se absent", actionLabel: "WhatsApp nudge", href: "/owner/attendance", tone: "amber", kind: "absent" },
-  { memberId: "demo-2", name: "Amit Kumar", phone: "9988776655", reason: "₹2,500 dues · 12 din overdue", actionLabel: "Collect / Call", href: "/owner/billing", tone: "red", kind: "dues" },
-  { memberId: "demo-3", name: "Neha Sahu", phone: "9090909090", reason: "Plan 3 din me expire (FRK-0004)", actionLabel: "Renewal offer", href: "/owner/billing", tone: "green", kind: "expiring" },
+  { memberId: "demo-1", name: "Rahul Verma", phone: "9876543210", reason: "Absent for 5 days", actionLabel: "WhatsApp nudge", href: "/owner/attendance", tone: "amber", kind: "absent" },
+  { memberId: "demo-2", name: "Amit Kumar", phone: "9988776655", reason: "₹2,500 dues · 12 days overdue", actionLabel: "Collect / Call", href: "/owner/billing", tone: "red", kind: "dues" },
+  { memberId: "demo-3", name: "Neha Sahu", phone: "9090909090", reason: "Plan expires in 3 days (FRK-0004)", actionLabel: "Renewal offer", href: "/owner/billing", tone: "green", kind: "expiring" },
   { memberId: "demo-4", name: "Vikas Patel", phone: "9812300011", reason: "Plan expired 9 days ago (FRK-0007)", actionLabel: "Win-back", href: "/owner/messages", tone: "blue", kind: "expired" },
 ];
 
@@ -42,7 +42,7 @@ export default async function AttentionPage() {
       <PageHeader
         eyebrow="Owner workspace"
         title="Needs Attention"
-        subtitle="Rules engine: 3+ din absent · dues 7+ din overdue · plan 5 din me expire · expired plans. Har card par 1-tap action hai."
+        subtitle="Rules engine: 3+ days absent · dues 7+ days overdue · plan expiring in 5 days · expired plans. Every card has a 1-tap action."
       />
 
       <div className="grid grid-cols-4 gap-3">
@@ -57,7 +57,7 @@ export default async function AttentionPage() {
       {items.length === 0 ? (
         <div className="rounded-xl border border-dashed border-white/[0.12] bg-white/[0.015] px-6 py-16 text-center">
           <AlertTriangle className="mx-auto h-7 w-7 text-white/20" />
-          <p className="mt-3 text-sm font-semibold text-white/55">Sab kuch sorted hai 🎉</p>
+          <p className="mt-3 text-sm font-semibold text-white/55">Everything is sorted 🎉</p>
           <p className="mt-1 text-[11px] text-white/30">No member needs attention right now.</p>
         </div>
       ) : (

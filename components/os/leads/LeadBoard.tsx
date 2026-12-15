@@ -269,7 +269,7 @@ export default function LeadBoard({
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <Label htmlFor="lead-name">Name *</Label>
-                <Input id="lead-name" placeholder="Enquiry ka naam" {...register("name")} />
+                <Input id="lead-name" placeholder="Enquiry name" {...register("name")} />
                 {errors.name && (
                   <p className="mt-1 text-[11px] text-[#ff8a8a]">{errors.name.message}</p>
                 )}

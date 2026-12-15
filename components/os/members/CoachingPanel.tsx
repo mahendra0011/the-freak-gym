@@ -146,7 +146,7 @@ export default function CoachingPanel({
 
           {coaching.todayWorkout ? (
             <div className="mt-3">
-              <p className="text-[13px] font-semibold text-white">Aaj: {coaching.todayWorkout.title}</p>
+              <p className="text-[13px] font-semibold text-white">Today: {coaching.todayWorkout.title}</p>
               <p className="mt-1 text-[11px] leading-relaxed text-white/40">
                 {coaching.todayWorkout.exercises.map((e) => e.name).join(" · ")}
               </p>

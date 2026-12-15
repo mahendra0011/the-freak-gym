@@ -69,7 +69,7 @@ export default function StaffOps({
         {/* Staff attendance */}
         <div className="rounded-xl border border-white/[0.07] bg-[#0a0e13] p-5">
           <h2 className="font-accent text-[11px] font-bold tracking-[0.18em] text-white/60 uppercase">
-            Staff attendance — aaj
+            Staff attendance — today
           </h2>
           {myStaffId && (
             <div className="mt-3 flex gap-2">
@@ -129,7 +129,7 @@ export default function StaffOps({
           <Button
             className="mt-4 w-full"
             disabled={pending}
-            onClick={() => run(() => saveChecklistAction(done), "Checklist save ho gayi ✓")}
+            onClick={() => run(() => saveChecklistAction(done), "Checklist saved ✓")}
           >
             Save checklist
           </Button>
