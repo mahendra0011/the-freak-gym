@@ -8,7 +8,7 @@
 import { createHmac } from "node:crypto";
 import { withTenant } from "@/lib/db/client";
 import { invoices, payments, dues } from "@/lib/db/schema";
-import { eq, and } from "drizzle-orm";
+import { eq, and, sql } from "drizzle-orm";
 
 export interface RazorpayOrderInput {
   invoiceId: string;
@@ -147,6 +147,71 @@ export async function verifyAndRecordPayment({
     // Update invoice status
     const newPaid = Number(invoice.total); // simplified: full payment
     const fullyPaid = newPaid >= Number(invoice.total) - 0.01;
+    await tx
+      .update(invoices)
+      .set({ status: fullyPaid ? "paid" : "partially_paid" })
+      .where(eq(invoices.id, invoiceId));
+
+    if (fullyPaid) {
+      await tx.update(dues).set({ status: "paid" }).where(eq(dues.invoiceId, invoiceId));
+    }
+
+    return { ok: true };
+  });
+}
+
+/**
+ * Record a payment confirmed by the Razorpay webhook (signature already
+ * verified at the webhook layer). Idempotent: safe if checkout verify and
+ * webhook both fire for the same payment.
+ */
+export async function recordWebhookPayment({
+  gymId,
+  invoiceId,
+  razorpayPaymentId,
+  razorpayOrderId,
+  amountPaise,
+}: {
+  gymId: string;
+  invoiceId: string;
+  razorpayPaymentId: string;
+  razorpayOrderId: string;
+  amountPaise: number;
+}): Promise<{ ok: boolean; error?: string }> {
+  return withTenant(gymId, async (tx) => {
+    const [invoice] = await tx
+      .select()
+      .from(invoices)
+      .where(eq(invoices.id, invoiceId))
+      .limit(1);
+    if (!invoice) return { ok: false, error: "Invoice not found" };
+
+    const [existing] = await tx
+      .select({ id: payments.id })
+      .from(payments)
+      .where(eq(payments.txnId, razorpayPaymentId))
+      .limit(1);
+    if (existing) return { ok: true };
+
+    const amount = amountPaise / 100;
+    await tx.insert(payments).values({
+      invoiceId,
+      memberId: invoice.memberId,
+      amount: amount.toFixed(2),
+      mode: "online",
+      txnId: razorpayPaymentId,
+      providerRef: razorpayOrderId,
+      status: "paid",
+      paidAt: new Date(),
+    });
+
+    const [paidRows] = await tx
+      .select({ total: sql<number>`coalesce(sum(${payments.amount}), 0)::float8` })
+      .from(payments)
+      .where(and(eq(payments.invoiceId, invoiceId), eq(payments.status, "paid")));
+    const paidTotal = Number(paidRows?.total ?? amount);
+    const fullyPaid = paidTotal >= Number(invoice.total) - 0.01;
+
     await tx
       .update(invoices)
       .set({ status: fullyPaid ? "paid" : "partially_paid" })

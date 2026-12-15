@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
+import { createHmac, timingSafeEqual } from "node:crypto";
 
 /**
  * POST /api/v1/razorpay/webhook
- * Razorpay webhook: payment.captured, payment.failed, order.paid, etc.
- * Secured by Razorpay webhook secret (X-Razorpay-Signature header).
+ * Razorpay webhook: payment.captured / order.paid record the payment in DB
+ * (backup confirmation if the member closes checkout before verify returns).
+ * Secured by the Razorpay webhook secret (X-Razorpay-Signature header).
  */
 export async function POST(req: Request) {
   const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
@@ -18,28 +20,71 @@ export async function POST(req: Request) {
 
   const body = await req.text();
 
-  // Verify webhook signature
-  const crypto = await import("node:crypto");
-  const expected = crypto
-    .createHmac("sha256", secret)
-    .update(body)
-    .digest("hex");
-
-  if (expected !== signature) {
+  const expected = createHmac("sha256", secret).update(body).digest("hex");
+  const expectedBuf = Buffer.from(expected);
+  const givenBuf = Buffer.from(signature);
+  const valid =
+    expectedBuf.length === givenBuf.length && timingSafeEqual(expectedBuf, givenBuf);
+  if (!valid) {
     return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
   }
 
-  const event = JSON.parse(body);
-  const { event: eventType, payload } = event;
+  let event: {
+    event?: string;
+    payload?: {
+      payment?: { entity?: Record<string, unknown> };
+      order?: { entity?: Record<string, unknown> };
+    };
+  };
+  try {
+    event = JSON.parse(body);
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+  }
 
-  // Handle payment.captured
-  if (eventType === "payment.captured") {
-    const payment = payload.payment?.entity;
-    if (payment) {
-      // Record payment in DB via internal API or direct DB call
-      console.log("Razorpay payment captured:", payment.id, payment.order_id, payment.amount);
-      // TODO: integrate with verifyAndRecordPayment or direct DB insert
+  const eventType = event.event;
+  const payment = event.payload?.payment?.entity;
+  const order = event.payload?.order?.entity;
+
+  if ((eventType === "payment.captured" || eventType === "order.paid") && payment) {
+    const notes = (payment.notes ?? order?.notes ?? {}) as Record<string, string>;
+    const gymId = notes.gymId;
+    const invoiceId = notes.invoiceId;
+    const paymentId = typeof payment.id === "string" ? payment.id : "";
+    const orderId =
+      typeof payment.order_id === "string"
+        ? payment.order_id
+        : typeof order?.id === "string"
+          ? order.id
+          : "";
+    const amountPaise = typeof payment.amount === "number" ? payment.amount : 0;
+
+    if (gymId && invoiceId && paymentId) {
+      try {
+        const { recordWebhookPayment } = await import("@/lib/os/razorpay");
+        const res = await recordWebhookPayment({
+          gymId,
+          invoiceId,
+          razorpayPaymentId: paymentId,
+          razorpayOrderId: orderId,
+          amountPaise,
+        });
+        if (!res.ok) {
+          console.error("[razorpay/webhook] record failed:", res.error, { invoiceId, paymentId });
+        }
+      } catch (err) {
+        console.error("[razorpay/webhook] record threw:", err);
+      }
+    } else {
+      console.warn("[razorpay/webhook] captured payment missing notes (gymId/invoiceId):", {
+        paymentId,
+        orderId,
+      });
     }
+  }
+
+  if (eventType === "payment.failed") {
+    console.warn("[razorpay/webhook] payment failed:", payment?.id, payment?.error_description);
   }
 
   return NextResponse.json({ ok: true });

@@ -17,6 +17,7 @@ import {
   TrendingUp,
   Wifi,
 } from "lucide-react";
+import { useWebsiteSections } from "@/components/providers/WebsiteProvider";
 
 const RELEASES =
   process.env.NEXT_PUBLIC_RELEASES_URL ||
@@ -156,6 +157,10 @@ function PhoneMockup() {
 }
 
 export default function DownloadApp() {
+  const cms = useWebsiteSections();
+  const dlSection = cms["Download App"];
+  const dlHeading = dlSection?.heading?.trim();
+  const dlSub = dlSection?.subheading?.trim();
   return (
     <section
       id="download-app"
@@ -182,15 +187,22 @@ export default function DownloadApp() {
           </div>
 
           <h2 className="mt-3 text-4xl font-extrabold leading-[1.08] tracking-tight text-foreground sm:text-5xl">
-            Train smarter with
-            <br />
-            <span className="text-primary">The Freak Gym</span>
-            <br />
-            member app
+            {dlHeading ? (
+              dlHeading
+            ) : (
+              <>
+                Train smarter with
+                <br />
+                <span className="text-primary">The Freak Gym</span>
+                <br />
+                member app
+              </>
+            )}
           </h2>
 
           <p className="mt-4 max-w-lg text-[15px] leading-relaxed text-muted-foreground">
-            Your personalized Indian diet plan, daily workout split, instant QR gate check-in, and AI fitness coach — built exclusively for members of The Freak Gym, Sadar, Jabalpur.
+            {dlSub ||
+              "Your personalized Indian diet plan, daily workout split, instant QR gate check-in, and AI fitness coach — built exclusively for members of The Freak Gym, Sadar, Jabalpur."}
           </p>
 
           <div className="mt-7 flex flex-wrap gap-3">

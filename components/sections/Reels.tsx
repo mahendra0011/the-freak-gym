@@ -5,8 +5,11 @@ import { Play, Camera, ArrowUpRight } from "lucide-react";
 import { reels } from "@/data/reels";
 import { site } from "@/data/site";
 import { Button } from "@/components/ui/button";
+import { useWebsiteSections } from "@/components/providers/WebsiteProvider";
 
 export default function Reels() {
+  const cms = useWebsiteSections();
+  const reelsHeading = cms.Reels?.heading?.trim() || "Straight From The Floor";
   return (
     <section
       id="reels"
@@ -19,7 +22,7 @@ export default function Reels() {
               Instagram Reels
             </p>
             <h2 className="mt-2 font-display text-[clamp(2.25rem,4.5vw,3.75rem)] leading-[1.02] text-foreground uppercase">
-              Straight From The Floor
+              {reelsHeading}
             </h2>
           </div>
           <Button asChild variant="secondary">

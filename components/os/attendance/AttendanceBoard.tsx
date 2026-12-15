@@ -141,8 +141,7 @@ export default function AttendanceBoard({
           )}
 
           <p className="mt-4 text-[10px] leading-relaxed text-white/25">
-            Dynamic QR check-in (member app) is coming next. For now, use reception —
-            manual entry hoti hai.
+            Members can also scan their dynamic QR at the Gate Screen — manual entry here works the same way.
           </p>
         </div>
       </div>

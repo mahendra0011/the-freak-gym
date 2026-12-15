@@ -27,7 +27,7 @@ export async function POST(req: Request) {
     memberId: parsed.data.memberId,
     gymId: parsed.data.gymId,
     receipt: parsed.data.receipt,
-    notes: { gymId: parsed.data.gymId, memberId: parsed.data.memberId },
+    notes: { gymId: parsed.data.gymId, memberId: parsed.data.memberId, invoiceId: parsed.data.invoiceId },
   });
 
   if ("error" in result) {

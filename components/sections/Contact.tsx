@@ -19,8 +19,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { track } from "@/lib/analytics";
+import { useWebsiteSections } from "@/components/providers/WebsiteProvider";
 
 export default function Contact() {
+  const cms = useWebsiteSections();
+  const contactHeading = cms.Contact?.heading?.trim() || "Start Your Training.";
   const [sent, setSent] = useState(false);
 
   const {
@@ -57,7 +60,7 @@ export default function Contact() {
             Visit Or Message Us
           </p>
           <h2 className="mt-2 font-display text-[clamp(2.5rem,5vw,4.5rem)] leading-[0.98] text-foreground uppercase">
-            Start Your Training.
+            {contactHeading}
           </h2>
         </div>
 
