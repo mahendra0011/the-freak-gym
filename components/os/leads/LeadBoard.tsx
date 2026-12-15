@@ -160,6 +160,27 @@ export default function LeadBoard({
         </p>
       )}
 
+      <div className="relative mt-4 overflow-hidden rounded-2xl border border-os-line bg-os-surface">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/images/generated/crm-leads-banner.jpg"
+          alt="Gym reception walk-in enquiries"
+          className="h-28 w-full object-cover opacity-50 sm:h-36"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#05070a] via-[#05070a]/75 to-transparent" />
+        <div className="absolute inset-0 flex flex-col justify-center px-5">
+          <p className="text-[10px] font-bold tracking-[0.18em] text-[#7cc4ff] uppercase">
+            Walk-ins &amp; Social CRM
+          </p>
+          <p className="mt-1 text-base font-semibold text-white sm:text-lg">
+            Enquiry to Admission Pipeline
+          </p>
+          <p className="mt-0.5 text-[11px] text-white/60">
+            Track walk-ins, Instagram DMs, website leads, and 1-tap trial conversions.
+          </p>
+        </div>
+      </div>
+
       <div className="mt-5 flex gap-3 overflow-x-auto pb-2">
         {LEAD_STAGES.map((stage) => {
           const items = visible.filter((l) => l.stage === stage);
@@ -204,9 +225,14 @@ export default function LeadBoard({
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex min-w-0 items-center gap-2">
-                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#0a8cff]/30 bg-[#0a8cff]/10 text-[10px] font-bold text-[#7cc4ff]">
-                              {initials}
-                            </span>
+                            {/* Lead rows contain no photo field; use the generated brand avatar as a consistent fallback. */}
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src="/images/generated/lead-visitor-avatar.svg"
+                              alt=""
+                              className="h-7 w-7 shrink-0 rounded-full border border-[#0a8cff]/30 bg-[#0a8cff]/10 object-cover"
+                              title={initials}
+                            />
                             <div className="min-w-0">
                               <p className="truncate text-[12px] font-semibold text-os-text">
                                 {lead.name}

@@ -1,49 +1,42 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { gsap } from "@/lib/gsap";
+import { useEffect, useState } from "react";
 
 export default function Preloader() {
+  const [pct, setPct] = useState(0);
+  const [fading, setFading] = useState(false);
   const [done, setDone] = useState(false);
-  const [count, setCount] = useState(0);
-  const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setDone(true);
       return;
     }
 
-    const obj = { val: 0 };
-    const tl = gsap.timeline({
-      onComplete: () => setDone(true),
-    });
+    const dur = 1250;
+    let start: number | null = null;
+    let rafId = 0;
+    let fadeTimer: ReturnType<typeof setTimeout> | undefined;
 
-    tl.to(obj, {
-      val: 100,
-      duration: 0.9,
-      ease: "power2.out",
-      onUpdate: () => setCount(Math.round(obj.val)),
-    })
-      .to(".preloader-strips > div", {
-        yPercent: -100,
-        stagger: 0.055,
-        duration: 0.65,
-        ease: "power4.inOut",
-      })
-      .to(
-        rootRef.current,
-        {
-          opacity: 0,
-          duration: 0.2,
-          pointerEvents: "none",
-        },
-        "-=0.2"
-      );
+    const ease = (t: number) =>
+      t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 
+    const frame = (ts: number) => {
+      if (start === null) start = ts;
+      const t = Math.min((ts - start) / dur, 1);
+      setPct(Math.round(ease(t) * 100));
+      if (t < 1) {
+        rafId = requestAnimationFrame(frame);
+      } else {
+        setFading(true);
+        fadeTimer = setTimeout(() => setDone(true), 320);
+      }
+    };
+
+    rafId = requestAnimationFrame(frame);
     return () => {
-      tl.kill();
+      cancelAnimationFrame(rafId);
+      if (fadeTimer) clearTimeout(fadeTimer);
     };
   }, []);
 
@@ -51,32 +44,203 @@ export default function Preloader() {
 
   return (
     <div
-      ref={rootRef}
-      className="fixed inset-0 z-[120] flex items-center justify-center overflow-hidden bg-[#05070a]"
+      role="status"
+      aria-live="polite"
+      aria-label="Loading The Freak Gym"
+      className={`fixed inset-0 z-[120] flex items-center justify-center overflow-hidden bg-[var(--os-bg,#05070a)] text-[var(--os-text,#f0f6ff)] transition-opacity duration-300 ${
+        fading ? "pointer-events-none opacity-0" : "opacity-100"
+      }`}
     >
-      <div className="preloader-strips pointer-events-none absolute inset-0 grid grid-cols-6">
-        {Array.from({ length: 6 }).map((_, i) => (
-          <div key={i} className="h-full w-full bg-[#0b0f14] border-r border-white/5" />
-        ))}
-      </div>
+      <style jsx>{`
+        .freak-stage {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 30px;
+          width: min(86vw, 340px);
+        }
+        .freak-logo {
+          position: relative;
+          width: min(56vw, 220px);
+          aspect-ratio: 1;
+          animation: freak-rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+        }
+        .freak-logo img {
+          position: absolute;
+          inset: 0;
+          width: 100%;
+          height: 100%;
+          border-radius: 50%;
+          object-fit: cover;
+          display: block;
+          animation: freak-beat 1.6s ease-in-out 0.9s infinite;
+        }
+        .freak-shine {
+          position: absolute;
+          inset: 0;
+          border-radius: 50%;
+          overflow: hidden;
+          pointer-events: none;
+          animation: freak-beat 1.6s ease-in-out 0.9s infinite;
+        }
+        .freak-shine::after {
+          content: "";
+          position: absolute;
+          top: -10%;
+          bottom: -10%;
+          width: 38%;
+          left: -60%;
+          background: linear-gradient(
+            100deg,
+            transparent,
+            color-mix(in srgb, var(--os-accent-2, #7cc4ff) 55%, transparent),
+            transparent
+          );
+          transform: skewX(-18deg);
+          animation: freak-sweep 2.2s ease-in-out 1s infinite;
+        }
+        .freak-ring {
+          position: absolute;
+          inset: -14px;
+          border-radius: 50%;
+          background: conic-gradient(
+            from 0deg,
+            transparent 0 55%,
+            var(--os-accent, #0a8cff) 100%
+          );
+          -webkit-mask: radial-gradient(
+            farthest-side,
+            transparent calc(100% - 5px),
+            #000 calc(100% - 4px)
+          );
+          mask: radial-gradient(
+            farthest-side,
+            transparent calc(100% - 5px),
+            #000 calc(100% - 4px)
+          );
+          animation: freak-spin 1.3s linear infinite;
+          filter: drop-shadow(
+            0 0 10px color-mix(in srgb, var(--os-accent, #0a8cff) 70%, transparent)
+          );
+        }
+        .freak-ring-two {
+          inset: -26px;
+          opacity: 0.4;
+          background: conic-gradient(
+            from 180deg,
+            transparent 0 70%,
+            var(--os-accent-2, #7cc4ff) 100%
+          );
+          animation-duration: 2.4s;
+          animation-direction: reverse;
+        }
+        .freak-glow {
+          position: absolute;
+          inset: -32px;
+          border-radius: 50%;
+          background: radial-gradient(
+            circle,
+            color-mix(in srgb, var(--os-accent, #0a8cff) 30%, transparent),
+            transparent 65%
+          );
+          animation: freak-glow 1.6s ease-in-out infinite;
+        }
+        .freak-bar {
+          width: 100%;
+          height: 8px;
+          background: var(--os-surface-inset, #111824);
+          border-radius: 8px;
+          overflow: hidden;
+        }
+        .freak-fill {
+          height: 100%;
+          background: linear-gradient(
+            90deg,
+            color-mix(in srgb, var(--os-accent, #0a8cff) 75%, #000),
+            var(--os-accent, #0a8cff),
+            var(--os-accent-2, #7cc4ff)
+          );
+          border-radius: 8px;
+          box-shadow: 0 0 12px var(--os-accent, #0a8cff);
+          transition: width 60ms linear;
+        }
+        .freak-row {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          width: 100%;
+          margin-top: -16px;
+          font-size: 12px;
+          font-weight: 800;
+          letter-spacing: 0.16em;
+        }
+        @keyframes freak-rise {
+          from {
+            opacity: 0;
+            transform: scale(0.65) rotate(-10deg);
+          }
+          to {
+            opacity: 1;
+            transform: none;
+          }
+        }
+        @keyframes freak-beat {
+          0%,
+          100% {
+            transform: scale(1);
+          }
+          50% {
+            transform: scale(1.045);
+          }
+        }
+        @keyframes freak-glow {
+          0%,
+          100% {
+            opacity: 0.5;
+            transform: scale(0.95);
+          }
+          50% {
+            opacity: 1;
+            transform: scale(1.08);
+          }
+        }
+        @keyframes freak-spin {
+          to {
+            transform: rotate(360deg);
+          }
+        }
+        @keyframes freak-sweep {
+          0% {
+            left: -60%;
+          }
+          60%,
+          100% {
+            left: 130%;
+          }
+        }
+      `}</style>
 
-      <div className="relative z-10 flex flex-col items-center">
-        <div className="relative mb-5 flex h-24 w-24 items-center justify-center">
-          <span className="absolute inset-0 animate-spin rounded-full border-2 border-transparent border-t-[#0a8cff] border-r-[#0a8cff]/40" />
-          <img
-            src="/images/logo.jpg"
-            alt="The Freak Gym"
-            className="h-20 w-20 rounded-full object-cover ring-2 ring-[#0a8cff]/40"
-          />
+      <div className="freak-stage">
+        <div className="freak-logo">
+          <div className="freak-glow" />
+          <div className="freak-ring freak-ring-two" />
+          <div className="freak-ring" />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/images/logo.jpg" alt="The Freak Gym logo" />
+          <div className="freak-shine" />
         </div>
-        <span className="font-accent text-xs tracking-[0.35em] text-[#0a8cff] uppercase">
-          JABALPUR · SADAR
-        </span>
-        <div className="mt-2 font-display text-6xl tracking-tight text-white md:text-8xl">
-          THE <span className="text-[#0a8cff]">FREAK</span> GYM
+
+        <div className="freak-bar">
+          <div className="freak-fill" style={{ width: `${pct}%` }} />
         </div>
-        <div className="mt-4 font-accent text-xl font-bold text-white/70 tabular-nums">
-          {String(count).padStart(3, "0")}%
+
+        <div className="freak-row">
+          <span className="text-[var(--os-accent-2,#7cc4ff)] uppercase">
+            Bigger · Better · Stronger
+          </span>
+          <span className="tabular-nums text-[var(--os-text,#f0f6ff)]">
+            {pct}%
+          </span>
         </div>
       </div>
     </div>
