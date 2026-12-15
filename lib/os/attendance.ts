@@ -170,10 +170,16 @@ export async function checkInMember(
       const dupMs = Math.max(0, Math.round(opts?.duplicateMinutes ?? 2)) * 60 * 1000;
       if (dupMs > 0 && Date.now() - open.checkIn.getTime() < dupMs) {
         throw new AttendanceError(
-          `Member checked in less than ${Math.max(1, Math.round(dupMs / 60000))} minute(s) ago`
+          `Member checked in less than ${Math.max(1, Math.round(dupMs / 60_000))} minute(s) ago`
         );
       }
-      // auto-close the stale open session
+      // An open session from today means the member is already inside —
+      // re-presenting a QR/PIN must not mint another counted visit. Only a
+      // genuinely stale session (previous day, forgotten checkout) auto-closes.
+      const STALE_MS = 12 * 60 * 60 * 1000;
+      if (Date.now() - open.checkIn.getTime() < STALE_MS) {
+        throw new AttendanceError("Member is already checked in");
+      }
       await tx.update(attendance).set({ checkOut: new Date() }).where(eq(attendance.id, open.id));
     }
 
