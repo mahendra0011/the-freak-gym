@@ -74,6 +74,9 @@ export async function POST(req: Request) {
   if (!info) return NextResponse.json({ error: "Member not found" }, { status: 404 });
 
   const expired = info.planEnd != null && info.planEnd < todayIST() && info.status !== "frozen";
+  if (info.status === "trial" && info.source === "self-signup") {
+    return NextResponse.json({ ok: false, decision: "deny", reason: "Membership awaiting owner approval", member: info.name }, { status: 403 });
+  }
   if (info.status === "blocked") {
     return NextResponse.json({ ok: false, decision: "deny", reason: "Member is blocked", member: info.name }, { status: 403 });
   }

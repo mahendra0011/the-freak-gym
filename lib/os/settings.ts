@@ -175,17 +175,22 @@ export async function getWebsiteSections(gymId: string): Promise<Partial<Website
 
 /** Public-site lookup (no tenant): first gym's Hero heading override, if any. */
 export async function getPublicHeroHeading(): Promise<string | null> {
+  const sections = await getPublicWebsiteSections();
+  const heading = sections.Hero?.heading?.trim();
+  return heading ? heading : null;
+}
+
+/** Public-site lookup (no tenant): first gym's CMS sections, if any. */
+export async function getPublicWebsiteSections(): Promise<Partial<WebsiteSections>> {
   const { getDb } = await import("@/lib/db/client");
   const db = getDb();
-  if (!db) return null;
+  if (!db) return {};
   try {
     const [gym] = await db.select({ brandingJson: gyms.brandingJson }).from(gyms).limit(1);
     const branding = (gym?.brandingJson ?? {}) as Record<string, unknown>;
-    const sections = normalizeSections(branding.website);
-    const heading = sections.Hero?.heading?.trim();
-    return heading ? heading : null;
+    return normalizeSections(branding.website);
   } catch {
-    return null;
+    return {};
   }
 }
 

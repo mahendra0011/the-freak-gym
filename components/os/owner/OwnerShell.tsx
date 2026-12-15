@@ -577,6 +577,7 @@ export default function OwnerShell({
                           { href: "/owner/apps", label: "Apps & Software", icon: Settings },
                           { href: "/owner/website", label: "Website CMS", icon: Settings },
                           { href: "/owner/approvals", label: "Approvals", icon: Settings },
+                          { href: "/owner/history", label: "History", icon: Settings },
                           { href: "/owner/settings", label: "Settings", icon: Settings },
                           { href: "/owner/help", label: "Help & support", icon: LifeBuoy },
                         ].map(({ href, label, icon: Icon }) => (

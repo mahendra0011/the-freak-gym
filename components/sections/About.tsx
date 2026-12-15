@@ -11,8 +11,12 @@ import Counter from "@/components/ui/Counter";
 import Reveal from "@/components/ui/Reveal";
 import TileReveal from "@/components/reactbits/TileReveal";
 import FadeContent from "@/components/reactbits/FadeContent";
+import { useWebsiteSections } from "@/components/providers/WebsiteProvider";
 
 export default function About() {
+  const cms = useWebsiteSections();
+  const aboutHeading = cms.About?.heading?.trim() || "Not just a gym. A movement.";
+  const aboutSub = cms.About?.subheading?.trim();
   const sectionRef = useRef<HTMLElement>(null);
   const secondaryImgRef = useRef<HTMLDivElement>(null);
 
@@ -76,13 +80,12 @@ export default function About() {
           </p>
 
           <h2 className="mt-3 font-display text-[clamp(2.25rem,4.5vw,3.75rem)] leading-[1.02] text-foreground">
-            Not just a gym. A movement.
+            {aboutHeading}
           </h2>
 
           <p className="mt-5 max-w-xl text-base leading-relaxed text-foreground/85">
-            Located on the 3rd floor above Woodland Showroom on Sadar Main Road,
-            The Freak Gym was built for Jabalpur lifters who want real iron, zero
-            ego, and measurable progress.
+            {aboutSub ||
+              "Located on the 3rd floor above Woodland Showroom on Sadar Main Road, The Freak Gym was built for Jabalpur lifters who want real iron, zero ego, and measurable progress."}
           </p>
           <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted-foreground">
             First time on a gym floor or chasing a heavy PR — our coaches,

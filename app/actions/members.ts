@@ -387,3 +387,35 @@ export async function restoreMemberAction(memberId: string): Promise<{ ok: boole
     };
   }
 }
+
+export async function approveJoinAction(memberId: string): Promise<{ ok: boolean; error?: string }> {
+  const g = await memberGuard();
+  if ("error" in g) return { ok: false, error: g.error };
+  const parsed = z.string().uuid().safeParse(memberId);
+  if (!parsed.success) return { ok: false, error: "Invalid member" };
+  try {
+    const { approveJoinRequest } = await import("@/lib/os/members");
+    await approveJoinRequest(g.gymId, parsed.data);
+    revalidatePath("/owner/approvals");
+    revalidatePath("/owner/members");
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "Could not approve this join. Please try again." };
+  }
+}
+
+export async function rejectJoinAction(memberId: string): Promise<{ ok: boolean; error?: string }> {
+  const g = await memberGuard();
+  if ("error" in g) return { ok: false, error: g.error };
+  const parsed = z.string().uuid().safeParse(memberId);
+  if (!parsed.success) return { ok: false, error: "Invalid member" };
+  try {
+    const { rejectJoinRequest } = await import("@/lib/os/members");
+    await rejectJoinRequest(g.gymId, parsed.data);
+    revalidatePath("/owner/approvals");
+    revalidatePath("/owner/members");
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "Could not reject this join. Please try again." };
+  }
+}

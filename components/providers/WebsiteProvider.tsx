@@ -1,19 +1,28 @@
 "use client";
 
 import { createContext, useContext } from "react";
+import type { WebsiteSections } from "@/lib/os/settings";
 
-const WebsiteContext = createContext<string | null>(null);
+type Sections = Partial<WebsiteSections>;
 
-export function useWebsiteHeroHeading(): string | null {
+const WebsiteContext = createContext<Sections>({});
+
+export function useWebsiteSections(): Sections {
   return useContext(WebsiteContext);
 }
 
+export function useWebsiteHeroHeading(): string | null {
+  const sections = useContext(WebsiteContext);
+  const heading = sections.Hero?.heading?.trim();
+  return heading ? heading : null;
+}
+
 export default function WebsiteProvider({
-  heroHeading,
+  sections = {},
   children,
 }: {
-  heroHeading: string | null;
+  sections?: Sections;
   children: React.ReactNode;
 }) {
-  return <WebsiteContext.Provider value={heroHeading}>{children}</WebsiteContext.Provider>;
+  return <WebsiteContext.Provider value={sections}>{children}</WebsiteContext.Provider>;
 }

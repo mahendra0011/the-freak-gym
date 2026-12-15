@@ -2,13 +2,21 @@ import type { Metadata } from "next";
 import { requirePermission } from "@/lib/auth/session";
 import { isDbConfigured } from "@/lib/db/client";
 import { listAttendanceLeaders } from "@/lib/os/insights";
+import { listChallenges } from "@/lib/os/challenges";
+import ChallengeManager from "@/components/os/owner/ChallengeManager";
 import { Empty, ModuleHeader, Panel, StatGrid, Table } from "@/components/os/owner/OwnerModule";
 
 export const metadata: Metadata = { title: "Challenges" };
 
 export default async function ChallengesPage() {
   const user = await requirePermission("crm.manage");
-  const rows = user.gymId && isDbConfigured() ? await listAttendanceLeaders(user.gymId, 30) : [];
+  const [rows, customChallenges] =
+    user.gymId && isDbConfigured()
+      ? await Promise.all([
+          listAttendanceLeaders(user.gymId, 30),
+          listChallenges(user.gymId).catch(() => []),
+        ])
+      : [[], []];
   const totalVisits = rows.reduce((a, r) => a + r.visits, 0);
   const totalPrs = rows.reduce((a, r) => a + r.prs, 0);
 
@@ -18,6 +26,8 @@ export default async function ChallengesPage() {
         title="Challenges"
         desc="30-day consistency leaderboard — built automatically from visits and PRs. Broadcast the winner from the Messages page."
       />
+      <ChallengeManager challenges={customChallenges} />
+
       <StatGrid
         items={[
           { label: "Participants", value: rows.length, hint: "last 30 days" },

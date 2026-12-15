@@ -11,8 +11,11 @@ import SpotlightCard from "@/components/reactbits/SpotlightCard";
 import TiltedCard from "@/components/reactbits/TiltedCard";
 import GlareHover from "@/components/reactbits/GlareHover";
 import { track } from "@/lib/analytics";
+import { useWebsiteSections } from "@/components/providers/WebsiteProvider";
 
 export default function Trainers() {
+  const cms = useWebsiteSections();
+  const trainersHeading = cms.Trainers?.heading?.trim() || "Meet Your Coach";
   return (
     <section id="trainers" className="relative bg-background py-20 md:py-28">
       <div className="mx-auto max-w-7xl px-5 md:px-10">
@@ -21,7 +24,7 @@ export default function Trainers() {
             Founder &amp; Head Coach
           </p>
           <h2 className="mt-2 font-display text-[clamp(2.25rem,4.5vw,3.75rem)] leading-[1.02] text-foreground uppercase">
-            Meet Your Coach
+            {trainersHeading}
           </h2>
           <p className="mt-3 text-sm leading-relaxed text-muted-foreground md:text-base">
             The man behind The Freak Gym — a competitive physique athlete,

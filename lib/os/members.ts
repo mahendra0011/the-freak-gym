@@ -94,6 +94,7 @@ export async function getMember(gymId: string, memberId: string) {
         memberCode: members.memberCode,
         status: members.status,
         joinedOn: members.joinedOn,
+        source: members.source,
         notes: members.notes,
         customFieldsJson: members.customFieldsJson,
         batchId: members.batchId,
@@ -392,6 +393,56 @@ export async function setMemberStatus(
 ): Promise<void> {
   await withTenant(gymId, async (tx) => {
     await tx.update(members).set({ status }).where(eq(members.id, memberId));
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Self-signup join requests (awaiting owner approval)                 */
+/* ------------------------------------------------------------------ */
+
+export type JoinRequestRow = {
+  memberId: string;
+  name: string;
+  phone: string | null;
+  email: string | null;
+  memberCode: string;
+  joinedOn: string;
+};
+
+/** Members who joined via gym code and still await owner approval. */
+export async function listJoinRequests(gymId: string): Promise<JoinRequestRow[]> {
+  return withTenant(gymId, async (tx) => {
+    const rows = await tx
+      .select({
+        memberId: members.id,
+        name: users.name,
+        phone: users.phone,
+        email: users.email,
+        memberCode: members.memberCode,
+        joinedOn: members.joinedOn,
+      })
+      .from(members)
+      .innerJoin(users, eq(users.id, members.userId))
+      .where(
+        sql`${members.source} = 'self-signup' and ${members.status} = 'trial' and ${members.deletedAt} is null`
+      )
+      .orderBy(asc(members.joinedOn))
+      .limit(50);
+    return rows.map((r) => ({ ...r, name: r.name ?? "Member" }));
+  });
+}
+
+/** Approve a self-signup join → member becomes active (plan assigned at reception). */
+export async function approveJoinRequest(gymId: string, memberId: string): Promise<void> {
+  await withTenant(gymId, async (tx) => {
+    await tx.update(members).set({ status: "active" }).where(eq(members.id, memberId));
+  });
+}
+
+/** Reject a self-signup join → blocked (can be unblocked from Members later). */
+export async function rejectJoinRequest(gymId: string, memberId: string): Promise<void> {
+  await withTenant(gymId, async (tx) => {
+    await tx.update(members).set({ status: "blocked" }).where(eq(members.id, memberId));
   });
 }
 

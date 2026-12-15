@@ -1099,6 +1099,25 @@ export const formCheckSubmissions = pgTable(
   (t) => [index("form_checks_gym_created_idx").on(t.gymId, t.createdAt)]
 );
 
+/** Owner-created custom challenges (metric: visits | prs within date range). */
+export const challenges = pgTable(
+  "challenges",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    description: text("description"),
+    metric: text("metric").notNull().default("visits"), // visits | prs
+    startsOn: date("starts_on").notNull(),
+    endsOn: date("ends_on").notNull(),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("challenges_gym_dates_idx").on(t.gymId, t.startsOn, t.endsOn)]
+);
+
 export const foods = pgTable(
   "foods",
   {

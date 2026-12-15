@@ -50,6 +50,7 @@ export default async function MemberDashboardPage() {
   let level = "Rookie";
   let ptBalance = 0;
   let lastVisits: string[] = [];
+  let pendingApproval = false;
   let coaching: CoachingView | null = null;
 
   if (user.gymId && isDbConfigured()) {
@@ -68,6 +69,7 @@ export default async function MemberDashboardPage() {
           status = member.status;
           joinedOn = member.joinedOn;
           memberCode = member.memberCode;
+          if (member.status === "trial" && member.source === "self-signup") pendingApproval = true;
         }
         if (home) {
           planName = home.planName;
@@ -140,6 +142,17 @@ export default async function MemberDashboardPage() {
           {user.name.split(" ").map((p) => p[0]).slice(0, 2).join("")}
         </div>
       </div>
+
+      {/* Pending approval banner (self-signup joins) */}
+      {pendingApproval && (
+        <div className="rounded-2xl border border-amber-400/30 bg-amber-400/10 p-4">
+          <p className="text-[13px] font-semibold text-os-text">Membership awaiting approval</p>
+          <p className="mt-1 text-[11.5px] leading-relaxed text-os-muted">
+            Your gym-code signup is with the gym owner for approval. Entry at the gate will be
+            allowed once approved — meanwhile you can set up your profile, diet and workouts.
+          </p>
+        </div>
+      )}
 
       {/* Dues banner */}
       {duesTotal > 0 && (

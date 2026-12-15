@@ -10,12 +10,15 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import SpotlightCard from "@/components/reactbits/SpotlightCard";
 import FlowingMenu from "@/components/reactbits/FlowingMenu";
 import GsapStagger from "@/components/ui/GsapStagger";
+import { useWebsiteSections } from "@/components/providers/WebsiteProvider";
 
 export default function Programs({
   onSelectProgram,
 }: {
   onSelectProgram: (programTitle: string) => void;
 }) {
+  const cms = useWebsiteSections();
+  const programsHeading = cms.Programs?.heading?.trim() || "Programs Built For Results";
   return (
     <section id="programs" className="relative bg-background py-20 md:py-28">
       <div className="mx-auto max-w-7xl px-5 md:px-10">
@@ -26,7 +29,7 @@ export default function Programs({
                 Training Disciplines
               </p>
               <h2 className="mt-2 font-display text-[clamp(2.25rem,4.5vw,3.75rem)] leading-[1.02] text-foreground uppercase">
-                Programs Built For Results
+                {programsHeading}
               </h2>
             </div>
 

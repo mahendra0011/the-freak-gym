@@ -4,6 +4,8 @@ import { requireUser } from "@/lib/auth/session";
 import { isDbConfigured } from "@/lib/db/client";
 import { getMemberHome } from "@/lib/os/memberView";
 import { listAttendanceLeaders } from "@/lib/os/insights";
+import { listActiveChallengesForMember } from "@/lib/os/challenges";
+import { formatDateIST } from "@/lib/os/format";
 import JoinGymCard from "@/components/os/member/JoinGymCard";
 import { cn } from "@/lib/utils";
 
@@ -39,10 +41,13 @@ export default async function MemberChallengesPage() {
     );
   }
 
-  const [home, leaders] = await Promise.all([
-    getMemberHome(user.id),
-    listAttendanceLeaders(user.gymId, 30).catch(() => []),
-  ]);
+  const home = await getMemberHome(user.id).catch(() => null);
+  const [leaders, myChallenges] = home
+    ? await Promise.all([
+        listAttendanceLeaders(user.gymId, 30).catch(() => []),
+        listActiveChallengesForMember(user.gymId, home.memberId).catch(() => []),
+      ])
+    : [[], []];
 
   if (!home) {
     return (
@@ -59,11 +64,11 @@ export default async function MemberChallengesPage() {
   const { current, next, pct } = levelProgress(home.xp);
 
   const badges = [
-    { id: "first", label: "First Step", hint: "Pehla XP", earned: home.xp > 0, icon: Zap },
-    { id: "streak7", label: "7-Day Streak", hint: "7 din lagatar", earned: home.streakDays >= 7, icon: Flame },
+    { id: "first", label: "First Step", hint: "First XP", earned: home.xp > 0, icon: Zap },
+    { id: "streak7", label: "7-Day Streak", hint: "7 days in a row", earned: home.streakDays >= 7, icon: Flame },
     { id: "visits8", label: "Half Century", hint: "8+ visits/month", earned: home.visitsThisMonth >= 8, icon: Medal },
     { id: "visits16", label: "Consistency King", hint: "16+ visits/month", earned: home.visitsThisMonth >= 16, icon: Trophy },
-    { id: "prs", label: "PR Hunter", hint: "5+ PRs / 30 din", earned: (me?.prs ?? 0) >= 5, icon: Award },
+    { id: "prs", label: "PR Hunter", hint: "5+ PRs / 30 days", earned: (me?.prs ?? 0) >= 5, icon: Award },
     { id: "beast", label: "Beast Mode", hint: "Level Beast+", earned: home.xp >= 1500, icon: Flame },
   ];
   const earnedCount = badges.filter((b) => b.earned).length;
@@ -77,6 +82,51 @@ export default async function MemberChallengesPage() {
           Earn XP from check-ins, food logs and PRs. See your rank on the 30-day consistency leaderboard.
         </p>
       </div>
+
+      {/* Live custom challenges from the gym */}
+      {myChallenges.length > 0 && (
+        <section className="space-y-2.5">
+          {myChallenges.map((c) => (
+            <div
+              key={c.id}
+              className="rounded-2xl border border-os-accent/30 bg-gradient-to-br from-os-accent/12 to-transparent p-4"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="flex items-center gap-1.5 text-[14px] font-semibold text-os-text">
+                    <Trophy className="h-4 w-4 shrink-0 text-os-accent" />
+                    <span className="truncate">{c.title}</span>
+                  </p>
+                  <p className="mt-1 text-[11px] text-os-muted">
+                    {formatDateIST(c.startsOn)} → {formatDateIST(c.endsOn)} ·{" "}
+                    {c.metric === "visits" ? "Most visits wins" : "Most PRs wins"}
+                  </p>
+                  {c.description && <p className="mt-1 text-[11.5px] text-os-secondary">{c.description}</p>}
+                </div>
+                <span className="shrink-0 rounded-full bg-emerald-400/15 px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-wider text-emerald-300">
+                  Live
+                </span>
+              </div>
+              <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+                <div className="rounded-xl border border-os-line bg-os-surface/70 py-2">
+                  <p className="text-[16px] font-semibold tabular-nums text-os-text">{c.myValue}</p>
+                  <p className="text-[9px] uppercase tracking-wider text-os-muted">Your {c.metric}</p>
+                </div>
+                <div className="rounded-xl border border-os-line bg-os-surface/70 py-2">
+                  <p className="text-[16px] font-semibold tabular-nums text-os-text">
+                    {c.myRank ? `#${c.myRank}` : "—"}
+                  </p>
+                  <p className="text-[9px] uppercase tracking-wider text-os-muted">Your rank</p>
+                </div>
+                <div className="rounded-xl border border-os-line bg-os-surface/70 py-2">
+                  <p className="truncate px-1 text-[13px] font-semibold text-os-text">{c.leaderName ?? "—"}</p>
+                  <p className="text-[9px] uppercase tracking-wider text-os-muted">Leader ({c.leaderValue})</p>
+                </div>
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
 
       {/* Level card */}
       <div className="rounded-2xl border border-os-line bg-gradient-to-br from-os-accent-soft to-transparent p-5">

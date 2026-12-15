@@ -17,6 +17,9 @@ export type GateResult =
   | { ok: false; error: string };
 
 function decide(member: GateMemberInfo, autoBlock = false): { decision: "allow" | "warn" | "deny"; reason: string } {
+  if (member.status === "trial" && member.source === "self-signup") {
+    return { decision: "deny", reason: "Membership awaiting owner approval — entry not allowed yet" };
+  }
   if (member.status === "blocked") return { decision: "deny", reason: "Member is blocked — entry not allowed" };
   if (member.status === "cancelled") return { decision: "deny", reason: "Membership is cancelled" };
   if (member.status === "expired") return { decision: "deny", reason: "Plan expired — please renew first" };

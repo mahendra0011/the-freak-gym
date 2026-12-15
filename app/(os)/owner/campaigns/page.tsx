@@ -3,6 +3,7 @@ import Link from "next/link";
 import { requirePermission } from "@/lib/auth/session";
 import { isDbConfigured } from "@/lib/db/client";
 import { listMessageLogs, listTemplates } from "@/lib/os/messages";
+import CampaignWizard from "@/components/os/owner/CampaignWizard";
 import { Empty, ModuleHeader, Panel, StatGrid, Table, Tag } from "@/components/os/owner/OwnerModule";
 
 export const metadata: Metadata = { title: "Campaigns" };
@@ -17,13 +18,15 @@ export default async function CampaignsPage() {
     <div className="mx-auto max-w-5xl space-y-4">
       <ModuleHeader
         title="Campaigns"
-        desc="Festival offers, win-back and renewal broadcasts. Manage templates here; open the Messages page to send."
+        desc="Festival offers, win-back and renewal broadcasts. Pick a template and audience — messages queue instantly and respect quiet hours."
         action={
           <Link href="/owner/messages" className="os-btn os-btn-primary os-btn-sm">
             Open Messages
           </Link>
         }
       />
+      <CampaignWizard templates={templates.map((t) => ({ id: t.id, name: t.name, channel: t.channel }))} />
+
       <StatGrid
         items={[
           { label: "Templates", value: templates.length },

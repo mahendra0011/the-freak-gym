@@ -8,8 +8,11 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import GsapStagger from "@/components/ui/GsapStagger";
 import DollyGallery from "@/components/reactbits/DollyGallery";
+import { useWebsiteSections } from "@/components/providers/WebsiteProvider";
 
 export default function Gallery() {
+  const cms = useWebsiteSections();
+  const galleryHeading = cms.Gallery?.heading?.trim() || "Inside The Arena";
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
 
   return (
@@ -25,7 +28,7 @@ export default function Gallery() {
                 Facilities &amp; Floor
               </p>
               <h2 className="mt-2 font-display text-[clamp(2.25rem,4.5vw,3.75rem)] leading-[1.02] text-foreground uppercase">
-                Inside The Arena
+                {galleryHeading}
               </h2>
             </div>
 

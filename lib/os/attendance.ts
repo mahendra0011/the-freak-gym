@@ -205,6 +205,7 @@ export type GateMemberInfo = {
   phone: string | null;
   photoUrl: string | null;
   status: string;
+  source: string | null;
   planEnd: string | null;
   duesPending: number;
 };
@@ -222,6 +223,7 @@ export async function getGateMemberInfo(
         phone: users.phone,
         photoUrl: users.photoUrl,
         status: members.status,
+        source: members.source,
         planEnd: sql<
           string | null
         >`(select to_char(max(s.end), 'YYYY-MM-DD') from subscriptions s where s.member_id = ${members.id} and s.status in ('active','frozen'))`,
