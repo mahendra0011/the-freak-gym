@@ -99,48 +99,60 @@ export type ChurnRow = {
 
 export async function listChurnRisk(gymId: string): Promise<ChurnRow[]> {
   const today = todayIST();
-  return withTenant(gymId, async (tx) => {
-    const memberRows = await tx
-      .select({
-        id: members.id,
-        name: users.name,
-        phone: users.phone,
-        status: members.status,
-      })
-      .from(members)
-      .leftJoin(users, eq(users.id, members.userId))
-      .where(eq(members.gymId, gymId));
-
-    const visits = await tx
-      .select({
-        memberId: attendance.memberId,
-        last: sql<string>`max(${attendance.checkIn})::text`,
-      })
-      .from(attendance)
-      .groupBy(attendance.memberId);
-    const visitMap = new Map(visits.map((v) => [v.memberId, v.last]));
-
-    const subs = await tx
-      .select({
-        memberId: subscriptions.memberId,
-        end: subscriptions.end,
-        status: subscriptions.status,
-      })
-      .from(subscriptions)
-      .orderBy(desc(subscriptions.end));
-    const subMap = new Map<string, { end: string; status: string }>();
-    for (const s of subs) if (!subMap.has(s.memberId)) subMap.set(s.memberId, { end: s.end, status: s.status });
-
-    const duesRows = await tx
-      .select({
-        memberId: invoices.memberId,
-        pending: sql<string>`coalesce(sum(${dues.amount}), 0)::text`,
-      })
-      .from(dues)
-      .innerJoin(invoices, eq(invoices.id, dues.invoiceId))
-      .where(eq(dues.status, "pending"))
-      .groupBy(invoices.memberId);
-    const duesMap = new Map(duesRows.map((d) => [String(d.memberId), Number(d.pending)]));
+  // Four independent reads run in parallel on pooled connections instead of
+  // four sequential round trips inside one transaction.
+  const [memberRows, visits, subs, duesRows] = await Promise.all([
+    withTenant(gymId, (tx) =>
+      tx
+        .select({
+          id: members.id,
+          name: users.name,
+          phone: users.phone,
+          status: members.status,
+        })
+        .from(members)
+        .leftJoin(users, eq(users.id, members.userId))
+        .where(eq(members.gymId, gymId))
+    ),
+    withTenant(gymId, (tx) =>
+      tx
+        .select({
+          memberId: attendance.memberId,
+          last: sql<string>`max(${attendance.checkIn})::text`,
+        })
+        .from(attendance)
+        .innerJoin(members, eq(members.id, attendance.memberId))
+        .where(eq(members.gymId, gymId))
+        .groupBy(attendance.memberId)
+    ),
+    withTenant(gymId, (tx) =>
+      tx
+        .select({
+          memberId: subscriptions.memberId,
+          end: subscriptions.end,
+          status: subscriptions.status,
+        })
+        .from(subscriptions)
+        .innerJoin(members, eq(members.id, subscriptions.memberId))
+        .where(eq(members.gymId, gymId))
+        .orderBy(desc(subscriptions.end))
+    ),
+    withTenant(gymId, (tx) =>
+      tx
+        .select({
+          memberId: invoices.memberId,
+          pending: sql<string>`coalesce(sum(${dues.amount}), 0)::text`,
+        })
+        .from(dues)
+        .innerJoin(invoices, eq(invoices.id, dues.invoiceId))
+        .where(and(eq(dues.status, "pending"), eq(invoices.gymId, gymId)))
+        .groupBy(invoices.memberId)
+    ),
+  ]);
+  const visitMap = new Map(visits.map((v) => [v.memberId, v.last]));
+  const subMap = new Map<string, { end: string; status: string }>();
+  for (const s of subs) if (!subMap.has(s.memberId)) subMap.set(s.memberId, { end: s.end, status: s.status });
+  const duesMap = new Map(duesRows.map((d) => [String(d.memberId), Number(d.pending)]));
 
     return memberRows
       .map((m) => {
@@ -195,9 +207,8 @@ export async function listChurnRisk(gymId: string): Promise<ChurnRow[]> {
           reasons,
         };
       })
-      .filter((r) => r.risk >= 20)
-      .sort((a, b) => b.risk - a.risk);
-  });
+    .filter((r) => r.risk >= 20)
+    .sort((a, b) => b.risk - a.risk);
 }
 
 export type RetentionStats = {

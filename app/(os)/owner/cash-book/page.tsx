@@ -11,10 +11,10 @@ export const metadata: Metadata = { title: "Cash Book" };
 
 export default async function CashBookPage() {
   const user = await requirePermission("reports.revenue");
-  const book = user.gymId && isDbConfigured()
-    ? await getTodayCashBook(user.gymId)
-    : { date: "", opening: 0, closing: 0, difference: 0, closed: false };
-  const payments = user.gymId && isDbConfigured() ? await listRecentPayments(user.gymId) : [];
+  const [book, payments] =
+    user.gymId && isDbConfigured()
+      ? await Promise.all([getTodayCashBook(user.gymId), listRecentPayments(user.gymId)])
+      : [{ date: "", opening: 0, closing: 0, difference: 0, closed: false }, [] as Awaited<ReturnType<typeof listRecentPayments>>];
   const cashToday = payments
     .filter((p) => p.mode === "cash")
     .reduce((a, p) => a + Number(p.amount), 0);

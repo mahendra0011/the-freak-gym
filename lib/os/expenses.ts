@@ -26,6 +26,7 @@ export async function listExpenses(gymId: string): Promise<ExpenseRow[]> {
         recurringRule: expenses.recurringRule,
       })
       .from(expenses)
+      .where(eq(expenses.gymId, gymId))
       .orderBy(desc(expenses.date), desc(expenses.createdAt))
       .limit(60);
   });
@@ -36,23 +37,19 @@ export async function expenseSummary(gymId: string) {
     const today = todayIST();
     const monthStart = `${today.slice(0, 7)}-01`;
 
-    const [monthRow] = await tx
-      .select({ v: sql<string>`coalesce(sum(${expenses.amount}), 0)::text` })
-      .from(expenses)
-      .where(gte(expenses.date, monthStart));
-
+    // One grouped query serves both the month total and the category split.
     const byCategory = await tx
       .select({
         category: expenses.category,
         v: sql<string>`coalesce(sum(${expenses.amount}), 0)::text`,
       })
       .from(expenses)
-      .where(gte(expenses.date, monthStart))
+      .where(and(eq(expenses.gymId, gymId), gte(expenses.date, monthStart)))
       .groupBy(expenses.category)
       .orderBy(asc(expenses.category));
 
     return {
-      monthTotal: Number(monthRow?.v ?? 0),
+      monthTotal: byCategory.reduce((s, r) => s + Number(r.v), 0),
       byCategory: byCategory.map((r) => ({ category: r.category, amount: Number(r.v) })),
     };
   });
