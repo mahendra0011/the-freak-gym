@@ -146,12 +146,16 @@ export async function getReports(
   const planFilter = filter.planId && UUID_RE.test(filter.planId) ? filter.planId : null;
   const branchFilter = filter.branchId && UUID_RE.test(filter.branchId) ? filter.branchId : null;
 
-  return withTenant(gymId, async (tx) => {
     const dayStartIso = new Date(`${today}T00:00:00+05:30`).toISOString();
     const fromStartDate = new Date(`${win.from}T00:00:00+05:30`);
     const toEndDate = new Date(`${win.to}T23:59:59+05:30`);
     const monthStart = `${today.slice(0, 7)}-01`;
 
+  // Independent read groups run in parallel on pooled connections
+  // (a single transaction would serialize every query on one connection).
+  const [optionsG, collectionsG, expensesG, membersG, duesG, leadsG, trendG, plansG, activityG] =
+    await Promise.all([
+    withTenant(gymId, async (tx) => {
     // Dropdown metadata
     const [planOptions, branchOptions] = await Promise.all([
       tx
@@ -165,7 +169,9 @@ export async function getReports(
         .where(eq(branches.gymId, gymId))
         .orderBy(asc(branches.name)),
     ]);
-
+      return { planOptions, branchOptions };
+    }),
+    withTenant(gymId, async (tx) => {
     // Collection Today (respecting mode/branch if set)
     const todayConds = [
       gte(payments.paidAt, new Date(dayStartIso)),
@@ -203,7 +209,9 @@ export async function getReports(
       .orderBy(desc(sql`sum(${payments.amount})`));
 
     const collectionPeriod = modeRows.reduce((s, r) => s + Number(r.v), 0);
-
+      return { todayRow, modeRows, collectionPeriod };
+    }),
+    withTenant(gymId, async (tx) => {
     // Expenses in active date window + category breakdown
     const expConds = [gte(expenses.date, win.from), lte(expenses.date, win.to), eq(expenses.gymId, gymId)];
     if (modeFilter) expConds.push(eq(expenses.mode, modeFilter as typeof expenses.mode.enumValues[number]));
@@ -221,7 +229,9 @@ export async function getReports(
       .orderBy(desc(sql`sum(${expenses.amount})`));
 
     const expensesPeriod = expCatRows.reduce((s, r) => s + Number(r.amount), 0);
-
+      return { expCatRows, expensesPeriod };
+    }),
+    withTenant(gymId, async (tx) => {
     // Member status breakdown & joins in active window
     const memStatusConds = [eq(members.gymId, gymId), ...(branchFilter ? [eq(members.branchId, branchFilter)] : [])];
     const statusRows = await tx
@@ -242,7 +252,9 @@ export async function getReports(
       .select({ c: sql<number>`count(*)::int` })
       .from(members)
       .where(and(...joinConds));
-
+      return { statusRows, activeMembers, joinsRow };
+    }),
+    withTenant(gymId, async (tx) => {
     // Pending dues list + total
     const dueConds = [eq(dues.status, "pending"), eq(members.gymId, gymId), eq(invoices.gymId, gymId)];
     if (branchFilter) dueConds.push(eq(members.branchId, branchFilter));
@@ -274,7 +286,9 @@ export async function getReports(
       dueDate: d.dueDate,
       daysOverdue: Math.max(0, daysBetween(d.dueDate, today)),
     }));
-
+      return { dueRows, duesPending, duesList };
+    }),
+    withTenant(gymId, async (tx) => {
     // Leads
     const leadConds = [
       gte(leads.createdAt, fromStartDate),
@@ -293,7 +307,9 @@ export async function getReports(
       leadTotal += r.c;
       if (r.stage === "joined") leadJoined = r.c;
     }
-
+      return { leadRows, leadTotal, leadJoined };
+    }),
+    withTenant(gymId, async (tx) => {
     // 6-month collection trend
     const sixMonthsStartIso = new Date(`${monthKey(5)}-01T00:00:00+05:30`).toISOString();
     const trendRows = (await tx.execute(sql`
@@ -312,7 +328,9 @@ export async function getReports(
       const key = monthKey(i);
       trend.push({ label: key, amount: trendMap.get(key) ?? 0 });
     }
-
+      return { trend };
+    }),
+    withTenant(gymId, async (tx) => {
     // Plan due / expiring window
     const planDueConds = [];
     if (dueWindow === "expired") {
@@ -399,7 +417,9 @@ export async function getReports(
       )
       .groupBy(sql`coalesce(nullif(${members.source}, ''), 'walk-in')`)
       .orderBy(desc(sql`count(*)`));
-
+      return { planDueRows, planBreakRows, ptDueRows, sourceRows };
+    }),
+    withTenant(gymId, async (tx) => {
     // Peak hours heatmap (last 28 days)
     const heatRows = await tx.execute(sql`
       select
@@ -468,6 +488,18 @@ export async function getReports(
       (retentionRow?.expired ?? 0) > 0
         ? Math.round(((retentionRow?.renewed ?? 0) / (retentionRow?.expired ?? 1)) * 100)
         : null;
+      return { heatmap, inactiveMembers, retention };
+    }),
+    ]);
+  const { planOptions, branchOptions } = optionsG;
+  const { todayRow, modeRows, collectionPeriod } = collectionsG;
+  const { expCatRows, expensesPeriod } = expensesG;
+  const { statusRows, activeMembers, joinsRow } = membersG;
+  const { dueRows, duesPending, duesList } = duesG;
+  const { leadRows, leadTotal, leadJoined } = leadsG;
+  const { trend } = trendG;
+  const { planDueRows, planBreakRows, ptDueRows, sourceRows } = plansG;
+  const { heatmap, inactiveMembers, retention } = activityG;
 
     return {
       periodLabel: win.label,
@@ -519,5 +551,4 @@ export async function getReports(
       plans: planOptions,
       branches: branchOptions,
     };
-  });
 }
