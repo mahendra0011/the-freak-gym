@@ -1,16 +1,19 @@
 "use client";
 
-import { useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import jsQR from "jsqr";
 import {
   ArrowLeft,
   Ban,
+  Camera,
   CheckCircle2,
   QrCode,
   ScanLine,
   Search,
   ShieldAlert,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -43,9 +46,11 @@ function beep(ok: boolean) {
 export default function GateScreen({
   memberOptions,
   insideCount,
+  methods = { qr: true, manual: true },
 }: {
   memberOptions: MemberOption[];
   insideCount: number;
+  methods?: { qr: boolean; manual: boolean };
 }) {
   const router = useRouter();
   const [token, setToken] = useState("");
@@ -72,17 +77,96 @@ export default function GateScreen({
   const show = (res: GateResult) => {
     setResult(res);
     setAllowedNow(false);
+    // Surface verify/lookup failures (expired QR etc.) instead of silently
+    // returning to the "Waiting for scan" panel.
+    setError(res.ok ? null : res.error);
     if (res.ok) beep(res.decision !== "deny");
     else beep(false);
   };
 
-  const verify = () => {
+  const verify = (tok?: string) => {
+    const value = (tok ?? token).trim();
+    if (!value) return;
     setError(null);
     startTransition(async () => {
-      const res = await verifyGateQrAction(token);
+      const res = await verifyGateQrAction(value);
       show(res);
       inputRef.current?.focus();
     });
+  };
+
+  /* Camera QR scan (open-source jsQR): decode frames until a token is found. */
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const rafRef = useRef<number>(0);
+  const [scanning, setScanning] = useState(false);
+  const [camError, setCamError] = useState<string | null>(null);
+
+  const stopScan = useCallback(() => {
+    cancelAnimationFrame(rafRef.current);
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
+    setScanning(false);
+  }, []);
+
+  useEffect(
+    () => () => {
+      cancelAnimationFrame(rafRef.current);
+      streamRef.current?.getTracks().forEach((t) => t.stop());
+    },
+    []
+  );
+
+  const startScan = async () => {
+    setCamError(null);
+    setError(null);
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCamError("Camera is not available in this browser. Use a USB scanner or manual search.");
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: "environment" } },
+        audio: false,
+      });
+      streamRef.current = stream;
+      setScanning(true);
+      const video = videoRef.current;
+      if (video) {
+        video.srcObject = stream;
+        await video.play().catch(() => undefined);
+      }
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      const tick = () => {
+        if (!streamRef.current) return;
+        const v = videoRef.current;
+        if (v && v.readyState >= 2 && v.videoWidth > 0 && ctx) {
+          const scale = Math.min(1, 640 / v.videoWidth);
+          canvas.width = Math.round(v.videoWidth * scale);
+          canvas.height = Math.round(v.videoHeight * scale);
+          ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
+          const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const code = jsQR(img.data, img.width, img.height, {
+            inversionAttempts: "dontInvert",
+          });
+          if (code?.data) {
+            const tok = code.data.trim();
+            stopScan();
+            setToken(tok);
+            verify(tok);
+            return;
+          }
+        }
+        rafRef.current = requestAnimationFrame(tick);
+      };
+      rafRef.current = requestAnimationFrame(tick);
+    } catch {
+      setCamError(
+        "Camera permission denied or camera unavailable. Allow camera access, or use the USB scanner / manual search."
+      );
+      setScanning(false);
+    }
   };
 
   const lookup = (memberId: string) => {
@@ -96,7 +180,7 @@ export default function GateScreen({
     if (!result?.ok) return;
     setError(null);
     startTransition(async () => {
-      const res = await gateAllowAction(result.member.id);
+      const res = await gateAllowAction(result.member.id, result.method);
       if (res.ok) {
         setAllowedNow(true);
         setResult(null);
@@ -139,11 +223,14 @@ export default function GateScreen({
             <h2 className="text-[16px] font-semibold tracking-[-0.02em]">Scan QR</h2>
           </div>
           <p className="mt-1 text-[11px] leading-relaxed text-white/40">
-            Scan the member&apos;s QR with the USB scanner at this counter — paste is
-            disabled so a token sent from home cannot be entered here. Tokens rotate
-            every 30 seconds and only exist while the member is at the gym.
+            Scan the member&apos;s QR with this device&apos;s camera or a USB scanner at
+            this counter — paste is disabled so a token sent from home cannot be entered
+            here. Tokens rotate every 30 seconds and only exist while the member is at
+            the gym.
           </p>
 
+          {methods.qr ? (
+            <>
           <div className="mt-4 flex gap-2">
             <Input
               ref={inputRef}
@@ -155,11 +242,55 @@ export default function GateScreen({
               autoFocus
               className="font-mono text-[11px]"
             />
-            <Button onClick={verify} disabled={pending || !token.trim()}>
+            <Button onClick={() => verify()} disabled={pending || !token.trim()}>
               <QrCode className="h-4 w-4" /> Verify
             </Button>
           </div>
 
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={scanning ? stopScan : startScan}
+            >
+              {scanning ? (
+                <>
+                  <X className="h-3.5 w-3.5" /> Stop camera
+                </>
+              ) : (
+                <>
+                  <Camera className="h-3.5 w-3.5" /> Scan with camera
+                </>
+              )}
+            </Button>
+          </div>
+          <video
+            ref={videoRef}
+            playsInline
+            muted
+            className={`mt-3 w-full rounded-xl border border-white/10 ${scanning ? "block" : "hidden"}`}
+          />
+          {scanning && (
+            <p className="mt-1.5 text-[11px] text-white/40">
+              Point the camera at the member&apos;s QR code…
+            </p>
+          )}
+          {camError && (
+            <p className="mt-2 rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-[11px] text-amber-300">
+              {camError}
+            </p>
+          )}
+            </>
+          ) : (
+            <p className="mt-4 rounded-lg border border-white/[0.08] bg-white/[0.02] px-3.5 py-3 text-[11px] leading-relaxed text-white/45">
+              QR check-in is turned off in Settings. Use manual search below to check
+              members in.
+            </p>
+          )}
+
+          {methods.manual && (
+            <>
           <div className="my-5 flex items-center gap-3">
             <span className="h-px flex-1 bg-white/[0.08]" />
             <span className="text-[10px] tracking-wide text-white/30 uppercase">or manual search</span>
@@ -196,6 +327,8 @@ export default function GateScreen({
               </button>
             ))}
           </div>
+            </>
+          )}
 
           {error && (
             <p className="mt-4 rounded-lg border border-[#ff4d4d]/30 bg-[#ff4d4d]/10 px-3 py-2 text-[11px] text-[#ff8a8a]">

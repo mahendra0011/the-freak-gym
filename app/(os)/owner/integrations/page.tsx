@@ -31,6 +31,16 @@ const ITEMS = [
     vars: ["DATABASE_URL"],
     hint: "Postgres / Supabase connection.",
   },
+  {
+    name: "Attendance QR signing",
+    vars: ["SESSION_SECRET"],
+    hint: "Signs the dynamic member QR tokens (30-second rotation). Give this secret to your developer to set in the server environment — production requires it. Never share it with members.",
+  },
+  {
+    name: "Biometric device sync",
+    vars: ["DEVICE_SYNC_SECRET"],
+    hint: "Shared secret for fingerprint machines (ZKTeco/eSSL bridge) to push attendance. Give this key to your developer to set in the server environment, then enable Biometric in Settings > Attendance methods. The device also needs your gym join code shown above.",
+  },
 ] as const;
 
 export default async function IntegrationsPage() {
@@ -73,7 +83,9 @@ export default async function IntegrationsPage() {
         </div>
       </Panel>
       <p className="text-[11px] text-os-muted">
-        Restart the dev server after changing keys. Never commit real secrets to the repo.
+        Owner note: the keys above are set by your developer in the server environment —
+        ask your developer to configure any missing key and restart the server. Values are
+        never shown here. Never commit real secrets to the repo.
       </p>
     </div>
   );

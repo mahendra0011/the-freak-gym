@@ -17,10 +17,28 @@ export function isDbConfigured() {
  * Lazy singleton: nothing connects at import/build time.
  * Returns null when DATABASE_URL is missing so pages can still build.
  */
+/**
+ * Neon URLs carry `channel_binding=require`, which postgres.js rejects at
+ * startup ("channel_binding require is not supported"). Strip it — TLS is
+ * still enforced by sslmode=require in the URL.
+ */
+function pgConnectionUrl(raw: string): string {
+  try {
+    const u = new URL(raw);
+    if (u.searchParams.has("channel_binding")) {
+      u.searchParams.delete("channel_binding");
+      return u.toString();
+    }
+    return raw;
+  } catch {
+    return raw;
+  }
+}
+
 export function getDb(): Db | null {
   if (!process.env.DATABASE_URL) return null;
   if (!db) {
-    client = postgres(process.env.DATABASE_URL, {
+    client = postgres(pgConnectionUrl(process.env.DATABASE_URL), {
       max: 10,
       idle_timeout: 20,
       prepare: false, // required for Supabase transaction pooler

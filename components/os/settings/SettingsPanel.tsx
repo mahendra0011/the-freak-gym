@@ -24,6 +24,12 @@ const gymSchema = z.object({
   customFields: z.string().optional(),
   autoBlockExpired: z.boolean().optional(),
   currency: z.string().regex(/^[A-Z]{3}$/).optional(),
+  attendance: z.object({
+    qr: z.boolean(),
+    manual: z.boolean(),
+    biometric: z.boolean(),
+    geoFence: z.boolean(),
+  }),
   geoLat: z
     .string()
     .optional()
@@ -102,6 +108,7 @@ export default function SettingsPanel({
       customFields: (gym.customDefs ?? []).join(", "),
       autoBlockExpired: gym.autoBlockExpired ?? false,
       currency: gym.currency ?? "INR",
+      attendance: gym.attendance ?? { qr: true, manual: true, biometric: false, geoFence: true },
       geoLat: gym.geoLat != null ? String(gym.geoLat) : "",
       geoLng: gym.geoLng != null ? String(gym.geoLng) : "",
       geoRadiusM: String(gym.geoRadiusM ?? 250),
@@ -244,13 +251,63 @@ export default function SettingsPanel({
             </label>
             <div className="rounded-xl border border-os-line bg-os-inset/40 px-3.5 py-3">
               <p className="flex items-center gap-1.5 text-[12px] font-semibold text-os-text">
+                <Settings2 className="h-3.5 w-3.5 text-os-accent" /> Attendance methods
+              </p>
+              <p className="mt-1 text-[11px] leading-relaxed text-os-muted">
+                Choose how members can check in at your gym. Changes apply immediately on
+                the member app and gate screen.
+              </p>
+              <div className="mt-3 space-y-2">
+                {(
+                  [
+                    ["qr", "QR scan check-in", "Member app dynamic QR scanned at the gate (camera or USB scanner)."],
+                    ["manual", "Manual check-in", "Staff search by name/phone and check in from the gate screen or Attendance page."],
+                    ["biometric", "Biometric device", "Fingerprint machine push attendance. Needs DEVICE_SYNC_SECRET in the server environment — ask your developer to configure it (see Integrations)."],
+                    ["geoFence", "Geo-fence for QR", "Generate the member QR only inside the gym location radius below. Needs latitude/longitude saved."],
+                  ] as const
+                ).map(([key, title, desc]) => (
+                  <label
+                    key={key}
+                    className="flex items-start gap-2.5 rounded-lg border border-os-line bg-os-surface px-3 py-2.5 text-[12px] leading-relaxed text-os-secondary"
+                  >
+                    <input
+                      type="checkbox"
+                      className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded border-os-line accent-[#0a8cff]"
+                      {...register(`attendance.${key}`)}
+                    />
+                    <span>
+                      <span className="font-semibold text-os-text">{title}</span> — {desc}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </div>
+            <div className="rounded-xl border border-os-line bg-os-inset/40 px-3.5 py-3">
+              <p className="flex items-center gap-1.5 text-[12px] font-semibold text-os-text">
                 <MapPin className="h-3.5 w-3.5 text-os-accent" /> Attendance location (geo-fence)
               </p>
               <p className="mt-1 text-[11px] leading-relaxed text-os-muted">
-                Member ka check-in QR sirf tabhi banega jab member gym ke is radius ke andar
-                hoga — ghar se QR bana ke token bhejne wala tareeka band. Lat/lng khali
-                chhodo to geo-fence OFF rahega.
+                The member check-in QR is only generated when the member&apos;s phone location
+                is inside this radius — no more QR tokens minted from home. Leave latitude/
+                longitude empty to keep the geo-fence off.
               </p>
+              {gym.geoLat != null && gym.geoLng != null && (
+                <p className="mt-1.5 text-[11px] text-os-muted">
+                  Saved location:{" "}
+                  <span className="font-mono text-os-text">
+                    {gym.geoLat}, {gym.geoLng}
+                  </span>{" "}
+                  ·{" "}
+                  <a
+                    href={`https://maps.google.com/?q=${gym.geoLat},${gym.geoLng}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-medium text-os-accent hover:underline"
+                  >
+                    Open in Google Maps
+                  </a>
+                </p>
+              )}
               <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                 <div>
                   <Label htmlFor="set-geolat">Latitude</Label>
@@ -275,8 +332,8 @@ export default function SettingsPanel({
                 {geoMsg && <span className="text-[11px] text-os-muted">{geoMsg}</span>}
               </div>
               <p className="mt-2 text-[10px] text-os-muted">
-                Best tareeka: gym premises me khade hoke "Use my current location" dabao, phir
-                Save profile. Members ko apne phone me location permission deni hogi.
+                Best method: stand at the gym premises, tap "Use my current location", then
+                Save profile. Members must allow location permission on their phones.
               </p>
             </div>
             <div className="grid grid-cols-2 gap-2.5 text-[12px]">

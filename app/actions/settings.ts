@@ -7,6 +7,7 @@ import { isDbConfigured } from "@/lib/db/client";
 import {
   createBranch,
   updateGymSettings,
+  type AttendanceMethods,
 } from "@/lib/os/settings";
 
 type Result = { ok: boolean; error?: string };
@@ -23,6 +24,7 @@ export async function updateSettingsAction(input: {
   geoLat?: number | null;
   geoLng?: number | null;
   geoRadiusM?: number;
+  attendance?: AttendanceMethods;
 }): Promise<Result> {
   const user = await requireStaff();
   if (!user.gymId) return { ok: false, error: "No gym is assigned to this account" };
@@ -41,6 +43,14 @@ export async function updateSettingsAction(input: {
       geoLat: z.number().min(-90).max(90).nullable().optional(),
       geoLng: z.number().min(-180).max(180).nullable().optional(),
       geoRadiusM: z.number().int().min(50).max(5000).optional(),
+      attendance: z
+        .object({
+          qr: z.boolean(),
+          manual: z.boolean(),
+          biometric: z.boolean(),
+          geoFence: z.boolean(),
+        })
+        .optional(),
     })
     .safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message };

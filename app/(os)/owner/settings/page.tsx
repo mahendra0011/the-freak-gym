@@ -21,6 +21,7 @@ const DEMO_GYM: GymSettings = {
   geoLat: null,
   geoLng: null,
   geoRadiusM: 250,
+  attendance: { qr: true, manual: true, biometric: false, geoFence: true },
 };
 
 const DEMO_BRANCHES: BranchRow[] = [

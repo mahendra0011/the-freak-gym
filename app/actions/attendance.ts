@@ -25,6 +25,11 @@ export async function manualCheckInAction(memberId: string): Promise<Result> {
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message };
 
   try {
+    const { getGymSettings } = await import("@/lib/os/settings");
+    const settings = await getGymSettings(user.gymId);
+    if (settings && !settings.attendance.manual) {
+      return { ok: false, error: "Manual check-in is turned off in Settings. Use QR check-in." };
+    }
     await checkInMember(user.gymId, parsed.data, user.id);
     revalidatePath("/owner/attendance");
     return { ok: true };

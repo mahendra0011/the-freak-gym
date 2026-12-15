@@ -72,14 +72,16 @@ export default async function QrPage({
   // member at home can no longer mint a QR and pass the token to the gate.
   let geoLocating = false;
   let geoBlocked = false;
+  let qrDisabled = false;
   let geoDistanceM: number | null = null;
   let geoRadiusM = 250;
   if (!demo && user.gymId && isDbConfigured()) {
     try {
       const settings = await getGymSettings(user.gymId);
       if (settings) {
+        qrDisabled = !settings.attendance.qr;
         const fence = evaluateGeoFence(devicePoint, settings);
-        if (fence.configured) {
+        if (fence.configured && settings.attendance.geoFence) {
           geoRadiusM = fence.radiusM;
           if (!devicePoint) geoLocating = true;
           else if (!fence.inside) {
@@ -97,7 +99,7 @@ export default async function QrPage({
   // Dynamic QR: same signed 30s token the gate screen verifies (A1).
   const secondsLeft = qrSecondsLeft();
   const windowStart = qrWindow() * 30;
-  if (memberId && user.gymId && !demo && !geoLocating && !geoBlocked) {
+  if (memberId && user.gymId && !demo && !geoLocating && !geoBlocked && !qrDisabled) {
     try {
       const token = createQrToken(memberId, user.gymId);
       qrData = await QRCode.toDataURL(token, { width: 280, margin: 2 });
@@ -137,16 +139,18 @@ export default async function QrPage({
         <div className="mb-3 flex items-center justify-center gap-2">
           <span
             className={`rounded px-2 py-0.5 text-[10px] font-bold ${
-              geoLocating || geoBlocked
+              qrDisabled || geoLocating || geoBlocked
                 ? "border border-amber-400/40 bg-amber-400/20 text-amber-400"
                 : canCheckIn
                   ? "border border-[#00e676]/40 bg-[#00e676]/20 text-[#00e676]"
                   : "border border-[#ff4d4d]/40 bg-[#ff4d4d]/20 text-[#ff8a8a]"
             }`}
           >
-            {geoLocating
-              ? "Location required"
-              : geoBlocked
+            {qrDisabled
+              ? "QR check-in off"
+              : geoLocating
+                ? "Location required"
+                : geoBlocked
                 ? "Not at the gym"
                 : canCheckIn
                   ? "Entry allowed"
@@ -158,7 +162,15 @@ export default async function QrPage({
         </div>
 
         <div className="relative inline-block">
-          {geoLocating ? (
+          {qrDisabled ? (
+            <div className="mx-auto flex max-w-[280px] flex-col items-center gap-2 py-6 text-center">
+              <QrCode className="h-10 w-10 text-white/25" />
+              <p className="text-[12px] leading-relaxed text-white/60">
+                QR check-in is turned off by the gym. Please ask reception to check you in
+                manually at the counter.
+              </p>
+            </div>
+          ) : geoLocating ? (
             <GeoLocator />
           ) : geoBlocked ? (
             <div className="mx-auto flex max-w-[280px] flex-col items-center gap-2 py-6 text-center">
@@ -191,7 +203,7 @@ export default async function QrPage({
               <QrCode className="h-12 w-12 text-white/30" />
             </div>
           )}
-          {!geoLocating && !geoBlocked && qrData && (
+          {!qrDisabled && !geoLocating && !geoBlocked && qrData && (
             <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-[#05070a] px-2 text-[10px] font-bold text-white/40 tabular-nums">
               {secondsLeft}s
             </div>

@@ -27,11 +27,13 @@ export default function AttendanceBoard({
   absent,
   memberOptions,
   demo = false,
+  manualEnabled = true,
 }: {
   today: AttendanceRow[];
   absent: AbsentRow[];
   memberOptions: MemberOption[];
   demo?: boolean;
+  manualEnabled?: boolean;
 }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
@@ -81,7 +83,8 @@ export default function AttendanceBoard({
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
-      {/* Manual check-in */}
+      {/* Manual check-in (hidden when the owner disables it in Settings) */}
+      {manualEnabled ? (
       <div className="rounded-xl border border-white/[0.07] bg-[#0a0e13] lg:col-span-1">
         <div className="flex items-center gap-2 border-b border-white/[0.07] px-4 py-3.5">
           <LogIn className="h-4 w-4 text-[#0a8cff]" />
@@ -145,6 +148,15 @@ export default function AttendanceBoard({
           </p>
         </div>
       </div>
+      ) : (
+        <div className="rounded-xl border border-dashed border-white/[0.1] bg-white/[0.015] px-5 py-10 text-center lg:col-span-1">
+          <LogIn className="mx-auto mb-2 h-6 w-6 text-white/25" />
+          <p className="text-[12px] leading-relaxed text-white/45">
+            Manual check-in is turned off in Settings. Members check in with their QR at
+            the gate screen.
+          </p>
+        </div>
+      )}
 
       {/* Today's list */}
       <div className="rounded-xl border border-white/[0.07] bg-[#0a0e13] lg:col-span-2">

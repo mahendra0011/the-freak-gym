@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { requirePermission } from "@/lib/auth/session";
 import { isDbConfigured } from "@/lib/db/client";
 import { attendanceSummary, listMemberOptions } from "@/lib/os/attendance";
+import { getGymSettings } from "@/lib/os/settings";
 import GateScreen from "@/components/os/attendance/GateScreen";
 
 export const metadata: Metadata = { title: "Gate Screen" };
@@ -11,17 +12,22 @@ export default async function GatePage() {
 
   let memberOptions: Awaited<ReturnType<typeof listMemberOptions>> = [];
   let insideCount = 0;
+  let methods = { qr: true, manual: true };
 
   if (user.gymId && isDbConfigured()) {
     try {
-      [memberOptions, { inside: insideCount }] = await Promise.all([
+      const [options, summary, settings] = await Promise.all([
         listMemberOptions(user.gymId),
         attendanceSummary(user.gymId),
+        getGymSettings(user.gymId).catch(() => null),
       ]);
+      memberOptions = options;
+      insideCount = summary.inside;
+      if (settings) methods = { qr: settings.attendance.qr, manual: settings.attendance.manual };
     } catch {
       // DB unreachable — gate opens empty, actions will report the error
     }
   }
 
-  return <GateScreen memberOptions={memberOptions} insideCount={insideCount} />;
+  return <GateScreen memberOptions={memberOptions} insideCount={insideCount} methods={methods} />;
 }

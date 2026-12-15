@@ -227,7 +227,7 @@ export async function getGateMemberInfo(
         planEnd: sql<
           string | null
         >`(select to_char(max(s.end), 'YYYY-MM-DD') from subscriptions s where s.member_id = ${members.id} and s.status in ('active','frozen'))`,
-        duesPending: sql<number>`coalesce((select sum(i.total) - coalesce((select sum(p.amount) from payments p where p.invoice_id = i.id and p.status = 'paid'), 0) from invoices i where i.member_id = ${members.id} and i.status in ('issued','partially_paid')), 0)::float8`,
+        duesPending: sql<number>`coalesce((select sum(inv.total - coalesce(pay.paid, 0)) from invoices inv left join (select invoice_id, sum(amount) as paid from payments where status = 'paid' group by invoice_id) pay on pay.invoice_id = inv.id where inv.member_id = ${members.id} and inv.status in ('issued','partially_paid')), 0)::float8`,
       })
       .from(members)
       .innerJoin(users, eq(users.id, members.userId))

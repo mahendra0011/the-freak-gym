@@ -11,6 +11,7 @@ import {
   type AttendanceRow,
   type MemberOption,
 } from "@/lib/os/attendance";
+import { getGymSettings } from "@/lib/os/settings";
 import AttendanceBoard from "@/components/os/attendance/AttendanceBoard";
 import PageHeader from "@/components/os/PageHeader";
 import StatCard from "@/components/os/StatCard";
@@ -73,6 +74,7 @@ export default async function AttendancePage() {
   let memberOptions = DEMO_OPTIONS;
   let counts = { today: 41, inside: 12 };
   let demo = true;
+  let manualEnabled = true;
 
   if (user.gymId && isDbConfigured()) {
     demo = false;
@@ -87,6 +89,8 @@ export default async function AttendancePage() {
         listMemberOptions(user.gymId),
         attendanceSummary(user.gymId),
       ]);
+      const attSettings = await getGymSettings(user.gymId).catch(() => null);
+      if (attSettings) manualEnabled = attSettings.attendance.manual;
     } catch {
       // keep the live empty state; a DB error must never show demo rows
     }
@@ -117,6 +121,7 @@ export default async function AttendancePage() {
         absent={absent}
         memberOptions={memberOptions}
         demo={demo}
+        manualEnabled={manualEnabled}
       />
     </div>
   );

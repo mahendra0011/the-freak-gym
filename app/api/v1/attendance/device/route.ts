@@ -67,6 +67,16 @@ export async function POST(req: Request) {
   const gym = allGyms.find((g) => gymCodeOf(g.id) === gymCode.trim().toUpperCase());
   if (!gym) return NextResponse.json({ error: "Unknown gym code" }, { status: 404 });
 
+  // Owner must enable biometric attendance in Settings (default off).
+  const { getGymSettings } = await import("@/lib/os/settings");
+  const gymSettings = await getGymSettings(gym.id).catch(() => null);
+  if (gymSettings && !gymSettings.attendance.biometric) {
+    return NextResponse.json(
+      { error: "Biometric attendance is disabled in Settings. Enable it from Owner Panel > Settings." },
+      { status: 503 }
+    );
+  }
+
   const memberId = await findMemberIdByCodeOrPhone(gym.id, identifier);
   if (!memberId) return NextResponse.json({ error: "Member not found" }, { status: 404 });
 
