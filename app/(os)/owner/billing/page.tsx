@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { AlertTriangle, IndianRupee, TrendingUp, Wallet } from "lucide-react";
-import { requirePermission } from "@/lib/auth/session";
+import { currentPermissions, requirePermission } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
 import { isDbConfigured } from "@/lib/db/client";
 import {
   billingSummary,
@@ -100,6 +101,8 @@ const DEMO_INVOICES: InvoiceRow[] = [
 
 export default async function BillingPage() {
   const user = await requirePermission("billing.collect");
+  const perms = await currentPermissions(user);
+  const canRevenue = hasPermission({ role: user.role, perms }, "reports.revenue");
 
   let summary = DEMO_SUMMARY;
   let dues = DEMO_DUES;
@@ -119,7 +122,7 @@ export default async function BillingPage() {
       [summary, dues, payments, invoices, cashBook] = await Promise.all([
         billingSummary(user.gymId),
         listDues(user.gymId),
-        listRecentPayments(user.gymId),
+        canRevenue ? listRecentPayments(user.gymId) : Promise.resolve([]),
         listInvoices(user.gymId),
         getTodayCashBook(user.gymId),
       ]);
@@ -128,22 +131,23 @@ export default async function BillingPage() {
     }
   }
 
+  const money = (n: number) => (canRevenue ? formatINR(n) : "Hidden");
   const stats = [
     {
       label: "Today's collection",
-      value: formatINR(summary.todayCollection),
+      value: money(summary.todayCollection),
       icon: IndianRupee,
       accent: "text-[#00e676]",
     },
     {
       label: "This month",
-      value: formatINR(summary.monthCollection),
+      value: money(summary.monthCollection),
       icon: TrendingUp,
       accent: "text-[#0a8cff]",
     },
     {
       label: "Dues pending",
-      value: formatINR(summary.duesPending),
+      value: money(summary.duesPending),
       icon: AlertTriangle,
       accent: "text-amber-400",
     },
@@ -169,7 +173,7 @@ export default async function BillingPage() {
         ))}
       </div>
 
-      <CashBookCard book={cashBook} />
+      <CashBookCard book={cashBook} hideFigures={!canRevenue} />
 
       <BillingTabs dues={dues} payments={payments} invoices={invoices} demo={demo} isOwner={user.role === "owner"} />
     </div>

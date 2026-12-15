@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { withTenant } from "@/lib/db/client";
 import {
   creditTxns,
@@ -87,7 +87,8 @@ export async function getWallet(gymId: string): Promise<WalletRow[]> {
   return withTenant(gymId, async (tx) => {
     const rows = await tx
       .select({ channel: creditWallet.channel, balance: creditWallet.balance })
-      .from(creditWallet);
+      .from(creditWallet)
+      .where(eq(creditWallet.gymId, gymId));
     return rows.map((r) => ({ channel: r.channel, balance: Number(r.balance) }));
   });
 }
@@ -147,9 +148,17 @@ export async function queueBroadcast(
     const [template] = await tx
       .select()
       .from(messageTemplates)
-      .where(eq(messageTemplates.id, input.templateId))
+      .where(
+        and(
+          eq(messageTemplates.id, input.templateId),
+          eq(messageTemplates.gymId, gymId)
+        )
+      )
       .limit(1);
     if (!template) throw new MessageError("Template not found");
+    if (template.approvalStatus !== "approved") {
+      throw new MessageError("Template is not approved yet");
+    }
 
     const today = todayIST();
     const memberRows = await tx
@@ -164,7 +173,8 @@ export async function queueBroadcast(
           where i.member_id = ${members.id} and i.status in ('issued','partially_paid')
         )::int`,
       })
-      .from(members);
+      .from(members)
+      .where(and(eq(members.gymId, gymId), isNull(members.deletedAt)));
 
     const selected = memberRows.filter((m) => {
       if (input.segment === "all_active") return m.status === "active";

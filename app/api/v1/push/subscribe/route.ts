@@ -2,13 +2,22 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionUser } from "@/lib/auth/session";
 import { isDbConfigured } from "@/lib/db/client";
-import { deletePushSubscription, pushConfigured, savePushSubscription } from "@/lib/os/push";
+import {
+  deletePushSubscription,
+  isSafePushEndpoint,
+  pushConfigured,
+  savePushSubscription,
+} from "@/lib/os/push";
 
 export const runtime = "nodejs";
 
 const subSchema = z.object({
-  endpoint: z.string().url(),
-  keys: z.object({ p256dh: z.string().min(10), auth: z.string().min(5) }),
+  endpoint: z
+    .string()
+    .url()
+    .max(1000)
+    .refine((v) => isSafePushEndpoint(v), "Invalid push endpoint"),
+  keys: z.object({ p256dh: z.string().min(10).max(500), auth: z.string().min(5).max(500) }),
 });
 
 /** POST { subscription } — register this device for Web Push. */

@@ -138,14 +138,21 @@ export async function checkInMember(
       .select({
         id: members.id,
         status: members.status,
+        source: members.source,
         deletedAt: members.deletedAt,
         planEnd: sql<string | null>`(select to_char(max(s.end), 'YYYY-MM-DD') from subscriptions s where s.member_id = ${members.id} and s.status in ('active','frozen'))`,
       })
       .from(members)
-      .where(eq(members.id, memberId))
-      .limit(1);
+      .where(and(eq(members.id, memberId), eq(members.gymId, gymId)))
+      .limit(1)
+      // Row lock serializes concurrent check-ins for this member so the
+      // open-session/duplicate guard below cannot be raced.
+      .for("update");
     if (!member) throw new AttendanceError("Member not found");
     if (member.deletedAt) throw new AttendanceError("Member is deleted");
+    if (member.status === "trial" && member.source === "self-signup") {
+      throw new AttendanceError("Membership awaiting owner approval — entry not allowed yet");
+    }
     if (member.status === "blocked") throw new AttendanceError("Member is blocked — entry not allowed");
     if (member.status === "cancelled") throw new AttendanceError("Membership is cancelled");
     if (member.status !== "frozen" && member.planEnd && member.planEnd < todayIST()) {
@@ -233,7 +240,7 @@ export async function getGateMemberInfo(
         planEnd: sql<
           string | null
         >`(select to_char(max(s.end), 'YYYY-MM-DD') from subscriptions s where s.member_id = ${members.id} and s.status in ('active','frozen'))`,
-        duesPending: sql<number>`coalesce((select sum(inv.total - coalesce(pay.paid, 0)) from invoices inv left join (select invoice_id, sum(amount) as paid from payments where status = 'paid' group by invoice_id) pay on pay.invoice_id = inv.id where inv.member_id = ${members.id} and inv.status in ('issued','partially_paid')), 0)::float8`,
+        duesPending: sql<number>`coalesce((select sum(inv.total - coalesce(pay.paid, 0)) from invoices inv left join (select invoice_id, sum(amount) as paid from payments where status in ('paid','refunded') group by invoice_id) pay on pay.invoice_id = inv.id where inv.member_id = ${members.id} and inv.gym_id = ${gymId} and inv.status in ('issued','partially_paid')), 0)::float8`,
       })
       .from(members)
       .innerJoin(users, eq(users.id, members.userId))

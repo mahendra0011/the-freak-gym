@@ -123,7 +123,12 @@ export async function getMemberHome(userId: string): Promise<MemberHome | null> 
     const paidRows = await db
       .select({ invoiceId: payments.invoiceId, amount: payments.amount })
       .from(payments)
-      .where(and(inArray(payments.invoiceId, openInvoices.map((i) => i.id)), eq(payments.status, "paid")));
+      .where(
+        and(
+          inArray(payments.invoiceId, openInvoices.map((i) => i.id)),
+          inArray(payments.status, ["paid", "refunded"])
+        )
+      );
     const paidByInvoice = new Map<string, number>();
     for (const p of paidRows) {
       if (!p.invoiceId) continue;

@@ -4,7 +4,7 @@
  * - Static assets (_next/static, images, fonts): cache-first (stale while revalidate).
  * - Never cache API/auth/payment requests.
  */
-const CACHE = "freak-member-v1";
+const CACHE = "freak-member-v2";
 const STATIC_EXT = /\.(js|css|woff2?|ttf|otf|png|jpe?g|svg|webp|avif|ico)$/i;
 
 self.addEventListener("install", (event) => {
@@ -84,16 +84,45 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith("/api/")) return;
 
+  // Authenticated areas are NEVER cached: a shared browser must not serve
+  // one user's pages to the next user after logout/account switch.
+  const isAuthenticatedPath =
+    url.pathname.startsWith("/owner") ||
+    url.pathname.startsWith("/member") ||
+    url.pathname.startsWith("/auth");
+
+  // Arriving at the login page (e.g. right after logout) purges cached pages.
+  if (req.mode === "navigate" && url.pathname.startsWith("/auth")) {
+    event.waitUntil(
+      caches.open(CACHE).then((cache) =>
+        cache
+          .keys()
+          .then((keys) =>
+            Promise.all(
+              keys
+                .filter((k) => !k.url.endsWith("/offline"))
+                .map((k) => cache.delete(k))
+            )
+          )
+          .catch(() => {})
+      )
+    );
+  }
+
   // Page navigations: network first, cache fallback, offline page last.
+  // Authenticated navigations go straight to the network and are not stored.
   if (req.mode === "navigate") {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE).then((cache) => cache.put(req, copy));
+          if (!isAuthenticatedPath && res && res.status === 200) {
+            const copy = res.clone();
+            caches.open(CACHE).then((cache) => cache.put(req, copy));
+          }
           return res;
         })
         .catch(async () => {
+          if (isAuthenticatedPath) return caches.match("/offline");
           const cached = await caches.match(req);
           return cached || caches.match("/offline");
         })

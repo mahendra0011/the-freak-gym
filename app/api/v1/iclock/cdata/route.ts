@@ -34,13 +34,15 @@ async function gymByDeviceSn(sn: string) {
   const db = getDb();
   if (!db || !sn) return null;
   const rows = await db.select({ id: gyms.id }).from(gyms);
+  const matches: { gymId: string; settings: NonNullable<Awaited<ReturnType<typeof getGymSettings>>> }[] = [];
   for (const g of rows) {
     const settings = await getGymSettings(g.id).catch(() => null);
     if (settings?.attendanceConfig.face.deviceSn.trim() === sn) {
-      return { gymId: g.id, settings };
+      matches.push({ gymId: g.id, settings });
     }
   }
-  return null;
+  // Ambiguous serial (same SN pinned in two gyms) fails closed.
+  return matches.length === 1 ? matches[0] : null;
 }
 
 export async function GET() {
@@ -57,10 +59,32 @@ export async function POST(req: Request) {
   const { gymId, settings } = match;
   if (!settings.attendance.biometric) return okText("ERROR");
 
+  const declaredLen = Number(req.headers.get("content-length") ?? 0);
+  if (declaredLen > 1_048_576) return okText("ERROR");
   const text = await req.text().catch(() => "");
-  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  if (text.length > 1_048_576) return okText("ERROR");
+  const lines = text
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .slice(0, 2000);
 
-  for (const line of lines) {
+  let currentSettings = settings;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    // Re-validate device authorization periodically so a mid-batch
+    // revocation (biometric off / SN changed) stops processing.
+    if (i > 0 && i % 100 === 0) {
+      const fresh = await getGymSettings(gymId).catch(() => null);
+      if (
+        !fresh ||
+        !fresh.attendance.biometric ||
+        fresh.attendanceConfig.face.deviceSn.trim() !== sn
+      ) {
+        break;
+      }
+      currentSettings = fresh;
+    }
     const [pinRaw, , statusRaw] = line.split("\t");
     const pin = (pinRaw ?? "").trim();
     if (!pin) continue;
@@ -71,7 +95,7 @@ export async function POST(req: Request) {
         await checkoutByMember(gymId, memberId);
       } else {
         await checkInMember(gymId, memberId, null, "face", {
-          duplicateMinutes: settings.attendanceConfig.face.duplicateMinutes,
+          duplicateMinutes: currentSettings.attendanceConfig.face.duplicateMinutes,
         });
       }
     } catch {

@@ -17,7 +17,8 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
-import { requireStaff } from "@/lib/auth/session";
+import { currentPermissions, requireStaff } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
 import { isDbConfigured } from "@/lib/db/client";
 import { billingSummary, listDues } from "@/lib/os/billing";
 import { attendanceSummary, listAbsentMembers } from "@/lib/os/attendance";
@@ -132,6 +133,8 @@ const CARD_TITLE =
 
 export default async function OwnerDashboardPage() {
   const user = await requireStaff();
+  const perms = await currentPermissions(user);
+  const canRevenue = hasPermission({ role: user.role, perms }, "reports.revenue");
   const firstName = user.name.split(" ")[0] || "Owner";
   const today = todayIST();
 
@@ -323,6 +326,20 @@ export default async function OwnerDashboardPage() {
     demo = false;
   }
 
+  // Revenue figures are hidden from staff the owner denied revenue visibility.
+  if (!canRevenue) {
+    todayCollection = 0;
+    monthCollection = 0;
+    duesPending = 0;
+    expensesMonth = 0;
+    trend = trend.map((t) => ({ ...t, amount: 0 }));
+    byMode = byMode.map((m) => ({ ...m, amount: 0 }));
+    attention = attention.map((a) => ({
+      ...a,
+      reason: a.reason.replace(/₹[\d,]+/g, "dues"),
+    }));
+  }
+
   // ---- Derived dashboard insights (from existing queries, no extra calls) ----
   const profitMonth = monthCollection - expensesMonth;
   const profitMargin =
@@ -414,8 +431,8 @@ export default async function OwnerDashboardPage() {
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <StatCard
           label="Collection today"
-          value={formatINR(todayCollection)}
-          hint={`Month ${formatINR(monthCollection)}`}
+          value={canRevenue ? formatINR(todayCollection) : "Hidden"}
+          hint={canRevenue ? `Month ${formatINR(monthCollection)}` : "Revenue hidden by owner"}
           icon={IndianRupee}
           accent="text-os-success"
           href="/owner/billing"
@@ -446,7 +463,7 @@ export default async function OwnerDashboardPage() {
         />
         <StatCard
           label="Dues pending"
-          value={formatINR(duesPending)}
+          value={canRevenue ? formatINR(duesPending) : "Hidden"}
           hint={`${duesCount} invoices · ${expiringCount} expiring`}
           icon={Wallet}
           accent="text-os-danger"

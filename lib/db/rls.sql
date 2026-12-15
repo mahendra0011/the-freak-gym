@@ -179,3 +179,153 @@ alter table message_logs enable row level security;
 drop policy if exists message_logs_tenant on message_logs;
 create policy message_logs_tenant on message_logs
   using (gym_id = app_gym_id()) with check (gym_id = app_gym_id());
+
+-- Inventory, classes, ops (added after initial audit) -----------------
+alter table equipment enable row level security;
+drop policy if exists equipment_tenant on equipment;
+create policy equipment_tenant on equipment
+  using (gym_id = app_gym_id()) with check (gym_id = app_gym_id());
+
+alter table lockers enable row level security;
+drop policy if exists lockers_tenant on lockers;
+create policy lockers_tenant on lockers
+  using (gym_id = app_gym_id()) with check (gym_id = app_gym_id());
+
+alter table products enable row level security;
+drop policy if exists products_tenant on products;
+create policy products_tenant on products
+  using (gym_id = app_gym_id()) with check (gym_id = app_gym_id());
+
+alter table classes enable row level security;
+drop policy if exists classes_tenant on classes;
+create policy classes_tenant on classes
+  using (gym_id = app_gym_id()) with check (gym_id = app_gym_id());
+
+alter table class_bookings enable row level security;
+drop policy if exists class_bookings_tenant on class_bookings;
+create policy class_bookings_tenant on class_bookings
+  using (exists (select 1 from members m where m.id = class_bookings.member_id and m.gym_id = app_gym_id()))
+  with check (exists (select 1 from members m where m.id = class_bookings.member_id and m.gym_id = app_gym_id()));
+
+alter table credit_wallet enable row level security;
+drop policy if exists credit_wallet_tenant on credit_wallet;
+create policy credit_wallet_tenant on credit_wallet
+  using (gym_id = app_gym_id()) with check (gym_id = app_gym_id());
+
+alter table credit_txns enable row level security;
+drop policy if exists credit_txns_tenant on credit_txns;
+create policy credit_txns_tenant on credit_txns
+  using (gym_id = app_gym_id()) with check (gym_id = app_gym_id());
+
+alter table chat_threads enable row level security;
+drop policy if exists chat_threads_tenant on chat_threads;
+create policy chat_threads_tenant on chat_threads
+  using (gym_id = app_gym_id()) with check (gym_id = app_gym_id());
+
+alter table chat_messages enable row level security;
+drop policy if exists chat_messages_tenant on chat_messages;
+create policy chat_messages_tenant on chat_messages
+  using (exists (select 1 from chat_threads t where t.id = chat_messages.thread_id and t.gym_id = app_gym_id()))
+  with check (exists (select 1 from chat_threads t where t.id = chat_messages.thread_id and t.gym_id = app_gym_id()));
+
+alter table tasks enable row level security;
+drop policy if exists tasks_tenant on tasks;
+create policy tasks_tenant on tasks
+  using (gym_id = app_gym_id()) with check (gym_id = app_gym_id());
+
+alter table checklist_runs enable row level security;
+drop policy if exists checklist_tenant on checklist_runs;
+create policy checklist_tenant on checklist_runs
+  using (gym_id = app_gym_id()) with check (gym_id = app_gym_id());
+
+alter table sales enable row level security;
+drop policy if exists sales_tenant on sales;
+create policy sales_tenant on sales
+  using (gym_id = app_gym_id()) with check (gym_id = app_gym_id());
+
+alter table sale_items enable row level security;
+drop policy if exists sale_items_tenant on sale_items;
+create policy sale_items_tenant on sale_items
+  using (exists (select 1 from sales s where s.id = sale_items.sale_id and s.gym_id = app_gym_id()))
+  with check (exists (select 1 from sales s where s.id = sale_items.sale_id and s.gym_id = app_gym_id()));
+
+alter table suppliers enable row level security;
+drop policy if exists suppliers_tenant on suppliers;
+create policy suppliers_tenant on suppliers
+  using (gym_id = app_gym_id()) with check (gym_id = app_gym_id());
+
+alter table purchases enable row level security;
+drop policy if exists purchases_tenant on purchases;
+create policy purchases_tenant on purchases
+  using (gym_id = app_gym_id()) with check (gym_id = app_gym_id());
+
+alter table challenges enable row level security;
+drop policy if exists challenges_tenant on challenges;
+create policy challenges_tenant on challenges
+  using (gym_id = app_gym_id()) with check (gym_id = app_gym_id());
+
+alter table form_check_submissions enable row level security;
+drop policy if exists form_checks_tenant on form_check_submissions;
+create policy form_checks_tenant on form_check_submissions
+  using (gym_id = app_gym_id()) with check (gym_id = app_gym_id());
+
+-- Member-owned coaching/health tables (via members.gym_id) ------------
+alter table member_goals enable row level security;
+drop policy if exists member_goals_tenant on member_goals;
+create policy member_goals_tenant on member_goals
+  using (exists (select 1 from members m where m.id = member_goals.member_id and m.gym_id = app_gym_id()))
+  with check (exists (select 1 from members m where m.id = member_goals.member_id and m.gym_id = app_gym_id()));
+
+alter table nutrition_targets enable row level security;
+drop policy if exists nutrition_targets_tenant on nutrition_targets;
+create policy nutrition_targets_tenant on nutrition_targets
+  using (exists (select 1 from members m where m.id = nutrition_targets.member_id and m.gym_id = app_gym_id()))
+  with check (exists (select 1 from members m where m.id = nutrition_targets.member_id and m.gym_id = app_gym_id()));
+
+alter table body_metrics enable row level security;
+drop policy if exists body_metrics_tenant on body_metrics;
+create policy body_metrics_tenant on body_metrics
+  using (exists (select 1 from members m where m.id = body_metrics.member_id and m.gym_id = app_gym_id()))
+  with check (exists (select 1 from members m where m.id = body_metrics.member_id and m.gym_id = app_gym_id()));
+
+alter table health_samples enable row level security;
+drop policy if exists health_samples_tenant on health_samples;
+create policy health_samples_tenant on health_samples
+  using (exists (select 1 from members m where m.id = health_samples.member_id and m.gym_id = app_gym_id()))
+  with check (exists (select 1 from members m where m.id = health_samples.member_id and m.gym_id = app_gym_id()));
+
+alter table food_logs enable row level security;
+drop policy if exists food_logs_tenant on food_logs;
+create policy food_logs_tenant on food_logs
+  using (exists (select 1 from members m where m.id = food_logs.member_id and m.gym_id = app_gym_id()))
+  with check (exists (select 1 from members m where m.id = food_logs.member_id and m.gym_id = app_gym_id()));
+
+alter table diet_plans enable row level security;
+drop policy if exists diet_plans_tenant on diet_plans;
+create policy diet_plans_tenant on diet_plans
+  using (exists (select 1 from members m where m.id = diet_plans.member_id and m.gym_id = app_gym_id()))
+  with check (exists (select 1 from members m where m.id = diet_plans.member_id and m.gym_id = app_gym_id()));
+
+alter table diet_plan_meals enable row level security;
+drop policy if exists diet_plan_meals_tenant on diet_plan_meals;
+create policy diet_plan_meals_tenant on diet_plan_meals
+  using (exists (select 1 from diet_plans p join members m on m.id = p.member_id where p.id = diet_plan_meals.plan_id and m.gym_id = app_gym_id()))
+  with check (exists (select 1 from diet_plans p join members m on m.id = p.member_id where p.id = diet_plan_meals.plan_id and m.gym_id = app_gym_id()));
+
+alter table workout_sessions enable row level security;
+drop policy if exists workout_sessions_tenant on workout_sessions;
+create policy workout_sessions_tenant on workout_sessions
+  using (exists (select 1 from members m where m.id = workout_sessions.member_id and m.gym_id = app_gym_id()))
+  with check (exists (select 1 from members m where m.id = workout_sessions.member_id and m.gym_id = app_gym_id()));
+
+alter table workout_sets enable row level security;
+drop policy if exists workout_sets_tenant on workout_sets;
+create policy workout_sets_tenant on workout_sets
+  using (exists (select 1 from workout_sessions ws join members m on m.id = ws.member_id where ws.id = workout_sets.session_id and m.gym_id = app_gym_id()))
+  with check (exists (select 1 from workout_sessions ws join members m on m.id = ws.member_id where ws.id = workout_sets.session_id and m.gym_id = app_gym_id()));
+
+alter table notifications enable row level security;
+drop policy if exists notifications_tenant on notifications;
+create policy notifications_tenant on notifications
+  using (exists (select 1 from users u where u.id = notifications.user_id and u.gym_id = app_gym_id()))
+  with check (exists (select 1 from users u where u.id = notifications.user_id and u.gym_id = app_gym_id()));

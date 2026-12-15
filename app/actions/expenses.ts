@@ -25,7 +25,7 @@ export async function createExpenseAction(input: {
   notes?: string;
   recurringRule?: string;
 }): Promise<{ ok: boolean; error?: string }> {
-  const user = await requirePermission("billing.collect");
+  const user = await requirePermission("reports.view");
   if (!user.gymId) return { ok: false, error: "No gym is assigned to this account" };
   if (!isDbConfigured()) return { ok: false, error: "Database is not configured yet. Please try again later." };
 

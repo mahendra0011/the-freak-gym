@@ -73,6 +73,7 @@ export async function listClasses(gymId: string): Promise<ClassRow[]> {
       .from(gymClasses)
       .leftJoin(staff, eq(staff.id, gymClasses.trainerId))
       .leftJoin(users, eq(users.id, staff.userId))
+      .where(eq(gymClasses.gymId, gymId))
       .orderBy(asc(gymClasses.time));
 
     return rows;
@@ -117,8 +118,9 @@ export async function bookClass(
     const [cls] = await tx
       .select()
       .from(gymClasses)
-      .where(eq(gymClasses.id, classId))
-      .limit(1);
+      .where(and(eq(gymClasses.id, classId), eq(gymClasses.gymId, gymId)))
+      .limit(1)
+      .for("update");
     if (!cls) throw new ClassError("Class not found");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new ClassError("Invalid booking date");
     if (date < todayIST()) throw new ClassError("Cannot book a past date");
@@ -127,11 +129,22 @@ export async function bookClass(
     }
 
     const [member] = await tx
-      .select({ id: members.id })
+      .select({
+        id: members.id,
+        status: members.status,
+        deletedAt: members.deletedAt,
+      })
       .from(members)
-      .where(eq(members.id, memberId))
+      .where(and(eq(members.id, memberId), eq(members.gymId, gymId)))
       .limit(1);
     if (!member) throw new ClassError("Member not found");
+    if (
+      member.deletedAt ||
+      member.status === "blocked" ||
+      member.status === "cancelled"
+    ) {
+      throw new ClassError("This membership cannot book classes");
+    }
 
     const [existing] = await tx
       .select({ id: classBookings.id })
@@ -158,7 +171,23 @@ export async function bookClass(
         )
       );
 
-    const status = (countRow?.booked ?? 0) >= cls.capacity ? "waitlist" : "booked";
+    // Fairness: if anyone is already waitlisted for this class/date, new
+    // bookings join the queue instead of jumping ahead after a cancellation.
+    const [waitlistRow] = await tx
+      .select({ id: classBookings.id })
+      .from(classBookings)
+      .where(
+        and(
+          eq(classBookings.classId, classId),
+          eq(classBookings.date, date),
+          eq(classBookings.status, "waitlist")
+        )
+      )
+      .limit(1);
+    const status =
+      (countRow?.booked ?? 0) >= cls.capacity || waitlistRow
+        ? "waitlist"
+        : "booked";
 
     await tx.insert(classBookings).values({ classId, memberId, date, status });
     return { status };
@@ -179,6 +208,7 @@ export async function listPtPacks(gymId: string): Promise<PtPackRow[]> {
       .from(ptPacks)
       .innerJoin(members, eq(members.id, ptPacks.memberId))
       .innerJoin(users, eq(users.id, members.userId))
+      .where(eq(members.gymId, gymId))
       .orderBy(desc(ptPacks.createdAt))
       .limit(30);
 
@@ -193,8 +223,13 @@ export async function createPtPack(
   gymId: string,
   input: { memberId: string; sessionsTotal: number; expiry?: string; trainerId?: string | null }
 ): Promise<{ id: string }> {
-  void gymId;
   return withTenant(gymId, async (tx) => {
+    const [member] = await tx
+      .select({ id: members.id })
+      .from(members)
+      .where(and(eq(members.id, input.memberId), eq(members.gymId, gymId)))
+      .limit(1);
+    if (!member) throw new ClassError("Member not found in this gym");
     // Validate trainer belongs to this gym when provided.
     let trainerId: string | null = input.trainerId || null;
     if (trainerId) {
@@ -268,6 +303,28 @@ export async function cancelBooking(
       .update(classBookings)
       .set({ status: "cancelled" })
       .where(eq(classBookings.id, bookingId));
+
+    // Promote the earliest waitlisted member into the freed place.
+    if (row.status === "booked") {
+      const [next] = await tx
+        .select({ id: classBookings.id })
+        .from(classBookings)
+        .where(
+          and(
+            eq(classBookings.classId, row.classId),
+            eq(classBookings.date, row.date),
+            eq(classBookings.status, "waitlist")
+          )
+        )
+        .orderBy(asc(classBookings.createdAt))
+        .limit(1);
+      if (next) {
+        await tx
+          .update(classBookings)
+          .set({ status: "booked" })
+          .where(eq(classBookings.id, next.id));
+      }
+    }
   });
 }
 
@@ -276,9 +333,19 @@ export async function completePtSession(
   ptPackId: string
 ): Promise<{ balanceLeft: number }> {
   return withTenant(gymId, async (tx) => {
-    const [pack] = await tx.select().from(ptPacks).where(eq(ptPacks.id, ptPackId)).limit(1);
-    if (!pack) throw new ClassError("PT pack not found");
-    if (pack.sessionsUsed >= pack.sessionsTotal) throw new ClassError("No PT sessions left");
+    const [pack] = await tx
+      .select({ pack: ptPacks })
+      .from(ptPacks)
+      .innerJoin(members, eq(members.id, ptPacks.memberId))
+      .where(and(eq(ptPacks.id, ptPackId), eq(members.gymId, gymId)))
+      .limit(1)
+      .for("update");
+    const packRow = pack?.pack;
+    if (!packRow) throw new ClassError("PT pack not found");
+    if (packRow.expiry && packRow.expiry < todayIST()) {
+      throw new ClassError("This PT pack has expired");
+    }
+    if (packRow.sessionsUsed >= packRow.sessionsTotal) throw new ClassError("No PT sessions left");
 
     await tx.insert(ptSessions).values({
       ptPackId,
@@ -286,8 +353,18 @@ export async function completePtSession(
       status: "done",
     });
 
-    const used = pack.sessionsUsed + 1;
-    await tx.update(ptPacks).set({ sessionsUsed: used }).where(eq(ptPacks.id, ptPackId));
-    return { balanceLeft: Math.max(0, pack.sessionsTotal - used) };
+    const used = packRow.sessionsUsed + 1;
+    const updated = await tx
+      .update(ptPacks)
+      .set({ sessionsUsed: used })
+      .where(
+        and(
+          eq(ptPacks.id, ptPackId),
+          sql`${ptPacks.sessionsUsed} < ${ptPacks.sessionsTotal}`
+        )
+      )
+      .returning({ id: ptPacks.id });
+    if (!updated.length) throw new ClassError("No PT sessions left");
+    return { balanceLeft: Math.max(0, packRow.sessionsTotal - used) };
   });
 }

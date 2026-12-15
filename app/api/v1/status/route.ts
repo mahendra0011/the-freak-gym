@@ -1,6 +1,21 @@
 import { NextResponse } from "next/server";
 import { updateMemberStatuses } from "@/lib/os/status-engine";
 import { getDb } from "@/lib/db/client";
+import { checkCronSecret } from "@/lib/auth/cron-secret";
+
+function cronGate(req: Request) {
+  const verdict = checkCronSecret(req.headers.get("x-cron-secret"));
+  if (verdict === "unconfigured") {
+    return NextResponse.json(
+      { error: "CRON_SECRET is not set on the server" },
+      { status: 503 }
+    );
+  }
+  if (verdict !== "ok") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  return null;
+}
 
 /**
  * POST /api/v1/status/update
@@ -8,11 +23,8 @@ import { getDb } from "@/lib/db/client";
  * Call with cron secret header for security.
  */
 export async function POST(req: Request) {
-  // Simple cron secret check
-  const secret = req.headers.get("x-cron-secret");
-  if (secret !== process.env.CRON_SECRET) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const gate = cronGate(req);
+  if (gate) return gate;
 
   const db = getDb();
   if (!db) {
@@ -51,9 +63,7 @@ export async function POST(req: Request) {
  * GET /api/v1/status/update - dry run (no changes, just report)
  */
 export async function GET(req: Request) {
-  const secret = req.headers.get("x-cron-secret");
-  if (secret !== process.env.CRON_SECRET) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const gate = cronGate(req);
+  if (gate) return gate;
   return NextResponse.json({ ok: true, message: "Use POST to run status update" });
 }

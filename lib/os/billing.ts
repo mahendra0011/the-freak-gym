@@ -100,7 +100,7 @@ export async function getMemberPayableInvoice(
         total: invoices.total,
         paid: sql<string>`(
           select coalesce(sum(p.amount), 0)::text from payments p
-          where p.invoice_id = invoices.id and p.status = 'paid'
+          where p.invoice_id = invoices.id and p.status in ('paid','refunded')
         )`,
       })
       .from(invoices)
@@ -242,7 +242,7 @@ export async function listRecentPlanEvents(
 
 const PAID_FOR_INVOICE = sql<string>`(
   select coalesce(sum(p.amount), 0)::text from payments p
-  where p.invoice_id = invoices.id and p.status = 'paid'
+  where p.invoice_id = invoices.id and p.status in ('paid','refunded')
 )`;
 
 export async function billingSummary(gymId: string): Promise<BillingSummary> {
@@ -355,16 +355,25 @@ export async function recordPayment(  gymId: string,
     const [invoice] = await tx
       .select()
       .from(invoices)
-      .where(eq(invoices.id, input.invoiceId))
-      .limit(1);
+      .where(and(eq(invoices.id, input.invoiceId), eq(invoices.gymId, gymId)))
+      .limit(1)
+      .for("update");
 
     if (!invoice) throw new BillingError("Invoice not found");
+    if (invoice.status !== "issued" && invoice.status !== "partially_paid") {
+      throw new BillingError("Invoice is not payable");
+    }
     if (!(input.amount > 0)) throw new BillingError("Amount must be greater than 0");
 
     const [paidRow] = await tx
       .select({ v: sql<string>`coalesce(sum(${payments.amount}), 0)::text` })
       .from(payments)
-      .where(and(eq(payments.invoiceId, invoice.id), eq(payments.status, "paid")));
+      .where(
+        and(
+          eq(payments.invoiceId, invoice.id),
+          inArray(payments.status, ["paid", "refunded"])
+        )
+      );
 
     const alreadyPaid = Number(paidRow?.v ?? 0);
     const total = Number(invoice.total);
@@ -468,7 +477,11 @@ export async function getInvoiceById(
   invoiceId: string
 ): Promise<InvoiceDetail | null> {
   return withTenant(gymId, async (tx) => {
-    const [invoice] = await tx.select().from(invoices).where(eq(invoices.id, invoiceId)).limit(1);
+    const [invoice] = await tx
+      .select()
+      .from(invoices)
+      .where(and(eq(invoices.id, invoiceId), eq(invoices.gymId, gymId)))
+      .limit(1);
     if (!invoice) return null;
 
     const [member] = await tx
@@ -540,6 +553,13 @@ export async function getPaymentById(
       .where(eq(payments.id, paymentId))
       .limit(1);
     if (!payment) return null;
+    if (!payment.invoiceId) return null;
+    const [invCheck] = await tx
+      .select({ id: invoices.id })
+      .from(invoices)
+      .where(and(eq(invoices.id, payment.invoiceId), eq(invoices.gymId, gymId)))
+      .limit(1);
+    if (!invCheck) return null;
 
     const [member] = await tx
       .select({

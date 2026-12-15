@@ -12,6 +12,8 @@ import {
   DEMO_EMAIL,
   DEMO_OWNER_EMAIL,
   destroySession,
+  isDemoAccountEmail,
+  revokeAllSessions,
 } from "@/lib/auth/session";
 import { checkOtp, issueOtp } from "@/lib/auth/otp";
 import { normalizePhone } from "@/lib/auth/phone";
@@ -45,11 +47,17 @@ export async function emailLogin(input: {
   if (!parsed.success) return { ok: false, error: "Please enter a valid email and password" };
 
   const { rateLimited } = await import("@/lib/auth/rate-limit");
-  if (rateLimited(`action-login:${parsed.data.email.toLowerCase()}`, 10, 15 * 60 * 1000)) {
+  if (rateLimited(`login:${parsed.data.email.toLowerCase()}`, 10, 15 * 60 * 1000)) {
     return { ok: false, error: "Too many login attempts. Please wait a few minutes and try again." };
   }
 
   if (!getDb()) return NO_DB;
+
+  // Seeded demo accounts must never authenticate through normal password
+  // login when demo login is disabled (production default).
+  if (isDemoAccountEmail(parsed.data.email) && !demoLoginEnabled()) {
+    return { ok: false, error: "Invalid email or password" };
+  }
 
   const user = await findUserByEmail(parsed.data.email);
   const valid = await verifyPassword(parsed.data.password, user?.passwordHash);
@@ -69,6 +77,17 @@ export async function emailSignup(input: {
   const parsed = signupEmailSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Please check the form and try again" };
+  }
+
+  const { rateLimited } = await import("@/lib/auth/rate-limit");
+  if (
+    rateLimited(
+      `email-signup:${parsed.data.email.trim().toLowerCase()}`,
+      5,
+      15 * 60 * 1000
+    )
+  ) {
+    return { ok: false, error: "Too many signup attempts. Please wait a few minutes and try again." };
   }
 
   const db = getDb();
@@ -152,6 +171,11 @@ export async function verifyPhoneOtp(input: {
   name?: string;
 }): Promise<Result> {
   const phone = normalizePhone(input.phone);
+
+  const { rateLimited } = await import("@/lib/auth/rate-limit");
+  if (rateLimited(`otp-verify-phone:${phone}`, 10, 15 * 60 * 1000)) {
+    return { ok: false, error: "Too many verification attempts. Please wait a few minutes and try again." };
+  }
 
   const checked = await checkOtp(phone, input.code);
   if (!checked.ok) return { ok: false, error: checked.error };
@@ -283,6 +307,11 @@ export async function verifyEmailOtp(input: {
   }
   if (!getDb()) return NO_DB;
 
+  const { rateLimited } = await import("@/lib/auth/rate-limit");
+  if (rateLimited(`otp-verify-email:${email}`, 10, 15 * 60 * 1000)) {
+    return { ok: false, error: "Too many verification attempts. Please wait a few minutes and try again." };
+  }
+
   const checked = await checkOtp(`email:${email}`, input.code);
   if (!checked.ok) return { ok: false, error: checked.error };
 
@@ -290,6 +319,16 @@ export async function verifyEmailOtp(input: {
   if (!db) return NO_DB;
 
   let user = await findUserByEmail(email);
+  // Account-squatting guard: if an unverified password account for this email
+  // was planted AFTER this OTP was issued, the inbox owner (who just proved
+  // control) adopts the account and the planted password is wiped.
+  if (user && user.passwordHash && user.createdAt > checked.issuedAt) {
+    await db
+      .update(users)
+      .set({ passwordHash: null })
+      .where(eq(users.id, user.id));
+    user = { ...user, passwordHash: null };
+  }
   if (!user) {
     if (input.mode === "login") {
       return { ok: false, error: "No account found for this email. Please sign up first" };
@@ -326,11 +365,9 @@ export async function requestPasswordReset(input: { email: string }): Promise<Re
   if (!getDb()) return NO_DB;
 
   const existing = await findUserByEmail(email);
-  if (!existing) {
-    return { ok: false, error: "No account found for this email. Please sign up first" };
-  }
-  if (!existing.isActive) {
-    return { ok: false, error: "This account is disabled. Please contact the gym" };
+  // Anti-enumeration: identical response whether or not an account exists.
+  if (!existing || !existing.isActive) {
+    return { ok: true };
   }
 
   const { rateLimited } = await import("@/lib/auth/rate-limit");
@@ -373,6 +410,11 @@ export async function resetPasswordWithOtp(input: {
   }
   if (!getDb()) return NO_DB;
 
+  const { rateLimited } = await import("@/lib/auth/rate-limit");
+  if (rateLimited(`otp-reset-verify:${email}`, 10, 15 * 60 * 1000)) {
+    return { ok: false, error: "Too many verification attempts. Please wait a few minutes and try again." };
+  }
+
   const checked = await checkOtp(`email:${email}`, input.code, "reset");
   if (!checked.ok) return { ok: false, error: checked.error };
 
@@ -391,6 +433,9 @@ export async function resetPasswordWithOtp(input: {
     .update(users)
     .set({ passwordHash: await hashPassword(newPassword) })
     .where(eq(users.id, user.id));
+
+  // A password reset must invalidate every pre-existing session.
+  await revokeAllSessions(user.id);
 
   return { ok: true };
 }

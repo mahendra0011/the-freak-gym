@@ -1,4 +1,4 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { chatThreads, members, notifications } from "@/lib/db/schema";
 
@@ -93,7 +93,13 @@ export async function notifyMemberOfReply(
     .select({ userId: members.userId })
     .from(chatThreads)
     .innerJoin(members, eq(members.id, chatThreads.memberId))
-    .where(eq(chatThreads.id, threadId))
+    .where(
+      and(
+        eq(chatThreads.id, threadId),
+        eq(chatThreads.gymId, gymId),
+        isNull(members.deletedAt)
+      )
+    )
     .limit(1);
   if (!row?.userId) return;
   await createNotification({
@@ -114,7 +120,13 @@ export async function notifyDietPlanApproved(
   const [row] = await db
     .select({ userId: members.userId })
     .from(members)
-    .where(eq(members.id, memberId))
+    .where(
+      and(
+        eq(members.id, memberId),
+        eq(members.gymId, gymId),
+        isNull(members.deletedAt)
+      )
+    )
     .limit(1);
   if (!row?.userId) return;
   await createNotification({

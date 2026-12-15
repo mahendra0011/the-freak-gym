@@ -1,4 +1,4 @@
-import { asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import { withTenant } from "@/lib/db/client";
 import { addonServices, coupons, membershipPlans } from "@/lib/db/schema";
 import type { PlanValues } from "./plan-schema";
@@ -64,7 +64,12 @@ export async function setPlanActive(  gymId: string,
   active: boolean
 ): Promise<void> {
   await withTenant(gymId, async (tx) => {
-    await tx.update(membershipPlans).set({ active }).where(eq(membershipPlans.id, planId));
+    const updated = await tx
+      .update(membershipPlans)
+      .set({ active })
+      .where(and(eq(membershipPlans.id, planId), eq(membershipPlans.gymId, gymId)))
+      .returning({ id: membershipPlans.id });
+    if (!updated.length) throw new Error("Plan not found");
   });
 }
 
@@ -170,6 +175,6 @@ export async function updatePlan(
         freezeDaysAllowed: input.freezeDaysAllowed,
         bonusDays: input.bonusDays,
       })
-      .where(eq(membershipPlans.id, planId));
+      .where(and(eq(membershipPlans.id, planId), eq(membershipPlans.gymId, gymId)));
   });
 }

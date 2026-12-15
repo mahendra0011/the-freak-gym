@@ -362,8 +362,13 @@ export async function joinGymAction(code: string): Promise<Result> {
   const user = await requireUser();
   if (!isDbConfigured()) return { ok: false, error: "Database is not configured yet" };
 
-  const parsed = z.string().min(6, "Enter a valid gym code").safeParse(code);
+  const parsed = z.string().min(8, "Enter a valid gym code").safeParse(code);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message };
+
+  const { rateLimited } = await import("@/lib/auth/rate-limit");
+  if (rateLimited(`gym-join:${user.id}`, 5, 15 * 60 * 1000)) {
+    return { ok: false, error: "Too many attempts. Please wait a few minutes and try again" };
+  }
 
   try {
     const { joinGymForUser } = await import("@/lib/os/coaching");

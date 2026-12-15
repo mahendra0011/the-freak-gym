@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AlertTriangle, ArrowRight, MessageCircle, Phone } from "lucide-react";
-import { requireStaff } from "@/lib/auth/session";
+import { requirePermission } from "@/lib/auth/session";
 import { isDbConfigured } from "@/lib/db/client";
 import { getAttentionItems, type AttentionItem } from "@/lib/os/attention";
 import PageHeader from "@/components/os/PageHeader";
@@ -23,7 +23,7 @@ const DEMO: AttentionItem[] = [
 ];
 
 export default async function AttentionPage() {
-  const user = await requireStaff();
+  const user = await requirePermission("reports.view");
 
   let items = DEMO;
   let demo = true;

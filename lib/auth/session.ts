@@ -7,6 +7,7 @@ import { getDb } from "@/lib/db/client";
 import { sessions, users } from "@/lib/db/schema";
 import { claimsForUser, permissionsForUser, type UserRow } from "./service";
 import { hasPermission as hasPerm, type Permission } from "./permissions";
+import { DEMO_EMAIL, DEMO_OWNER_EMAIL } from "./demo";
 
 export const SESSION_COOKIE = "freak_session";
 
@@ -19,14 +20,16 @@ export type SessionClaims = {
   name: string;
   /** unix seconds */
   exp: number;
+  /** per-login unique id so same-second logins never mint identical tokens */
+  jti?: string;
   /** dev-only demo session (no DB row) */
   dev?: boolean;
 };
 
 export const DEMO_USER_ID = "demo-member";
-export const DEMO_EMAIL = "demo@thefreakgym.in";
 export const DEMO_OWNER_ID = "demo-owner";
-export const DEMO_OWNER_EMAIL = "demo-owner@thefreakgym.in";
+
+export { DEMO_EMAIL, DEMO_OWNER_EMAIL, isDemoAccountEmail } from "./demo";
 
 function secret(): string {
   const value = process.env.SESSION_SECRET;
@@ -105,6 +108,7 @@ export async function createDemoSession(
     role: demoRole,
     perms: [],
     name: demoRole === "owner" ? "Demo Owner" : "Demo Member",
+    jti: crypto.randomUUID(),
     exp: Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 7,
     dev: true,
   };
@@ -159,8 +163,10 @@ export const getSessionUser = cache(async (): Promise<UserRow | null> => {
   const claims = verifySessionToken(token);
   if (!claims || !token) return null;
 
-  // Demo session: no DB row, synthesize the user.
+  // Demo session: no DB row, synthesize the user. Re-check enablement so a
+  // previously minted dev cookie stops working once demo login is turned off.
   if (claims.dev) {
+    if (!demoLoginEnabled()) return null;
     const now = new Date();
     return {
       id: claims.sub,
@@ -217,6 +223,16 @@ export async function destroySession(): Promise<void> {
   }
 
   await clearSessionCookie();
+}
+
+/** Revoke every DB session for a user (password reset, deactivation, identifier rotation). */
+export async function revokeAllSessions(userId: string): Promise<void> {
+  const db = getDb();
+  if (!db) return;
+  await db
+    .update(sessions)
+    .set({ revokedAt: new Date() })
+    .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)));
 }
 
 /** Page-level guard: redirects to /auth when not signed in. */

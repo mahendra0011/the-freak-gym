@@ -157,10 +157,12 @@ export async function getReports(
       tx
         .select({ id: membershipPlans.id, name: membershipPlans.name })
         .from(membershipPlans)
+        .where(eq(membershipPlans.gymId, gymId))
         .orderBy(asc(membershipPlans.name)),
       tx
         .select({ id: branches.id, name: branches.name })
         .from(branches)
+        .where(eq(branches.gymId, gymId))
         .orderBy(asc(branches.name)),
     ]);
 
@@ -168,6 +170,7 @@ export async function getReports(
     const todayConds = [
       gte(payments.paidAt, new Date(dayStartIso)),
       eq(payments.status, "paid"),
+      eq(members.gymId, gymId),
     ];
     if (modeFilter) todayConds.push(eq(payments.mode, modeFilter as typeof payments.mode.enumValues[number]));
     if (branchFilter) todayConds.push(eq(members.branchId, branchFilter));
@@ -183,6 +186,7 @@ export async function getReports(
       gte(payments.paidAt, fromStartDate),
       lte(payments.paidAt, toEndDate),
       eq(payments.status, "paid"),
+      eq(members.gymId, gymId),
     ];
     if (modeFilter) periodConds.push(eq(payments.mode, modeFilter as typeof payments.mode.enumValues[number]));
     if (branchFilter) periodConds.push(eq(members.branchId, branchFilter));
@@ -201,7 +205,7 @@ export async function getReports(
     const collectionPeriod = modeRows.reduce((s, r) => s + Number(r.v), 0);
 
     // Expenses in active date window + category breakdown
-    const expConds = [gte(expenses.date, win.from), lte(expenses.date, win.to)];
+    const expConds = [gte(expenses.date, win.from), lte(expenses.date, win.to), eq(expenses.gymId, gymId)];
     if (modeFilter) expConds.push(eq(expenses.mode, modeFilter as typeof expenses.mode.enumValues[number]));
     if (branchFilter) expConds.push(eq(expenses.branchId, branchFilter));
 
@@ -219,7 +223,7 @@ export async function getReports(
     const expensesPeriod = expCatRows.reduce((s, r) => s + Number(r.amount), 0);
 
     // Member status breakdown & joins in active window
-    const memStatusConds = branchFilter ? [eq(members.branchId, branchFilter)] : [];
+    const memStatusConds = [eq(members.gymId, gymId), ...(branchFilter ? [eq(members.branchId, branchFilter)] : [])];
     const statusRows = await tx
       .select({
         status: members.status,
@@ -232,7 +236,7 @@ export async function getReports(
     const activeMembers =
       statusRows.find((s) => s.status === "active")?.count ?? 0;
 
-    const joinConds = [gte(members.joinedOn, win.from), lte(members.joinedOn, win.to)];
+    const joinConds = [gte(members.joinedOn, win.from), lte(members.joinedOn, win.to), eq(members.gymId, gymId)];
     if (branchFilter) joinConds.push(eq(members.branchId, branchFilter));
     const [joinsRow] = await tx
       .select({ c: sql<number>`count(*)::int` })
@@ -240,7 +244,7 @@ export async function getReports(
       .where(and(...joinConds));
 
     // Pending dues list + total
-    const dueConds = [eq(dues.status, "pending")];
+    const dueConds = [eq(dues.status, "pending"), eq(members.gymId, gymId), eq(invoices.gymId, gymId)];
     if (branchFilter) dueConds.push(eq(members.branchId, branchFilter));
     const dueRows = await tx
       .select({
@@ -275,6 +279,7 @@ export async function getReports(
     const leadConds = [
       gte(leads.createdAt, fromStartDate),
       lte(leads.createdAt, toEndDate),
+      eq(leads.gymId, gymId),
     ];
     const leadRows = await tx
       .select({ stage: leads.stage, c: sql<number>`count(*)::int` })
@@ -295,8 +300,9 @@ export async function getReports(
       select
         to_char(date_trunc('month', paid_at at time zone 'Asia/Kolkata'), 'YYYY-MM') as label,
         coalesce(sum(amount), 0)::text as amount
-      from payments
-      where status = 'paid' and paid_at >= ${sixMonthsStartIso}::timestamptz
+      from payments p
+      join members m on m.id = p.member_id
+      where p.status = 'paid' and p.paid_at >= ${sixMonthsStartIso}::timestamptz and m.gym_id = ${gymId}
       group by 1
       order by 1
     `)) as unknown as { label: string; amount: string }[];
@@ -319,6 +325,7 @@ export async function getReports(
     }
     if (planFilter) planDueConds.push(eq(subscriptions.planId, planFilter));
     if (branchFilter) planDueConds.push(eq(members.branchId, branchFilter));
+    planDueConds.push(eq(members.gymId, gymId));
 
     const planDueRows = await tx
       .select({
@@ -357,7 +364,11 @@ export async function getReports(
         )
       )
       .leftJoin(members, eq(members.id, subscriptions.memberId))
-      .where(planFilter ? eq(membershipPlans.id, planFilter) : undefined)
+      .where(
+        planFilter
+          ? and(eq(membershipPlans.id, planFilter), eq(membershipPlans.gymId, gymId))
+          : eq(membershipPlans.gymId, gymId)
+      )
       .groupBy(membershipPlans.id, membershipPlans.name)
       .orderBy(desc(sql`coalesce(sum(${membershipPlans.price} + ${membershipPlans.joiningFee}), 0)`));
 
@@ -371,6 +382,7 @@ export async function getReports(
       .from(ptPacks)
       .innerJoin(members, eq(members.id, ptPacks.memberId))
       .innerJoin(users, eq(users.id, members.userId))
+      .where(eq(members.gymId, gymId))
       .orderBy(asc(ptPacks.expiry))
       .limit(10);
 
@@ -380,7 +392,11 @@ export async function getReports(
         c: sql<number>`count(*)::int`,
       })
       .from(members)
-      .where(branchFilter ? eq(members.branchId, branchFilter) : undefined)
+      .where(
+        branchFilter
+          ? and(eq(members.branchId, branchFilter), eq(members.gymId, gymId))
+          : eq(members.gymId, gymId)
+      )
       .groupBy(sql`coalesce(nullif(${members.source}, ''), 'walk-in')`)
       .orderBy(desc(sql`count(*)`));
 
@@ -391,7 +407,9 @@ export async function getReports(
         extract(hour from ${attendance.checkIn} at time zone 'Asia/Kolkata')::int as hour,
         count(*)::int as c
       from ${attendance}
+      join ${members} m on m.id = ${attendance.memberId}
       where ${attendance.checkIn} >= ${new Date(Date.now() - 28 * 86400000).toISOString()}::timestamptz
+        and m.gym_id = ${gymId}
       group by 1, 2
       order by 1, 2
     `);
@@ -414,7 +432,7 @@ export async function getReports(
       from members m
       join users u on u.id = m.user_id
       left join attendance a on a.member_id = m.id
-      where m.status = 'active'
+      where m.status = 'active' and m.gym_id = ${gymId}
       group by m.id, u.name, u.phone, m.member_code, m.joined_on
       having (max(a.check_in) is null and m.joined_on <= ${addDays(today, -7)})
          or max(a.check_in) < ${cutoffIso}::timestamptz
@@ -440,10 +458,10 @@ export async function getReports(
     // Retention
     const retentionRows = (await tx.execute(sql`
       select
-        (select count(*)::int from subscriptions
-          where "start" >= ${monthStart} and parent_sub_id is not null) as renewed,
-        (select count(*)::int from subscriptions
-          where "end" >= ${monthStart} and "end" <= ${today} and status = 'expired') as expired
+        (select count(*)::int from subscriptions s join members m on m.id = s.member_id
+          where s."start" >= ${monthStart} and s.parent_sub_id is not null and m.gym_id = ${gymId}) as renewed,
+        (select count(*)::int from subscriptions s join members m on m.id = s.member_id
+          where s."end" >= ${monthStart} and s."end" <= ${today} and s.status = 'expired' and m.gym_id = ${gymId}) as expired
     `)) as unknown as { renewed: number; expired: number }[];
     const retentionRow = retentionRows[0];
     const retention =

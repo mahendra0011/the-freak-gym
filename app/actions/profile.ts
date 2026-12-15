@@ -3,7 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { requireUser } from "@/lib/auth/session";
+import {
+  createSession,
+  requireUser,
+  revokeAllSessions,
+} from "@/lib/auth/session";
 import { getDb, isDbConfigured } from "@/lib/db/client";
 import { users } from "@/lib/db/schema";
 import { normalizePhone } from "@/lib/auth/phone";
@@ -47,7 +51,7 @@ export async function updateOwnProfileAction(input: {
       .from(users)
       .where(eq(users.email, nextEmail))
       .limit(1);
-    if (dup && dup.id !== user.id) return { ok: false, error: "This email is already registered" };
+    if (dup && dup.id !== user.id) return { ok: false, error: "That contact is already in use" };
   }
   if (nextPhone) {
     const [byPhone] = await db
@@ -55,13 +59,23 @@ export async function updateOwnProfileAction(input: {
       .from(users)
       .where(eq(users.phone, nextPhone))
       .limit(1);
-    if (byPhone && byPhone.id !== user.id) return { ok: false, error: "This phone is already registered" };
+    if (byPhone && byPhone.id !== user.id) return { ok: false, error: "That contact is already in use" };
   }
+
+  const identifiersChanged =
+    (user.email ?? null) !== nextEmail || (user.phone ?? null) !== nextPhone;
 
   await db
     .update(users)
     .set({ name, phone: nextPhone, email: nextEmail })
     .where(eq(users.id, user.id));
+
+  // Changing login identifiers kills every other session; this browser gets
+  // a fresh one so the legitimate user stays signed in.
+  if (identifiersChanged) {
+    await revokeAllSessions(user.id);
+    await createSession(user.id);
+  }
 
   revalidatePath("/member/profile");
   revalidatePath("/owner/members");

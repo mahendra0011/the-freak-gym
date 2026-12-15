@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { apiError } from "@/lib/auth/guard";
+import { apiError, checkJsonPost } from "@/lib/auth/guard";
 import { checkOtp } from "@/lib/auth/otp";
 import { normalizePhone } from "@/lib/auth/phone";
 import { findUserByPhone, permissionsForUser } from "@/lib/auth/service";
@@ -13,6 +13,9 @@ const bodySchema = z.object({
 });
 
 export async function POST(req: Request) {
+  const csrfGuard = checkJsonPost(req);
+  if (csrfGuard) return csrfGuard;
+
   let json: unknown;
   try {
     json = await req.json();
@@ -29,6 +32,12 @@ export async function POST(req: Request) {
   }
 
   const phone = normalizePhone(parsed.data.phone);
+
+  const { rateLimited } = await import("@/lib/auth/rate-limit");
+  if (rateLimited(`otp-verify-phone:${phone}`, 10, 15 * 60 * 1000)) {
+    return apiError(429, "RATE_LIMITED", "Too many verification attempts. Please wait a few minutes and try again.");
+  }
+
   const checked = await checkOtp(phone, parsed.data.code);
   if (!checked.ok) {
     return apiError(401, "INVALID_OTP", checked.error);

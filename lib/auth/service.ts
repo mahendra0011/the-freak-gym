@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { staff, users } from "@/lib/db/schema";
@@ -73,6 +74,7 @@ export async function claimsForUser(
     role: user.role,
     perms: await permissionsForUser(user),
     name: user.name,
+    jti: randomUUID(),
     exp: Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 30,
   };
 }

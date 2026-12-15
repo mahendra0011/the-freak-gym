@@ -1,4 +1,4 @@
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { withTenant } from "@/lib/db/client";
 import {
   invoices,
@@ -35,6 +35,12 @@ export async function runReminders(gymId: string): Promise<ReminderRun> {
     const [template] = await tx
       .select({ id: messageTemplates.id, channel: messageTemplates.channel })
       .from(messageTemplates)
+      .where(
+        and(
+          eq(messageTemplates.gymId, gymId),
+          eq(messageTemplates.approvalStatus, "approved")
+        )
+      )
       .orderBy(asc(messageTemplates.createdAt))
       .limit(1);
 
@@ -42,8 +48,24 @@ export async function runReminders(gymId: string): Promise<ReminderRun> {
     const templateId = template?.id ?? null;
 
     const queue = async (memberIds: string[]) => {
+      // Never queue for soft-deleted members of another (or this) gym.
+      const uniqueIds = [...new Set(memberIds)];
+      const alive =
+        uniqueIds.length > 0
+          ? await tx
+              .select({ id: members.id })
+              .from(members)
+              .where(
+                and(
+                  inArray(members.id, uniqueIds),
+                  eq(members.gymId, gymId),
+                  isNull(members.deletedAt)
+                )
+              )
+          : [];
+      const aliveSet = new Set(alive.map((r) => r.id));
       const fresh: string[] = [];
-      for (const memberId of memberIds) {
+      for (const memberId of uniqueIds.filter((id) => aliveSet.has(id))) {
         const [already] = await tx
           .select({ c: sql<number>`count(*)::int` })
           .from(messageLogs)

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSessionUser } from "@/lib/auth/session";
+import { requireApi } from "@/lib/auth/guard";
 import { isDbConfigured } from "@/lib/db/client";
 import { getReports } from "@/lib/os/reports";
 import { listChurnRisk, getRetentionStats } from "@/lib/os/insights";
@@ -27,10 +27,11 @@ function allowed(userId: string) {
 
 export async function POST(req: Request) {
   try {
-    const user = await getSessionUser();
-    if (!user || user.role === "member") {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    // Copilot answers are built from revenue reports — revenue-hidden staff
+    // must not reach them.
+    const auth = await requireApi("reports.revenue");
+    if ("response" in auth) return auth.response;
+    const user = auth.user;
     if (!allowed(user.id)) {
       return NextResponse.json({ error: "Rate limit exceeded. Wait a minute." }, { status: 429 });
     }

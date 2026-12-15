@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { isDbConfigured } from "@/lib/db/client";
 import {
@@ -36,7 +37,10 @@ export async function POST(req: Request) {
       { status: 503 }
     );
   }
-  if (req.headers.get("x-device-secret") !== secret) {
+  const provided = req.headers.get("x-device-secret") ?? "";
+  const providedHash = createHash("sha256").update(provided).digest();
+  const expectedHash = createHash("sha256").update(secret).digest();
+  if (!timingSafeEqual(providedHash, expectedHash)) {
     return NextResponse.json({ error: "Invalid device secret" }, { status: 401 });
   }
   if (!isDbConfigured()) {
@@ -71,16 +75,20 @@ export async function POST(req: Request) {
   // Owner must enable biometric attendance in Settings (default off).
   const { getGymSettings } = await import("@/lib/os/settings");
   const gymSettings = await getGymSettings(gym.id).catch(() => null);
-  if (gymSettings && !gymSettings.attendance.biometric) {
+  if (!gymSettings) {
+    return NextResponse.json({ error: "Could not load gym settings" }, { status: 503 });
+  }
+  if (!gymSettings.attendance.biometric) {
     return NextResponse.json(
       { error: "Biometric attendance is disabled in Settings. Enable it from Owner Panel > Settings." },
       { status: 503 }
     );
   }
 
-  // If the owner pinned a device serial in Settings, only that device may push.
-  const expectedSn = gymSettings?.attendanceConfig.face.deviceSn?.trim();
-  if (expectedSn && parsed.data.deviceSn?.trim() !== expectedSn) {
+  // A device serial must be pinned in Settings and must match — an empty
+  // configured SN never means "any device may push".
+  const expectedSn = gymSettings.attendanceConfig.face.deviceSn?.trim();
+  if (!expectedSn || parsed.data.deviceSn?.trim() !== expectedSn) {
     return NextResponse.json({ error: "Unknown device serial number" }, { status: 403 });
   }
 

@@ -1,4 +1,4 @@
-import { desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import { withTenant } from "@/lib/db/client";
 import { formCheckSubmissions, members, users } from "@/lib/db/schema";
 
@@ -64,11 +64,14 @@ export async function listFormCheckSubmissions(
       .innerJoin(members, eq(members.id, formCheckSubmissions.memberId))
       .innerJoin(users, eq(users.id, members.userId))
       .where(
-        opts.memberId
-          ? eq(formCheckSubmissions.memberId, opts.memberId)
-          : opts.pendingOnly
-            ? isNull(formCheckSubmissions.reviewedAt)
-            : undefined
+        and(
+          eq(formCheckSubmissions.gymId, gymId),
+          ...(opts.memberId
+            ? [eq(formCheckSubmissions.memberId, opts.memberId)]
+            : opts.pendingOnly
+              ? [isNull(formCheckSubmissions.reviewedAt)]
+              : [])
+        )
       )
       .orderBy(desc(formCheckSubmissions.createdAt))
       .limit(opts.limit ?? 30);
@@ -93,9 +96,16 @@ export async function listFormCheckSubmissions(
 
 export async function markFormCheckReviewed(gymId: string, submissionId: string): Promise<void> {
   await withTenant(gymId, async (tx) => {
-    await tx
+    const updated = await tx
       .update(formCheckSubmissions)
       .set({ reviewedAt: new Date() })
-      .where(eq(formCheckSubmissions.id, submissionId));
+      .where(
+        and(
+          eq(formCheckSubmissions.id, submissionId),
+          eq(formCheckSubmissions.gymId, gymId)
+        )
+      )
+      .returning({ id: formCheckSubmissions.id });
+    if (!updated.length) throw new Error("Submission not found");
   });
 }

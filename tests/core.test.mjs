@@ -32,7 +32,10 @@ import { generateWorkoutPlan, muscleRecovery, readinessScore, SIGNATURE_PROGRAMS
 import { adaptiveTdee as adaptiveEnergy, calorieFloor } from "../lib/os/tdee.ts";
 import { summarizeHealth } from "../lib/os/wearables-summary.ts";
 import { normalizeLang, t } from "../lib/os/i18n.ts";
-import { toCsv } from "../lib/os/csv.ts";
+import { toCsv, neutralizeCell } from "../lib/os/csv.ts";
+import { isSafePushEndpoint } from "../lib/os/pushEndpoint.ts";
+import { checkCronSecret } from "../lib/auth/cron-secret.ts";
+import { isDemoAccountEmail } from "../lib/auth/demo.ts";
 import { formatMoney, formatINR } from "../lib/os/format.ts";
 import { goalCalorieAdjustment } from "../lib/os/tdee.ts";
 import { rateLimited } from "../lib/auth/rate-limit.ts";
@@ -461,3 +464,63 @@ test("gate qr token: verifies fresh, previous window ok, stale/tampered rejected
   assert.equal(verifyGateQrToken(tampered, base), null);
   assert.equal(verifyGateQrToken("FGATE1.nope", base), null);
 });
+
+/* ---------------- Security regressions (audit fixes) ---------------- */
+
+test("csv writer neutralizes spreadsheet formula prefixes in data rows", () => {
+  const csv = toCsv([
+    ["name", "phone"],
+    ["=cmd|' /C calc'!A0", "123"],
+    ["+91 98765", "@evil", "-2+3", "\t=SUM(A1)"],
+    ["Normal Name", "999"],
+  ]);
+  assert.ok(csv.includes("'=cmd"));
+  assert.ok(csv.includes("'+91 98765"));
+  assert.ok(csv.includes("'@evil"));
+  assert.ok(csv.includes("'-2+3"));
+  assert.ok(csv.includes("'\t=SUM(A1)"));
+  assert.ok(csv.includes("Normal Name"));
+  assert.equal(neutralizeCell("hello"), "hello");
+  assert.equal(neutralizeCell("=2+5"), "'=2+5");
+});
+
+test("push endpoints must be public https URLs (no SSRF targets)", () => {
+  assert.equal(isSafePushEndpoint("https://fcm.googleapis.com/fcm/send/abc"), true);
+  assert.equal(isSafePushEndpoint("https://updates.push.services.mozilla.com/wpush/v2/xyz"), true);
+  assert.equal(isSafePushEndpoint("http://fcm.googleapis.com/send"), false);
+  assert.equal(isSafePushEndpoint("https://127.0.0.1/hook"), false);
+  assert.equal(isSafePushEndpoint("https://192.168.1.10/hook"), false);
+  assert.equal(isSafePushEndpoint("https://10.0.0.5/hook"), false);
+  assert.equal(isSafePushEndpoint("https://172.16.0.9/hook"), false);
+  assert.equal(isSafePushEndpoint("https://169.254.169.254/latest/meta-data"), false);
+  assert.equal(isSafePushEndpoint("https://localhost/hook"), false);
+  assert.equal(isSafePushEndpoint("not a url"), false);
+});
+
+test("cron secret check fails closed and compares in constant time", () => {
+  const prev = process.env.CRON_SECRET;
+  try {
+    delete process.env.CRON_SECRET;
+    assert.equal(checkCronSecret(""), "unconfigured");
+    assert.equal(checkCronSecret("anything"), "unconfigured");
+    process.env.CRON_SECRET = "";
+    assert.equal(checkCronSecret(""), "unconfigured");
+    process.env.CRON_SECRET = "s3cret-value";
+    assert.equal(checkCronSecret("s3cret-value"), "ok");
+    assert.equal(checkCronSecret("wrong"), "unauthorized");
+    assert.equal(checkCronSecret(null), "unauthorized");
+    assert.equal(checkCronSecret(""), "unauthorized");
+  } finally {
+    if (prev === undefined) delete process.env.CRON_SECRET;
+    else process.env.CRON_SECRET = prev;
+  }
+});
+
+test("seeded demo emails are recognized", () => {
+  assert.equal(isDemoAccountEmail("demo@thefreakgym.in"), true);
+  assert.equal(isDemoAccountEmail("demo-owner@thefreakgym.in"), true);
+  assert.equal(isDemoAccountEmail("member3@thefreakgym.in"), true);
+  assert.equal(isDemoAccountEmail("owner@realgym.com"), false);
+  assert.equal(isDemoAccountEmail(null), false);
+});
+

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { renderToBuffer } from "@react-pdf/renderer";
-import { getSessionUser } from "@/lib/auth/session";
+import { requireApi } from "@/lib/auth/guard";
 import { isDbConfigured } from "@/lib/db/client";
 import { getMember, listPlans } from "@/lib/os/members";
 import { getGymSettings } from "@/lib/os/settings";
@@ -12,10 +12,9 @@ export async function GET(
   _req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const user = await getSessionUser();
-  if (!user || user.role === "member") {
-    return NextResponse.json({ code: "UNAUTHORIZED", message: "Login required" }, { status: 401 });
-  }
+  const auth = await requireApi("members.view");
+  if ("response" in auth) return auth.response;
+  const user = auth.user;
   if (!user.gymId || !isDbConfigured()) {
     return NextResponse.json({ code: "DB_NOT_CONFIGURED", message: "Database is not configured yet" }, { status: 503 });
   }

@@ -1,4 +1,4 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { withTenant } from "@/lib/db/client";
 import { equipment, lockers, members, products, users } from "@/lib/db/schema";
 import { todayIST, daysBetween } from "./membership";
@@ -39,6 +39,7 @@ export async function listEquipment(gymId: string): Promise<EquipmentRow[]> {
     const rows = await tx
       .select()
       .from(equipment)
+      .where(eq(equipment.gymId, gymId))
       .orderBy(asc(equipment.name));
     const today = todayIST();
     return rows.map((r) => ({
@@ -81,7 +82,12 @@ export async function setEquipmentStatus(
   status: string
 ): Promise<void> {
   await withTenant(gymId, async (tx) => {
-    await tx.update(equipment).set({ status }).where(eq(equipment.id, id));
+    const updated = await tx
+      .update(equipment)
+      .set({ status })
+      .where(and(eq(equipment.id, id), eq(equipment.gymId, gymId)))
+      .returning({ id: equipment.id });
+    if (!updated.length) throw new Error("Equipment not found");
   });
 }
 
@@ -99,6 +105,7 @@ export async function listLockers(gymId: string): Promise<LockerRow[]> {
       .from(lockers)
       .leftJoin(members, eq(members.id, lockers.memberId))
       .leftJoin(users, eq(users.id, members.userId))
+      .where(eq(lockers.gymId, gymId))
       .orderBy(asc(lockers.number));
     return rows;
   });
@@ -119,7 +126,11 @@ export async function createLocker(
 
 export async function listProducts(gymId: string): Promise<ProductRow[]> {
   return withTenant(gymId, async (tx) => {
-    const rows = await tx.select().from(products).orderBy(asc(products.name));
+    const rows = await tx
+      .select()
+      .from(products)
+      .where(eq(products.gymId, gymId))
+      .orderBy(asc(products.name));
     return rows.map((r) => ({
       id: r.id,
       name: r.name,
@@ -160,15 +171,18 @@ export async function adjustStock(
   delta: number
 ): Promise<void> {
   await withTenant(gymId, async (tx) => {
-    const [row] = await tx
-      .select({ stock: products.stock })
-      .from(products)
-      .where(eq(products.id, productId))
-      .limit(1);
-    if (!row) throw new Error("Product not found");
-    await tx
+    // Atomic conditional decrement/increment — never a stale absolute value.
+    const updated = await tx
       .update(products)
-      .set({ stock: Math.max(0, row.stock + delta) })
-      .where(eq(products.id, productId));
+      .set({ stock: sql`${products.stock} + ${delta}` })
+      .where(
+        and(
+          eq(products.id, productId),
+          eq(products.gymId, gymId),
+          sql`${products.stock} + ${delta} >= 0`
+        )
+      )
+      .returning({ id: products.id });
+    if (!updated.length) throw new Error("Product not found or insufficient stock");
   });
 }

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { renderToBuffer } from "@react-pdf/renderer";
-import { getSessionUser } from "@/lib/auth/session";
+import { requireApi } from "@/lib/auth/guard";
+import { hasPermission, type Permission } from "@/lib/auth/permissions";
 import { isDbConfigured } from "@/lib/db/client";
 import { listInvoices, listRecentPayments } from "@/lib/os/billing";
 import { listExpenses } from "@/lib/os/expenses";
@@ -15,10 +16,13 @@ import { buildPnlPdf } from "@/lib/os/pdf";
  * Respects filter params (period, from, to, mode, dueWindow, planId, branchId).
  */
 export async function GET(req: Request) {
-  const user = await getSessionUser();
-  if (!user || user.role === "member") {
-    return NextResponse.json({ code: "UNAUTHORIZED", message: "Login required" }, { status: 401 });
-  }
+  const auth = await requireApi();
+  if ("response" in auth) return auth.response;
+  const user = auth.user;
+  const permsFor = (p: Permission) =>
+    hasPermission({ role: user.role, perms: auth.perms }, p);
+  const denied = (msg: string) =>
+    NextResponse.json({ code: "FORBIDDEN", message: msg }, { status: 403 });
   if (!user.gymId || !isDbConfigured()) {
     return NextResponse.json({ code: "DB_NOT_CONFIGURED", message: "Database is not configured yet" }, { status: 503 });
   }
@@ -55,6 +59,18 @@ export async function GET(req: Request) {
     }
     return csvResponse(toCsv([headers, ...data]), `${baseName}-${stamp}.csv`);
   };
+
+  // Per-kind permission gates: revenue figures need reports.revenue,
+  // member lists need members.view, other reports need reports.view.
+  const requiredPerm: Permission =
+    kind === "members"
+      ? "members.view"
+      : kind === "collection" || kind === "dues" || kind === "pl-pdf" || kind === "gst"
+        ? "reports.revenue"
+        : "reports.view";
+  if (!permsFor(requiredPerm)) {
+    return denied("You do not have permission to export this report");
+  }
 
   if (kind === "pl-pdf") {
     const [report, gym] = await Promise.all([

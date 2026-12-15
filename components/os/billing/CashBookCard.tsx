@@ -10,7 +10,13 @@ import { formatINR } from "@/lib/os/format";
 import { closeCashBookAction } from "@/app/actions/ops";
 import type { CashBookView } from "@/lib/os/ops";
 
-export default function CashBookCard({ book }: { book: CashBookView }) {
+export default function CashBookCard({
+  book,
+  hideFigures = false,
+}: {
+  book: CashBookView;
+  hideFigures?: boolean;
+}) {
   const router = useRouter();
   const [counted, setCounted] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -53,7 +59,7 @@ export default function CashBookCard({ book }: { book: CashBookView }) {
           <div key={s.label} className="rounded-xl border border-os-line bg-os-inset/50 px-2 py-3 sm:px-3">
             <p className="text-[10px] tracking-wide text-os-muted uppercase">{s.label}</p>
             <p className={`mt-1 text-[13px] font-semibold tracking-[-0.02em] tabular-nums sm:text-[15px] ${s.tone}`}>
-              {formatINR(s.value)}
+              {hideFigures ? "Hidden" : formatINR(s.value)}
             </p>
           </div>
         ))}

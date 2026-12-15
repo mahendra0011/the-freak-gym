@@ -52,10 +52,25 @@ class _WebViewShellState extends State<WebViewShell> {
     defaultValue: 'https://the-freak-gym.onrender.com/auth',
   );
 
+  /// Native JS bridges (notify/biometric/share) and top-level navigations
+  /// are only honoured on the app's own origin — a WebView that has wandered
+  /// to a third-party site must not reach them.
+  bool _isAppOrigin(String? url) {
+    if (url == null) return false;
+    final target = Uri.tryParse(_appUrl);
+    final actual = Uri.tryParse(url);
+    if (target == null || actual == null) return false;
+    return actual.scheme == target.scheme &&
+        actual.host == target.host &&
+        actual.port == target.port;
+  }
+
   void _registerNativeHandlers(InAppWebViewController controller) {
     controller.addJavaScriptHandler(
       handlerName: 'nativeNotify',
       callback: (args) async {
+        final current = await controller.getUrl();
+        if (!_isAppOrigin(current?.toString())) return false;
         final title = args.isNotEmpty ? '${args[0]}' : 'The Freak Gym';
         final body = args.length > 1 ? '${args[1]}' : '';
         await _notifications.show(
@@ -79,6 +94,8 @@ class _WebViewShellState extends State<WebViewShell> {
     controller.addJavaScriptHandler(
       handlerName: 'nativeBiometric',
       callback: (_) async {
+        final current = await controller.getUrl();
+        if (!_isAppOrigin(current?.toString())) return false;
         try {
           return await _auth.authenticate(
             localizedReason: 'Unlock The Freak Gym',
@@ -93,6 +110,8 @@ class _WebViewShellState extends State<WebViewShell> {
     controller.addJavaScriptHandler(
       handlerName: 'nativeShare',
       callback: (args) async {
+        final current = await controller.getUrl();
+        if (!_isAppOrigin(current?.toString())) return false;
         final text = args.isNotEmpty ? '${args[0]}' : 'The Freak Gym';
         await Share.share(text);
         return true;
@@ -122,10 +141,20 @@ class _WebViewShellState extends State<WebViewShell> {
                   mediaPlaybackRequiresUserGesture: false,
                   allowsInlineMediaPlayback: true,
                 ),
+                shouldOverrideUrlLoading: (_, navigationAction) async {
+                  final target = navigationAction.request.url.toString();
+                  return _isAppOrigin(target)
+                      ? NavigationActionPolicy.ALLOW
+                      : NavigationActionPolicy.CANCEL;
+                },
                 onPermissionRequest: (_, request) async {
+                  final current = await _controller?.getUrl();
+                  final granted = _isAppOrigin(current?.toString());
                   return PermissionResponse(
                     resources: request.resources,
-                    action: PermissionResponseAction.GRANT,
+                    action: granted
+                        ? PermissionResponseAction.GRANT
+                        : PermissionResponseAction.DENY,
                   );
                 },
                 onWebViewCreated: (controller) {

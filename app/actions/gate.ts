@@ -48,6 +48,25 @@ async function gymSettingsFor(gymId: string) {
   }
 }
 
+/** Hide exact dues figures from gate staff without a revenue/billing permission. */
+async function maskDuesForCaller(
+  user: Awaited<ReturnType<typeof requirePermission>>,
+  member: GateMemberInfo,
+  reason: string
+): Promise<{ member: GateMemberInfo; reason: string }> {
+  const { currentPermissions } = await import("@/lib/auth/session");
+  const { hasPermission } = await import("@/lib/auth/permissions");
+  const perms = await currentPermissions(user);
+  const canSee =
+    hasPermission({ role: user.role, perms }, "reports.revenue") ||
+    hasPermission({ role: user.role, perms }, "billing.collect");
+  if (canSee) return { member, reason };
+  return {
+    member: { ...member, duesPending: 0 },
+    reason: reason.replace(/₹[\d,]+/g, "Dues"),
+  };
+}
+
 /** Verifies a scanned dynamic QR token and returns the gate decision. */
 export async function verifyGateQrAction(token: string): Promise<GateResult> {
   const user = await requirePermission("attendance.manage");
@@ -55,19 +74,21 @@ export async function verifyGateQrAction(token: string): Promise<GateResult> {
   if (!isDbConfigured()) return { ok: false, error: "Database is not configured yet" };
 
   const settings = await gymSettingsFor(user.gymId);
-  if (settings && !settings.attendance.qr) {
+  if (!settings) return { ok: false, error: "Could not load gym settings. Please try again" };
+  if (!settings.attendance.qr) {
     return { ok: false, error: "QR check-in is turned off in Settings. Use manual check-in." };
   }
 
-  const payload = verifyQrToken(token.trim(), settings?.attendanceConfig.qr.expirySeconds ?? 30);
+  const payload = verifyQrToken(token.trim(), settings.attendanceConfig.qr.expirySeconds ?? 30);
   if (!payload) return { ok: false, error: "Invalid or expired QR. Please scan a fresh QR (30s)." };
   if (payload.gymId !== user.gymId) return { ok: false, error: "This QR belongs to another gym" };
 
   try {
     const member = await getGateMemberInfo(user.gymId, payload.memberId);
     if (!member) return { ok: false, error: "Member not found" };
-    const { decision, reason } = decide(member, settings?.autoBlockExpired === true);
-    return { ok: true, member, decision, reason, method: "qr" as const };
+    const { decision, reason } = decide(member, settings.autoBlockExpired === true);
+    const masked = await maskDuesForCaller(user, member, reason);
+    return { ok: true, member: masked.member, decision, reason: masked.reason, method: "qr" as const };
   } catch {
     return { ok: false, error: "Could not verify QR. Please try again" };
   }
@@ -83,27 +104,32 @@ export async function gateLookupAction(memberId: string): Promise<GateResult> {
   if (!parsed.success) return { ok: false, error: "Invalid member" };
 
   const settings = await gymSettingsFor(user.gymId);
-  if (settings && !settings.attendance.manual) {
+  if (!settings) return { ok: false, error: "Could not load gym settings. Please try again" };
+  if (!settings.attendance.manual) {
     return { ok: false, error: "Manual check-in is turned off in Settings. Scan the member QR." };
   }
 
   try {
     const member = await getGateMemberInfo(user.gymId, parsed.data);
     if (!member) return { ok: false, error: "Member not found" };
-    const { decision, reason } = decide(member, settings?.autoBlockExpired === true);
-    return { ok: true, member, decision, reason, method: "manual" as const };
+    const { decision, reason } = decide(member, settings.autoBlockExpired === true);
+    const masked = await maskDuesForCaller(user, member, reason);
+    return { ok: true, member: masked.member, decision, reason: masked.reason, method: "manual" as const };
   } catch {
     return { ok: false, error: "Lookup failed. Please try again" };
   }
 }
 
-async function decideForMember(userGymId: string, memberId: string, method: "card" | "pin"): Promise<GateResult> {
+async function decideForMember(user: Awaited<ReturnType<typeof requirePermission>>, memberId: string, method: "card" | "pin"): Promise<GateResult> {
+  const userGymId = user.gymId as string;
   const settings = await gymSettingsFor(userGymId);
+  if (!settings) return { ok: false, error: "Could not load gym settings. Please try again" };
   try {
     const member = await getGateMemberInfo(userGymId, memberId);
     if (!member) return { ok: false, error: "Member not found" };
-    const { decision, reason } = decide(member, settings?.autoBlockExpired === true);
-    return { ok: true, member, decision, reason, method };
+    const { decision, reason } = decide(member, settings.autoBlockExpired === true);
+    const masked = await maskDuesForCaller(user, member, reason);
+    return { ok: true, member: masked.member, decision, reason: masked.reason, method };
   } catch {
     return { ok: false, error: "Could not verify. Please try again" };
   }
@@ -119,14 +145,15 @@ export async function gateCardAction(cardNumber: string): Promise<GateResult> {
   if (!card) return { ok: false, error: "Tap the card first" };
 
   const settings = await gymSettingsFor(user.gymId);
-  if (settings && !settings.attendance.card) {
+  if (!settings) return { ok: false, error: "Could not load gym settings. Please try again" };
+  if (!settings.attendance.card) {
     return { ok: false, error: "Card check-in is turned off in Settings" };
   }
 
   try {
     const memberId = await findMemberIdByCard(user.gymId, card);
     if (!memberId) return { ok: false, error: "Card not registered to any member" };
-    return decideForMember(user.gymId, memberId, "card");
+    return decideForMember(user, memberId, "card");
   } catch {
     return { ok: false, error: "Could not read card. Please try again" };
   }
@@ -139,16 +166,17 @@ export async function gatePinAction(memberCode: string, pin: string): Promise<Ga
   if (!isDbConfigured()) return { ok: false, error: "Database is not configured yet" };
 
   const settings = await gymSettingsFor(user.gymId);
-  if (settings && !settings.attendance.pin) {
+  if (!settings) return { ok: false, error: "Could not load gym settings. Please try again" };
+  if (!settings.attendance.pin) {
     return { ok: false, error: "PIN check-in is turned off in Settings" };
   }
 
   try {
     const res = await verifyMemberPin(user.gymId, memberCode, pin, {
-      maxAttempts: settings?.attendanceConfig.pin.maxAttempts ?? 5,
+      maxAttempts: settings.attendanceConfig.pin.maxAttempts ?? 5,
     });
     if (!res.ok) return { ok: false, error: res.error };
-    return decideForMember(user.gymId, res.memberId, "pin");
+    return decideForMember(user, res.memberId, "pin");
   } catch {
     return { ok: false, error: "Could not verify PIN. Please try again" };
   }
@@ -169,19 +197,32 @@ export async function gateAllowAction(
   if (!parsedMethod.success) return { ok: false, error: "Invalid method" };
 
   const settings = await gymSettingsFor(user.gymId);
-  if (settings) {
-    if (parsedMethod.data === "qr" && !settings.attendance.qr) {
-      return { ok: false, error: "QR check-in is turned off in Settings" };
+  if (!settings) return { ok: false, error: "Could not load gym settings. Please try again" };
+  if (parsedMethod.data === "qr" && !settings.attendance.qr) {
+    return { ok: false, error: "QR check-in is turned off in Settings" };
+  }
+  if (parsedMethod.data === "manual" && !settings.attendance.manual) {
+    return { ok: false, error: "Manual check-in is turned off in Settings" };
+  }
+  if (parsedMethod.data === "card" && !settings.attendance.card) {
+    return { ok: false, error: "Card check-in is turned off in Settings" };
+  }
+  if (parsedMethod.data === "pin" && !settings.attendance.pin) {
+    return { ok: false, error: "PIN check-in is turned off in Settings" };
+  }
+
+  // Re-run the gate decision server-side: a "deny" (trial awaiting approval,
+  // blocked, expired, dues auto-block) can never be overridden here — only
+  // "warn" may be allowed through by staff.
+  try {
+    const member = await getGateMemberInfo(user.gymId, parsed.data);
+    if (!member) return { ok: false, error: "Member not found" };
+    const { decision, reason } = decide(member, settings.autoBlockExpired === true);
+    if (decision === "deny") {
+      return { ok: false, error: reason };
     }
-    if (parsedMethod.data === "manual" && !settings.attendance.manual) {
-      return { ok: false, error: "Manual check-in is turned off in Settings" };
-    }
-    if (parsedMethod.data === "card" && !settings.attendance.card) {
-      return { ok: false, error: "Card check-in is turned off in Settings" };
-    }
-    if (parsedMethod.data === "pin" && !settings.attendance.pin) {
-      return { ok: false, error: "PIN check-in is turned off in Settings" };
-    }
+  } catch {
+    return { ok: false, error: "Could not verify member. Please try again" };
   }
 
   try {

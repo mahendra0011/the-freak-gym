@@ -1,9 +1,13 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { apiError } from "@/lib/auth/guard";
+import { apiError, checkJsonPost } from "@/lib/auth/guard";
 import { verifyPassword } from "@/lib/auth/password";
 import { findUserByEmail, permissionsForUser } from "@/lib/auth/service";
-import { createSession } from "@/lib/auth/session";
+import {
+  createSession,
+  demoLoginEnabled,
+  isDemoAccountEmail,
+} from "@/lib/auth/session";
 import { isDbConfigured } from "@/lib/db/client";
 
 const bodySchema = z.object({
@@ -13,6 +17,9 @@ const bodySchema = z.object({
 
 /** Owner/staff console login (email + password). */
 export async function POST(req: Request) {
+  const csrfGuard = checkJsonPost(req);
+  if (csrfGuard) return csrfGuard;
+
   let json: unknown;
   try {
     json = await req.json();
@@ -25,12 +32,18 @@ export async function POST(req: Request) {
     return apiError(400, "INVALID_BODY", "Enter email and password", parsed.error.flatten());
   }
 
-  const { rateLimited, clientKey } = await import("@/lib/auth/rate-limit");
-  if (rateLimited(`login:${clientKey(req)}:${parsed.data.email.toLowerCase()}`, 10, 15 * 60 * 1000)) {
+  // Shared bucket with the server-action login (keyed on account, not on a
+  // client-supplied proxy header that attackers can rotate).
+  const { rateLimited } = await import("@/lib/auth/rate-limit");
+  if (rateLimited(`login:${parsed.data.email.toLowerCase()}`, 10, 15 * 60 * 1000)) {
     return apiError(429, "RATE_LIMITED", "Too many login attempts. Please wait a few minutes and try again.");
   }
   if (!isDbConfigured()) {
     return apiError(503, "DB_NOT_CONFIGURED", "Database is not configured");
+  }
+
+  if (isDemoAccountEmail(parsed.data.email) && !demoLoginEnabled()) {
+    return apiError(401, "INVALID_CREDENTIALS", "Email or password is incorrect");
   }
 
   const user = await findUserByEmail(parsed.data.email.toLowerCase());

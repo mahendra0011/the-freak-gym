@@ -56,7 +56,17 @@ export default function HistoryView({ data }: { data: HistoryData }) {
                   .map((a) => [a.actor, a.action, a.time]),
               ];
 
-    const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+    const csv = rows
+      .map((r, ri) =>
+        r
+          .map((v) => {
+            const raw = String(v);
+            const safe = ri === 0 || !/^\s*[=+\-@|%]/.test(raw) ? raw : `'${raw}`;
+            return `"${safe.replace(/"/g, '""')}"`;
+          })
+          .join(",")
+      )
+      .join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");

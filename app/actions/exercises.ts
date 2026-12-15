@@ -14,6 +14,11 @@ export async function updateExerciseCuesAction(input: {
   videoUrl?: string;
 }): Promise<Result> {
   const user = await requirePermission("training.assign");
+  // The exercise library is a shared global catalogue (no per-gym rows), so
+  // only the gym owner may edit cues/video URLs shown to everyone.
+  if (user.role !== "owner") {
+    return { ok: false, error: "Only the owner can edit the shared exercise library" };
+  }
   if (!user.gymId) return { ok: false, error: "No gym is assigned to this account" };
   if (!isDbConfigured()) return { ok: false, error: "Database is not configured yet" };
 

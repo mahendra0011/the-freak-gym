@@ -95,6 +95,12 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Too many requests. Wait a minute." }, { status: 429 });
   }
 
+  // Reject oversized bodies BEFORE parsing (image max ~4.5MB + overhead).
+  const declaredLen = Number(req.headers.get("content-length") ?? 0);
+  if (declaredLen > MAX_IMAGE_CHARS + 262_144) {
+    return NextResponse.json({ error: "Request too large" }, { status: 413 });
+  }
+
   let body: { image?: unknown; mimeType?: unknown; transcript?: unknown };
   try {
     body = (await req.json()) as typeof body;

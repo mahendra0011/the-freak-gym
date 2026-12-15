@@ -11,7 +11,7 @@ export default defineConfig({
   },
   webServer: {
     command: "npm run dev -- -p 3000",
-    url: "http://localhost:3000/api/v1/status",
+    url: "http://localhost:3000/",
     reuseExistingServer: true,
     timeout: 180_000,
   },

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { requirePermission } from "@/lib/auth/session";
+import { currentPermissions, requirePermission } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
 import { isDbConfigured } from "@/lib/db/client";
 import { listChurnRisk } from "@/lib/os/insights";
 import { formatINR } from "@/lib/os/format";
@@ -9,7 +10,16 @@ export const metadata: Metadata = { title: "Churn Risk" };
 
 export default async function ChurnPage() {
   const user = await requirePermission("reports.view");
-  const rows = user.gymId && isDbConfigured() ? await listChurnRisk(user.gymId) : [];
+  const perms = await currentPermissions(user);
+  const canRevenue = hasPermission({ role: user.role, perms }, "reports.revenue");
+  const rawRows = user.gymId && isDbConfigured() ? await listChurnRisk(user.gymId) : [];
+  const rows = canRevenue
+    ? rawRows
+    : rawRows.map((r) => ({
+        ...r,
+        duesPending: 0,
+        reasons: r.reasons.map((s) => s.replace(/₹[\d,.\s]*/g, "dues").replace(/\bINR\b/g, "")),
+      }));
   const high = rows.filter((r) => r.risk >= 60).length;
 
   return (
@@ -22,7 +32,7 @@ export default async function ChurnPage() {
         items={[
           { label: "At-risk members", value: rows.length },
           { label: "High risk", value: high, hint: "score ≥ 60" },
-          { label: "Dues at risk", value: formatINR(rows.reduce((a, r) => a + r.duesPending, 0)) },
+          { label: "Dues at risk", value: canRevenue ? formatINR(rows.reduce((a, r) => a + r.duesPending, 0)) : "Hidden" },
           { label: "No visits logged", value: rows.filter((r) => r.daysSinceVisit == null).length },
         ]}
       />
@@ -44,7 +54,7 @@ export default async function ChurnPage() {
                 <td className="px-4 py-2.5 text-os-secondary">
                   {r.daysSinceVisit == null ? "never" : `${r.daysSinceVisit}d ago`}
                 </td>
-                <td className="px-4 py-2.5 text-os-secondary tabular-nums">{formatINR(r.duesPending)}</td>
+                <td className="px-4 py-2.5 text-os-secondary tabular-nums">{canRevenue ? formatINR(r.duesPending) : "Hidden"}</td>
                 <td className="px-4 py-2.5">
                   {r.phone ? (
                     <a

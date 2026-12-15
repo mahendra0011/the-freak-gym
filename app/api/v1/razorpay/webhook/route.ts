@@ -18,7 +18,14 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Missing signature" }, { status: 401 });
   }
 
+  const declaredLen = Number(req.headers.get("content-length") ?? 0);
+  if (declaredLen > 65_536) {
+    return NextResponse.json({ error: "Payload too large" }, { status: 413 });
+  }
   const body = await req.text();
+  if (body.length > 65_536) {
+    return NextResponse.json({ error: "Payload too large" }, { status: 413 });
+  }
 
   const expected = createHmac("sha256", secret).update(body).digest("hex");
   const expectedBuf = Buffer.from(expected);

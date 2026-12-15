@@ -28,6 +28,19 @@ export async function GET(
     return NextResponse.json({ code: "NOT_FOUND", message: "Invoice not found" }, { status: 404 });
   }
 
+  // Staff need a billing permission (owner always passes).
+  if (user.role !== "member") {
+    const { permissionsForUser } = await import("@/lib/auth/service");
+    const { hasPermission } = await import("@/lib/auth/permissions");
+    const perms = await permissionsForUser(user);
+    if (
+      !hasPermission({ role: user.role, perms }, "billing.collect") &&
+      !hasPermission({ role: user.role, perms }, "reports.view")
+    ) {
+      return NextResponse.json({ code: "FORBIDDEN", message: "You do not have permission to download invoices" }, { status: 403 });
+    }
+  }
+
   // Members may only download their own invoices.
   if (user.role === "member") {
     const { getMemberIdByUserId } = await import("@/lib/os/members");

@@ -46,6 +46,7 @@ export async function listLeads(gymId: string): Promise<LeadRow[]> {
         createdAt: leads.createdAt,
       })
       .from(leads)
+      .where(eq(leads.gymId, gymId))
       .orderBy(desc(leads.createdAt));
 
     return rows.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() }));
@@ -108,6 +109,21 @@ export async function moveLeadStage(
   stage: string
 ): Promise<void> {
   await withTenant(gymId, async (tx) => {
+    const [lead] = await tx
+      .select({ stage: leads.stage, convertedMemberId: leads.convertedMemberId })
+      .from(leads)
+      .where(and(eq(leads.id, leadId), eq(leads.gymId, gymId)))
+      .limit(1);
+    if (!lead) throw new Error("Lead not found");
+    // Terminal stages cannot be exited by a plain stage move, and the
+    // conversion outcomes (joined / trial_done) may only be set by the
+    // flows that actually create the member/subscription.
+    if (lead.stage === "joined" || lead.stage === "lost") {
+      throw new Error("This lead is closed. Create a fresh enquiry instead.");
+    }
+    if (stage === "joined" || stage === "trial_done") {
+      throw new Error("This stage is set automatically when a trial or membership starts.");
+    }
     await tx.update(leads).set({ stage: stage as never }).where(eq(leads.id, leadId));
     await tx.insert(leadActivities).values({
       leadId,
@@ -126,7 +142,11 @@ export async function startTrial(
   leadId: string
 ): Promise<{ memberId: string }> {
   return withTenant(gymId, async (tx) => {
-    const [lead] = await tx.select().from(leads).where(eq(leads.id, leadId)).limit(1);
+    const [lead] = await tx
+      .select()
+      .from(leads)
+      .where(and(eq(leads.id, leadId), eq(leads.gymId, gymId)))
+      .limit(1);
     if (!lead) throw new Error("Lead not found");
     if (lead.convertedMemberId) return { memberId: lead.convertedMemberId };
     if (lead.stage === "joined" || lead.stage === "lost") {
@@ -155,10 +175,20 @@ export async function startTrial(
     }
 
     const [existingUser] = await tx
-      .select({ id: users.id })
+      .select({ id: users.id, role: users.role, isActive: users.isActive, gymId: users.gymId })
       .from(users)
       .where(eq(users.phone, lead.phone))
       .limit(1);
+    // Never bind a trial membership to a privileged/other-gym account that
+    // merely shares the (unverified) lead phone number.
+    if (
+      existingUser &&
+      (existingUser.role !== "member" ||
+        !existingUser.isActive ||
+        (existingUser.gymId && existingUser.gymId !== gymId))
+    ) {
+      throw new Error("This phone belongs to an existing account that cannot start a trial. Please verify the number with the person directly.");
+    }
 
     let userId = existingUser?.id;
     if (!userId) {

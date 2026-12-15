@@ -15,7 +15,7 @@ const DEMO: ExpenseRow[] = [
 ];
 
 export default async function ExpensesPage() {
-  const user = await requirePermission("reports.view");
+  const user = await requirePermission("reports.revenue");
 
   let expenses = DEMO;
   let monthTotal = 93700;

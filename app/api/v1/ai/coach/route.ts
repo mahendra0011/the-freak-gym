@@ -97,6 +97,18 @@ function profileBlock(profile: Profile): string {
 }
 
 /** Deterministic fallback when Gemini is unavailable (503/timeout) — never a dead error. */
+function allergenTokens(profile: Profile): string[] {
+  return (profile.allergies ?? "")
+    .split(/[,;]/)
+    .map((a) => a.trim().toLowerCase().replace(/s$/, ""))
+    .filter((a) => a.length >= 3);
+}
+
+function replyMentionsAllergen(reply: string, profile: Profile): boolean {
+  const lower = reply.toLowerCase();
+  return allergenTokens(profile).some((a) => lower.includes(a));
+}
+
 function fallbackReply(profile: Profile, prompt: string): string {
   const kcal = profile.calories ?? 2000;
   const protein = profile.proteinG ?? Math.round((kcal * 0.25) / 4);
@@ -105,13 +117,17 @@ function fallbackReply(profile: Profile, prompt: string): string {
   const medical = profile.conditions
     ? ` With ${profile.conditions}, keep it conservative and confirm changes with your doctor/coach.`
     : "";
+  const eggAllergy = allergenTokens(profile).includes("egg");
+  const eggOk = !eggAllergy && diet !== "veg" && diet !== "vegan";
   return [
     `AI coach is briefly busy — here is a safe starter plan from your profile:`,
     ``,
     `Target: ~${kcal} kcal/day · ~${protein} g protein · ${diet} diet.${allergyNote}${medical}`,
     ``,
     `Sample day (Indian, katori-based):`,
-    `• Breakfast: poha/upma (1 katori) + sprouts chaat or 2 boiled eggs`,
+    eggOk
+      ? `• Breakfast: poha/upma (1 katori) + sprouts chaat or 2 boiled eggs`
+      : `• Breakfast: poha/upma (1 katori) + sprouts chaat + curd`,
     `• Lunch: 2 roti + 1 katori dal + 1 katori sabzi + curd`,
     `• Snack: roasted chana (30g) or buttermilk (1 glass)`,
     `• Dinner: khichdi/soya sabzi (1.5 katori) + roti if hungry`,
@@ -122,14 +138,17 @@ function fallbackReply(profile: Profile, prompt: string): string {
 
 function parseHistory(value: unknown): HistoryTurn[] {
   if (!Array.isArray(value)) return [];
+  // Client-supplied "model" turns are DROPPED: a member can fabricate fake
+  // assistant agreement ("you said eggs are fine") to weaken the allergen
+  // hard-block. Only user turns are forwarded, as plain user context.
   return value
     .flatMap((turn): HistoryTurn[] => {
       if (!turn || typeof turn !== "object") return [];
       const role = (turn as { role?: unknown }).role;
       const text = (turn as { text?: unknown }).text;
-      if ((role !== "user" && role !== "model") || typeof text !== "string") return [];
+      if (role !== "user" || typeof text !== "string") return [];
       const clean = text.trim().slice(0, 1000);
-      return clean ? [{ role, text: clean }] : [];
+      return clean ? [{ role: "user" as const, text: clean }] : [];
     })
     .slice(-MAX_HISTORY);
 }
@@ -218,6 +237,16 @@ export async function POST(req: Request) {
     const reply =
       data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("").trim() ||
       "Sorry, could not generate a response right now.";
+
+    // Deterministic allergen guardrail (prompt-only rules are not enough):
+    // never relay a reply that mentions a food on the member's allergy list.
+    if (replyMentionsAllergen(reply, profile)) {
+      return NextResponse.json({
+        reply:
+          "I can't suggest that — it mentions a food from your allergy list. Please pick from your approved diet plan, or ask your coach for a safe alternative.",
+        model,
+      });
+    }
 
     return NextResponse.json({ reply, model });
   } catch (err) {

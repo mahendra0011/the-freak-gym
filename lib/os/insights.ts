@@ -293,7 +293,8 @@ export async function listAttendanceLeaders(gymId: string, days = 30): Promise<L
         visits: sql<number>`count(*)::int`,
       })
       .from(attendance)
-      .where(gte(attendance.checkIn, since))
+      .innerJoin(members, eq(members.id, attendance.memberId))
+      .where(and(eq(members.gymId, gymId), gte(attendance.checkIn, since)))
       .groupBy(attendance.memberId);
 
     const prRows = await tx
@@ -303,7 +304,14 @@ export async function listAttendanceLeaders(gymId: string, days = 30): Promise<L
       })
       .from(workoutSets)
       .innerJoin(workoutSessions, eq(workoutSessions.id, workoutSets.sessionId))
-      .where(and(eq(workoutSets.isPr, true), gte(workoutSessions.createdAt, since)))
+      .innerJoin(members, eq(members.id, workoutSessions.memberId))
+      .where(
+        and(
+          eq(members.gymId, gymId),
+          eq(workoutSets.isPr, true),
+          gte(workoutSessions.createdAt, since)
+        )
+      )
       .groupBy(workoutSessions.memberId);
 
     const ids = Array.from(new Set([...visitRows, ...prRows].map((r) => r.memberId)));

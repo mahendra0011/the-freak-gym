@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireStaff, requireUser } from "@/lib/auth/session";
+import { requirePermission, requireUser } from "@/lib/auth/session";
 import { isDbConfigured } from "@/lib/db/client";
 import {
   bookClass,
@@ -16,7 +16,7 @@ import {
 type Result = { ok: boolean; error?: string; status?: string };
 
 async function guard() {
-  const user = await requireStaff();
+  const user = await requirePermission("training.assign");
   if (!user.gymId) return { error: "No gym is assigned to this account" } as const;
   if (!isDbConfigured()) return { error: "Database is not configured yet. Please try again later." } as const;
   return { gymId: user.gymId } as const;

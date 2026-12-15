@@ -56,8 +56,10 @@ export async function createMemberAction(
 
 type MemberResult = { ok: boolean; error?: string; invoiceNo?: string };
 
-async function memberGuard() {
-  const user = await requirePermission("members.create");
+async function memberGuard(
+  permission: "members.create" | "members.edit" | "members.delete" | "members.view" = "members.create"
+) {
+  const user = await requirePermission(permission);
   if (!user.gymId) return { error: "No gym is assigned to this account" } as const;
   if (!isDbConfigured()) {
     return { error: "Database is not configured yet. Please try again later." } as const;
@@ -70,7 +72,7 @@ export async function freezeAction(input: {
   days: number;
   reason?: string;
 }): Promise<MemberResult> {
-  const g = await memberGuard();
+  const g = await memberGuard("members.edit");
   if ("error" in g) return { ok: false, error: g.error };
 
   const parsed = z
@@ -95,7 +97,7 @@ export async function freezeAction(input: {
 }
 
 export async function unfreezeAction(subscriptionId: string): Promise<MemberResult> {
-  const g = await memberGuard();
+  const g = await memberGuard("members.edit");
   if ("error" in g) return { ok: false, error: g.error };
 
   const parsed = z.string().uuid().safeParse(subscriptionId);
@@ -118,7 +120,7 @@ export async function renewAction(input: {
   planId: string;
   mode: "continue" | "today";
 }): Promise<MemberResult> {
-  const g = await memberGuard();
+  const g = await memberGuard("members.edit");
   if ("error" in g) return { ok: false, error: g.error };
 
   const parsed = z
@@ -131,7 +133,7 @@ export async function renewAction(input: {
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message };
 
   try {
-    const res = await renewSubscription(g.gymId, parsed.data.memberId, parsed.data.planId, parsed.data.mode);
+    const res = await renewSubscription(g.gymId, parsed.data.memberId, parsed.data.planId, parsed.data.mode, { staffInitiated: true });
     revalidatePath("/owner/members");
     revalidatePath("/owner/billing");
     return { ok: true, invoiceNo: res.invoiceNo };
@@ -148,7 +150,7 @@ export async function addDocumentAction(input: {
   type: string;
   url: string;
 }): Promise<MemberResult> {
-  const g = await memberGuard();
+  const g = await memberGuard("members.edit");
   if ("error" in g) return { ok: false, error: g.error };
 
   const parsed = z
@@ -159,8 +161,10 @@ export async function addDocumentAction(input: {
         .string()
         .max(2_000_000)
         .refine(
-          (v) => /^https?:\/\//i.test(v) || v.startsWith("data:image/"),
-          "Enter a valid URL (Drive/Docs link) or upload an image"
+          (v) =>
+            /^https:\/\//i.test(v) ||
+            /^data:image\/(png|jpeg|webp);base64,/i.test(v),
+          "Enter a valid secure URL (Drive/Docs link) or upload an image"
         ),
     })
     .safeParse(input);
@@ -205,7 +209,7 @@ export async function setMemberStatusAction(input: {
   memberId: string;
   status: "blocked" | "active";
 }): Promise<MemberResult> {
-  const g = await memberGuard();
+  const g = await memberGuard("members.edit");
   if ("error" in g) return { ok: false, error: g.error };
 
   const parsed = z
@@ -264,7 +268,7 @@ export async function transferAction(input: {
   subscriptionId: string;
   toMemberId: string;
 }): Promise<MemberResult> {
-  const g = await memberGuard();
+  const g = await memberGuard("members.edit");
   if ("error" in g) return { ok: false, error: g.error };
 
   const parsed = z
@@ -292,7 +296,7 @@ export async function upgradeAction(input: {
   memberId: string;
   newPlanId: string;
 }): Promise<MemberResult> {
-  const g = await memberGuard();
+  const g = await memberGuard("members.edit");
   if ("error" in g) return { ok: false, error: g.error };
 
   const parsed = z
@@ -320,7 +324,7 @@ export async function upgradeAction(input: {
 export async function searchMembersAction(query: string): Promise<
   { id: string; name: string; phone: string | null; memberCode: string }[]
 > {
-  const g = await memberGuard();
+  const g = await memberGuard("members.view");
   if ("error" in g) return [];
 
   const q = query.trim().toLowerCase();
@@ -343,7 +347,7 @@ export async function saveMemberNotesAction(input: {
   memberId: string;
   notes: string;
 }): Promise<{ ok: boolean; error?: string }> {
-  const g = await memberGuard();
+  const g = await memberGuard("members.edit");
   if ("error" in g) return { ok: false, error: g.error };
 
   const parsed = z
@@ -361,7 +365,7 @@ export async function saveMemberNotesAction(input: {
 }
 
 export async function deleteMemberAction(memberId: string): Promise<{ ok: boolean; error?: string }> {
-  const g = await memberGuard();
+  const g = await memberGuard("members.delete");
   if ("error" in g) return { ok: false, error: g.error };
   const parsed = z.string().uuid().safeParse(memberId);
   if (!parsed.success) return { ok: false, error: "Invalid member" };
@@ -379,7 +383,7 @@ export async function deleteMemberAction(memberId: string): Promise<{ ok: boolea
 }
 
 export async function restoreMemberAction(memberId: string): Promise<{ ok: boolean; error?: string }> {
-  const g = await memberGuard();
+  const g = await memberGuard("members.delete");
   if ("error" in g) return { ok: false, error: g.error };
   const parsed = z.string().uuid().safeParse(memberId);
   if (!parsed.success) return { ok: false, error: "Invalid member" };

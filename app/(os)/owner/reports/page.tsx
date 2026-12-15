@@ -131,7 +131,7 @@ export default async function ReportsPage({
 }: {
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const user = await requirePermission("reports.view");
+  const user = await requirePermission("reports.revenue");
   const sp = (await searchParams) ?? {};
   const filter: ReportsFilter = {
     period: (firstParam(sp.period) as ReportPeriod | undefined) ?? "month",

@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNull, sql } from "drizzle-orm";
 import { withTenant } from "@/lib/db/client";
 import {
   attendance,
@@ -117,7 +117,7 @@ export async function getMember(gymId: string, memberId: string) {
       })
       .from(members)
       .innerJoin(users, eq(users.id, members.userId))
-      .where(eq(members.id, memberId))
+      .where(and(eq(members.id, memberId), eq(members.gymId, gymId)))
       .limit(1);
 
     if (!row) return null;
@@ -249,11 +249,23 @@ export async function createMember(
           const [coupon] = await tx
             .select()
             .from(coupons)
-            .where(eq(coupons.code, codeU))
+            .where(and(eq(coupons.code, codeU), eq(coupons.gymId, gymId)))
             .limit(1);
-          if (coupon) {
+          const couponValid =
+            coupon &&
+            coupon.active &&
+            (!coupon.validTo || coupon.validTo >= todayIST()) &&
+            (coupon.usageLimit == null || coupon.usedCount < coupon.usageLimit) &&
+            (!Array.isArray(coupon.planIds) ||
+              coupon.planIds.length === 0 ||
+              coupon.planIds.includes(plan.id));
+          if (couponValid) {
+            await tx
+              .update(coupons)
+              .set({ usedCount: sql`${coupons.usedCount} + 1` })
+              .where(eq(coupons.id, coupon.id));
             const base = Number(plan.price) + Number(plan.joiningFee);
-            if (coupon.type === "percent") discount = Math.round(base * (Number(coupon.value) / 100) * 100) / 100;
+            if (coupon.type === "percent") discount = Math.min(base, Math.round(base * (Number(coupon.value) / 100) * 100) / 100);
             else if (coupon.type === "flat") discount = Math.min(base, Number(coupon.value));
             else if (coupon.type === "free_days") extraDays = Math.round(Number(coupon.value));
           }
@@ -397,6 +409,16 @@ export async function freezeSubscription(
       .limit(1);
     if (!sub) throw new MemberError("Subscription not found");
     if (sub.status !== "active") throw new MemberError("Only an active subscription can be frozen");
+    // Cumulative freeze cap: total frozen days may not exceed the plan allowance.
+    const [subPlan] = await tx
+      .select({ freezeDaysAllowed: membershipPlans.freezeDaysAllowed })
+      .from(membershipPlans)
+      .where(eq(membershipPlans.id, sub.planId))
+      .limit(1);
+    const allowance = subPlan?.freezeDaysAllowed ?? 0;
+    if (allowance > 0 && sub.frozenDays + days > allowance) {
+      throw new MemberError("Freeze days exceed the plan allowance");
+    }
 
     const from = todayIST();
     const to = addDays(from, days - 1);
@@ -435,6 +457,7 @@ export async function unfreezeSubscription(
       .where(eq(subscriptions.id, subscriptionId))
       .limit(1);
     if (!sub) throw new MemberError("Subscription not found");
+    if (sub.status !== "frozen") throw new MemberError("Only a frozen subscription can be unfrozen");
 
     await tx
       .update(subscriptions)
@@ -517,15 +540,32 @@ export async function renewSubscription(
   gymId: string,
   memberId: string,
   planId: string,
-  mode: RenewalMode = "continue"
+  mode: RenewalMode = "continue",
+  opts?: { staffInitiated?: boolean }
 ): Promise<{ invoiceNo: string; start: string; end: string }> {
   return withTenant(gymId, async (tx) => {
     const [plan] = await tx
       .select()
       .from(membershipPlans)
-      .where(eq(membershipPlans.id, planId))
+      .where(and(eq(membershipPlans.id, planId), eq(membershipPlans.gymId, gymId)))
       .limit(1);
     if (!plan) throw new MemberError("Plan not found");
+    if (!plan.active) throw new MemberError("This plan is not available");
+
+    const [memberRow] = await tx
+      .select({ status: members.status, deletedAt: members.deletedAt })
+      .from(members)
+      .where(and(eq(members.id, memberId), eq(members.gymId, gymId)))
+      .limit(1);
+    if (!memberRow || memberRow.deletedAt) throw new MemberError("Member not found");
+    // A blocked/cancelled/awaiting-approval member must not self-reactivate;
+    // staff renewal (explicit re-underwrite) may pass staffInitiated.
+    if (
+      !opts?.staffInitiated &&
+      (memberRow.status === "blocked" || memberRow.status === "cancelled")
+    ) {
+      throw new MemberError("Your membership is not active. Please contact the gym to renew.");
+    }
 
     const subs = await tx
       .select({ end: subscriptions.end })
@@ -689,7 +729,13 @@ export async function getMemberIdByUserId(
     const [row] = await tx
       .select({ id: members.id })
       .from(members)
-      .where(eq(members.userId, userId))
+      .where(
+        and(
+          eq(members.userId, userId),
+          eq(members.gymId, gymId),
+          isNull(members.deletedAt)
+        )
+      )
       .limit(1);
     return row?.id ?? null;
   });
@@ -759,9 +805,25 @@ export async function upgradeSubscription(
     const [newPlan] = await tx
       .select()
       .from(membershipPlans)
-      .where(eq(membershipPlans.id, newPlanId))
+      .where(
+        and(
+          eq(membershipPlans.id, newPlanId),
+          eq(membershipPlans.gymId, gymId)
+        )
+      )
       .limit(1);
     if (!newPlan) throw new MemberError("Plan not found");
+    if (!newPlan.active) throw new MemberError("This plan is not available");
+
+    const [memberRow] = await tx
+      .select({ status: members.status, deletedAt: members.deletedAt })
+      .from(members)
+      .where(and(eq(members.id, memberId), eq(members.gymId, gymId)))
+      .limit(1);
+    if (!memberRow || memberRow.deletedAt) throw new MemberError("Member not found");
+    if (memberRow.status === "blocked" || memberRow.status === "cancelled") {
+      throw new MemberError("This membership is not active");
+    }
 
     const subs = await tx
       .select()
@@ -771,6 +833,9 @@ export async function upgradeSubscription(
       .limit(1);
     const current = subs[0];
     if (!current) throw new MemberError("No current subscription to upgrade");
+    if (current.status !== "active" || current.end < todayIST()) {
+      throw new MemberError("Only an active, unexpired subscription can be upgraded. Please renew instead.");
+    }
 
     const [oldPlan] = await tx
       .select()
@@ -789,6 +854,9 @@ export async function upgradeSubscription(
           remainingDays: remaining,
         })
       : Number(newPlan.price);
+    if (diff < 0) {
+      throw new MemberError("This plan is cheaper than the remaining value — please renew instead of upgrading");
+    }
 
     const [invCount] = await tx.select({ n: count() }).from(invoices);
     const invoiceNo = `FRK/${financialYearLabel(today)}/${String(Number(invCount?.n ?? 0) + 1).padStart(4, "0")}`;
@@ -970,9 +1038,14 @@ export type DeletedMemberRow = {
 };
 
 export async function deleteMember(gymId: string, memberId: string): Promise<void> {
+  let deletedUserId: string | null = null;
   await withTenant(gymId, async (tx) => {
     const [row] = await tx
-      .select({ id: members.id, deletedAt: members.deletedAt })
+      .select({
+        id: members.id,
+        deletedAt: members.deletedAt,
+        userId: members.userId,
+      })
       .from(members)
       .where(eq(members.id, memberId))
       .limit(1);
@@ -982,13 +1055,31 @@ export async function deleteMember(gymId: string, memberId: string): Promise<voi
       .update(members)
       .set({ deletedAt: new Date(), updatedAt: new Date() })
       .where(eq(members.id, memberId));
+    // Trashing a member must also cut off login: deactivate the linked user
+    // (restoreMember reactivates) and revoke all of their sessions below.
+    if (row.userId) {
+      deletedUserId = row.userId;
+      await tx
+        .update(users)
+        .set({ isActive: false })
+        .where(eq(users.id, row.userId));
+    }
   });
+  if (deletedUserId) {
+    const { revokeAllSessions } = await import("@/lib/auth/session");
+    await revokeAllSessions(deletedUserId).catch(() => {});
+  }
 }
 
 export async function restoreMember(gymId: string, memberId: string): Promise<void> {
   await withTenant(gymId, async (tx) => {
     const [row] = await tx
-      .select({ id: members.id, deletedAt: members.deletedAt, status: members.status })
+      .select({
+        id: members.id,
+        deletedAt: members.deletedAt,
+        status: members.status,
+        userId: members.userId,
+      })
       .from(members)
       .where(eq(members.id, memberId))
       .limit(1);
@@ -1002,6 +1093,12 @@ export async function restoreMember(gymId: string, memberId: string): Promise<vo
         updatedAt: new Date(),
       })
       .where(eq(members.id, memberId));
+    if (row.userId) {
+      await tx
+        .update(users)
+        .set({ isActive: true })
+        .where(eq(users.id, row.userId));
+    }
   });
 }
 

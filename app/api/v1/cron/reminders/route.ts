@@ -3,6 +3,7 @@ import { asc } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { gyms } from "@/lib/db/schema";
 import { runReminders } from "@/lib/os/reminders";
+import { checkCronSecret } from "@/lib/auth/cron-secret";
 
 /**
  * Reminder cron (C3): POST/GET se saare gyms par triggers queue karo.
@@ -11,15 +12,15 @@ import { runReminders } from "@/lib/os/reminders";
  * Protect with CRON_SECRET header: x-cron-secret.
  */
 async function handle(req: Request) {
-  const secret = process.env.CRON_SECRET?.trim();
-  if (!secret) {
+  const verdict = checkCronSecret(req.headers.get("x-cron-secret"));
+  if (verdict === "unconfigured") {
     // Fail closed: without a secret this endpoint must never run unauthenticated.
     return NextResponse.json(
       { code: "CRON_NOT_CONFIGURED", message: "CRON_SECRET is not set on the server. Give it to your developer to configure." },
       { status: 503 }
     );
   }
-  if (req.headers.get("x-cron-secret") !== secret) {
+  if (verdict !== "ok") {
     return NextResponse.json({ code: "UNAUTHORIZED", message: "Invalid cron secret" }, { status: 401 });
   }
 

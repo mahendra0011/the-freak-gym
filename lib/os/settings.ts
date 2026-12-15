@@ -234,13 +234,19 @@ export async function getPublicHeroHeading(): Promise<string | null> {
   return heading ? heading : null;
 }
 
-/** Public-site lookup (no tenant): first gym's CMS sections, if any. */
+/** Public-site lookup (no tenant): the oldest gym's CMS sections — the same
+ *  deterministic convention getPublicPlans uses, so the choice never depends
+ *  on undefined row order. Single-gym deployments are unaffected. */
 export async function getPublicWebsiteSections(): Promise<Partial<WebsiteSections>> {
   const { getDb } = await import("@/lib/db/client");
   const db = getDb();
   if (!db) return {};
   try {
-    const [gym] = await db.select({ brandingJson: gyms.brandingJson }).from(gyms).limit(1);
+    const [gym] = await db
+      .select({ brandingJson: gyms.brandingJson })
+      .from(gyms)
+      .orderBy(asc(gyms.createdAt))
+      .limit(1);
     const branding = (gym?.brandingJson ?? {}) as Record<string, unknown>;
     return normalizeSections(branding.website);
   } catch {

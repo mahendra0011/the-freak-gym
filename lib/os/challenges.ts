@@ -55,7 +55,11 @@ export async function createChallenge(
 
 export async function deleteChallenge(gymId: string, challengeId: string): Promise<void> {
   await withTenant(gymId, async (tx) => {
-    await tx.delete(challenges).where(eq(challenges.id, challengeId));
+    const deleted = await tx
+      .delete(challenges)
+      .where(and(eq(challenges.id, challengeId), eq(challenges.gymId, gymId)))
+      .returning({ id: challenges.id });
+    if (!deleted.length) throw new Error("Challenge not found");
   });
 }
 
@@ -67,14 +71,20 @@ async function metricCounts(
   startsOn: string,
   endsOn: string
 ): Promise<Map<string, number>> {
-  void gymId;
   const start = new Date(`${startsOn}T00:00:00+05:30`);
   const end = new Date(`${endsOn}T23:59:59+05:30`);
   if (metric === "visits") {
     const rows = (await tx
       .select({ memberId: attendance.memberId, c: sql<number>`count(*)::int` })
       .from(attendance)
-      .where(and(gte(attendance.checkIn, start), lte(attendance.checkIn, end)))
+      .innerJoin(members, eq(members.id, attendance.memberId))
+      .where(
+        and(
+          eq(members.gymId, gymId),
+          gte(attendance.checkIn, start),
+          lte(attendance.checkIn, end)
+        )
+      )
       .groupBy(attendance.memberId)) as { memberId: string; c: number }[];
     return new Map(rows.map((r) => [r.memberId, Number(r.c)]));
   }
@@ -82,7 +92,15 @@ async function metricCounts(
     .select({ memberId: workoutSessions.memberId, c: sql<number>`count(*)::int` })
     .from(workoutSets)
     .innerJoin(workoutSessions, eq(workoutSessions.id, workoutSets.sessionId))
-    .where(and(eq(workoutSets.isPr, true), gte(workoutSessions.createdAt, start), lte(workoutSessions.createdAt, end)))
+    .innerJoin(members, eq(members.id, workoutSessions.memberId))
+    .where(
+      and(
+        eq(members.gymId, gymId),
+        eq(workoutSets.isPr, true),
+        gte(workoutSessions.createdAt, start),
+        lte(workoutSessions.createdAt, end)
+      )
+    )
     .groupBy(workoutSessions.memberId)) as { memberId: string; c: number }[];
   return new Map(rows.map((r) => [r.memberId, Number(r.c)]));
 }
@@ -92,6 +110,7 @@ export async function listChallenges(gymId: string): Promise<ChallengeRow[]> {
     const rows = await tx
       .select()
       .from(challenges)
+      .where(eq(challenges.gymId, gymId))
       .orderBy(desc(challenges.startsOn), desc(challenges.createdAt))
       .limit(20);
 
@@ -135,7 +154,11 @@ export async function getChallengeLeaders(
   limit = 15
 ): Promise<ChallengeLeaderRow[]> {
   return withTenant(gymId, async (tx) => {
-    const [c] = await tx.select().from(challenges).where(eq(challenges.id, challengeId)).limit(1);
+    const [c] = await tx
+      .select()
+      .from(challenges)
+      .where(and(eq(challenges.id, challengeId), eq(challenges.gymId, gymId)))
+      .limit(1);
     if (!c) return [];
     const counts = await metricCounts(tx, gymId, c.metric as "visits" | "prs", c.startsOn, c.endsOn);
     if (counts.size === 0) return [];
@@ -144,7 +167,12 @@ export async function getChallengeLeaders(
       .select({ id: members.id, name: users.name, code: members.memberCode })
       .from(members)
       .leftJoin(users, eq(users.id, members.userId))
-      .where(sql`${members.id} in (${sql.join(ids.map((id) => sql`${id}`), sql`, `)})`);
+      .where(
+        and(
+          eq(members.gymId, gymId),
+          sql`${members.id} in (${sql.join(ids.map((id) => sql`${id}`), sql`, `)})`
+        )
+      );
     const byId = new Map(names.map((n) => [n.id, n]));
     return ids
       .map((id) => ({

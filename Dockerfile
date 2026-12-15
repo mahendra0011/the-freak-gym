@@ -6,7 +6,7 @@
 FROM node:24-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci --ignore-scripts --no-audit || npm install --ignore-scripts --no-audit
+RUN npm ci --ignore-scripts --no-audit
 
 FROM node:24-alpine AS builder
 WORKDIR /app

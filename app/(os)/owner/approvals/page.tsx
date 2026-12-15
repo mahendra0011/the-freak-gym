@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { requirePermission } from "@/lib/auth/session";
+import { currentPermissions, requirePermission } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
 import { isDbConfigured } from "@/lib/db/client";
 import { listDietPlans } from "@/lib/os/coaching";
 import { listJoinRequests } from "@/lib/os/members";
@@ -11,6 +12,10 @@ export const metadata: Metadata = { title: "Approvals" };
 
 export default async function ApprovalsPage() {
   const user = await requirePermission("training.assign");
+  const perms = await currentPermissions(user);
+  const canSeeJoins =
+    hasPermission({ role: user.role, perms }, "members.create") ||
+    hasPermission({ role: user.role, perms }, "members.view");
 
   let pending = [] as Awaited<ReturnType<typeof listDietPlans>>;
   let joinRequests: Awaited<ReturnType<typeof listJoinRequests>> = [];
@@ -21,7 +26,9 @@ export default async function ApprovalsPage() {
     } catch {
       pending = [];
     }
-    joinRequests = await listJoinRequests(user.gymId).catch(() => []);
+    joinRequests = canSeeJoins
+      ? await listJoinRequests(user.gymId).catch(() => [])
+      : [];
   }
 
   return (
@@ -31,7 +38,7 @@ export default async function ApprovalsPage() {
         title="Approvals"
         subtitle="Approve new member joins and AI-generated diet plans. Diet plans go live for the member instantly after approval."
       />
-      <JoinRequestsBoard requests={joinRequests} />
+      {canSeeJoins && <JoinRequestsBoard requests={joinRequests} />}
       <ApprovalsBoard plans={pending} />
     </div>
   );

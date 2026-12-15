@@ -1,7 +1,8 @@
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { withTenant } from "@/lib/db/client";
 import {
   cashBook,
+  dues,
   chatMessages,
   chatThreads,
   checklistRuns,
@@ -67,6 +68,12 @@ export async function listThreadMessages(
   viewerUserId: string
 ): Promise<ChatMessageRow[]> {
   return withTenant(gymId, async (tx) => {
+    const [thread] = await tx
+      .select({ id: chatThreads.id })
+      .from(chatThreads)
+      .where(and(eq(chatThreads.id, threadId), eq(chatThreads.gymId, gymId)))
+      .limit(1);
+    if (!thread) return [];
     const rows = await tx
       .select()
       .from(chatMessages)
@@ -92,6 +99,12 @@ export async function sendChatMessage(
 ): Promise<void> {
   if (!body.trim()) throw new OpsError("Message cannot be empty");
   await withTenant(gymId, async (tx) => {
+    const [thread] = await tx
+      .select({ id: chatThreads.id })
+      .from(chatThreads)
+      .where(and(eq(chatThreads.id, threadId), eq(chatThreads.gymId, gymId)))
+      .limit(1);
+    if (!thread) throw new OpsError("Thread not found");
     await tx.insert(chatMessages).values({
       threadId,
       senderId,
@@ -116,6 +129,7 @@ export async function listThreadsForOwner(gymId: string): Promise<ThreadSummary[
       .from(chatThreads)
       .innerJoin(members, eq(members.id, chatThreads.memberId))
       .innerJoin(users, eq(users.id, members.userId))
+      .where(eq(chatThreads.gymId, gymId))
       .orderBy(desc(chatThreads.createdAt));
 
     const out: ThreadSummary[] = [];
@@ -169,6 +183,7 @@ export async function listTasks(gymId: string): Promise<TaskRow[]> {
       .from(tasks)
       .leftJoin(staff, eq(staff.id, tasks.assigneeId))
       .leftJoin(users, eq(users.id, staff.userId))
+      .where(eq(tasks.gymId, gymId))
       .orderBy(asc(tasks.dueDate), desc(tasks.createdAt));
   });
 }
@@ -189,7 +204,12 @@ export async function createTask(
 
 export async function completeTask(gymId: string, taskId: string): Promise<void> {
   await withTenant(gymId, async (tx) => {
-    await tx.update(tasks).set({ status: "done" }).where(eq(tasks.id, taskId));
+    const done = await tx
+      .update(tasks)
+      .set({ status: "done" })
+      .where(and(eq(tasks.id, taskId), eq(tasks.gymId, gymId)))
+      .returning({ id: tasks.id });
+    if (!done.length) throw new OpsError("Task not found");
   });
 }
 
@@ -200,7 +220,7 @@ export async function getTodayChecklist(
     const [row] = await tx
       .select({ doneJson: checklistRuns.doneJson })
       .from(checklistRuns)
-      .where(eq(checklistRuns.date, todayIST()))
+      .where(and(eq(checklistRuns.gymId, gymId), eq(checklistRuns.date, todayIST())))
       .limit(1);
     const done = (row?.doneJson ?? {}) as Record<string, unknown>;
     const out: Record<string, boolean> = {};
@@ -219,7 +239,7 @@ export async function saveChecklist(
     const [existing] = await tx
       .select({ id: checklistRuns.id })
       .from(checklistRuns)
-      .where(eq(checklistRuns.date, today))
+      .where(and(eq(checklistRuns.gymId, gymId), eq(checklistRuns.date, today)))
       .limit(1);
 
     if (existing) {
@@ -332,19 +352,29 @@ export async function assignLocker(
   dueDate?: string
 ): Promise<void> {
   await withTenant(gymId, async (tx) => {
-    await tx
+    const updated = await tx
       .update(lockers)
       .set({ memberId, status: "occupied", dueDate: dueDate || null })
-      .where(eq(lockers.id, lockerId));
+      .where(
+        and(
+          eq(lockers.id, lockerId),
+          eq(lockers.gymId, gymId),
+          eq(lockers.status, "free")
+        )
+      )
+      .returning({ id: lockers.id });
+    if (!updated.length) throw new OpsError("Locker is not available");
   });
 }
 
 export async function releaseLocker(gymId: string, lockerId: string): Promise<void> {
   await withTenant(gymId, async (tx) => {
-    await tx
+    const updated = await tx
       .update(lockers)
       .set({ memberId: null, status: "free", dueDate: null })
-      .where(eq(lockers.id, lockerId));
+      .where(and(eq(lockers.id, lockerId), eq(lockers.gymId, gymId)))
+      .returning({ id: lockers.id });
+    if (!updated.length) throw new OpsError("Locker not found");
   });
 }
 
@@ -354,7 +384,12 @@ export async function sellProduct(
   input: { productId: string; qty: number; mode: "cash" | "upi" | "card"; memberId?: string }
 ): Promise<{ total: number }> {
   return withTenant(gymId, async (tx) => {
-    const [product] = await tx.select().from(products).where(eq(products.id, input.productId)).limit(1);
+    const [product] = await tx
+      .select()
+      .from(products)
+      .where(and(eq(products.id, input.productId), eq(products.gymId, gymId)))
+      .limit(1)
+      .for("update");
     if (!product) throw new OpsError("Product not found");
     if (product.stock < input.qty) throw new OpsError("Insufficient stock");
 
@@ -377,10 +412,18 @@ export async function sellProduct(
       price: product.mrp,
     });
 
-    await tx
+    const decremented = await tx
       .update(products)
-      .set({ stock: product.stock - input.qty })
-      .where(eq(products.id, product.id));
+      .set({ stock: sql`${products.stock} - ${input.qty}` })
+      .where(
+        and(
+          eq(products.id, product.id),
+          eq(products.gymId, gymId),
+          sql`${products.stock} >= ${input.qty}`
+        )
+      )
+      .returning({ id: products.id });
+    if (!decremented.length) throw new OpsError("Insufficient stock");
 
     return { total };
   });
@@ -397,7 +440,11 @@ export type SupplierPayableRow = SupplierRow & {
 /** Suppliers with purchase totals (payable view: stock received, qty × cost). */
 export async function listSupplierPayables(gymId: string): Promise<SupplierPayableRow[]> {
   return withTenant(gymId, async (tx) => {
-    const rows = await tx.select().from(suppliers).orderBy(asc(suppliers.name));
+    const rows = await tx
+      .select()
+      .from(suppliers)
+      .where(eq(suppliers.gymId, gymId))
+      .orderBy(asc(suppliers.name));
     const buys = await tx
       .select({
         supplierId: purchases.supplierId,
@@ -422,7 +469,11 @@ export async function listSupplierPayables(gymId: string): Promise<SupplierPayab
 
 export async function listSuppliers(gymId: string): Promise<SupplierRow[]> {
   return withTenant(gymId, async (tx) => {
-    return tx.select().from(suppliers).orderBy(asc(suppliers.name));
+    return tx
+      .select()
+      .from(suppliers)
+      .where(eq(suppliers.gymId, gymId))
+      .orderBy(asc(suppliers.name));
   });
 }
 
@@ -440,7 +491,11 @@ export async function recordPurchase(
   input: { supplierId?: string; productId: string; qty: number; cost: number; date?: string }
 ): Promise<void> {
   await withTenant(gymId, async (tx) => {
-    const [product] = await tx.select().from(products).where(eq(products.id, input.productId)).limit(1);
+    const [product] = await tx
+      .select()
+      .from(products)
+      .where(and(eq(products.id, input.productId), eq(products.gymId, gymId)))
+      .limit(1);
     if (!product) throw new OpsError("Product not found");
 
     await tx.insert(purchases).values({
@@ -454,8 +509,8 @@ export async function recordPurchase(
 
     await tx
       .update(products)
-      .set({ stock: product.stock + input.qty, cost: input.cost.toFixed(2) })
-      .where(eq(products.id, product.id));
+      .set({ stock: sql`${products.stock} + ${input.qty}`, cost: input.cost.toFixed(2) })
+      .where(and(eq(products.id, product.id), eq(products.gymId, gymId)));
   });
 }
 
@@ -510,10 +565,13 @@ export async function closeCashBook(
     const difference = Math.round((countedCash - closing) * 100) / 100;
 
     if (book) {
-      await tx
+      if (book.closedAt != null) throw new OpsError("Cash book is already closed for today");
+      const updated = await tx
         .update(cashBook)
         .set({ closing: countedCash.toFixed(2), difference: difference.toFixed(2), closedBy: userId, closedAt: new Date() })
-        .where(eq(cashBook.id, book.id));
+        .where(and(eq(cashBook.id, book.id), isNull(cashBook.closedAt)))
+        .returning({ id: cashBook.id });
+      if (!updated.length) throw new OpsError("Cash book is already closed for today");
     } else {
       await tx.insert(cashBook).values({
         gymId,
@@ -538,13 +596,22 @@ export async function refundInvoice(
   reason?: string
 ): Promise<void> {
   await withTenant(gymId, async (tx) => {
-    const [invoice] = await tx.select().from(invoices).where(eq(invoices.id, invoiceId)).limit(1);
+    const [invoice] = await tx
+      .select()
+      .from(invoices)
+      .where(and(eq(invoices.id, invoiceId), eq(invoices.gymId, gymId)))
+      .limit(1);
     if (!invoice) throw new OpsError("Invoice not found");
 
     const [paidRow] = await tx
       .select({ v: sql<string>`coalesce(sum(${payments.amount}), 0)::text` })
       .from(payments)
-      .where(and(eq(payments.invoiceId, invoiceId), eq(payments.status, "paid")));
+      .where(
+        and(
+          eq(payments.invoiceId, invoiceId),
+          inArray(payments.status, ["paid", "refunded"])
+        )
+      );
     const paid = Number(paidRow?.v ?? 0);
     if (amount > paid) throw new OpsError("Refund amount exceeds the paid amount");
 
@@ -570,6 +637,29 @@ export async function refundInvoice(
       .update(invoices)
       .set({ status: remaining <= 0 ? "void" : "partially_paid" })
       .where(eq(invoices.id, invoiceId));
+
+    // A partial refund reopens the refunded slice as dues again so it stays
+    // collectible and shows in dues lists/gate warnings.
+    if (remaining > 0) {
+      const [dueRow] = await tx
+        .select({ id: dues.id })
+        .from(dues)
+        .where(eq(dues.invoiceId, invoiceId))
+        .limit(1);
+      if (dueRow) {
+        await tx
+          .update(dues)
+          .set({ status: "pending", amount: amount.toFixed(2), dueDate: todayIST() })
+          .where(eq(dues.id, dueRow.id));
+      } else {
+        await tx.insert(dues).values({
+          invoiceId,
+          dueDate: todayIST(),
+          amount: amount.toFixed(2),
+          status: "pending",
+        });
+      }
+    }
   });
 }
 

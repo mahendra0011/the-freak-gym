@@ -26,7 +26,16 @@ function createWindow() {
   win.loadURL(START_URL);
 
   win.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url);
+    // Only web URLs may leave the app for the OS browser — never hand
+    // arbitrary schemes (file:, ms-*, custom protocol handlers) to the OS.
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+        shell.openExternal(parsed.href);
+      }
+    } catch {
+      // Invalid URL: deny silently.
+    }
     return { action: "deny" };
   });
 }

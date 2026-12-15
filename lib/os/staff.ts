@@ -149,6 +149,8 @@ export async function updateStaff(
     salaryAmount?: number;
   }
 ): Promise<void> {
+  let identifiersChanged = false;
+  let targetUserId: string | null = null;
   await withTenant(gymId, async (tx) => {
     const [row] = await tx
       .select({ userId: staff.userId })
@@ -156,6 +158,7 @@ export async function updateStaff(
       .where(and(eq(staff.id, staffId), eq(staff.gymId, gymId)))
       .limit(1);
     if (!row) throw new Error("Staff member not found");
+    targetUserId = row.userId;
 
     const [dup] = await tx
       .select({ id: users.id })
@@ -163,6 +166,16 @@ export async function updateStaff(
       .where(eq(users.phone, input.phone))
       .limit(1);
     if (dup && dup.id !== row.userId) throw new Error("This phone number is already registered");
+
+    const [current] = await tx
+      .select({ phone: users.phone, email: users.email })
+      .from(users)
+      .where(eq(users.id, row.userId))
+      .limit(1);
+    identifiersChanged =
+      !!current &&
+      (current.phone !== input.phone ||
+        (current.email ?? null) !== (input.email?.trim().toLowerCase() || null));
 
     await tx
       .update(users)
@@ -190,10 +203,16 @@ export async function updateStaff(
       })
       .where(eq(staff.id, staffId));
   });
+  // Rotating login identifiers must kill existing sessions (credential rotation).
+  if (identifiersChanged && targetUserId) {
+    const { revokeAllSessions } = await import("@/lib/auth/session");
+    await revokeAllSessions(targetUserId).catch(() => {});
+  }
 }
 
 /** Activate/deactivate a staff login (deactivated users cannot sign in). */
 export async function setStaffActive(gymId: string, staffId: string, active: boolean): Promise<void> {
+  let userId: string | null = null;
   await withTenant(gymId, async (tx) => {
     const [row] = await tx
       .select({ userId: staff.userId })
@@ -201,8 +220,15 @@ export async function setStaffActive(gymId: string, staffId: string, active: boo
       .where(and(eq(staff.id, staffId), eq(staff.gymId, gymId)))
       .limit(1);
     if (!row) throw new Error("Staff member not found");
+    userId = row.userId;
     await tx.update(users).set({ isActive: active }).where(eq(users.id, row.userId));
   });
+  // Deactivation must revoke sessions so reactivation cannot resurrect
+  // pre-deactivation cookies without a fresh login.
+  if (!active && userId) {
+    const { revokeAllSessions } = await import("@/lib/auth/session");
+    await revokeAllSessions(userId).catch(() => {});
+  }
 }
 
 export async function listAuditLogs(gymId: string): Promise<AuditRow[]> {

@@ -81,7 +81,9 @@ export async function ensureSeeds(gymId: string): Promise<void> {
 }
 
 export async function findGymIdByCode(code: string): Promise<string | null> {  const clean = code.trim().toLowerCase();
-  if (clean.length < 6) return null;
+  // Require the full displayed code (first 8 hex chars of the gym id) —
+  // shorter prefixes are far too easy to brute-force online.
+  if (clean.length < 8) return null;
   const { getDb } = await import("@/lib/db/client");
   const { gyms } = await import("@/lib/db/schema");
   const db = getDb();
@@ -123,6 +125,16 @@ export async function saveOnboarding(
   });
 
   await withTenant(gymId, async (tx) => {
+    const [prevGoal] = await tx
+      .select({
+        allergies: memberGoals.allergies,
+        conditions: memberGoals.conditions,
+        dietType: memberGoals.dietType,
+      })
+      .from(memberGoals)
+      .where(eq(memberGoals.memberId, memberId))
+      .limit(1);
+
     await tx
       .insert(memberGoals)
       .values({
@@ -162,6 +174,25 @@ export async function saveOnboarding(
           updatedAt: new Date(),
         },
       });
+
+    // If allergies/conditions/diet type changed, any previously approved
+    // diet plan is stale and must stop being served as approved.
+    if (
+      prevGoal &&
+      (prevGoal.allergies !== (input.allergies || null) ||
+        prevGoal.conditions !== (input.conditions || null) ||
+        prevGoal.dietType !== input.dietType)
+    ) {
+      await tx
+        .update(dietPlans)
+        .set({ status: "rejected" })
+        .where(
+          and(
+            eq(dietPlans.memberId, memberId),
+            eq(dietPlans.status, "approved")
+          )
+        );
+    }
 
     await tx.insert(nutritionTargets).values({
       memberId,
@@ -526,6 +557,7 @@ export async function listDietPlans(gymId: string): Promise<DietPlanRow[]> {
       .from(dietPlans)
       .innerJoin(members, eq(members.id, dietPlans.memberId))
       .innerJoin(users, eq(users.id, members.userId))
+      .where(eq(members.gymId, gymId))
       .orderBy(desc(dietPlans.createdAt))
       .limit(100);
 
@@ -1057,6 +1089,55 @@ export async function setDietPlanStatus(
   status: "approved" | "rejected"
 ): Promise<void> {
   await withTenant(gymId, async (tx) => {
+    // Tenant check: the plan's member must belong to this gym. Approving
+    // also supersedes any previously approved plan for the member, and
+    // rejecting the active plan must not silently resurrect an older one —
+    // demote all other approved plans whenever status changes.
+    const [plan] = await tx
+      .select({ memberId: dietPlans.memberId })
+      .from(dietPlans)
+      .innerJoin(members, eq(members.id, dietPlans.memberId))
+      .where(and(eq(dietPlans.id, planId), eq(members.gymId, gymId)))
+      .limit(1);
+    if (!plan) throw new CoachingError("Diet plan not found");
+
+    if (status === "approved") {
+      const [goal] = await tx
+        .select({ allergies: memberGoals.allergies })
+        .from(memberGoals)
+        .where(eq(memberGoals.memberId, plan.memberId))
+        .limit(1);
+      const allergens = (goal?.allergies ?? "")
+        .split(/[,;]/)
+        .map((a) => a.trim().toLowerCase())
+        .filter(Boolean)
+        .map((a) => a.replace(/s$/, ""));
+      if (allergens.length > 0) {
+        const meals = await tx
+          .select({ foodName: dietPlanMeals.foodName })
+          .from(dietPlanMeals)
+          .where(eq(dietPlanMeals.planId, planId));
+        const hit = meals.find((m) =>
+          allergens.some((a) => m.foodName.toLowerCase().includes(a))
+        );
+        if (hit) {
+          throw new CoachingError(
+            `This plan contains ${hit.foodName}, which conflicts with the member's allergy list. Regenerate the plan first.`
+          );
+        }
+      }
+    }
+
+    await tx
+      .update(dietPlans)
+      .set({ status: "rejected" })
+      .where(
+        and(
+          eq(dietPlans.memberId, plan.memberId),
+          eq(dietPlans.status, "approved"),
+          sql`${dietPlans.id} <> ${planId}`
+        )
+      );
     await tx.update(dietPlans).set({ status }).where(eq(dietPlans.id, planId));
   });
 }
@@ -1167,13 +1248,28 @@ export async function joinGymForUser(
   if (!gymId) throw new CoachingError("Invalid gym code. Please check the code shared by your gym.");
 
   return withTenant(gymId, async (tx) => {
+    // Role-retention guard: only a plain member with no gym (or already this
+    // gym) may link. An owner/staff of another gym must NEVER carry that
+    // role into the target tenant.
+    const [caller] = await tx
+      .select({ role: users.role, gymId: users.gymId })
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1);
+    if (!caller) throw new CoachingError("Account not found. Please sign in again.");
+    if (caller.role !== "member") {
+      throw new CoachingError("This account already belongs to a gym. Ask your gym to invite you instead.");
+    }
+    if (caller.gymId && caller.gymId !== gymId) {
+      throw new CoachingError("This account is already linked to a gym. Ask your gym to move you instead.");
+    }
     const [existing] = await tx
       .select({ id: members.id })
       .from(members)
       .where(eq(members.userId, userId))
       .limit(1);
     if (existing) return { gymId, memberId: existing.id };
-    await tx.update(users).set({ gymId }).where(eq(users.id, userId));
+    await tx.update(users).set({ gymId, role: "member" }).where(eq(users.id, userId));
 
     const [countRow] = await tx.select({ n: count() }).from(members);
     const memberCode = `FRK-${String(Number(countRow?.n ?? 0) + 1).padStart(4, "0")}`;

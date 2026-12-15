@@ -10,7 +10,7 @@ import { Empty, ModuleHeader, Panel, Table } from "@/components/os/owner/OwnerMo
 export const metadata: Metadata = { title: "Cash Book" };
 
 export default async function CashBookPage() {
-  const user = await requirePermission("reports.view");
+  const user = await requirePermission("reports.revenue");
   const book = user.gymId && isDbConfigured()
     ? await getTodayCashBook(user.gymId)
     : { date: "", opening: 0, closing: 0, difference: 0, closed: false };

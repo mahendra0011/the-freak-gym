@@ -14,6 +14,9 @@ const ownerPassword = process.env.OWNER_PASSWORD ?? "";
 const ownerPhone = (process.env.OWNER_PHONE ?? "").replace(/\D/g, "").slice(-10);
 const ownerName = process.env.OWNER_NAME ?? "Gym Owner";
 const gymName = process.env.GYM_NAME ?? "THE FREAK GYM";
+// Demo accounts (known published password) are created ONLY when explicitly
+// requested (SEED_DEMO=true) — production seeds must never create them.
+const seedDemo = process.env.SEED_DEMO === "true";
 
 if (!ownerEmail || !ownerPassword) {
   console.error("OWNER_EMAIL aur OWNER_PASSWORD env me chahiye");
@@ -61,7 +64,7 @@ try {
     // Demo member account (demo@thefreakgym.in / Demo@1234) — one-tap demo login.
     const demoEmail = "demo@thefreakgym.in";
     const [demoExisting] = await tx`select id from users where email = ${demoEmail} limit 1`;
-    if (!demoExisting) {
+    if (seedDemo && !demoExisting) {
       await tx`insert into users (gym_id, email, phone, name, role, password_hash, phone_verified_at)
                 values (${gym.id}, ${demoEmail}, ${"9876543210"}, ${"Demo Member"}, 'member',
                         ${hashPassword("Demo@1234")}, now())`;
@@ -70,7 +73,7 @@ try {
     // Demo owner account (demo-owner@thefreakgym.in / Demo@1234) — owner panel demo.
     const demoOwnerEmail = "demo-owner@thefreakgym.in";
     const [demoOwnerExisting] = await tx`select id from users where email = ${demoOwnerEmail} limit 1`;
-    if (!demoOwnerExisting) {
+    if (seedDemo && !demoOwnerExisting) {
       await tx`insert into users (gym_id, email, phone, name, role, password_hash, phone_verified_at)
                 values (${gym.id}, ${demoOwnerEmail}, ${"9999999999"}, ${"Demo Owner"}, 'owner',
                         ${hashPassword("Demo@1234")}, now())
@@ -153,7 +156,7 @@ try {
 
     // Demo member account gets a real member record + active plan.
     const [demoUser] = await tx`select id from users where email = ${demoEmail} limit 1`;
-    if (demoUser) {
+    if (seedDemo && demoUser) {
       const [existingDemo] = await tx`select id from members where user_id = ${demoUser.id} limit 1`;
       if (!existingDemo) {
         const demoMemberId = await ensureMember(
@@ -179,7 +182,7 @@ try {
       }
     }
 
-    for (let i = 0; i < demoMembers.length; i++) {
+    for (let i = 0; seedDemo && i < demoMembers.length; i++) {
       const d = demoMembers[i];
       const email = `member${i + 1}@thefreakgym.in`;
       const [u] = await tx`select id from users where email = ${email} limit 1`;
