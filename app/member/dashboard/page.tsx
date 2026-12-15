@@ -165,7 +165,7 @@ export default async function MemberDashboardPage() {
             <p className="text-[13px] font-semibold text-os-text">
               {formatINR(duesTotal)} dues pending ({duesCount} invoice{duesCount > 1 ? "s" : ""})
             </p>
-            <p className="text-[11px] text-os-muted">Tap to view and clear your dues at reception</p>
+            <p className="text-[11px] text-os-muted">Tap to pay online or at reception</p>
           </div>
         </Link>
       )}

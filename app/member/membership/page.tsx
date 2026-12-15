@@ -4,8 +4,11 @@ import { requireUser } from "@/lib/auth/session";
 import { isDbConfigured } from "@/lib/db/client";
 import { getMemberIdByUserId, getMember } from "@/lib/os/members";
 import { getMemberHome } from "@/lib/os/memberView";
+import { getMemberPayableInvoice, type PayableInvoice } from "@/lib/os/billing";
+import { getRazorpayKeyId } from "@/lib/os/razorpay";
 import { formatDateIST, formatINR } from "@/lib/os/format";
 import { todayIST, daysBetween } from "@/lib/os/membership";
+import MemberPayButton from "@/components/os/member/MemberPayButton";
 import { cn } from "@/lib/utils";
 
 const CARD =
@@ -14,6 +17,7 @@ const CARD =
 export default async function MembershipPage() {
   const user = await requireUser();
   const today = todayIST();
+  const onlineEnabled = getRazorpayKeyId() !== null;
 
   let demo = true;
   let memberCode = "FRK-0001";
@@ -22,14 +26,16 @@ export default async function MembershipPage() {
   let planEnd: string | null = null;
   let daysLeft = 0;
   let duesPending = 0;
+  let payable: PayableInvoice | null = null;
 
   if (user.gymId && isDbConfigured()) {
     try {
       const memberId = await getMemberIdByUserId(user.gymId, user.id);
       if (memberId) {
-        const [member, home] = await Promise.all([
+        const [member, home, due] = await Promise.all([
           getMember(user.gymId, memberId),
           getMemberHome(user.id),
+          getMemberPayableInvoice(user.gymId, memberId),
         ]);
         if (member) {
           demo = false;
@@ -43,6 +49,7 @@ export default async function MembershipPage() {
           duesPending = home.duesPending;
           status = home.status;
         }
+        payable = due;
       }
     } catch {
       // demo fallback
@@ -149,10 +156,35 @@ export default async function MembershipPage() {
             <div className="rounded-lg border border-white/[0.08] bg-white/[0.03] p-4">
               <p className="text-[12px] text-white/60">
                 {duesPending > 0
-                  ? `Pending dues: ${formatINR(duesPending)}. For renewal/payment, contact reception or WhatsApp the owner.`
-                  : "Your plan has expired or is about to expire. Pay at reception to renew."}
+                  ? `Pending dues: ${formatINR(duesPending)}. Pay online below, or at reception.`
+                  : "Your plan has expired or is about to expire. Renew online below, or pay at reception."}
               </p>
             </div>
+            {payable ? (
+              onlineEnabled ? (
+                <div className="rounded-lg border border-white/[0.08] bg-white/[0.03] p-4">
+                  <div className="mb-3 flex items-center justify-between text-[12px]">
+                    <span className="text-white/50">Invoice {payable.invoiceNo}</span>
+                    <span className="font-semibold text-white tabular-nums">
+                      {formatINR(payable.remaining)}
+                    </span>
+                  </div>
+                  <MemberPayButton
+                    amountLabel={formatINR(payable.remaining)}
+                    memberName={user.name}
+                    memberPhone={user.phone}
+                    memberEmail={user.email}
+                  />
+                </div>
+              ) : (
+                <div className="rounded-lg border border-dashed border-white/[0.12] bg-white/[0.02] p-4">
+                  <p className="text-[12px] text-white/50">
+                    Invoice {payable.invoiceNo} · {formatINR(payable.remaining)} pending.
+                    Online payment is being enabled — please pay at reception for now.
+                  </p>
+                </div>
+              )
+            ) : null}
             <Link
               href="/member/qr"
               className="flex w-full items-center justify-center rounded-lg border border-[#0a8cff]/30 bg-[#0a8cff]/10 py-3 text-center text-sm font-semibold text-[#0a8cff] transition hover:bg-[#0a8cff]/20"

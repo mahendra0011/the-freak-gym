@@ -121,21 +121,32 @@ export async function verifyAndRecordPayment({
       .limit(1);
     if (!invoice) return { ok: false, error: "Invoice not found" };
 
-    // Check idempotency - payment already recorded?
+    // Check idempotency - this gateway payment already recorded?
     const [existing] = await tx
-      .select()
+      .select({ id: payments.id })
       .from(payments)
-      .where(and(eq(payments.invoiceId, invoiceId), eq(payments.status, "paid")))
+      .where(eq(payments.txnId, razorpayPaymentId))
       .limit(1);
     if (existing) {
       return { ok: true }; // already recorded
+    }
+
+    // Only charge the outstanding balance (the invoice may be part-paid).
+    const [paidRows] = await tx
+      .select({ total: sql<number>`coalesce(sum(${payments.amount}), 0)::float8` })
+      .from(payments)
+      .where(and(eq(payments.invoiceId, invoiceId), eq(payments.status, "paid")));
+    const alreadyPaid = Number(paidRows?.total ?? 0);
+    const remaining = Math.round((Number(invoice.total) - alreadyPaid) * 100) / 100;
+    if (remaining <= 0.01) {
+      return { ok: true }; // invoice already settled
     }
 
     // Record payment
     await tx.insert(payments).values({
       invoiceId,
       memberId: invoice.memberId,
-      amount: invoice.total,
+      amount: remaining.toFixed(2),
       mode: "online",
       txnId: razorpayPaymentId,
       providerRef: razorpayOrderId,
@@ -145,8 +156,7 @@ export async function verifyAndRecordPayment({
     });
 
     // Update invoice status
-    const newPaid = Number(invoice.total); // simplified: full payment
-    const fullyPaid = newPaid >= Number(invoice.total) - 0.01;
+    const fullyPaid = alreadyPaid + remaining >= Number(invoice.total) - 0.01;
     await tx
       .update(invoices)
       .set({ status: fullyPaid ? "paid" : "partially_paid" })

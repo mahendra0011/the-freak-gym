@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { withTenant } from "@/lib/db/client";
 import {
   cashBook,
@@ -73,6 +73,61 @@ export type MemberPlanRow = {
   status: string;
   frozenDays: number;
 };
+
+export type PayableInvoice = {
+  invoiceId: string;
+  invoiceNo: string;
+  total: number;
+  paid: number;
+  remaining: number;
+};
+
+/**
+ * The member's oldest invoice that still has a balance — the one they can pay
+ * online from the member app. Returns null when nothing is pending.
+ */
+export async function getMemberPayableInvoice(
+  gymId: string,
+  memberId: string
+): Promise<PayableInvoice | null> {
+  return withTenant(gymId, async (tx) => {
+    const rows = await tx
+      .select({
+        id: invoices.id,
+        invoiceNo: invoices.invoiceNo,
+        total: invoices.total,
+        paid: sql<string>`(
+          select coalesce(sum(p.amount), 0)::text from payments p
+          where p.invoice_id = invoices.id and p.status = 'paid'
+        )`,
+      })
+      .from(invoices)
+      .where(
+        and(
+          eq(invoices.memberId, memberId),
+          inArray(invoices.status, ["issued", "partially_paid"])
+        )
+      )
+      .orderBy(asc(invoices.issuedAt))
+      .limit(10);
+
+    for (const row of rows) {
+      const total = Number(row.total);
+      const paid = Number(row.paid);
+      const remaining = Math.round((total - paid) * 100) / 100;
+      if (remaining > 0.01) {
+        return {
+          invoiceId: row.id,
+          invoiceNo: row.invoiceNo,
+          total,
+          paid,
+          remaining,
+        };
+      }
+    }
+    return null;
+  });
+}
 
 /** Payment receipts for one member (member app history screen). */
 export async function listMemberPayments(
