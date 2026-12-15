@@ -6,6 +6,7 @@ import {
   Bell,
   BookOpen,
   Boxes,
+  CalendarCheck,
   CalendarDays,
   CheckCheck,
   ClipboardList,
@@ -35,9 +36,11 @@ import {
   TrendingDown,
   Trophy,
   Truck,
+  UserCheck,
   UserCog,
   UserPlus,
   Users,
+  UserX,
   Wallet,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -80,10 +83,18 @@ export const OWNER_NAV: NavGroup[] = [
     ],
   },
   {
+    label: "Attendance",
+    items: [
+      { href: "/owner/attendance", label: "Attendance Log", icon: CalendarCheck, perm: "attendance.manage", keywords: ["check in", "hazri", "filter", "log"] },
+      { href: "/owner/attendance/gate", label: "Gate Screen", icon: DoorOpen, perm: "attendance.manage", badge: "live", keywords: ["qr", "scan", "reception"] },
+      { href: "/owner/attendance?state=inside", label: "Inside Now", icon: Users, perm: "attendance.manage", keywords: ["live", "crowd", "present"] },
+      { href: "/owner/attendance?absentDays=7#absent", label: "Absent & Churn", icon: UserX, perm: "attendance.manage", keywords: ["absent", "inactive", "follow up"] },
+      { href: "/owner/staff", label: "Staff Attendance", icon: UserCheck, perm: "staff.manage", keywords: ["staff", "shift", "trainer"] },
+    ],
+  },
+  {
     label: "Gym Floor",
     items: [
-      { href: "/owner/attendance", label: "Attendance", icon: QrCode, perm: "attendance.manage", keywords: ["check in", "hazri"] },
-      { href: "/owner/attendance/gate", label: "Gate Screen", icon: DoorOpen, perm: "attendance.manage", keywords: ["qr", "scan", "reception"] },
       { href: "/owner/classes", label: "Classes & PT", icon: CalendarDays, perm: "training.assign", keywords: ["schedule", "slot", "batch"] },
       { href: "/owner/pt", label: "Personal Training", icon: Dumbbell, perm: "training.assign", keywords: ["pt", "trainer", "pack"] },
       { href: "/owner/equipment", label: "Equipment", icon: Package, perm: "inventory.manage", keywords: ["machine", "maintenance"] },

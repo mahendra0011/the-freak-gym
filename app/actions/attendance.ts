@@ -6,6 +6,7 @@ import { requirePermission } from "@/lib/auth/session";
 import { isDbConfigured } from "@/lib/db/client";
 import {
   AttendanceError,
+  bulkCheckOutInside,
   checkInMember,
   checkOutMember,
 } from "@/lib/os/attendance";
@@ -66,5 +67,22 @@ export async function checkOutAction(attendanceId: string): Promise<Result> {
           ? error.message
           : "Check-out failed. Please try again",
     };
+  }
+}
+
+export async function bulkCheckOutAction(): Promise<Result & { count?: number }> {
+  const user = await requirePermission("attendance.manage");
+  if (!user.gymId) return { ok: false, error: "No gym is assigned to this account" };
+  if (!isDbConfigured()) {
+    return { ok: false, error: "Database is not configured yet. Please try again later." };
+  }
+
+  try {
+    const count = await bulkCheckOutInside(user.gymId);
+    revalidatePath("/owner/attendance");
+    revalidatePath("/owner/attendance/gate");
+    return { ok: true, count };
+  } catch {
+    return { ok: false, error: "Bulk check-out failed. Please try again" };
   }
 }

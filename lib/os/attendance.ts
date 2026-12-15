@@ -1,7 +1,7 @@
-import { and, desc, eq, gte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, lte, sql } from "drizzle-orm";
 import { withTenant } from "@/lib/db/client";
-import { attendance, members, users } from "@/lib/db/schema";
-import { todayIST } from "./membership";
+import { attendance, batches, members, users } from "@/lib/db/schema";
+import { addDays, todayIST } from "./membership";
 
 export class AttendanceError extends Error {}
 
@@ -11,10 +11,55 @@ export type AttendanceRow = {
   memberName: string;
   memberCode: string;
   phone: string | null;
+  photoUrl?: string | null;
+  batchName?: string | null;
   checkIn: string;
   checkOut: string | null;
   method: string;
 };
+
+export type AttendancePeriod = "today" | "yesterday" | "7d" | "month" | "custom";
+
+export type AttendanceFilter = {
+  period?: AttendancePeriod;
+  from?: string;
+  to?: string;
+  method?: string;
+  state?: "all" | "inside" | "out";
+  batchId?: string;
+  q?: string;
+  absentDays?: number;
+};
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const VALID_ATT_METHODS = new Set(["qr", "gateqr", "manual", "face", "fingerprint", "card", "pin", "geo"]);
+
+export function resolveAttendanceWindow(filter: AttendanceFilter = {}): {
+  period: AttendancePeriod;
+  from: string;
+  to: string;
+  label: string;
+} {
+  const today = todayIST();
+  const period: AttendancePeriod = filter.period ?? "today";
+  if (period === "custom" && filter.from && filter.to && DATE_RE.test(filter.from) && DATE_RE.test(filter.to)) {
+    const from = filter.from <= filter.to ? filter.from : filter.to;
+    const to = filter.from <= filter.to ? filter.to : filter.from;
+    return { period: "custom", from, to, label: `${from} to ${to}` };
+  }
+  if (period === "yesterday") {
+    const y = addDays(today, -1);
+    return { period, from: y, to: y, label: "Yesterday" };
+  }
+  if (period === "7d") {
+    return { period, from: addDays(today, -6), to: today, label: "Last 7 days" };
+  }
+  if (period === "month") {
+    return { period, from: `${today.slice(0, 7)}-01`, to: today, label: "This month" };
+  }
+  return { period: "today", from: today, to: today, label: "Today" };
+}
 
 export type MemberOption = {
   id: string;
@@ -37,7 +82,34 @@ function startOfTodayIST(): Date {
 }
 
 export async function listTodayAttendance(gymId: string): Promise<AttendanceRow[]> {
+  return listFilteredAttendance(gymId, { period: "today" });
+}
+
+export async function listFilteredAttendance(
+  gymId: string,
+  filter: AttendanceFilter = {}
+): Promise<AttendanceRow[]> {
+  const win = resolveAttendanceWindow(filter);
+  const fromDate = new Date(`${win.from}T00:00:00+05:30`);
+  const toDate = new Date(`${win.to}T23:59:59+05:30`);
+  const methodFilter =
+    filter.method && VALID_ATT_METHODS.has(filter.method.toLowerCase())
+      ? filter.method.toLowerCase()
+      : null;
+  const batchFilter =
+    filter.batchId && UUID_RE.test(filter.batchId) ? filter.batchId : null;
+  const q = filter.q?.trim().toLowerCase() ?? "";
+
   return withTenant(gymId, async (tx) => {
+    const conds = [
+      gte(attendance.checkIn, fromDate),
+      lte(attendance.checkIn, toDate),
+    ];
+    if (methodFilter) conds.push(eq(attendance.method, methodFilter as AttendanceMethod));
+    if (filter.state === "inside") conds.push(sql`${attendance.checkOut} is null`);
+    if (filter.state === "out") conds.push(sql`${attendance.checkOut} is not null`);
+    if (batchFilter) conds.push(eq(members.batchId, batchFilter));
+
     const rows = await tx
       .select({
         id: attendance.id,
@@ -45,6 +117,8 @@ export async function listTodayAttendance(gymId: string): Promise<AttendanceRow[
         memberName: users.name,
         memberCode: members.memberCode,
         phone: users.phone,
+        photoUrl: users.photoUrl,
+        batchName: batches.name,
         checkIn: attendance.checkIn,
         checkOut: attendance.checkOut,
         method: attendance.method,
@@ -52,14 +126,36 @@ export async function listTodayAttendance(gymId: string): Promise<AttendanceRow[
       .from(attendance)
       .innerJoin(members, eq(members.id, attendance.memberId))
       .innerJoin(users, eq(users.id, members.userId))
-      .where(gte(attendance.checkIn, startOfTodayIST()))
-      .orderBy(desc(attendance.checkIn));
+      .leftJoin(batches, eq(batches.id, members.batchId))
+      .where(and(...conds))
+      .orderBy(desc(attendance.checkIn))
+      .limit(200);
 
-    return rows.map((r) => ({
-      ...r,
-      checkIn: r.checkIn.toISOString(),
-      checkOut: r.checkOut ? r.checkOut.toISOString() : null,
-    }));
+    return rows
+      .filter(
+        (r) =>
+          !q ||
+          r.memberName.toLowerCase().includes(q) ||
+          r.memberCode.toLowerCase().includes(q) ||
+          (r.phone ?? "").includes(q)
+      )
+      .map((r) => ({
+        ...r,
+        checkIn: r.checkIn.toISOString(),
+        checkOut: r.checkOut ? r.checkOut.toISOString() : null,
+      }));
+  });
+}
+
+export async function bulkCheckOutInside(gymId: string): Promise<number> {
+  return withTenant(gymId, async (tx) => {
+    const start = startOfTodayIST();
+    const updated = await tx
+      .update(attendance)
+      .set({ checkOut: new Date() })
+      .where(and(gte(attendance.checkIn, start), sql`${attendance.checkOut} is null`))
+      .returning({ id: attendance.id });
+    return updated.length;
   });
 }
 

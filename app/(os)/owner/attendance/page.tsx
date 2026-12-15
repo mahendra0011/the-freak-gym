@@ -1,16 +1,20 @@
 import type { Metadata } from "next";
-import { CalendarCheck, UserX, Users } from "lucide-react";
+import { CalendarCheck, Clock, UserX, Users } from "lucide-react";
 import { requirePermission } from "@/lib/auth/session";
 import { isDbConfigured } from "@/lib/db/client";
 import {
   attendanceSummary,
   listAbsentMembers,
+  listFilteredAttendance,
   listMemberOptions,
-  listTodayAttendance,
+  resolveAttendanceWindow,
   type AbsentRow,
+  type AttendanceFilter,
+  type AttendancePeriod,
   type AttendanceRow,
   type MemberOption,
 } from "@/lib/os/attendance";
+import { listBatches } from "@/lib/os/members";
 import { getGymSettings } from "@/lib/os/settings";
 import AttendanceBoard from "@/components/os/attendance/AttendanceBoard";
 import PageHeader from "@/components/os/PageHeader";
@@ -66,12 +70,34 @@ const DEMO_OPTIONS: MemberOption[] = [
   { id: "demo-m-5", name: "Sana Khan", phone: "9898989898", memberCode: "FRK-0005" },
 ];
 
-export default async function AttendancePage() {
+function firstParam(val: string | string[] | undefined): string | undefined {
+  return typeof val === "string" ? val : Array.isArray(val) ? val[0] : undefined;
+}
+
+export default async function AttendancePage({
+  searchParams,
+}: {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const user = await requirePermission("attendance.manage");
+  const sp = (await searchParams) ?? {};
+  const absentDays = Math.max(1, Number(firstParam(sp.absentDays) ?? "7") || 7);
+  const filter: AttendanceFilter = {
+    period: (firstParam(sp.period) as AttendancePeriod | undefined) ?? "today",
+    from: firstParam(sp.from),
+    to: firstParam(sp.to),
+    method: firstParam(sp.method),
+    state: (firstParam(sp.state) as AttendanceFilter["state"] | undefined) ?? "all",
+    batchId: firstParam(sp.batchId),
+    q: firstParam(sp.q),
+    absentDays,
+  };
+  const win = resolveAttendanceWindow(filter);
 
   let today = DEMO_TODAY;
   let absent = DEMO_ABSENT;
   let memberOptions = DEMO_OPTIONS;
+  let batches: { id: string; name: string }[] = [];
   let counts = { today: 41, inside: 12 };
   let demo = true;
   let manualEnabled = true;
@@ -83,12 +109,18 @@ export default async function AttendancePage() {
     memberOptions = [];
     counts = { today: 0, inside: 0 };
     try {
-      [today, absent, memberOptions, counts] = await Promise.all([
-        listTodayAttendance(user.gymId),
-        listAbsentMembers(user.gymId),
+      const [attRows, absRows, opts, sum, batchRows] = await Promise.all([
+        listFilteredAttendance(user.gymId, filter),
+        listAbsentMembers(user.gymId, absentDays),
         listMemberOptions(user.gymId),
         attendanceSummary(user.gymId),
+        listBatches(user.gymId).catch(() => []),
       ]);
+      today = attRows;
+      absent = absRows;
+      memberOptions = opts;
+      counts = sum;
+      batches = batchRows.map((b) => ({ id: b.id, name: b.name }));
       const attSettings = await getGymSettings(user.gymId).catch(() => null);
       if (attSettings) manualEnabled = attSettings.attendance.manual;
     } catch {
@@ -96,23 +128,31 @@ export default async function AttendancePage() {
     }
   }
 
+  const completedDurations = today
+    .filter((r) => r.checkOut)
+    .map((r) => Math.max(1, Math.round((new Date(r.checkOut!).getTime() - new Date(r.checkIn).getTime()) / 60000)));
+  const avgMins = completedDurations.length
+    ? Math.round(completedDurations.reduce((a, b) => a + b, 0) / completedDurations.length)
+    : 0;
+
   const stats = [
-    { label: "Today's check-ins", value: counts.today, icon: CalendarCheck, accent: "text-[#0a8cff]" },
-    { label: "Inside now", value: counts.inside, icon: Users, accent: "text-[#00e676]" },
-    { label: "Absent 7+ days", value: absent.length, icon: UserX, accent: "text-amber-400" },
+    { label: "Today's check-ins", value: String(counts.today), icon: CalendarCheck, accent: "text-[#0a8cff]" },
+    { label: "Inside now", value: String(counts.inside), icon: Users, accent: "text-[#00e676]" },
+    { label: `Absent ${absentDays}+ days`, value: String(absent.length), icon: UserX, accent: "text-amber-400" },
+    { label: "Avg session", value: avgMins > 0 ? `${avgMins}m` : "—", icon: Clock, accent: "text-[#7cc4ff]" },
   ];
 
   return (
     <div className="mx-auto max-w-7xl space-y-5">
       <PageHeader
-        eyebrow="Floor"
+        eyebrow="Attendance"
         title="Attendance"
-        subtitle="Check-in / check-out, live crowd count and absent follow-up."
+        subtitle="Check-in / check-out, date & method filters, live crowd count, and absent follow-up."
       />
 
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stats.map(({ label, value, icon: Icon, accent }) => (
-          <StatCard key={label} label={label} value={String(value)} icon={Icon} accent={accent} />
+          <StatCard key={label} label={label} value={value} icon={Icon} accent={accent} />
         ))}
       </div>
 
@@ -120,6 +160,11 @@ export default async function AttendancePage() {
         today={today}
         absent={absent}
         memberOptions={memberOptions}
+        batches={batches}
+        filter={filter}
+        periodLabel={win.label}
+        insideCount={counts.inside}
+        absentDays={absentDays}
         demo={demo}
         manualEnabled={manualEnabled}
       />
