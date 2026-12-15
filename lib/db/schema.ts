@@ -175,6 +175,8 @@ export const users = pgTable(
     language: text("language").notNull().default("en"),
     unitsJson: jsonb("units_json"),
     phoneVerifiedAt: timestamp("phone_verified_at", { withTimezone: true }),
+    /** Set when the account owner proves inbox ownership via email OTP (self-signup flow). */
+    emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
     isActive: boolean("is_active").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),

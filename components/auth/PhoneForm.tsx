@@ -94,7 +94,7 @@ export default function PhoneForm({
             maxLength={10}
             autoComplete="tel-national"
             error={errors.phone?.message}
-            hint="We'll text you a 6-digit code."
+            hint="We'll SMS a 6-digit code to this number."
             {...register("phone")}
           />
 
@@ -106,7 +106,7 @@ export default function PhoneForm({
               </span>
             ) : (
               <>
-                Send code
+                Send SMS code
                 <ArrowUpRight className="h-4 w-4" />
               </>
             )}
@@ -132,7 +132,7 @@ export default function PhoneForm({
           <div className="flex items-center gap-2.5 rounded-lg border border-[#00e676]/20 bg-[#00e676]/[0.06] px-3.5 py-3">
             <ShieldCheck className="h-4 w-4 shrink-0 text-[#00e676]" />
             <p className="text-xs text-white/70">
-              Code sent to <b className="font-semibold text-white">+91 {phone}</b>
+              SMS code sent to <b className="font-semibold text-white">+91 {phone}</b>
             </p>
           </div>
 

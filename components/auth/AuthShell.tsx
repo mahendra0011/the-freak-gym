@@ -8,7 +8,6 @@ import Link from "next/link";
 import MethodTabs from "./MethodTabs";
 import EmailForm from "./EmailForm";
 import PhoneForm from "./PhoneForm";
-import EmailOtpForm from "./EmailOtpForm";
 import SuccessScreen from "./SuccessScreen";
 import { demoLogin } from "@/app/actions/auth";
 import type { Method, Mode } from "./types";
@@ -156,16 +155,8 @@ export default function AuthShell({
                           setDone(true);
                         }}
                       />
-                    ) : method === "phone" ? (
-                      <PhoneForm
-                        mode={mode}
-                        onSuccess={(role) => {
-                          setSuccessTarget(role && role !== "member" ? "/owner" : "/dashboard");
-                          setDone(true);
-                        }}
-                      />
                     ) : (
-                      <EmailOtpForm
+                      <PhoneForm
                         mode={mode}
                         onSuccess={(role) => {
                           setSuccessTarget(role && role !== "member" ? "/owner" : "/dashboard");

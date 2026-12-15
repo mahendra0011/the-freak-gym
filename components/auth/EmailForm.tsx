@@ -14,6 +14,8 @@ import {
   emailSignup,
   requestPasswordReset,
   resetPasswordWithOtp,
+  sendEmailVerificationOtp,
+  verifyEmailAndLogin,
 } from "@/app/actions/auth";
 import { Button } from "@/components/ui/button";
 import Field from "./Field";
@@ -38,6 +40,40 @@ export default function EmailForm({
   const [resetBusy, setResetBusy] = useState(false);
   const [resetError, setResetError] = useState<string | null>(null);
   const [resetDone, setResetDone] = useState(false);
+
+  // Email-verification step (signup completion + unverified login).
+  const [verifyState, setVerifyState] = useState<{ email: string; password: string } | null>(null);
+  const [verifyCode, setVerifyCode] = useState("");
+  const [verifyDevCode, setVerifyDevCode] = useState<string | null>(null);
+  const [verifyBusy, setVerifyBusy] = useState(false);
+  const [verifyError, setVerifyError] = useState<string | null>(null);
+
+  const submitVerification = async () => {
+    if (!verifyState) return;
+    setVerifyError(null);
+    setVerifyBusy(true);
+    const res = await verifyEmailAndLogin({
+      email: verifyState.email,
+      password: verifyState.password,
+      code: verifyCode,
+    });
+    setVerifyBusy(false);
+    if (res.ok) onSuccess(res.role);
+    else setVerifyError(res.error ?? "Could not verify your email. Please try again");
+  };
+
+  const resendVerification = async () => {
+    if (!verifyState) return;
+    setVerifyError(null);
+    setVerifyBusy(true);
+    const res = await sendEmailVerificationOtp({ email: verifyState.email });
+    setVerifyBusy(false);
+    if (res.ok) {
+      setVerifyDevCode(res.devCode ?? null);
+    } else {
+      setVerifyError(res.error ?? "Could not resend the code");
+    }
+  };
 
   const sendResetCode = async () => {
     setResetError(null);
@@ -95,9 +131,79 @@ export default function EmailForm({
             password: data.password ?? "",
           });
 
+    if (res.needsVerification) {
+      setVerifyState({ email: data.email ?? "", password: data.password ?? "" });
+      setVerifyCode("");
+      setVerifyDevCode(res.devCode ?? null);
+      setVerifyError(res.ok ? null : (res.error ?? null));
+      return;
+    }
     if (res.ok) onSuccess(res.role);
     else setServerError(res.error ?? "Something went wrong. Please try again");
   };
+
+  if (verifyState) {
+    return (
+      <div className="space-y-4">
+        <div className="space-y-3 rounded-xl border border-white/10 bg-white/[0.03] p-4">
+          <p className="text-sm font-semibold text-white">Verify your email</p>
+          <p className="text-xs leading-relaxed text-white/60">
+            We sent a 6-digit verification code to{" "}
+            <b className="font-semibold text-white">{verifyState.email}</b>. Enter it below to
+            finish {mode === "signup" ? "creating your account" : "signing in"}.
+          </p>
+          {verifyDevCode && (
+            <p className="text-[11px] text-white/45">Dev mode · verification code: {verifyDevCode}</p>
+          )}
+          <Field
+            label="Verification code"
+            placeholder="6-digit code"
+            inputMode="numeric"
+            value={verifyCode}
+            onChange={(e) => setVerifyCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+          />
+          {verifyError && (
+            <p
+              role="alert"
+              className="rounded-lg border border-[#ff4d4d]/30 bg-[#ff4d4d]/10 px-3 py-2 text-xs leading-relaxed text-[#ff8a8a]"
+            >
+              {verifyError}
+            </p>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              disabled={verifyBusy || verifyCode.length !== 6}
+              onClick={submitVerification}
+            >
+              {verifyBusy ? "Verifying…" : "Verify & sign in"}
+            </Button>
+            <button
+              type="button"
+              disabled={verifyBusy}
+              onClick={resendVerification}
+              className="text-xs text-white/45 transition hover:text-white disabled:opacity-50"
+            >
+              Resend code
+            </button>
+            <button
+              type="button"
+              disabled={verifyBusy}
+              onClick={() => {
+                setVerifyState(null);
+                setVerifyCode("");
+                setVerifyError(null);
+              }}
+              className="text-xs text-white/45 transition hover:text-white disabled:opacity-50"
+            >
+              Use a different email
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <form onSubmit={handleSubmit(submit)} className="space-y-4" noValidate>

@@ -1,6 +1,6 @@
 "use client";
 
-import { Mail, MailCheck, Smartphone } from "lucide-react";
+import { Mail, Smartphone } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Method } from "./types";
 
@@ -20,15 +20,11 @@ export default function MethodTabs({
       <TabsList aria-label="Login method">
         <TabsTrigger value="email">
           <Mail className="h-3.5 w-3.5" />
-          Email
+          Email + Password
         </TabsTrigger>
         <TabsTrigger value="phone">
           <Smartphone className="h-3.5 w-3.5" />
-          Phone
-        </TabsTrigger>
-        <TabsTrigger value="email-otp">
-          <MailCheck className="h-3.5 w-3.5" />
-          Email OTP
+          Phone OTP (SMS)
         </TabsTrigger>
       </TabsList>
     </Tabs>

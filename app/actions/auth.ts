@@ -28,7 +28,23 @@ import {
   signupPhoneSchema,
 } from "@/lib/auth-schema";
 
-type Result = { ok: boolean; error?: string; devCode?: string; role?: string };
+type Result = {
+  ok: boolean;
+  error?: string;
+  devCode?: string;
+  role?: string;
+  /** Account exists but its email still needs OTP verification before sign-in. */
+  needsVerification?: boolean;
+};
+
+/** Self-signup member accounts (no gym yet) must prove inbox ownership. */
+function needsEmailVerification(user: {
+  role: string;
+  gymId: string | null;
+  emailVerifiedAt: Date | null;
+}): boolean {
+  return user.role === "member" && !user.gymId && !user.emailVerifiedAt;
+}
 
 const NO_DB: Result = {
   ok: false,
@@ -64,6 +80,14 @@ export async function emailLogin(input: {
 
   if (!user || !valid) return { ok: false, error: "Invalid email or password" };
   if (!user.isActive) return { ok: false, error: "This account is disabled. Please contact the gym" };
+
+  if (needsEmailVerification(user)) {
+    return {
+      ok: false,
+      needsVerification: true,
+      error: "Please verify your email first — enter the 6-digit code we sent you.",
+    };
+  }
 
   await createSession(user.id);
   return { ok: true, role: user.role };
@@ -115,8 +139,108 @@ export async function emailSignup(input: {
 
   if (!created) return { ok: false, error: "Could not create your account. Please try again" };
 
-  await createSession(created.id);
-  return { ok: true };
+  // No session yet: the account activates only after the owner proves inbox
+  // ownership via the emailed verification code (purpose "verify-email").
+  const otp = await issueOtp(`email:${email}`, "verify-email");
+  if (!otp.ok) {
+    return { ok: false, needsVerification: true, error: otp.error };
+  }
+
+  const { sendOtpEmail, emailConfigured } = await import("@/lib/auth/email");
+  if (emailConfigured()) {
+    const sent = await sendOtpEmail(email, otp.code);
+    if (!sent.sent) {
+      return {
+        ok: false,
+        needsVerification: true,
+        error: "Could not send the verification email. Please tap Resend.",
+      };
+    }
+    return { ok: true, needsVerification: true };
+  }
+
+  console.log(`[FREAK EMAIL VERIFY] ${email} → ${otp.code}`);
+  if (process.env.NODE_ENV === "production") {
+    return {
+      ok: false,
+      needsVerification: true,
+      error: "Email verification is not available right now. Please try again later.",
+    };
+  }
+  return { ok: true, needsVerification: true, devCode: otp.code };
+}
+
+/** Resends the email verification code (signup completion + unverified login). */
+export async function sendEmailVerificationOtp(input: {
+  email: string;
+}): Promise<Result> {
+  const email = (input.email ?? "").trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return { ok: false, error: "Enter a valid email address" };
+  }
+  if (!getDb()) return NO_DB;
+
+  const { rateLimited } = await import("@/lib/auth/rate-limit");
+  if (rateLimited(`email-verify-send:${email}`, 3, 60 * 1000)) {
+    return { ok: false, error: "Please wait a minute before requesting another code." };
+  }
+
+  const user = await findUserByEmail(email);
+  if (!user) return { ok: true }; // generic: never reveal account existence here
+
+  const otp = await issueOtp(`email:${email}`, "verify-email");
+  if (!otp.ok) return { ok: false, error: otp.error };
+
+  const { sendOtpEmail, emailConfigured } = await import("@/lib/auth/email");
+  if (emailConfigured()) {
+    const sent = await sendOtpEmail(email, otp.code);
+    if (!sent.sent) {
+      return { ok: false, error: "Could not send the email. Please try again in a moment." };
+    }
+    return { ok: true };
+  }
+
+  console.log(`[FREAK EMAIL VERIFY] ${email} → ${otp.code}`);
+  if (process.env.NODE_ENV === "production") {
+    return { ok: false, error: "Email verification is not available right now." };
+  }
+  return { ok: true, devCode: otp.code };
+}
+
+/** Verifies the email code AND the password, marks the email verified, signs in. */
+export async function verifyEmailAndLogin(input: {
+  email: string;
+  password: string;
+  code: string;
+}): Promise<Result> {
+  const email = (input.email ?? "").trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return { ok: false, error: "Enter a valid email address" };
+  }
+  if (!getDb()) return NO_DB;
+
+  const { rateLimited } = await import("@/lib/auth/rate-limit");
+  if (rateLimited(`email-verify-attempt:${email}`, 10, 15 * 60 * 1000)) {
+    return { ok: false, error: "Too many verification attempts. Please wait a few minutes and try again." };
+  }
+
+  const user = await findUserByEmail(email);
+  const valid = await verifyPassword(input.password ?? "", user?.passwordHash);
+  if (!user || !valid) return { ok: false, error: "Invalid email or password" };
+  if (!user.isActive) return { ok: false, error: "This account is disabled. Please contact the gym" };
+
+  const checked = await checkOtp(`email:${email}`, input.code ?? "", "verify-email");
+  if (!checked.ok) return { ok: false, needsVerification: true, error: checked.error };
+
+  const db = getDb();
+  if (!db) return NO_DB;
+  await db
+    .update(users)
+    .set({ emailVerifiedAt: new Date() })
+    .where(eq(users.id, user.id));
+
+  await createSession(user.id);
+  return { ok: true, role: user.role };
 }
 
 /* ------------------------------------------------------------------ */

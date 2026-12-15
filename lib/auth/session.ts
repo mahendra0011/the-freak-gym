@@ -182,6 +182,7 @@ export const getSessionUser = cache(async (): Promise<UserRow | null> => {
       language: "en",
       unitsJson: null,
       phoneVerifiedAt: null,
+      emailVerifiedAt: null,
       isActive: true,
       createdAt: now,
       updatedAt: now,
