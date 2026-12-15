@@ -32,15 +32,18 @@ export default async function ClassesPage() {
   let demo = true;
 
   if (user.gymId && isDbConfigured()) {
+    demo = false;
+    classes = [];
+    ptPacks = [];
+    memberOptions = [];
     try {
       [classes, ptPacks, memberOptions] = await Promise.all([
         listClasses(user.gymId),
         listPtPacks(user.gymId),
         listMemberOptions(user.gymId),
       ]);
-      demo = false;
     } catch {
-      // demo fallback
+      // keep the live empty state; a DB error must never show demo rows
     }
   }
 

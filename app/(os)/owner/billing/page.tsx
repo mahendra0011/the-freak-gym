@@ -107,6 +107,12 @@ export default async function BillingPage() {
   let demo = true;
 
   if (user.gymId && isDbConfigured()) {
+    demo = false;
+    summary = { todayCollection: 0, monthCollection: 0, duesPending: 0, duesCount: 0 };
+    dues = [];
+    payments = [];
+    invoices = [];
+    cashBook = { date: todayIST(), opening: 0, closing: 0, difference: 0, closed: false };
     try {
       [summary, dues, payments, invoices, cashBook] = await Promise.all([
         billingSummary(user.gymId),
@@ -115,9 +121,8 @@ export default async function BillingPage() {
         listInvoices(user.gymId),
         getTodayCashBook(user.gymId),
       ]);
-      demo = false;
     } catch {
-      // DB reachable nahi hua to demo state dikhao
+      // keep the live empty state; a DB error must never show demo rows
     }
   }
 

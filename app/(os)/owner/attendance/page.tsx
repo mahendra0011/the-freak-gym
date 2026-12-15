@@ -75,6 +75,11 @@ export default async function AttendancePage() {
   let demo = true;
 
   if (user.gymId && isDbConfigured()) {
+    demo = false;
+    today = [];
+    absent = [];
+    memberOptions = [];
+    counts = { today: 0, inside: 0 };
     try {
       [today, absent, memberOptions, counts] = await Promise.all([
         listTodayAttendance(user.gymId),
@@ -82,16 +87,15 @@ export default async function AttendancePage() {
         listMemberOptions(user.gymId),
         attendanceSummary(user.gymId),
       ]);
-      demo = false;
     } catch {
-      // keep demo state if the DB is unreachable
+      // keep the live empty state; a DB error must never show demo rows
     }
   }
 
   const stats = [
     { label: "Today's check-ins", value: counts.today, icon: CalendarCheck, accent: "text-[#0a8cff]" },
     { label: "Inside now", value: counts.inside, icon: Users, accent: "text-[#00e676]" },
-    { label: "Absent 7+ din", value: absent.length, icon: UserX, accent: "text-amber-400" },
+    { label: "Absent 7+ days", value: absent.length, icon: UserX, accent: "text-amber-400" },
   ];
 
   return (

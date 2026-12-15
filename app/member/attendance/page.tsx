@@ -16,18 +16,19 @@ export default async function AttendancePage() {
   let rows: { date: string; checkIn: string }[] = [];
 
   if (user.gymId && isDbConfigured()) {
+    // Live gym: demo stays off even if a query fails — show the empty state.
+    demo = false;
     try {
       memberId = await getMemberIdByUserId(user.gymId, user.id);
       if (memberId) {
         rows = await getMemberAttendance(user.gymId, memberId, 30);
-        demo = false;
       }
     } catch {
-      // demo fallback
+      rows = [];
     }
   }
 
-  if (!memberId) {
+  if (!memberId && demo) {
     const now = new Date();
     const yesterday = new Date(now.getTime() - 86400000);
     rows = [

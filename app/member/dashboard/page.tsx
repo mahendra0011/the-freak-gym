@@ -54,6 +54,9 @@ export default async function MemberDashboardPage() {
   let coaching: CoachingView | null = null;
 
   if (user.gymId && isDbConfigured()) {
+    // Live gym: never show demo values, even if a query fails (honest zeros above).
+    demo = false;
+    joinedOn = today;
     try {
       const memberId = await getMemberIdByUserId(user.gymId, user.id);
       if (memberId) {
@@ -88,7 +91,7 @@ export default async function MemberDashboardPage() {
         }
       }
     } catch {
-      // demo fallback below
+      // keep honest zeros; a DB error must never show demo values
     }
   }
 
@@ -240,7 +243,7 @@ export default async function MemberDashboardPage() {
               ? coaching.todayWorkout.exercises.map((e) => e.name).join(" · ")
               : "Open Workout to see your plan and log sets"}
           </p>
-          {coaching && (
+          {coaching && coaching.readiness != null && (
             <p className="mt-2 text-[11px] text-os-muted">
               Readiness <span className="font-semibold text-os-accent">{coaching.readiness}%</span>
             </p>

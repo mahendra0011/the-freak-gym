@@ -263,7 +263,7 @@ export default function MemberCoaching({
           <div className="mt-5">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold text-white/50">Readiness</span>
-              <span className="text-[16px] font-semibold tracking-[-0.02em] tabular-nums">{coaching.readiness}/100</span>
+              <span className="text-[16px] font-semibold tracking-[-0.02em] tabular-nums">{coaching.readiness != null ? `${coaching.readiness}/100` : "—"}</span>
             </div>
             <div className="mt-2 space-y-2">
               {coaching.recovery.map((r) => (

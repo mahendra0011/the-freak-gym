@@ -175,7 +175,7 @@ export type CoachingView = {
   approvedMealsToday: { mealType: string; foodName: string; kcal: number; protein: string }[];
   draftPlanId: string | null;
   recovery: { muscle: string; recoveredPct: number }[];
-  readiness: number;
+  readiness: number | null;
   todayWorkout: { title: string; exercises: { name: string; musclePrimary: string }[] } | null;
   metrics: { date: string; weightKg: string | null }[];
   recentPrs: string[];
@@ -269,7 +269,7 @@ export async function getCoaching(
     }));
     const recovery = muscleRecovery(logged);
     const avgRecovery = recovery.reduce((a, r) => a + r.recoveredPct, 0) / Math.max(1, recovery.length);
-    const readiness = readinessScore({ avgRecoveryPct: avgRecovery });
+    const readiness = logged.length > 0 ? readinessScore({ avgRecoveryPct: avgRecovery }) : null;
 
     // Today's workout from goal (or default 4-day)
     const poolRows = await tx.select().from(exercises);

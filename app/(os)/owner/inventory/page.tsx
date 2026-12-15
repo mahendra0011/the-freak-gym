@@ -46,6 +46,12 @@ export default async function InventoryPage() {
   let demo = true;
 
   if (user.gymId && isDbConfigured()) {
+    demo = false;
+    equipment = [];
+    lockers = [];
+    products = [];
+    memberOptions = [];
+    suppliers = [];
     try {
       [equipment, lockers, products, memberOptions, suppliers] = await Promise.all([
         listEquipment(user.gymId),
@@ -54,9 +60,8 @@ export default async function InventoryPage() {
         listMemberOptions(user.gymId),
         listSuppliers(user.gymId),
       ]);
-      demo = false;
     } catch {
-      // demo fallback
+      // keep the live empty state; a DB error must never show demo rows
     }
   }
 

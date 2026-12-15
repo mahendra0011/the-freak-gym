@@ -85,6 +85,13 @@ export default async function StaffPage() {
   let demo = true;
 
   if (user.gymId && isDbConfigured()) {
+    demo = false;
+    staffRows = [];
+    audit = [];
+    attendance = [];
+    checklist = {};
+    tasks = [];
+    myStaffId = null;
     try {
       const [s, a, att, cl, tk, myId] = await Promise.all([
         listStaff(user.gymId),
@@ -100,9 +107,8 @@ export default async function StaffPage() {
       checklist = cl;
       tasks = tk;
       myStaffId = myId;
-      demo = false;
     } catch {
-      // demo fallback
+      // keep the live empty state; a DB error must never show demo rows
     }
   }
 

@@ -20,7 +20,7 @@ export default async function MembershipPage() {
   const onlineEnabled = getRazorpayKeyId() !== null;
 
   let demo = true;
-  let memberCode = "FRK-0001";
+  let memberCode = "—";
   let joinedOn = today;
   let status = "active";
   let planEnd: string | null = null;
@@ -29,6 +29,8 @@ export default async function MembershipPage() {
   let payable: PayableInvoice | null = null;
 
   if (user.gymId && isDbConfigured()) {
+    // Live gym: demo stays off even if a query fails — honest empty state.
+    demo = false;
     try {
       const memberId = await getMemberIdByUserId(user.gymId, user.id);
       if (memberId) {
@@ -52,7 +54,7 @@ export default async function MembershipPage() {
         payable = due;
       }
     } catch {
-      // demo fallback
+      // keep honest empty state; a DB error must never show demo values
     }
   }
 

@@ -88,9 +88,10 @@ export default async function LeadsPage() {
   let demo = true;
 
   if (user.gymId && isDbConfigured()) {
+    demo = false;
+    leads = [];
     try {
       leads = await listLeads(user.gymId);
-      demo = false;
     } catch {
       // DB unreachable → demo pipeline
     }

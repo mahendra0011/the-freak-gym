@@ -81,6 +81,9 @@ export default async function MembersPage() {
   let demo = false;
 
   if (user.gymId && isDbConfigured()) {
+    demo = false;
+    rows = [];
+    batches = [];
     try {
       [rows, batches, birthdays, duplicates, deleted] = await Promise.all([
         listMembers(user.gymId),
@@ -90,7 +93,7 @@ export default async function MembersPage() {
         listDeletedMembers(user.gymId).catch(() => []),
       ]);
     } catch {
-      demo = true;
+      // keep the live empty state; a DB error must never show demo rows
     }
   } else {
     demo = true;

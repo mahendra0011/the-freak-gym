@@ -29,14 +29,17 @@ export default async function ExpensesPage() {
   let demo = true;
 
   if (user.gymId && isDbConfigured()) {
+    demo = false;
+    expenses = [];
+    monthTotal = 0;
+    byCategory = [];
     try {
       const [rows, summary] = await Promise.all([listExpenses(user.gymId), expenseSummary(user.gymId)]);
       expenses = rows;
       monthTotal = summary.monthTotal;
       byCategory = summary.byCategory;
-      demo = false;
     } catch {
-      // demo fallback
+      // keep the live empty state; a DB error must never show demo rows
     }
   }
 

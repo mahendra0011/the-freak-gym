@@ -66,7 +66,9 @@ export default async function MemberWorkoutPage() {
           <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-os-muted">
             <Activity className="h-3.5 w-3.5 text-os-accent" /> Readiness
           </div>
-          <p className="mt-2 text-[22px] font-semibold text-os-text tabular-nums">{coaching.readiness}%</p>
+          <p className="mt-2 text-[22px] font-semibold text-os-text tabular-nums">
+            {coaching.readiness != null ? `${coaching.readiness}%` : "—"}
+          </p>
           <p className="mt-1 text-[11px] text-os-muted">
             {weakest ? `${weakest.muscle} recovery ${weakest.recoveredPct}%` : "Log sets to see recovery"}
           </p>

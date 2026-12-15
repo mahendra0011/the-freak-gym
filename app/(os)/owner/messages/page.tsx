@@ -69,6 +69,9 @@ export default async function MessagesPage() {
   let demo = true;
 
   if (user.gymId && isDbConfigured()) {
+    demo = false;
+    templates = [];
+    logs = [];
     try {
       [templates, logs, wallet, gymName, threads] = await Promise.all([
         listTemplates(user.gymId),
@@ -77,9 +80,8 @@ export default async function MessagesPage() {
         gymNameFor(user.gymId),
         listThreadsForOwner(user.gymId),
       ]);
-      demo = false;
     } catch {
-      // demo fallback
+      // keep the live empty state; a DB error must never show demo rows
     }
   }
 

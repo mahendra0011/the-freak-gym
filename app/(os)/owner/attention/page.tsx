@@ -29,11 +29,12 @@ export default async function AttentionPage() {
   let demo = true;
 
   if (user.gymId && isDbConfigured()) {
+    demo = false;
+    items = [];
     try {
       items = await getAttentionItems(user.gymId);
-      demo = false;
     } catch {
-      // demo fallback
+      // keep the live empty state; a DB error must never show demo rows
     }
   }
 

@@ -17,7 +17,7 @@ export default async function QrPage() {
   const user = await requireUser();
 
   let demo = true;
-  let memberCode = "FRK-0001";
+  let memberCode = "—";
   let status = "active";
   let planEnd: string | null = null;
   let daysLeft = 0;
@@ -25,6 +25,8 @@ export default async function QrPage() {
   let qrData = "";
 
   if (user.gymId && isDbConfigured()) {
+    // Live gym: demo stays off even if a query fails — no fake FRK-0001 / demo QR.
+    demo = false;
     try {
       memberId = await getMemberIdByUserId(user.gymId, user.id);
       if (memberId) {
@@ -52,7 +54,7 @@ export default async function QrPage() {
         }
       }
     } catch {
-      // demo fallback
+      // keep honest empty state; a DB error must never show demo values
     }
   }
 
@@ -66,7 +68,8 @@ export default async function QrPage() {
     } catch {
       qrData = "";
     }
-  } else {
+  } else if (demo) {
+    // No-DB preview only. A live member without a record gets no QR at all.
     try {
       qrData = await QRCode.toDataURL(`demo:${user.id}:${windowStart}`, {
         width: 280,

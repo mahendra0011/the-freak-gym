@@ -168,6 +168,39 @@ export default async function OwnerDashboardPage() {
   let demo = true;
 
   if (user.gymId && isDbConfigured()) {
+    // Live gym: start from honest zeros so a failed query can never show
+    // demo numbers while the header claims "Live data".
+    todayCollection = 0;
+    monthCollection = 0;
+    duesPending = 0;
+    duesCount = 0;
+    checkinsToday = 0;
+    insideNow = 0;
+    newJoins = 0;
+    totalMembers = 0;
+    activeMembers = 0;
+    expiringCount = 0;
+    expiredCount = 0;
+    followUps = 0;
+    trialsBooked = 0;
+    trend = [];
+    byMode = [];
+    expensesMonth = 0;
+    leadTotal = 0;
+    leadJoined = 0;
+    leadConversion = 0;
+    sourceBreakdown = [];
+    heatmap = [];
+    retention = null;
+    newJoinsMonth = 0;
+    ptPacksCount = 0;
+    ptSessionsLeft = 0;
+    attention = [];
+    expiring = [];
+    leadStageCounts = {};
+    memberStatusCounts = {};
+    birthdays = [];
+
     try {
       const [billing, att, memberRows, absent, dues, leadSum, reports, bdays] = await Promise.all([
         billingSummary(user.gymId),
@@ -276,10 +309,10 @@ export default async function OwnerDashboardPage() {
         leadConversion = reports.leadConversion;
       }
       birthdays = bdays;
-      demo = false;
     } catch {
-      // demo fallback
+      // Keep the honest empty state above — a DB error must never show fake rows.
     }
+    demo = false;
   }
 
   // ---- Derived dashboard insights (from existing queries, no extra calls) ----
@@ -537,7 +570,13 @@ export default async function OwnerDashboardPage() {
           </div>
 
           <div className="divide-y divide-os-line">
-            {attention.map((item, idx) => (
+            {attention.length === 0 ? (
+              <div className="px-5 py-10 text-center text-[12px] text-os-muted">
+                <CheckCircle2 className="mx-auto mb-1.5 h-5 w-5 text-os-success" />
+                Nothing needs attention right now.
+              </div>
+            ) : (
+              attention.map((item, idx) => (
               <div
                 key={`${item.name}-${idx}`}
                 className="flex flex-col justify-between gap-2 px-5 py-3.5 transition hover:bg-os-raised/40 sm:flex-row sm:items-center"
@@ -566,7 +605,8 @@ export default async function OwnerDashboardPage() {
                   <ArrowUpRight className="h-3 w-3" />
                 </Link>
               </div>
-            ))}
+              ))
+            )}
           </div>
         </div>
 

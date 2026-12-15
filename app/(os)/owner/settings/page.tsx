@@ -37,13 +37,14 @@ export default async function SettingsPage() {
   let demo = true;
 
   if (user.gymId && isDbConfigured()) {
+    demo = false;
+    branches = [];
     try {
       const [g, b] = await Promise.all([getGymSettings(user.gymId), listBranches(user.gymId)]);
       if (g) gym = g;
       branches = b;
-      demo = false;
     } catch {
-      // demo fallback
+      // keep the live empty state; a DB error must never show demo rows
     }
   }
 

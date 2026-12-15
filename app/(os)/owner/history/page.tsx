@@ -32,7 +32,12 @@ const DEMO_DATA: HistoryData = {
 
 export default async function OwnerHistoryPage() {
   const user = await requireStaff();
-  let data: HistoryData = DEMO_DATA;
+  let data: HistoryData = {
+    checkins: [],
+    payments: [],
+    plans: [],
+    audit: [],
+  };
 
   if (user.gymId && isDbConfigured()) {
     try {

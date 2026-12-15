@@ -72,13 +72,16 @@ export default async function PlansPage() {
   let demo = true;
 
   if (user.gymId && isDbConfigured()) {
+    demo = false;
+    plans = [];
+    addons = [];
+    coupons = [];
     try {
       [plans, addons, coupons] = await Promise.all([
         listPlanRows(user.gymId),
         listAddons(user.gymId),
         listCoupons(user.gymId),
       ]);
-      demo = false;
     } catch {
       // DB unreachable → demo catalogue
     }

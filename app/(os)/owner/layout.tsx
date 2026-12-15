@@ -6,6 +6,7 @@ import {
 import { isDbConfigured } from "@/lib/db/client";
 import { listBranches } from "@/lib/os/settings";
 import OwnerShell from "@/components/os/owner/OwnerShell";
+import AutoRefresh from "@/components/os/AutoRefresh";
 
 export const metadata: Metadata = {
   title: { default: "Owner Panel", template: "%s · FREAK OS" },
@@ -32,6 +33,7 @@ export default async function OwnerLayout({
 
   return (
     <OwnerShell user={{ name: user.name, role: user.role }} perms={perms} branches={branches}>
+      <AutoRefresh intervalMs={30000} />
       {children}
     </OwnerShell>
   );
