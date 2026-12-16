@@ -1,6 +1,10 @@
+"use client";
+
+import { useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
+  Check,
   FileText,
   IndianRupee,
   MessageCircle,
@@ -60,6 +64,24 @@ export default function ReportsView({
   filter?: ReportsFilter;
   demo?: boolean;
 }) {
+  const [trendRange, setTrendRange] = useState<"week" | "quarter" | "6m" | "year">("year");
+  const [collectionView, setCollectionView] = useState<"chart" | "table">("chart");
+  const [regView, setRegView] = useState<"chart" | "table">("chart");
+  const [expView, setExpView] = useState<"chart" | "table">("chart");
+
+  const trend12 = data.trend12 ?? data.trend.map((t) => ({ ...t, registrations: 0, expired: 0 }));
+  const rangeCount =
+    trendRange === "week" ? 1 : trendRange === "quarter" ? 3 : trendRange === "6m" ? 6 : 12;
+  const rangedTrend = trend12.slice(-rangeCount).map((t) => ({
+    ...t,
+    shortLabel: /^\d{4}-\d{2}$/.test(t.label)
+      ? new Date(`${t.label}-01T00:00:00`).toLocaleDateString("en-US", {
+          month: "short",
+          year: "2-digit",
+        }).replace(" ", "-")
+      : t.label,
+  }));
+
   const kpis = [
     { label: "Today's collection", value: formatINR(data.collectionToday), icon: IndianRupee, accent: "text-os-success" },
     { label: `Collection (${data.periodLabel})`, value: formatINR(data.collectionMonth), icon: TrendingUp, accent: "text-os-accent" },
@@ -228,39 +250,111 @@ export default function ReportsView({
         ))}
       </div>
 
-      {/* Trend + P&L */}
-      <div className="grid gap-4 lg:grid-cols-12">
-        <div className={cn(CARD, "flex flex-col lg:col-span-8")}>
-          <div className={CARD_HEAD}>
-            <div>
-              <h2 className={CARD_TITLE}>Collection trend</h2>
-              <p className={`mt-0.5 ${MUTED}`}>Last 6 months collected revenue</p>
-            </div>
-            <span
-              className={cn(
-                "os-badge tabular-nums",
-                momGrowth >= 0 ? "os-badge-success" : "os-badge-danger"
-              )}
-            >
-              {momGrowth >= 0 ? "▲" : "▼"} {Math.abs(momGrowth)}% MoM
-            </span>
-          </div>
-          <div className="px-2 pt-4 pb-1">
-            <TrendArea data={trend} format="inr" height={230} />
-          </div>
-          <div className="mt-auto grid grid-cols-3 gap-2 border-t border-os-line px-4 py-4 sm:gap-3 sm:px-5">
-            {[
-              { label: "6-month total", value: formatINR(trendTotal) },
-              { label: "Monthly avg", value: formatINR(monthlyAvg) },
-              { label: "Best month", value: formatINR(bestMonth.amount) },
-            ].map((s) => (
-              <div key={s.label} className="min-w-0">
-                <p className="text-[9px] tracking-wide text-os-muted uppercase sm:text-[10px]">{s.label}</p>
-                <p className="mt-0.5 truncate text-[12px] font-semibold text-os-text tabular-nums sm:text-[14px]">{s.value}</p>
-              </div>
-            ))}
-          </div>
+      {/* Trends Range Switcher + Collection / Registrations / Expired + P&L */}
+      <div className="space-y-4">
+        <div className="inline-flex rounded-xl border border-os-line bg-os-surface p-0.5">
+          {(
+            [
+              { id: "week", label: "Week" },
+              { id: "quarter", label: "Quarter" },
+              { id: "6m", label: "6 months" },
+              { id: "year", label: "Year" },
+            ] as const
+          ).map((opt) => {
+            const active = trendRange === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setTrendRange(opt.id)}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12px] font-medium transition-colors",
+                  active
+                    ? "bg-os-accent/15 text-os-accent"
+                    : "text-os-muted hover:text-os-text"
+                )}
+              >
+                {active && <Check className="h-3.5 w-3.5" />}
+                {opt.label}
+              </button>
+            );
+          })}
         </div>
+
+        <div className="grid gap-4 lg:grid-cols-12">
+          <div className={cn(CARD, "flex flex-col lg:col-span-8")}>
+            <div className={CARD_HEAD}>
+              <div>
+                <h2 className={CARD_TITLE}>Collection</h2>
+                <p className={`mt-0.5 ${MUTED}`}>Payments received</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <span
+                  className={cn(
+                    "os-badge tabular-nums",
+                    momGrowth >= 0 ? "os-badge-success" : "os-badge-danger"
+                  )}
+                >
+                  {momGrowth >= 0 ? "▲" : "▼"} {Math.abs(momGrowth)}% MoM
+                </span>
+                <div className="inline-flex rounded-lg border border-os-line bg-os-surface-inset p-0.5 text-[11px]">
+                  {(["chart", "table"] as const).map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => setCollectionView(m)}
+                      className={cn(
+                        "rounded-md px-2.5 py-1 font-medium capitalize transition-colors",
+                        collectionView === m
+                          ? "bg-os-surface text-os-text shadow-xs"
+                          : "text-os-muted hover:text-os-text"
+                      )}
+                    >
+                      {m}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div className="px-2 pt-4 pb-1">
+              {collectionView === "chart" ? (
+                <TrendBars data={rangedTrend} dataKey="amount" labelKey="shortLabel" height={230} />
+              ) : (
+                <div className="max-h-[230px] overflow-auto px-3 pb-2">
+                  <table className="w-full text-left text-[12px]">
+                    <thead className="border-b border-os-line text-[10px] tracking-wider text-os-muted uppercase">
+                      <tr>
+                        <th className="py-2">Month</th>
+                        <th className="py-2 text-right">Collected</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-os-line/60">
+                      {rangedTrend.map((r) => (
+                        <tr key={r.label}>
+                          <td className="py-2 text-os-text">{r.shortLabel}</td>
+                          <td className="py-2 text-right font-semibold text-os-text tabular-nums">
+                            {formatINR(r.amount)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+            <div className="mt-auto grid grid-cols-3 gap-2 border-t border-os-line px-4 py-4 sm:gap-3 sm:px-5">
+              {[
+                { label: "6-month total", value: formatINR(trendTotal) },
+                { label: "Monthly avg", value: formatINR(monthlyAvg) },
+                { label: "Best month", value: formatINR(bestMonth.amount) },
+              ].map((s) => (
+                <div key={s.label} className="min-w-0">
+                  <p className="text-[9px] tracking-wide text-os-muted uppercase sm:text-[10px]">{s.label}</p>
+                  <p className="mt-0.5 truncate text-[12px] font-semibold text-os-text tabular-nums sm:text-[14px]">{s.value}</p>
+                </div>
+              ))}
+            </div>
+          </div>
 
         <div className={cn(CARD, "flex flex-col lg:col-span-4")}>
           <div className={CARD_HEAD}>
@@ -308,6 +402,124 @@ export default function ReportsView({
                   {formatINR(data.duesPending)}
                 </p>
               </div>
+            </div>
+          </div>
+        </div>
+        </div>
+
+        {/* New registrations + Expired memberships */}
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div className={CARD}>
+            <div className={CARD_HEAD}>
+              <div>
+                <h2 className={CARD_TITLE}>New registrations</h2>
+                <p className={`mt-0.5 ${MUTED}`}>Members added</p>
+              </div>
+              <div className="inline-flex rounded-lg border border-os-line bg-os-surface-inset p-0.5 text-[11px]">
+                {(["chart", "table"] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setRegView(m)}
+                    className={cn(
+                      "rounded-md px-2.5 py-1 font-medium capitalize transition-colors",
+                      regView === m
+                        ? "bg-os-surface text-os-text shadow-xs"
+                        : "text-os-muted hover:text-os-text"
+                    )}
+                  >
+                    {m}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="px-2 pt-4 pb-3">
+              {regView === "chart" ? (
+                <TrendBars
+                  data={rangedTrend}
+                  dataKey="registrations"
+                  labelKey="shortLabel"
+                  height={200}
+                />
+              ) : (
+                <div className="max-h-[200px] overflow-auto px-3 pb-2">
+                  <table className="w-full text-left text-[12px]">
+                    <thead className="border-b border-os-line text-[10px] tracking-wider text-os-muted uppercase">
+                      <tr>
+                        <th className="py-2">Month</th>
+                        <th className="py-2 text-right">Members added</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-os-line/60">
+                      {rangedTrend.map((r) => (
+                        <tr key={r.label}>
+                          <td className="py-2 text-os-text">{r.shortLabel}</td>
+                          <td className="py-2 text-right font-semibold text-os-text tabular-nums">
+                            {r.registrations}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className={CARD}>
+            <div className={CARD_HEAD}>
+              <div>
+                <h2 className={CARD_TITLE}>Expired memberships</h2>
+                <p className={`mt-0.5 ${MUTED}`}>Plans that ended</p>
+              </div>
+              <div className="inline-flex rounded-lg border border-os-line bg-os-surface-inset p-0.5 text-[11px]">
+                {(["chart", "table"] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setExpView(m)}
+                    className={cn(
+                      "rounded-md px-2.5 py-1 font-medium capitalize transition-colors",
+                      expView === m
+                        ? "bg-os-surface text-os-text shadow-xs"
+                        : "text-os-muted hover:text-os-text"
+                    )}
+                  >
+                    {m}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="px-2 pt-4 pb-3">
+              {expView === "chart" ? (
+                <TrendBars
+                  data={rangedTrend}
+                  dataKey="expired"
+                  labelKey="shortLabel"
+                  height={200}
+                />
+              ) : (
+                <div className="max-h-[200px] overflow-auto px-3 pb-2">
+                  <table className="w-full text-left text-[12px]">
+                    <thead className="border-b border-os-line text-[10px] tracking-wider text-os-muted uppercase">
+                      <tr>
+                        <th className="py-2">Month</th>
+                        <th className="py-2 text-right">Plans ended</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-os-line/60">
+                      {rangedTrend.map((r) => (
+                        <tr key={r.label}>
+                          <td className="py-2 text-os-text">{r.shortLabel}</td>
+                          <td className="py-2 text-right font-semibold text-os-text tabular-nums">
+                            {r.expired}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           </div>
         </div>

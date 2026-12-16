@@ -88,6 +88,7 @@ export type ReportsData = {
   leadConversion: number;
   byMode: { label: string; amount: number }[];
   trend: { label: string; amount: number }[];
+  trend12: { label: string; amount: number; registrations: number; expired: number }[];
   planDue: { name: string; phone: string | null; till: string; plan: string | null }[];
   ptDue: { name: string; expiry: string | null; balance: number }[];
   sourceBreakdown: { source: string; joins: number }[];
@@ -353,25 +354,55 @@ export async function getReports(
       return { leadRows, leadTotal, leadJoined };
     }),
     withTenant(gymId, async (tx) => {
-    // 6-month collection trend
-    const sixMonthsStartIso = new Date(`${monthKey(5)}-01T00:00:00+05:30`).toISOString();
-    const trendRows = (await tx.execute(sql`
-      select
-        to_char(date_trunc('month', paid_at at time zone 'Asia/Kolkata'), 'YYYY-MM') as label,
-        coalesce(sum(amount), 0)::text as amount
-      from payments p
-      join members m on m.id = p.member_id
-      where p.status = 'paid' and p.paid_at >= ${sixMonthsStartIso}::timestamptz and m.gym_id = ${gymId}
-      group by 1
-      order by 1
-    `)) as unknown as { label: string; amount: string }[];
-    const trendMap = new Map(trendRows.map((r) => [r.label, Number(r.amount)]));
-    const trend: { label: string; amount: number }[] = [];
-    for (let i = 5; i >= 0; i--) {
+    // 12-month collection, registrations, and expired memberships trends
+    const twelveMonthsStartIso = new Date(`${monthKey(11)}-01T00:00:00+05:30`).toISOString();
+    const twelveMonthsStartDate = `${monthKey(11)}-01`;
+    const [trendRows, regRows, expiredTrendRows] = await Promise.all([
+      tx.execute(sql`
+        select
+          to_char(date_trunc('month', paid_at at time zone 'Asia/Kolkata'), 'YYYY-MM') as label,
+          coalesce(sum(amount), 0)::text as amount
+        from payments p
+        join members m on m.id = p.member_id
+        where p.status = 'paid' and p.paid_at >= ${twelveMonthsStartIso}::timestamptz and m.gym_id = ${gymId}
+        group by 1
+        order by 1
+      `),
+      tx.execute(sql`
+        select
+          to_char(joined_on, 'YYYY-MM') as label,
+          count(*)::int as c
+        from members
+        where gym_id = ${gymId} and deleted_at is null and joined_on >= ${twelveMonthsStartDate}::date
+        group by 1
+        order by 1
+      `),
+      tx.execute(sql`
+        select
+          to_char(s."end", 'YYYY-MM') as label,
+          count(*)::int as c
+        from subscriptions s
+        join members m on m.id = s.member_id
+        where m.gym_id = ${gymId} and s."end" >= ${twelveMonthsStartDate}::date and s."end" <= ${today}::date
+        group by 1
+        order by 1
+      `),
+    ]);
+    const trendMap = new Map((trendRows as unknown as { label: string; amount: string }[]).map((r) => [r.label, Number(r.amount)]));
+    const regMap = new Map((regRows as unknown as { label: string; c: number }[]).map((r) => [r.label, Number(r.c)]));
+    const expMap = new Map((expiredTrendRows as unknown as { label: string; c: number }[]).map((r) => [r.label, Number(r.c)]));
+    const trend12: { label: string; amount: number; registrations: number; expired: number }[] = [];
+    for (let i = 11; i >= 0; i--) {
       const key = monthKey(i);
-      trend.push({ label: key, amount: trendMap.get(key) ?? 0 });
+      trend12.push({
+        label: key,
+        amount: trendMap.get(key) ?? 0,
+        registrations: regMap.get(key) ?? 0,
+        expired: expMap.get(key) ?? 0,
+      });
     }
-      return { trend };
+    const trend = trend12.slice(-6).map(({ label, amount }) => ({ label, amount }));
+      return { trend, trend12 };
     }),
     withTenant(gymId, async (tx) => {
     // Plan due / expiring window
@@ -650,7 +681,7 @@ export async function getReports(
   const { statusRows, activeMembers, joinsRow } = membersG;
   const { dueRows, duesPending, duesList } = duesG;
   const { leadRows, leadTotal, leadJoined } = leadsG;
-  const { trend } = trendG;
+  const { trend, trend12 } = trendG;
   const { planDueRows, planBreakRows, ptDueRows, sourceRows } = plansG;
   const { heatmap, inactiveMembers, retention } = activityG;
   const { salesRows, dueCards } = cardsG;
@@ -671,6 +702,7 @@ export async function getReports(
       leadConversion: leadTotal > 0 ? Math.round((leadJoined / leadTotal) * 100) : 0,
       byMode: modeRows.map((r) => ({ label: r.mode, amount: Number(r.v) })),
       trend,
+      trend12,
       planDue: planDueRows.map((r) => ({
         name: r.name,
         phone: r.phone,

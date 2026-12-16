@@ -14,13 +14,24 @@ import type { DueCardRow, SalesCardRow } from "@/lib/os/reports";
 import { Avatar } from "@/components/os/ui";
 import { cn } from "@/lib/utils";
 
-type ReportTab = "trends" | "sales" | "membership_dues" | "pt_dues" | "downloads";
+type ReportTab =
+  | "trends"
+  | "sales"
+  | "membership_dues"
+  | "pt_dues"
+  | "admission_fees"
+  | "services_paid"
+  | "services_due"
+  | "downloads";
 
 const TABS: { id: ReportTab; label: string }[] = [
   { id: "trends", label: "Trends" },
   { id: "sales", label: "Sales" },
   { id: "membership_dues", label: "Membership dues" },
   { id: "pt_dues", label: "PT dues" },
+  { id: "admission_fees", label: "Admission fees" },
+  { id: "services_paid", label: "Services paid" },
+  { id: "services_due", label: "Services due" },
   { id: "downloads", label: "Downloads" },
 ];
 
@@ -76,6 +87,19 @@ export default function ReportsCardsTabs({
   const ptDuesTotal = useMemo(
     () => ptDues.reduce((s, d) => s + d.dueAmount, 0),
     [ptDues]
+  );
+
+  const admissionSales = useMemo(
+    () => salesRows.filter((s) => /admission|joining/i.test(s.planName ?? "")),
+    [salesRows]
+  );
+  const serviceSales = useMemo(
+    () => salesRows.filter((s) => /service/i.test(s.planName ?? "")),
+    [salesRows]
+  );
+  const serviceDues = useMemo(
+    () => dueCards.filter((d) => /service/i.test(d.planName ?? "")),
+    [dueCards]
   );
 
   const renderDueGrid = (items: DueCardRow[], total: number, title: string) => (
@@ -416,6 +440,71 @@ export default function ReportsCardsTabs({
         renderDueGrid(membershipDues, membershipDuesTotal, "Membership dues")}
 
       {tab === "pt_dues" && renderDueGrid(ptDues, ptDuesTotal, "PT dues")}
+
+      {tab === "admission_fees" && (
+        <div className="space-y-4">
+          <div className="rounded-2xl border border-os-accent/30 bg-os-accent-soft px-5 py-3.5 w-fit">
+            <p className="text-[11px] font-medium text-os-secondary">Admission fees</p>
+            <p className="mt-1 text-2xl font-bold text-os-text tabular-nums">
+              {formatINR(admissionSales.reduce((a, b) => a + b.amount, 0))}
+            </p>
+            <p className="mt-0.5 text-[11px] text-os-muted">
+              {admissionSales.length} {admissionSales.length === 1 ? "entry" : "entries"} · {periodLabel}
+            </p>
+          </div>
+          {admissionSales.length === 0 ? (
+            <div className="rounded-2xl border border-os-line bg-os-surface p-8 text-center text-xs text-os-muted">
+              No admission fee entries in {periodLabel.toLowerCase()}.
+            </div>
+          ) : (
+            renderDueGrid(
+              admissionSales.map((s) => ({
+                id: s.id,
+                memberId: s.memberId ?? "",
+                memberName: s.memberName,
+                memberCode: s.memberCode ?? "—",
+                phone: s.phone,
+                photoUrl: s.photoUrl,
+                planName: s.planName,
+                purchasedOn: s.paidOn,
+                expiresOn: null,
+                totalAmount: s.amount + s.stillDue,
+                paidAmount: s.amount,
+                dueAmount: s.stillDue,
+                isPt: false,
+              })),
+              admissionSales.reduce((a, b) => a + b.amount, 0),
+              "Admission fees"
+            )
+          )}
+        </div>
+      )}
+
+      {tab === "services_paid" && (
+        <div className="space-y-4">
+          <div className="rounded-2xl border border-os-accent/30 bg-os-accent-soft px-5 py-3.5 w-fit">
+            <p className="text-[11px] font-medium text-os-secondary">Services paid</p>
+            <p className="mt-1 text-2xl font-bold text-os-text tabular-nums">
+              {formatINR(serviceSales.reduce((a, b) => a + b.amount, 0))}
+            </p>
+            <p className="mt-0.5 text-[11px] text-os-muted">
+              {serviceSales.length} {serviceSales.length === 1 ? "entry" : "entries"} · {periodLabel}
+            </p>
+          </div>
+          {serviceSales.length === 0 && (
+            <div className="rounded-2xl border border-os-line bg-os-surface p-8 text-center text-xs text-os-muted">
+              No service payments in {periodLabel.toLowerCase()}.
+            </div>
+          )}
+        </div>
+      )}
+
+      {tab === "services_due" &&
+        renderDueGrid(
+          serviceDues,
+          serviceDues.reduce((a, b) => a + b.dueAmount, 0),
+          "Services due"
+        )}
 
       {tab === "downloads" && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

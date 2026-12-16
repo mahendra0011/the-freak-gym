@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
-import { CalendarCheck, Clock, UserX, Users } from "lucide-react";
+import Link from "next/link";
+import { CalendarCheck, Clock, QrCode, UserX, Users } from "lucide-react";
 import { requirePermission } from "@/lib/auth/session";
 import { isDbConfigured } from "@/lib/db/client";
 import {
   attendanceSummary,
   listAbsentMembers,
+  listCalendarAttendance,
   listFilteredAttendance,
   listMemberOptions,
   resolveAttendanceWindow,
@@ -12,11 +14,14 @@ import {
   type AttendanceFilter,
   type AttendancePeriod,
   type AttendanceRow,
+  type CalendarCheckinRow,
   type MemberOption,
 } from "@/lib/os/attendance";
 import { listBatches } from "@/lib/os/members";
+import { todayIST } from "@/lib/os/membership";
 import { getGymSettings } from "@/lib/os/settings";
-import AttendanceBoard from "@/components/os/attendance/AttendanceBoard";
+import { listStaff, type StaffRow } from "@/lib/os/staff";
+import AttendanceTabsShell from "@/components/os/attendance/AttendanceTabsShell";
 import PageHeader from "@/components/os/PageHeader";
 import StatCard from "@/components/os/StatCard";
 
@@ -94,10 +99,18 @@ export default async function AttendancePage({
   };
   const win = resolveAttendanceWindow(filter);
 
+  const todayDateKey = todayIST();
+  const rawTab = firstParam(sp.tab);
+  const initialTab = rawTab === "staff" || rawTab === "calendar" ? rawTab : "checkin";
+  const rawMonth = firstParam(sp.month);
+  const monthKey = rawMonth && /^\d{4}-\d{2}$/.test(rawMonth) ? rawMonth : todayDateKey.slice(0, 7);
+
   let today = DEMO_TODAY;
   let absent = DEMO_ABSENT;
   let memberOptions = DEMO_OPTIONS;
   let batches: { id: string; name: string }[] = [];
+  let calendarRows: CalendarCheckinRow[] = [];
+  let staffRows: StaffRow[] = [];
   let counts = { today: 41, inside: 12 };
   let demo = true;
   let manualEnabled = true;
@@ -109,18 +122,22 @@ export default async function AttendancePage({
     memberOptions = [];
     counts = { today: 0, inside: 0 };
     try {
-      const [attRows, absRows, opts, sum, batchRows] = await Promise.all([
+      const [attRows, absRows, opts, sum, batchRows, calRows, stRows] = await Promise.all([
         listFilteredAttendance(user.gymId, filter),
         listAbsentMembers(user.gymId, absentDays),
         listMemberOptions(user.gymId),
         attendanceSummary(user.gymId),
         listBatches(user.gymId).catch(() => []),
+        listCalendarAttendance(user.gymId, monthKey).catch(() => []),
+        listStaff(user.gymId).catch(() => []),
       ]);
       today = attRows;
       absent = absRows;
       memberOptions = opts;
       counts = sum;
       batches = batchRows.map((b) => ({ id: b.id, name: b.name }));
+      calendarRows = calRows;
+      staffRows = stRows;
       const attSettings = await getGymSettings(user.gymId).catch(() => null);
       if (attSettings) manualEnabled = attSettings.attendance.manual;
     } catch {
@@ -148,6 +165,11 @@ export default async function AttendancePage({
         eyebrow="Attendance"
         title="Attendance"
         subtitle="Check-in / check-out, date & method filters, live crowd count, and absent follow-up."
+        actions={
+          <Link href="/owner/attendance/gate" className="os-btn os-btn-secondary os-btn-sm">
+            <QrCode className="h-3.5 w-3.5" /> Check-in QR
+          </Link>
+        }
       />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -156,7 +178,12 @@ export default async function AttendancePage({
         ))}
       </div>
 
-      <AttendanceBoard
+      <AttendanceTabsShell
+        initialTab={initialTab}
+        monthKey={monthKey}
+        todayDateKey={todayDateKey}
+        calendarRows={calendarRows}
+        staffRows={staffRows}
         today={today}
         absent={absent}
         memberOptions={memberOptions}

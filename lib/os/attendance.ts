@@ -489,3 +489,57 @@ export async function checkoutByMember(
     return { ok: true as const };
   });
 }
+
+export type CalendarCheckinRow = {
+  id: string;
+  date: string; // YYYY-MM-DD in IST
+  memberId: string;
+  memberName: string;
+  memberCode: string;
+  checkIn: string;
+  method: string;
+};
+
+export async function listCalendarAttendance(
+  gymId: string,
+  monthKey: string
+): Promise<CalendarCheckinRow[]> {
+  const safeMonth = /^\d{4}-\d{2}$/.test(monthKey) ? monthKey : todayIST().slice(0, 7);
+  const [yStr, mStr] = safeMonth.split("-");
+  const y = Number(yStr);
+  const m = Number(mStr);
+  const lastDay = new Date(y, m, 0).getDate();
+  const fromDate = new Date(`${safeMonth}-01T00:00:00+05:30`);
+  const toDate = new Date(`${safeMonth}-${String(lastDay).padStart(2, "0")}T23:59:59+05:30`);
+
+  return withTenant(gymId, async (tx) => {
+    const rows = await tx
+      .select({
+        id: attendance.id,
+        memberId: attendance.memberId,
+        memberName: users.name,
+        memberCode: members.memberCode,
+        checkIn: attendance.checkIn,
+        method: attendance.method,
+      })
+      .from(attendance)
+      .innerJoin(members, eq(attendance.memberId, members.id))
+      .innerJoin(users, eq(members.userId, users.id))
+      .where(and(gte(attendance.checkIn, fromDate), lte(attendance.checkIn, toDate)))
+      .orderBy(desc(attendance.checkIn));
+
+    return rows.map((r) => {
+      const ist = new Date(r.checkIn.getTime() + 330 * 60 * 1000);
+      const date = ist.toISOString().slice(0, 10);
+      return {
+        id: r.id,
+        date,
+        memberId: r.memberId,
+        memberName: r.memberName,
+        memberCode: r.memberCode,
+        checkIn: r.checkIn.toISOString(),
+        method: r.method,
+      };
+    });
+  });
+}

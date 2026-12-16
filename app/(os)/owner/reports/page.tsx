@@ -33,6 +33,14 @@ const DEMO: ReportsData = {
     { label: "2026-11", amount: 171000 },
     { label: "2026-12", amount: 182000 },
   ],
+  trend12: [
+    { label: "2026-07", amount: 121000, registrations: 14, expired: 8 },
+    { label: "2026-08", amount: 138500, registrations: 18, expired: 10 },
+    { label: "2026-09", amount: 129000, registrations: 15, expired: 9 },
+    { label: "2026-10", amount: 156000, registrations: 22, expired: 11 },
+    { label: "2026-11", amount: 171000, registrations: 25, expired: 13 },
+    { label: "2026-12", amount: 182000, registrations: 23, expired: 12 },
+  ],
   planDue: [
     { name: "Neha Sahu", phone: null, till: "2026-12-16", plan: "Quarterly Strength" },
     { name: "Rohit Yadav", phone: null, till: "2026-12-18", plan: "Monthly Gym" },
