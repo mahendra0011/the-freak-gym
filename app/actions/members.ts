@@ -14,6 +14,8 @@ import {
   setMemberNotes,
   setMemberStatus,
   unfreezeSubscription,
+  updateMemberProfile,
+  type UpdateMemberProfileInput,
 } from "@/lib/os/members";
 import { z } from "zod";
 import { newMemberSchema, type NewMemberValues } from "@/lib/os/member-schema";
@@ -65,6 +67,31 @@ async function memberGuard(
     return { error: "Database is not configured yet. Please try again later." } as const;
   }
   return { gymId: user.gymId } as const;
+}
+
+export async function updateMemberProfileAction(
+  memberId: string,
+  input: UpdateMemberProfileInput
+): Promise<MemberResult> {
+  const g = await memberGuard("members.edit");
+  if ("error" in g) return { ok: false, error: g.error };
+
+  if (!input.name?.trim() || input.name.trim().length < 2) {
+    return { ok: false, error: "Enter a valid member name" };
+  }
+
+  try {
+    await updateMemberProfile(g.gymId, memberId, input);
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof MemberError ? error.message : "Could not update profile",
+    };
+  }
+
+  revalidatePath(`/owner/members/${memberId}`);
+  revalidatePath("/owner/members");
+  return { ok: true };
 }
 
 export async function freezeAction(input: {

@@ -36,6 +36,7 @@ import MemberDocForm from "@/components/os/members/MemberDocForm";
 import DocVerifyButton from "@/components/os/members/DocVerifyButton";
 import MemberNotesEditor from "@/components/os/members/MemberNotesEditor";
 import DeleteMemberButton from "@/components/os/members/DeleteMemberButton";
+import EditMemberModal from "@/components/os/members/EditMemberModal";
 
 export const metadata: Metadata = { title: "Member Profile" };
 
@@ -251,6 +252,25 @@ export default async function MemberProfilePage({
             >
               <CreditCard className="h-3.5 w-3.5" /> Card
             </Link>
+            <EditMemberModal
+              member={{
+                id: member.id,
+                name: member.name,
+                phone: member.phone,
+                email: member.email,
+                gender: member.gender,
+                dob: member.dob,
+                source: member.source,
+                trainingType: custom.trainingType ?? custom.training_type ?? "General training",
+                occupation: custom.occupation ?? "",
+                address: custom.address ?? "",
+                emergencyName: emergency.name ?? "",
+                emergencyPhone: emergency.phone ?? "",
+                emergencyRelation: emergency.relation ?? "",
+                conditions: medical.conditions ?? "",
+                injuries: medical.injuries ?? "",
+              }}
+            />
           </div>
         </div>
 
@@ -294,6 +314,7 @@ export default async function MemberProfilePage({
               <Detail icon={Phone} label="Phone" value={member.phone ? `+91 ${member.phone}` : "—"} />
               <Detail icon={Mail} label="Email" value={member.email ?? "—"} />
               <Detail icon={CreditCard} label="Member ID" value={member.memberCode} />
+              <Detail icon={UserRound} label="Lead source" value={member.source ? member.source : "Walk-in"} />
             </div>
 
             <div className="rounded-xl border border-white/[0.07] bg-[#0a0e13] p-5">
@@ -337,10 +358,14 @@ export default async function MemberProfilePage({
             </div>
           </div>
 
-          {Object.entries(custom).filter(([k]) => !k.startsWith("parq_")).length > 0 && (
+          {Object.entries(custom).filter(
+            ([k]) => !k.startsWith("parq_") && !["trainingType", "training_type", "occupation", "address"].includes(k)
+          ).length > 0 && (
             <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
               {Object.entries(custom)
-                .filter(([k]) => !k.startsWith("parq_"))
+                .filter(
+                  ([k]) => !k.startsWith("parq_") && !["trainingType", "training_type", "occupation", "address"].includes(k)
+                )
                 .map(([k, v]) => (
                   <Detail key={k} icon={UserRound} label={k} value={v || "—"} />
                 ))}

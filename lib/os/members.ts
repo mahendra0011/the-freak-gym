@@ -1200,3 +1200,98 @@ export async function listDeletedMembers(gymId: string): Promise<DeletedMemberRo
       }));
   });
 }
+
+export type UpdateMemberProfileInput = {
+  name: string;
+  phone: string;
+  email?: string;
+  gender?: "male" | "female" | "other" | "";
+  dob?: string;
+  source?: string;
+  trainingType?: string;
+  occupation?: string;
+  address?: string;
+  emergencyName?: string;
+  emergencyPhone?: string;
+  emergencyRelation?: string;
+  conditions?: string;
+  injuries?: string;
+};
+
+export async function updateMemberProfile(
+  gymId: string,
+  memberId: string,
+  input: UpdateMemberProfileInput
+) {
+  return withTenant(gymId, async (tx) => {
+    const [existing] = await tx
+      .select({
+        id: members.id,
+        userId: members.userId,
+        customFieldsJson: members.customFieldsJson,
+        medicalFlagsJson: members.medicalFlagsJson,
+        emergencyContactJson: members.emergencyContactJson,
+      })
+      .from(members)
+      .where(and(eq(members.id, memberId), eq(members.gymId, gymId)))
+      .limit(1);
+
+    if (!existing) throw new MemberError("Member not found");
+
+    const prevCustom = (existing.customFieldsJson as Record<string, string> | null) ?? {};
+    const nextCustom: Record<string, string> = { ...prevCustom };
+    if (input.trainingType !== undefined) {
+      if (input.trainingType.trim()) nextCustom.trainingType = input.trainingType.trim();
+      else delete nextCustom.trainingType;
+    }
+    if (input.occupation !== undefined) {
+      if (input.occupation.trim()) nextCustom.occupation = input.occupation.trim();
+      else delete nextCustom.occupation;
+    }
+    if (input.address !== undefined) {
+      if (input.address.trim()) nextCustom.address = input.address.trim();
+      else delete nextCustom.address;
+    }
+
+    const prevEmergency = (existing.emergencyContactJson as Record<string, string> | null) ?? {};
+    const nextEmergency = {
+      ...prevEmergency,
+      ...(input.emergencyName !== undefined ? { name: input.emergencyName.trim() } : {}),
+      ...(input.emergencyPhone !== undefined ? { phone: input.emergencyPhone.trim() } : {}),
+      ...(input.emergencyRelation !== undefined ? { relation: input.emergencyRelation.trim() } : {}),
+    };
+
+    const prevMedical = (existing.medicalFlagsJson as Record<string, string> | null) ?? {};
+    const nextMedical = {
+      ...prevMedical,
+      ...(input.conditions !== undefined ? { conditions: input.conditions.trim() } : {}),
+      ...(input.injuries !== undefined ? { injuries: input.injuries.trim() } : {}),
+    };
+
+    await tx
+      .update(members)
+      .set({
+        source: input.source?.trim() || null,
+        customFieldsJson: nextCustom,
+        emergencyContactJson: nextEmergency,
+        medicalFlagsJson: nextMedical,
+        updatedAt: new Date(),
+      })
+      .where(eq(members.id, memberId));
+
+    if (existing.userId) {
+      await tx
+        .update(users)
+        .set({
+          name: input.name.trim(),
+          phone: input.phone.trim() || null,
+          email: input.email?.trim() || null,
+          gender: input.gender ? input.gender : null,
+          dob: input.dob?.trim() || null,
+        })
+        .where(eq(users.id, existing.userId));
+    }
+
+    return { ok: true as const };
+  });
+}

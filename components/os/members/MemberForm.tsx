@@ -183,6 +183,24 @@ export default function MemberForm({
             <Input id="dob" type="date" {...register("dob")} />
           </FormRow>
 
+          <FormRow label="Training type" htmlFor="trainingType">
+            <select id="trainingType" className={SELECT_CLASS} {...register("customFields.trainingType")}>
+              <option value="General training">General training</option>
+              <option value="Personal training">Personal training</option>
+              <option value="Strength & Conditioning">Strength &amp; Conditioning</option>
+              <option value="Weight loss">Weight loss</option>
+              <option value="Cardio & Fitness">Cardio &amp; Fitness</option>
+            </select>
+          </FormRow>
+
+          <FormRow label="Occupation" htmlFor="occupation">
+            <Input id="occupation" placeholder="Student, Business, Job…" {...register("customFields.occupation")} />
+          </FormRow>
+
+          <FormRow label="Address" htmlFor="address">
+            <Input id="address" placeholder="Area / City" {...register("customFields.address")} />
+          </FormRow>
+
           <FormRow
             label="Photo (optional)"
             htmlFor="photoUrl"
