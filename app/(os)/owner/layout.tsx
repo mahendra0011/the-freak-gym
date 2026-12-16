@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { unstable_cache } from "next/cache";
 import {
   currentPermissions,
   requireStaff,
@@ -15,6 +16,25 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
+const getLayoutMetaCached = unstable_cache(
+  async (gymId: string, userId: string) => {
+    const [rows, items, notifRows, unreadCount] = await Promise.all([
+      listBranches(gymId),
+      getAttentionItems(gymId).catch(() => []),
+      listNotifications(userId, 15).catch(() => []),
+      unreadNotificationCount(userId).catch(() => 0),
+    ]);
+    return {
+      branches: rows.map((b) => ({ id: b.id, name: b.name })),
+      attentionCount: items.length,
+      notifs: notifRows,
+      unreadNotifCount: unreadCount,
+    };
+  },
+  ["owner-layout-meta"],
+  { revalidate: 45 }
+);
+
 export default async function OwnerLayout({
   children,
 }: {
@@ -29,16 +49,11 @@ export default async function OwnerLayout({
   let unreadNotifCount = 0;
   if (user.gymId && isDbConfigured()) {
     try {
-      const [rows, items, notifRows, unreadCount] = await Promise.all([
-        listBranches(user.gymId),
-        getAttentionItems(user.gymId).catch(() => []),
-        listNotifications(user.id, 15).catch(() => []),
-        unreadNotificationCount(user.id).catch(() => 0),
-      ]);
-      branches = rows.map((b) => ({ id: b.id, name: b.name }));
-      attentionCount = items.length;
-      notifs = notifRows;
-      unreadNotifCount = unreadCount;
+      const meta = await getLayoutMetaCached(user.gymId, user.id);
+      branches = meta.branches;
+      attentionCount = meta.attentionCount;
+      notifs = meta.notifs;
+      unreadNotifCount = meta.unreadNotifCount;
     } catch {
       // keep the demo branch label; badges stay clean on error
     }
@@ -53,7 +68,7 @@ export default async function OwnerLayout({
       notifications={notifs}
       unreadNotifCount={unreadNotifCount}
     >
-      <AutoRefresh intervalMs={30000} />
+      <AutoRefresh intervalMs={120000} />
       {children}
     </OwnerShell>
   );

@@ -14,7 +14,7 @@ import { usePathname, useRouter } from "next/navigation";
 const SKIP_PREFIXES = ["/owner/attendance/gate", "/member/qr", "/member/scan", "/auth"];
 
 export default function AutoRefresh({
-  intervalMs = 30000,
+  intervalMs = 120000,
 }: {
   intervalMs?: number;
 }) {
@@ -47,12 +47,12 @@ export default function AutoRefresh({
     const timer = window.setInterval(refresh, intervalMs);
 
     const onVisible = () => {
-      if (document.visibilityState === "visible" && Date.now() - lastRefresh.current > 5000) {
+      if (document.visibilityState === "visible" && Date.now() - lastRefresh.current > 30000) {
         refresh();
       }
     };
     const onFocus = () => {
-      if (Date.now() - lastRefresh.current > 5000) refresh();
+      if (Date.now() - lastRefresh.current > 30000) refresh();
     };
 
     document.addEventListener("visibilitychange", onVisible);
