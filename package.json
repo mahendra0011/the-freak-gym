@@ -81,11 +81,6 @@
     "sharp": "^0.35.6"
   },
   "description": "This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).",
-  "directories": {
-    "doc": "docs",
-    "lib": "lib",
-    "test": "tests"
-  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/mahendra0011/the-freak-gym.git"
