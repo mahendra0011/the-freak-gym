@@ -71,6 +71,7 @@ export default function OwnerOverviewTabs({
   canRevenue?: boolean;
 }) {
   const [tab, setTab] = useState<Tab>("membership");
+  const [finPeriod, setFinPeriod] = useState<"this_month" | "last_month">("this_month");
   const [selectedDate, setSelectedDate] = useState<string>(overview.today);
   const [popup, setPopup] = useState<PopupState>(null);
   const [mounted, setMounted] = useState(false);
@@ -511,14 +512,75 @@ export default function OwnerOverviewTabs({
 
             <div className="grid gap-4 lg:grid-cols-2">
               <div className="space-y-2 rounded-xl border border-os-line bg-os-inset/40 p-4">
-                <p className="text-[12px] font-semibold text-os-text">
-                  This Month ({overview.monthLabel})
-                </p>
+                <div className="flex items-center justify-between gap-2 pb-1">
+                  <p className="text-[12px] font-semibold text-os-text">
+                    {finPeriod === "this_month"
+                      ? `This Month (${overview.monthLabel})`
+                      : "Last Month"}
+                  </p>
+                  <div className="flex items-center gap-1 rounded-lg border border-os-line bg-os-inset p-0.5 text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() => setFinPeriod("this_month")}
+                      className={cn(
+                        "rounded-md px-2 py-0.5 font-medium transition",
+                        finPeriod === "this_month"
+                          ? "bg-os-accent text-[#031018]"
+                          : "text-os-muted hover:text-os-text"
+                      )}
+                    >
+                      This month
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFinPeriod("last_month")}
+                      className={cn(
+                        "rounded-md px-2 py-0.5 font-medium transition",
+                        finPeriod === "last_month"
+                          ? "bg-os-accent text-[#031018]"
+                          : "text-os-muted hover:text-os-text"
+                      )}
+                    >
+                      Last month
+                    </button>
+                  </div>
+                </div>
                 {[
-                  { label: "Collection This Month", val: overview.finance.collectionMonth, tab: "sales" as const },
-                  { label: "Membership Due (This Month)", val: overview.finance.membershipDueMonth, tab: "membership_dues" as const },
-                  { label: "PT Due (This Month)", val: overview.finance.ptDueMonth, tab: "pt_dues" as const },
-                  { label: "Current Month Expense", val: overview.finance.expenseMonth, tab: null },
+                  {
+                    label: finPeriod === "this_month" ? "Admission Fees This Month" : "Admission Fees Last Month",
+                    val: finPeriod === "this_month" ? overview.finance.admissionMonth : overview.finance.admissionLastMonth,
+                    tab: "sales" as const,
+                  },
+                  {
+                    label: finPeriod === "this_month" ? "Collection This Month" : "Collection Last Month",
+                    val: finPeriod === "this_month" ? overview.finance.collectionMonth : overview.finance.collectionLastMonth,
+                    tab: "sales" as const,
+                  },
+                  {
+                    label: finPeriod === "this_month" ? "Membership Due (This Month)" : "Membership Due (Last Month)",
+                    val: finPeriod === "this_month" ? overview.finance.membershipDueMonth : overview.finance.membershipDueLastMonth,
+                    tab: "membership_dues" as const,
+                  },
+                  {
+                    label: finPeriod === "this_month" ? "PT Due (This Month)" : "PT Due (Last Month)",
+                    val: finPeriod === "this_month" ? overview.finance.ptDueMonth : overview.finance.ptDueLastMonth,
+                    tab: "pt_dues" as const,
+                  },
+                  {
+                    label: finPeriod === "this_month" ? "Service Paid (This Month)" : "Service Paid (Last Month)",
+                    val: finPeriod === "this_month" ? overview.finance.servicePaidMonth : overview.finance.servicePaidLastMonth,
+                    tab: "sales" as const,
+                  },
+                  {
+                    label: finPeriod === "this_month" ? "Service Due (This Month)" : "Service Due (Last Month)",
+                    val: finPeriod === "this_month" ? overview.finance.serviceDueMonth : overview.finance.serviceDueLastMonth,
+                    tab: null,
+                  },
+                  {
+                    label: finPeriod === "this_month" ? "Current Month Expense" : "Last Month Expense",
+                    val: finPeriod === "this_month" ? overview.finance.expenseMonth : overview.finance.expenseLastMonth,
+                    tab: null,
+                  },
                 ].map((r) => (
                   <button
                     key={r.label}
@@ -539,13 +601,21 @@ export default function OwnerOverviewTabs({
               </div>
 
               <div className="space-y-2 rounded-xl border border-os-line bg-os-inset/40 p-4">
-                <p className="text-[12px] font-semibold text-os-text">
-                  Financial Summary (All time)
-                </p>
+                <div className="flex items-center justify-between gap-2 pb-1">
+                  <p className="text-[12px] font-semibold text-os-text">
+                    Financial Summary
+                  </p>
+                  <span className="rounded-md border border-os-line bg-os-inset px-2 py-0.5 text-[11px] font-medium text-os-muted">
+                    All time
+                  </span>
+                </div>
                 {[
+                  { label: "Total Admission Fees", val: overview.finance.totalAdmission, tab: "sales" as const },
                   { label: "Total Collected", val: overview.finance.totalCollected, tab: "sales" as const },
                   { label: "Total Membership Due", val: overview.finance.totalMembershipDue, tab: "membership_dues" as const },
                   { label: "Total PT Due", val: overview.finance.totalPtDue, tab: "pt_dues" as const },
+                  { label: "Total Service Paid", val: overview.finance.totalServicePaid, tab: "sales" as const },
+                  { label: "Total Service Due", val: overview.finance.totalServiceDue, tab: null },
                   { label: "Total Expense", val: overview.finance.totalExpense, tab: null },
                 ].map((r) => (
                   <button
