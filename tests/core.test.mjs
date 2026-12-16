@@ -516,6 +516,29 @@ test("cron secret check fails closed and compares in constant time", () => {
   }
 });
 
+test("mongo sidecar helpers are safe no-ops when unconfigured", async () => {
+  const prevUri = process.env.MONGODB_URI;
+  const prevLegacy = process.env.MONGO_URI;
+  delete process.env.MONGODB_URI;
+  delete process.env.MONGO_URI;
+  try {
+    const mongo = await import("../lib/os/mongo.ts");
+    assert.equal(mongo.mongoConfigured(), false);
+    assert.equal(await mongo.getMongoDb(), null);
+    assert.equal(
+      await mongo.saveAiArtifact({ kind: "food-log", gymId: "g1", payload: { items: [] } }),
+      false
+    );
+    assert.equal(
+      await mongo.logActivityEvent({ gymId: "g1", action: "test.event" }),
+      false
+    );
+  } finally {
+    if (prevUri !== undefined) process.env.MONGODB_URI = prevUri;
+    if (prevLegacy !== undefined) process.env.MONGO_URI = prevLegacy;
+  }
+});
+
 test("seeded demo emails are recognized", () => {
   assert.equal(isDemoAccountEmail("demo@thefreakgym.in"), true);
   assert.equal(isDemoAccountEmail("demo-owner@thefreakgym.in"), true);
