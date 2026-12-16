@@ -46,6 +46,17 @@ jobs:
         with:
           flutter-version: "3.27.0"
           channel: stable
+          cache: true
+
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('mobile_flutter/pubspec.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
 
       - name: Build Flutter Release APK
         working-directory: mobile_flutter
@@ -53,6 +64,8 @@ jobs:
           flutter create --platforms=android --project-name freak_gym_mobile --org com.thefreakgym .
           sed -i 's/android:label="freak_gym_mobile"/android:label="The Freak Gym"/g' android/app/src/main/AndroidManifest.xml
           grep -q 'android.permission.INTERNET' android/app/src/main/AndroidManifest.xml || sed -i 's/<application/<uses-permission android:name="android.permission.INTERNET"\/>\n    <application/' android/app/src/main/AndroidManifest.xml
+          sed -i 's|mavenCentral()|maven { url "https://maven-central.storage-download.googleapis.com/maven2" }\n        mavenCentral()|g' android/build.gradle
+          sed -i 's|mavenCentral()|maven { url "https://maven-central.storage-download.googleapis.com/maven2" }\n        mavenCentral()|g' android/settings.gradle
           flutter pub get
           dart run flutter_launcher_icons
           flutter build apk --release
