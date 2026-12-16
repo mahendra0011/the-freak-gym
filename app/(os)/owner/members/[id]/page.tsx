@@ -28,7 +28,7 @@ import { listMemberOptions } from "@/lib/os/attendance";
 import { getCoaching } from "@/lib/os/coaching";
 import CoachingPanel from "@/components/os/members/CoachingPanel";
 import { addDays, todayIST } from "@/lib/os/membership";
-import { formatDateIST } from "@/lib/os/format";
+import { formatDateIST, formatINR } from "@/lib/os/format";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import MemberActions from "@/components/os/members/MemberActions";
 import MemberAccessCard from "@/components/os/members/MemberAccessCard";
@@ -222,6 +222,36 @@ export default async function MemberProfilePage({
               </a>
             )}
           </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <div className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1.5">
+              <p className="text-[10px] text-white/40">Current plan</p>
+              <p className="text-[12px] font-semibold text-white">
+                {member.subscriptions[0]?.planName ?? "No active plan"}
+              </p>
+            </div>
+            <div className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1.5">
+              <p className="text-[10px] text-white/40">Expires</p>
+              <p className="text-[12px] font-semibold text-white tabular-nums">
+                {member.subscriptions[0]?.end ? formatDateIST(member.subscriptions[0].end) : "—"}
+              </p>
+            </div>
+            <div className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1.5">
+              <p className="text-[10px] text-white/40">Due</p>
+              <p
+                className={`text-[12px] font-semibold tabular-nums ${
+                  member.dueAmount > 0 ? "text-amber-300" : "text-emerald-400"
+                }`}
+              >
+                {formatINR(member.dueAmount)}
+              </p>
+            </div>
+            <Link
+              href={`/owner/members/${member.id}/card`}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#0a8cff]/35 bg-[#0a8cff]/10 px-3 py-2 text-[11px] font-semibold text-[#7cc4ff] transition hover:bg-[#0a8cff]/20"
+            >
+              <CreditCard className="h-3.5 w-3.5" /> Card
+            </Link>
+          </div>
         </div>
 
         <MemberActions
@@ -247,19 +277,36 @@ export default async function MemberProfilePage({
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="membership">Membership ({member.subscriptions.length})</TabsTrigger>
           <TabsTrigger value="attendance">Attendance</TabsTrigger>
-          <TabsTrigger value="coaching">Diet & Workout</TabsTrigger>
-          <TabsTrigger value="documents">Documents</TabsTrigger>
+          <TabsTrigger value="coaching">Diet &amp; Workout</TabsTrigger>
+          <TabsTrigger value="documents">Documents ({documents.length})</TabsTrigger>
           <TabsTrigger value="timeline">Timeline</TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview" className="mt-4 space-y-4">
-          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-            <Detail icon={UserRound} label="Gender" value={member.gender ?? "—"} />
-            <Detail icon={CalendarDays} label="Date of birth" value={member.dob ?? "—"} />
-            <Detail icon={Phone} label="Phone" value={member.phone ? `+91 ${member.phone}` : "—"} />
-            <Detail icon={Mail} label="Email" value={member.email ?? "—"} />
-            <Detail icon={CreditCard} label="Member ID" value={member.memberCode} />
-            <Detail icon={CalendarDays} label="Joined" value={formatDateIST(member.joinedOn)} />
+          <div className="grid gap-4 lg:grid-cols-3">
+            <div className="grid gap-2.5 sm:grid-cols-2 lg:col-span-2">
+              <Detail icon={UserRound} label="Gender" value={member.gender ?? "—"} />
+              <Detail icon={CalendarDays} label="Date of birth" value={member.dob ? formatDateIST(member.dob) : "—"} />
+              <Detail icon={UserRound} label="Training type" value={custom.trainingType ?? custom.training_type ?? "General training"} />
+              <Detail icon={UserRound} label="Occupation" value={custom.occupation ?? "—"} />
+              <Detail icon={UserRound} label="Address" value={custom.address ?? "—"} />
+              <Detail icon={CalendarDays} label="Member since" value={formatDateIST(member.joinedOn)} />
+              <Detail icon={Phone} label="Phone" value={member.phone ? `+91 ${member.phone}` : "—"} />
+              <Detail icon={Mail} label="Email" value={member.email ?? "—"} />
+              <Detail icon={CreditCard} label="Member ID" value={member.memberCode} />
+            </div>
+
+            <div className="rounded-xl border border-white/[0.07] bg-[#0a0e13] p-5">
+              <h2 className="font-accent text-[10px] font-bold tracking-[0.18em] text-[#0a8cff] uppercase">
+                Batch
+              </h2>
+              <p className="mt-3 text-sm font-semibold text-white">
+                {member.batchName ?? "Not assigned to a batch."}
+              </p>
+              <p className="mt-1 text-[11px] text-white/40">
+                Assign or switch training batch from Members → Batches.
+              </p>
+            </div>
           </div>
 
           <div className="grid gap-4 md:grid-cols-2">

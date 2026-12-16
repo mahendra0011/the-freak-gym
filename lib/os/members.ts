@@ -149,6 +149,7 @@ export async function getMember(gymId: string, memberId: string) {
         pinHash: members.pinHash,
         customFieldsJson: members.customFieldsJson,
         batchId: members.batchId,
+        batchName: batches.name,
         medicalFlagsJson: members.medicalFlagsJson,
         emergencyContactJson: members.emergencyContactJson,
         name: users.name,
@@ -161,20 +162,44 @@ export async function getMember(gymId: string, memberId: string) {
       })
       .from(members)
       .innerJoin(users, eq(users.id, members.userId))
+      .leftJoin(batches, eq(batches.id, members.batchId))
       .where(and(eq(members.id, memberId), eq(members.gymId, gymId)))
       .limit(1);
 
     if (!row) return null;
 
-    const subs = await tx
-      .select()
-      .from(subscriptions)
-      .where(eq(subscriptions.memberId, memberId))
-      .orderBy(desc(subscriptions.start));
+    const [subs, dueRows] = await Promise.all([
+      tx
+        .select({
+          id: subscriptions.id,
+          planId: subscriptions.planId,
+          planName: membershipPlans.name,
+          start: subscriptions.start,
+          end: subscriptions.end,
+          status: subscriptions.status,
+          autoRenew: subscriptions.autoRenew,
+        })
+        .from(subscriptions)
+        .leftJoin(membershipPlans, eq(membershipPlans.id, subscriptions.planId))
+        .where(eq(subscriptions.memberId, memberId))
+        .orderBy(desc(subscriptions.start)),
+      tx
+        .select({
+          total: sql<string>`coalesce(sum(${dues.amount}), 0)`,
+        })
+        .from(dues)
+        .innerJoin(invoices, eq(invoices.id, dues.invoiceId))
+        .where(and(eq(invoices.memberId, memberId), eq(dues.status, "pending"))),
+    ]);
 
     // Never expose the PIN hash to client components — only whether one is set.
     const { pinHash, ...rest } = row;
-    return { ...rest, hasPin: Boolean(pinHash), subscriptions: subs };
+    return {
+      ...rest,
+      hasPin: Boolean(pinHash),
+      dueAmount: Number(dueRows[0]?.total ?? 0),
+      subscriptions: subs,
+    };
   });
 }
 

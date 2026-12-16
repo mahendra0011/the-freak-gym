@@ -29,31 +29,40 @@ export default async function MemberCardPage({
 
   const theme = {
     modern: {
-      wrap: "border-[#0a8cff]/30 bg-gradient-to-br from-[#0a0e13] via-[#081018] to-[#0a0e13] text-white shadow-[0_30px_80px_-40px_rgba(10,140,255,.5)]",
-      muted: "text-white/40",
-      faint: "text-white/35",
-      faint2: "text-white/45",
+      wrap: "border-[#0a8cff]/35 bg-[#080d14] text-white shadow-[0_30px_80px_-36px_rgba(10,140,255,.55)]",
+      header: "bg-gradient-to-r from-[#062442] via-[#0a3663] to-[#062442] text-white border-b border-[#0a8cff]/25",
+      muted: "text-white/50",
+      faint: "text-white/45",
+      faint2: "text-white/60",
       border: "border-white/[0.08]",
-      photoBox: "border-white/15 bg-white/[0.04]",
-      initials: "text-white/50",
+      box: "border-white/[0.08] bg-white/[0.03]",
+      photoBox: "border-[#0a8cff]/35 bg-white/[0.05]",
+      initials: "text-[#7cc4ff]",
+      badge: "border-emerald-400/35 bg-emerald-400/15 text-emerald-300",
     },
     classic: {
-      wrap: "border-stone-300 bg-[#faf7f0] text-stone-900 shadow-[0_30px_80px_-40px_rgba(120,100,60,.55)]",
+      wrap: "border-stone-300 bg-[#faf7f0] text-stone-900 shadow-[0_30px_80px_-40px_rgba(120,100,60,.45)]",
+      header: "bg-gradient-to-r from-[#0b4f4a] to-[#0f6b63] text-white border-b border-emerald-900/20",
       muted: "text-stone-500",
-      faint: "text-stone-400",
-      faint2: "text-stone-500",
+      faint: "text-stone-500",
+      faint2: "text-stone-600",
       border: "border-stone-200",
-      photoBox: "border-stone-200 bg-stone-100",
-      initials: "text-stone-400",
+      box: "border-stone-200/80 bg-white/80",
+      photoBox: "border-stone-300 bg-stone-100",
+      initials: "text-stone-600",
+      badge: "border-emerald-600/30 bg-emerald-500/15 text-emerald-800",
     },
     bold: {
-      wrap: "border-[#0a8cff] bg-[#0a8cff] text-[#031018] shadow-[0_30px_80px_-30px_rgba(10,140,255,.85)]",
-      muted: "text-[#031018]/70",
-      faint: "text-[#031018]/55",
-      faint2: "text-[#031018]/70",
-      border: "border-[#031018]/15",
-      photoBox: "border-[#031018]/25 bg-white/20",
-      initials: "text-[#031018]/60",
+      wrap: "border-[#0a8cff] bg-gradient-to-br from-[#0a8cff] via-[#0672d6] to-[#044e99] text-white shadow-[0_30px_80px_-30px_rgba(10,140,255,.85)]",
+      header: "bg-black/20 text-white border-b border-white/15",
+      muted: "text-white/75",
+      faint: "text-white/70",
+      faint2: "text-white/85",
+      border: "border-white/20",
+      box: "border-white/20 bg-black/15",
+      photoBox: "border-white/40 bg-white/15",
+      initials: "text-white",
+      badge: "border-white/35 bg-white/20 text-white",
     },
   }[design];
 
@@ -141,75 +150,86 @@ export default async function MemberCardPage({
         )}
       </div>
 
-      <div className={`overflow-hidden rounded-2xl border p-6 ${theme.wrap}`}>
-        <div className="flex items-start justify-between">
-          <div className="flex items-center gap-3">
+      <div className={`overflow-hidden rounded-3xl border ${theme.wrap}`}>
+        {/* Top brand banner */}
+        <div className={`flex items-center justify-between gap-4 px-6 py-5 ${theme.header}`}>
+          <div className="flex items-center gap-3.5">
             <img
               src="/images/logo.jpg"
               alt="The Freak Gym"
-              className="h-10 w-10 rounded-full object-cover ring-1 ring-white/20"
+              className="h-12 w-12 shrink-0 rounded-full object-cover ring-2 ring-white/25"
             />
             <div>
-              <p className="font-display text-xl leading-none uppercase">
-                THE FREAK <span className="text-[#0a8cff]">GYM</span>
+              <p className="font-display text-2xl leading-none tracking-tight uppercase">
+                THE FREAK <span className="text-[#38bdf8]">GYM</span>
               </p>
-              <p className="mt-1 text-[10px] tracking-wide text-white/40 uppercase">
-                Membership Card · Sadar, Jabalpur
+              <p className="mt-1 text-[11px] font-medium text-white/75">
+                Anshul Prajapati · +91 9630947917
               </p>
             </div>
           </div>
-          <IdCard className="h-6 w-6 text-[#0a8cff]/60" />
+          <div className="flex items-center gap-2">
+            <span className="rounded-full border border-white/25 bg-white/10 px-2.5 py-1 text-[10px] font-bold tracking-wider uppercase">
+              {member.status.replace(/_/g, " ")}
+            </span>
+            <IdCard className="hidden h-5 w-5 text-white/70 sm:block" />
+          </div>
         </div>
 
-        <div className="mt-6 flex flex-wrap items-center gap-5">
-          <div className={`relative h-28 w-28 shrink-0 overflow-hidden rounded-xl border ${theme.photoBox}`}>
-            {member.photoUrl ? (
-              <Image src={member.photoUrl} alt={member.name} fill sizes="112px" className="object-cover" unoptimized />
-            ) : (
-              <span className={`flex h-full items-center justify-center font-display text-3xl ${theme.initials}`}>
-                {member.name.split(" ").map((p) => p[0]).slice(0, 2).join("")}
-              </span>
+        {/* Card body */}
+        <div className="p-6">
+          <div className="flex flex-wrap items-center gap-5">
+            <div className={`relative h-24 w-24 shrink-0 overflow-hidden rounded-full border-2 ${theme.photoBox}`}>
+              {member.photoUrl ? (
+                <Image src={member.photoUrl} alt={member.name} fill sizes="96px" className="object-cover" unoptimized />
+              ) : (
+                <span className={`flex h-full items-center justify-center font-display text-3xl ${theme.initials}`}>
+                  {member.name.split(" ").map((p) => p[0]).slice(0, 2).join("")}
+                </span>
+              )}
+            </div>
+
+            <div className="min-w-0 flex-1">
+              <p className="font-display text-3xl leading-tight uppercase">{member.name}</p>
+              <p className={`mt-1 text-[12px] font-medium tabular-nums ${theme.faint2}`}>
+                ID: {member.memberCode}
+                {member.phone ? ` · +91 ${member.phone}` : ""}
+              </p>
+            </div>
+
+            {qrDataUrl && (
+              <div className="shrink-0 rounded-2xl bg-white p-2.5 shadow-md ring-1 ring-black/10">
+                <Image src={qrDataUrl} alt="Entry QR" width={112} height={112} unoptimized className="h-[112px] w-[112px]" />
+              </div>
             )}
           </div>
 
-          <div className="min-w-0 flex-1">
-            <p className="font-display text-3xl uppercase">{member.name}</p>
-            <p className={`mt-1 text-[12px] tabular-nums ${theme.faint2}`}>
-              {member.memberCode}
-              {member.phone ? ` · +91 ${member.phone}` : ""}
-            </p>
-            <div className="mt-3 grid grid-cols-2 gap-x-6 gap-y-1.5 text-[12px]">
-              <p className={theme.muted}>
-                Status <span className="ml-1 font-semibold capitalize">{member.status}</span>
+          <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className={`rounded-xl border px-3.5 py-2.5 ${theme.box}`}>
+              <p className={`text-[10px] font-semibold uppercase tracking-wider ${theme.muted}`}>Plan</p>
+              <p className="mt-1 truncate text-[13px] font-bold">
+                {current?.planName ?? "No active plan"}
               </p>
-              <p className={theme.muted}>
-                Joined <span className="ml-1 font-semibold tabular-nums">{formatDateIST(member.joinedOn)}</span>
+            </div>
+            <div className={`rounded-xl border px-3.5 py-2.5 ${theme.box}`}>
+              <p className={`text-[10px] font-semibold uppercase tracking-wider ${theme.muted}`}>Start</p>
+              <p className="mt-1 text-[13px] font-bold tabular-nums">
+                {current ? formatDateIST(current.start) : formatDateIST(member.joinedOn)}
               </p>
-              {current && (
-                <>
-                  <p className={theme.muted}>
-                    Plan valid till{" "}
-                    <span className="ml-1 font-semibold tabular-nums">{formatDateIST(current.end)}</span>
-                  </p>
-                  <p className={theme.muted}>
-                    Status <span className="ml-1 font-semibold capitalize">{current.status}</span>
-                  </p>
-                </>
-              )}
+            </div>
+            <div className={`rounded-xl border px-3.5 py-2.5 ${theme.box}`}>
+              <p className={`text-[10px] font-semibold uppercase tracking-wider ${theme.muted}`}>Expiry</p>
+              <p className="mt-1 text-[13px] font-bold tabular-nums">
+                {current ? formatDateIST(current.end) : "—"}
+              </p>
             </div>
           </div>
 
-          {qrDataUrl && (
-            <div className="shrink-0 rounded-xl bg-white p-2.5">
-              <Image src={qrDataUrl} alt="Entry QR" width={120} height={120} unoptimized className="h-[120px] w-[120px]" />
-            </div>
-          )}
+          <p className={`mt-5 border-t pt-3.5 text-[10.5px] leading-relaxed ${theme.border} ${theme.faint}`}>
+            {site.address} · {site.phone} · Scan your QR at the reception gate on entry.
+            This card cannot be transferred to anyone else.
+          </p>
         </div>
-
-        <p className={`mt-5 border-t pt-3 text-[10px] leading-relaxed ${theme.border} ${theme.faint}`}>
-          {site.address} · {site.phone} · Scan your QR at the reception gate on entry.
-          This card cannot be transferred to anyone else.
-        </p>
       </div>
 
       <p className="mt-3 text-center text-[10px] text-white/30 print:hidden">
