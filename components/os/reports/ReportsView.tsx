@@ -18,6 +18,7 @@ import PageHeader from "@/components/os/PageHeader";
 import StatCard from "@/components/os/StatCard";
 import { TrendArea, TrendBars } from "@/components/os/charts";
 import ReportsFilters from "./ReportsFilters";
+import ReportsCardsTabs from "./ReportsCardsTabs";
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const HOURS = [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21];
 
@@ -206,6 +207,21 @@ export default function ReportsView({
 
       <ReportsFilters initial={filter} plans={data.plans} branches={data.branches} />
 
+      <ReportsCardsTabs
+        periodLabel={data.periodLabel}
+        collectionPeriod={data.collectionMonth}
+        salesRows={data.salesRows}
+        dueCards={data.dueCards}
+        exportLinks={[
+          { label: "GST invoices CSV", hint: "GST tax breakdown", href: exportHref("gst") },
+          { label: "Collection CSV", hint: "All payments in period", href: exportHref("collection") },
+          { label: "Expenses CSV", hint: "Expenses by category", href: exportHref("expenses") },
+          { label: "Plan Due CSV", hint: "Expiring memberships", href: exportHref("plan-due") },
+          { label: "Dues CSV", hint: "Pending member dues", href: exportHref("dues") },
+          { label: "Members CSV", hint: "Full member directory", href: exportHref("members") },
+          { label: "P&L PDF", hint: "Monthly profit & loss statement", href: exportHref("pl-pdf") },
+        ]}
+      >
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {kpis.map(({ label, value, icon: Icon, accent }) => (
           <StatCard key={label} label={label} value={value} icon={Icon} accent={accent} />
@@ -957,6 +973,7 @@ export default function ReportsView({
           Demo data · connect DATABASE_URL to see real reports.
         </p>
       )}
+      </ReportsCardsTabs>
     </div>
   );
 }

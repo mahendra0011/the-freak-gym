@@ -65,7 +65,8 @@ export const OWNER_NAV: NavGroup[] = [
   {
     label: "Home",
     items: [
-      { href: "/owner", label: "Dashboard", icon: LayoutDashboard, perm: null, keywords: ["home", "overview", "today"] },
+      { href: "/owner", label: "Dashboard", icon: LayoutDashboard, perm: null, keywords: ["home", "today"] },
+      { href: "/owner/overview", label: "Overview", icon: BarChart3, perm: null, keywords: ["overview", "membership", "finance", "attendance"] },
       { href: "/owner/attention", label: "Needs Attention", icon: AlertTriangle, perm: null, badge: "live", keywords: ["alerts", "dues", "expiring"] },
       { href: "/owner/notifications", label: "Notifications", icon: Bell, perm: null, keywords: ["bell", "updates", "inbox"] },
       { href: "/owner/approvals", label: "Approvals", icon: CheckCheck, perm: null, keywords: ["requests", "leave", "refund"] },

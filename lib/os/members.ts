@@ -31,14 +31,28 @@ export type MemberListRow = {
   name: string;
   phone: string | null;
   photoUrl: string | null;
+  gender?: string | null;
+  dob?: string | null;
   status: string;
   joinedOn: string;
   planEnd: string | null;
+  planStart?: string | null;
+  planName?: string | null;
   batchName: string | null;
   hasDues: boolean;
+  dueAmount?: number;
+  ptEnd?: string | null;
+  hasPt?: boolean;
+  hasActivePt?: boolean;
+  hasBiometric?: boolean;
+  isDeleted?: boolean;
+  updatedAt?: string | null;
 };
 
-export async function listMembers(gymId: string): Promise<MemberListRow[]> {
+export async function listMembers(
+  gymId: string,
+  opts?: { includeDeleted?: boolean }
+): Promise<MemberListRow[]> {
   return withTenant(gymId, async (tx) => {
     const rows = await tx
       .select({
@@ -47,11 +61,19 @@ export async function listMembers(gymId: string): Promise<MemberListRow[]> {
         name: users.name,
         phone: users.phone,
         photoUrl: users.photoUrl,
+        gender: users.gender,
+        dob: sql<string | null>`to_char(${users.dob}, 'YYYY-MM-DD')`,
         status: members.status,
         joinedOn: members.joinedOn,
         planEnd: sql<
           string | null
-        >`(select to_char(max(${subscriptions.end}), 'YYYY-MM-DD') from ${subscriptions} where ${subscriptions.memberId} = ${members.id} and ${subscriptions.status} = 'active')`,
+        >`(select to_char(max(${subscriptions.end}), 'YYYY-MM-DD') from ${subscriptions} where ${subscriptions.memberId} = ${members.id})`,
+        planStart: sql<
+          string | null
+        >`(select to_char(s.start, 'YYYY-MM-DD') from ${subscriptions} s where s.member_id = ${members.id} order by s.end desc limit 1)`,
+        planName: sql<
+          string | null
+        >`(select mp.name from ${subscriptions} s join membership_plans mp on mp.id = s.plan_id where s.member_id = ${members.id} order by s.end desc limit 1)`,
         batchName: sql<
           string | null
         >`(select b.name from batches b where b.id = ${members.batchId})`,
@@ -59,17 +81,39 @@ export async function listMembers(gymId: string): Promise<MemberListRow[]> {
           select 1 from invoices i
           where i.member_id = ${members.id} and i.status in ('issued','partially_paid')
         )`,
+        dueAmount: sql<number>`coalesce((select sum(d.amount) from dues d join invoices i on i.id = d.invoice_id where i.member_id = ${members.id} and d.status = 'pending'), 0)::float8`,
+        ptEnd: sql<
+          string | null
+        >`(select to_char(max(p.expiry), 'YYYY-MM-DD') from pt_packs p where p.member_id = ${members.id})`,
+        hasPt: sql<boolean>`exists (select 1 from pt_packs p where p.member_id = ${members.id})`,
+        hasActivePt: sql<boolean>`exists (
+          select 1 from pt_packs p
+          where p.member_id = ${members.id}
+            and (p.expiry is null or p.expiry >= current_date)
+            and p.sessions_used < p.sessions_total
+        )`,
+        hasBiometric: sql<boolean>`(${members.cardNumber} is not null or ${members.pinHash} is not null)`,
+        isDeleted: sql<boolean>`${members.deletedAt} is not null`,
+        updatedAt: sql<string | null>`to_char(${members.updatedAt}, 'YYYY-MM-DD"T"HH24:MI:SS')`,
       })
       .from(members)
       .innerJoin(users, eq(users.id, members.userId))
-      .where(sql`${members.deletedAt} is null`)
+      .where(opts?.includeDeleted ? sql`true` : sql`${members.deletedAt} is null`)
       // Expiring first (M5): soonest plan end first, no-plan members last
       .orderBy(
         sql`(select max(${subscriptions.end}) from ${subscriptions} where ${subscriptions.memberId} = ${members.id} and ${subscriptions.status} = 'active') asc nulls last`,
         desc(members.createdAt)
       );
 
-    return rows.map((r) => ({ ...r, hasDues: Boolean(r.hasDues) }));
+    return rows.map((r) => ({
+      ...r,
+      hasDues: Boolean(r.hasDues) || Number(r.dueAmount ?? 0) > 0,
+      dueAmount: Number(r.dueAmount ?? 0),
+      hasPt: Boolean(r.hasPt),
+      hasActivePt: Boolean(r.hasActivePt),
+      hasBiometric: Boolean(r.hasBiometric),
+      isDeleted: Boolean(r.isDeleted),
+    }));
   });
 }
 

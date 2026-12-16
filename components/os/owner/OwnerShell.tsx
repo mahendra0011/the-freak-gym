@@ -350,13 +350,16 @@ export default function OwnerShell({
   };
 
   return (
-    <div data-os className="os-app-bg min-h-dvh text-os-text">
+    <div
+      data-os
+      className="os-app-bg flex min-h-dvh flex-col text-os-text lg:h-dvh lg:flex-row lg:overflow-hidden"
+    >
       <CommandPalette role={user.role} perms={perms} />
 
       {/* Desktop rail */}
       <aside
         className={cn(
-          "os-sidebar fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-os-line transition-[width] duration-300 lg:flex",
+          "os-sidebar z-40 hidden shrink-0 flex-col border-r border-os-line transition-[width] duration-300 lg:flex lg:h-dvh lg:overflow-hidden",
           collapsed ? "w-[72px]" : "w-[264px]"
         )}
       >
@@ -378,13 +381,8 @@ export default function OwnerShell({
         </div>
       )}
 
-      <div
-        className={cn(
-          "transition-[padding] duration-300",
-          collapsed ? "lg:pl-[72px]" : "lg:pl-[264px]"
-        )}
-      >
-        <header className="os-glass sticky top-0 z-30 border-b border-os-line">
+      <div className="flex min-w-0 flex-1 flex-col lg:h-dvh lg:overflow-hidden">
+        <header className="os-glass sticky top-0 z-30 shrink-0 border-b border-os-line lg:static">
           <span
             aria-hidden
             className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-os-accent/45 to-transparent"
@@ -704,7 +702,12 @@ export default function OwnerShell({
           </div>
         </header>
 
-        <main className="px-4 pb-10 pt-5 sm:px-6 lg:px-8">{children}</main>
+        <main
+          data-lenis-prevent
+          className="flex-1 px-4 pb-10 pt-5 sm:px-6 lg:overflow-y-auto lg:overscroll-contain lg:px-8"
+        >
+          {children}
+        </main>
       </div>
 
       {/* Keyboard shortcuts sheet */}

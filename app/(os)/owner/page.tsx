@@ -474,6 +474,7 @@ export default async function OwnerDashboardPage() {
         />
       </div>
 
+
       {/* Hero Control Card (5 cols) + Collection Trend (7 cols) */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <div className="relative flex flex-col justify-between overflow-hidden rounded-2xl bg-gradient-to-br from-[#0A3BFF] via-[#0A8CFF] to-[#00C8FF] p-6 text-white shadow-[0_24px_60px_-24px_rgba(10,140,255,0.65)] ring-1 ring-white/15 lg:col-span-5">

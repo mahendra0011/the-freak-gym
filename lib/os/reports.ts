@@ -18,12 +18,14 @@ import { addDays, daysBetween, todayIST } from "./membership";
 
 export type ReportPeriod =
   | "today"
+  | "yesterday"
   | "7d"
   | "month"
   | "last_month"
   | "3m"
   | "6m"
   | "year"
+  | "all"
   | "custom";
 
 export type DueWindow = "7d" | "14d" | "30d" | "expired";
@@ -36,6 +38,38 @@ export type ReportsFilter = {
   dueWindow?: DueWindow;
   planId?: string;
   branchId?: string;
+};
+
+export type SalesCardRow = {
+  id: string;
+  memberId: string | null;
+  memberName: string;
+  memberCode: string | null;
+  phone: string | null;
+  photoUrl: string | null;
+  amount: number;
+  paidOn: string;
+  mode: string;
+  invoiceNumber: string;
+  stillDue: number;
+  planName: string | null;
+  planType: "membership" | "pt";
+};
+
+export type DueCardRow = {
+  id: string;
+  memberId: string;
+  memberName: string;
+  memberCode: string;
+  phone: string | null;
+  photoUrl: string | null;
+  planName: string | null;
+  purchasedOn: string;
+  expiresOn: string | null;
+  totalAmount: number;
+  paidAmount: number;
+  dueAmount: number;
+  isPt: boolean;
 };
 
 export type ReportsData = {
@@ -82,9 +116,11 @@ export type ReportsData = {
   }[];
   plans: { id: string; name: string }[];
   branches: { id: string; name: string }[];
+  salesRows?: SalesCardRow[];
+  dueCards?: DueCardRow[];
 };
 
-const VALID_MODES = new Set(["cash", "upi", "card", "netbanking", "cheque", "online"]);
+const VALID_MODES = new Set(["cash", "upi", "card", "netbanking", "bank_transfer", "cheque", "online"]);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -110,6 +146,13 @@ export function resolveReportWindow(filter: ReportsFilter = {}): {
   }
   if (period === "today") {
     return { period, from: today, to: today, label: "Today" };
+  }
+  if (period === "yesterday") {
+    const y = addDays(today, -1);
+    return { period, from: y, to: y, label: "Yesterday" };
+  }
+  if (period === "all") {
+    return { period, from: "2020-01-01", to: today, label: "All time" };
   }
   if (period === "7d") {
     return { period, from: addDays(today, -6), to: today, label: "Last 7 days" };
@@ -153,7 +196,7 @@ export async function getReports(
 
   // Independent read groups run in parallel on pooled connections
   // (a single transaction would serialize every query on one connection).
-  const [optionsG, collectionsG, expensesG, membersG, duesG, leadsG, trendG, plansG, activityG] =
+  const [optionsG, collectionsG, expensesG, membersG, duesG, leadsG, trendG, plansG, activityG, cardsG] =
     await Promise.all([
     withTenant(gymId, async (tx) => {
     // Dropdown metadata
@@ -490,6 +533,116 @@ export async function getReports(
         : null;
       return { heatmap, inactiveMembers, retention };
     }),
+    withTenant(gymId, async (tx) => {
+      const [rawSales, rawDues] = await Promise.all([
+        tx
+          .select({
+            id: payments.id,
+            memberId: invoices.memberId,
+            memberName: sql<string>`coalesce(${users.name}, 'Walk-in')`,
+            memberCode: members.memberCode,
+            phone: users.phone,
+            photoUrl: users.photoUrl,
+            amount: payments.amount,
+            paidOn: sql<string>`to_char(${payments.paidAt} AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD')`,
+            mode: payments.mode,
+            invoiceNumber: invoices.invoiceNo,
+            stillDue: sql<number>`coalesce((select sum(d.amount) from dues d where d.invoice_id = ${invoices.id} and d.status = 'pending'), 0)::float8`,
+            planName: sql<string | null>`coalesce(
+              (select mp.name from ${subscriptions} s join membership_plans mp on mp.id = s.plan_id where s.member_id = ${invoices.memberId} order by s.end desc limit 1),
+              ${invoices.notes}
+            )`,
+            isPt: sql<boolean>`coalesce((select mp.is_pt from ${subscriptions} s join membership_plans mp on mp.id = s.plan_id where s.member_id = ${invoices.memberId} order by s.end desc limit 1), false)`,
+          })
+          .from(payments)
+          .innerJoin(invoices, eq(invoices.id, payments.invoiceId))
+          .leftJoin(members, eq(members.id, invoices.memberId))
+          .leftJoin(users, eq(users.id, members.userId))
+          .where(
+            and(
+              eq(invoices.gymId, gymId),
+              gte(payments.paidAt, fromStartDate),
+              lte(payments.paidAt, toEndDate),
+              ...(modeFilter ? [eq(payments.mode, modeFilter as never)] : []),
+              ...(branchFilter ? [eq(members.branchId, branchFilter)] : [])
+            )
+          )
+          .orderBy(desc(payments.paidAt))
+          .limit(180),
+        tx
+          .select({
+            id: dues.id,
+            memberId: members.id,
+            memberName: users.name,
+            memberCode: members.memberCode,
+            phone: users.phone,
+            photoUrl: users.photoUrl,
+            totalAmount: invoices.total,
+            dueAmount: dues.amount,
+            purchasedOn: sql<string>`to_char(${invoices.issuedAt} AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD')`,
+            planName: sql<string | null>`coalesce(
+              (select mp.name from ${subscriptions} s join membership_plans mp on mp.id = s.plan_id where s.member_id = ${members.id} order by s.end desc limit 1),
+              ${invoices.notes}
+            )`,
+            expiresOn: sql<string | null>`(select to_char(max(s.end), 'YYYY-MM-DD') from ${subscriptions} s where s.member_id = ${members.id})`,
+            isPt: sql<boolean>`coalesce(
+              (select mp.is_pt from ${subscriptions} s join membership_plans mp on mp.id = s.plan_id where s.member_id = ${members.id} order by s.end desc limit 1),
+              exists(select 1 from ${ptPacks} p where p.member_id = ${members.id})
+            )`,
+          })
+          .from(dues)
+          .innerJoin(invoices, eq(invoices.id, dues.invoiceId))
+          .innerJoin(members, eq(members.id, invoices.memberId))
+          .innerJoin(users, eq(users.id, members.userId))
+          .where(
+            and(
+              eq(invoices.gymId, gymId),
+              eq(dues.status, "pending"),
+              ...(branchFilter ? [eq(members.branchId, branchFilter)] : [])
+            )
+          )
+          .orderBy(desc(invoices.issuedAt))
+          .limit(200),
+      ]);
+
+      const salesRows: SalesCardRow[] = rawSales.map((r) => ({
+        id: r.id,
+        memberId: r.memberId,
+        memberName: r.memberName,
+        memberCode: r.memberCode,
+        phone: r.phone,
+        photoUrl: r.photoUrl,
+        amount: Number(r.amount),
+        paidOn: r.paidOn,
+        mode: r.mode,
+        invoiceNumber: r.invoiceNumber,
+        stillDue: Number(r.stillDue ?? 0),
+        planName: r.planName,
+        planType: r.isPt ? "pt" : "membership",
+      }));
+
+      const dueCards: DueCardRow[] = rawDues.map((r) => {
+        const total = Number(r.totalAmount);
+        const due = Number(r.dueAmount);
+        return {
+          id: r.id,
+          memberId: r.memberId,
+          memberName: r.memberName,
+          memberCode: r.memberCode,
+          phone: r.phone,
+          photoUrl: r.photoUrl,
+          planName: r.planName,
+          purchasedOn: r.purchasedOn,
+          expiresOn: r.expiresOn,
+          totalAmount: total,
+          paidAmount: Math.max(0, total - due),
+          dueAmount: due,
+          isPt: Boolean(r.isPt),
+        };
+      });
+
+      return { salesRows, dueCards };
+    }),
     ]);
   const { planOptions, branchOptions } = optionsG;
   const { todayRow, modeRows, collectionPeriod } = collectionsG;
@@ -500,6 +653,7 @@ export async function getReports(
   const { trend } = trendG;
   const { planDueRows, planBreakRows, ptDueRows, sourceRows } = plansG;
   const { heatmap, inactiveMembers, retention } = activityG;
+  const { salesRows, dueCards } = cardsG;
 
     return {
       periodLabel: win.label,
@@ -550,5 +704,7 @@ export async function getReports(
       inactiveMembers,
       plans: planOptions,
       branches: branchOptions,
+      salesRows,
+      dueCards,
     };
 }

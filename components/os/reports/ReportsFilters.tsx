@@ -93,12 +93,14 @@ export default function ReportsFilters({
           className={FIELD}
         >
           <option value="today">Today</option>
+          <option value="yesterday">Yesterday</option>
           <option value="7d">Last 7 days</option>
           <option value="month">This month</option>
           <option value="last_month">Last month</option>
           <option value="3m">Last 3 months</option>
           <option value="6m">Last 6 months</option>
           <option value="year">This year</option>
+          <option value="all">All time</option>
           <option value="custom">Custom range</option>
         </select>
 
@@ -142,6 +144,9 @@ export default function ReportsFilters({
           <option value="upi">UPI</option>
           <option value="cash">Cash</option>
           <option value="card">Card</option>
+          <option value="online">Online</option>
+          <option value="bank_transfer">Bank Transfer</option>
+          <option value="cheque">Cheque</option>
           <option value="netbanking">Netbanking</option>
           <option value="cheque">Cheque</option>
           <option value="online">Online</option>

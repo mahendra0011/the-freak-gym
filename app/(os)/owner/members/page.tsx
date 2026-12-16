@@ -7,6 +7,7 @@ import {
   listDeletedMembers,
   listDuplicateSuspects,
   listMembers,
+  listPlans,
   listUpcomingBirthdays,
   type BirthdayRow,
   type DeletedMemberRow,
@@ -24,65 +25,26 @@ import type { BatchOption } from "@/lib/os/batch-types";
 
 export const metadata: Metadata = { title: "Members" };
 
-const DEMO: MemberListRow[] = [
-  {
-    id: "demo-1",
-    memberCode: "FRK-0001",
-    name: "Rahul Verma",
-    phone: "9876543210",
-    photoUrl: null,
-    status: "active",
-    joinedOn: "2026-09-12",
-    planEnd: "2026-12-20",
-    batchName: "Morning batch",
-    hasDues: false,
-  },
-  {
-    id: "demo-2",
-    memberCode: "FRK-0002",
-    name: "Priya Singh",
-    phone: "9123456780",
-    photoUrl: null,
-    status: "expiring_soon",
-    joinedOn: "2026-06-02",
-    planEnd: "2026-12-16",
-    batchName: "Evening batch",
-    hasDues: false,
-  },
-  {
-    id: "demo-3",
-    memberCode: "FRK-0003",
-    name: "Amit Kumar",
-    phone: "9988776655",
-    photoUrl: null,
-    status: "expired",
-    joinedOn: "2026-03-18",
-    planEnd: "2026-11-30",
-    batchName: null,
-    hasDues: true,
-  },
-  {
-    id: "demo-4",
-    memberCode: "FRK-0004",
-    name: "Neha Sahu",
-    phone: "9090909090",
-    photoUrl: null,
-    status: "frozen",
-    joinedOn: "2026-10-05",
-    planEnd: "2026-12-28",
-    batchName: "Morning batch",
-    hasDues: false,
-  },
-];
-
-export default async function MembersPage() {
+export default async function MembersPage({
+  searchParams,
+}: {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const user = await requirePermission("members.view");
+  const sp = (await searchParams) ?? {};
+  const initialStatus =
+    typeof sp.status === "string"
+      ? sp.status
+      : Array.isArray(sp.status)
+        ? sp.status[0]
+        : "all";
 
   let rows: MemberListRow[] = [];
   let batches: BatchOption[] = [];
   let birthdays: BirthdayRow[] = [];
   let duplicates: DuplicateGroup[] = [];
   let deleted: DeletedMemberRow[] = [];
+  let planNames: string[] = [];
   let trainers: { id: string; name: string }[] = [];
   let demo = false;
 
@@ -91,13 +53,20 @@ export default async function MembersPage() {
     rows = [];
     batches = [];
     try {
-      [rows, batches, birthdays, duplicates, deleted] = await Promise.all([
-        listMembers(user.gymId),
+      const [mRows, bRows, bdays, dupes, delRows, plans] = await Promise.all([
+        listMembers(user.gymId, { includeDeleted: true }),
         listBatches(user.gymId),
         listUpcomingBirthdays(user.gymId, 14).catch(() => []),
         listDuplicateSuspects(user.gymId).catch(() => []),
         listDeletedMembers(user.gymId).catch(() => []),
+        listPlans(user.gymId).catch(() => []),
       ]);
+      rows = mRows;
+      batches = bRows;
+      birthdays = bdays;
+      duplicates = dupes;
+      deleted = delRows;
+      planNames = plans.map((p) => p.name);
       trainers = (await listStaff(user.gymId).catch(() => [])).map((s) => ({
         id: s.id,
         name: s.name ?? "Trainer",
@@ -105,17 +74,9 @@ export default async function MembersPage() {
     } catch {
       // keep the live empty state; a DB error must never show demo rows
     }
-  } else {
-    demo = true;
   }
 
-  if (demo) {
-    rows = DEMO;
-    batches = [
-      { id: "demo-b-1", name: "Morning batch", timing: "6–8 AM" },
-      { id: "demo-b-2", name: "Evening batch", timing: "6–9 PM" },
-    ];
-  }
+  const nonDeletedRows = rows.filter((r) => !r.isDeleted);
 
   return (
     <div className="mx-auto max-w-7xl space-y-5">
@@ -125,7 +86,7 @@ export default async function MembersPage() {
           <>
             Members{" "}
             <span className="rounded-full bg-os-raised px-2.5 py-1 align-middle text-[11px] font-medium text-os-muted tabular-nums normal-case">
-              {rows.length}
+              {nonDeletedRows.length}
             </span>
           </>
         }
@@ -140,7 +101,7 @@ export default async function MembersPage() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard
           label="Total members"
-          value={String(rows.length)}
+          value={String(nonDeletedRows.length)}
           hint="All time"
           icon={Users}
           accent="text-os-accent"
@@ -148,7 +109,7 @@ export default async function MembersPage() {
         />
         <StatCard
           label="Active"
-          value={String(rows.filter((r) => r.status === "active").length)}
+          value={String(nonDeletedRows.filter((r) => r.status === "active").length)}
           hint="Currently training"
           icon={CheckCircle2}
           accent="text-os-success"
@@ -156,7 +117,7 @@ export default async function MembersPage() {
         />
         <StatCard
           label="Expiring soon"
-          value={String(rows.filter((r) => r.status === "expiring_soon").length)}
+          value={String(nonDeletedRows.filter((r) => r.status === "expiring_soon").length)}
           hint="Renewal follow-up"
           icon={CalendarClock}
           accent="text-os-warning"
@@ -164,7 +125,7 @@ export default async function MembersPage() {
         />
         <StatCard
           label="With dues"
-          value={String(rows.filter((r) => r.hasDues).length)}
+          value={String(nonDeletedRows.filter((r) => r.hasDues).length)}
           hint="Payment pending"
           icon={Wallet}
           accent="text-os-danger"
@@ -247,7 +208,12 @@ export default async function MembersPage() {
         </div>
       )}
 
-      <MembersTable rows={rows} demo={demo} />
+      <MembersTable
+        rows={rows}
+        planNames={planNames}
+        initialStatus={initialStatus}
+        demo={demo}
+      />
 
       <BatchManager batches={batches} trainers={trainers} />
 

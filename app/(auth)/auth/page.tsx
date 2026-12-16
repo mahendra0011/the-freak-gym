@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import AuthShell from "@/components/auth/AuthShell";
-import { demoLoginEnabled, getSessionUser } from "@/lib/auth/session";
+import { getGoogleCredentials } from "@/lib/auth/google";
+import { getSessionUser } from "@/lib/auth/session";
 
 export const metadata: Metadata = {
   title: "Login / Join",
@@ -10,8 +11,18 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default async function AuthPage() {
+export default async function AuthPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
   const user = await getSessionUser();
   if (user) redirect(user.role === "member" ? "/member/dashboard" : "/owner");
-  return <AuthShell demoEnabled={demoLoginEnabled()} />;
+  const params = await searchParams;
+  return (
+    <AuthShell
+      googleEnabled={Boolean(getGoogleCredentials())}
+      oauthError={params.error ?? null}
+    />
+  );
 }

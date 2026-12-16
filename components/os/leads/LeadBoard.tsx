@@ -1,10 +1,23 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Plus, Target } from "lucide-react";
+import {
+  CalendarClock,
+  Check,
+  Columns3,
+  Download,
+  LayoutGrid,
+  MessageCircle,
+  MoreVertical,
+  Phone,
+  Plus,
+  Search,
+  Tag,
+  Target,
+} from "lucide-react";
 import {
   Dialog,
   DialogModalContent,
@@ -46,6 +59,17 @@ function sourceBadge(source: string | null | undefined) {
 const SELECT_CLASS =
   "flex h-10 w-full rounded-lg border border-input bg-secondary/60 px-3.5 py-2 text-sm text-foreground transition-colors focus:border-primary focus:bg-secondary focus-visible:outline-none";
 
+type StagePill = "all" | "initial" | "overdue" | "trial" | "negotiation" | "closed";
+
+const STAGE_PILLS: { value: StagePill; label: string }[] = [
+  { value: "all", label: "All" },
+  { value: "initial", label: "Initial Discussion" },
+  { value: "overdue", label: "Follow-up overdue" },
+  { value: "trial", label: "Trial" },
+  { value: "negotiation", label: "Payment / Negotiation" },
+  { value: "closed", label: "Closed" },
+];
+
 export default function LeadBoard({
   leads,
   demo = false,
@@ -54,6 +78,12 @@ export default function LeadBoard({
   demo?: boolean;
 }) {
   const router = useRouter();
+  const today = todayIST();
+  const [view, setView] = useState<"cards" | "board">("cards");
+  const [query, setQuery] = useState("");
+  const [stagePill, setStagePill] = useState<StagePill>("all");
+  const [limit, setLimit] = useState(36);
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [tempFilter, setTempFilter] = useState<string>("all");
   const [error, setError] = useState<string | null>(null);
@@ -78,9 +108,36 @@ export default function LeadBoard({
     },
   });
 
-  const visible = leads.filter(
-    (l) => tempFilter === "all" || l.temperature === tempFilter
-  );
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return leads.filter((l) => {
+      if (tempFilter !== "all" && l.temperature !== tempFilter) return false;
+      if (q) {
+        const hit =
+          l.name.toLowerCase().includes(q) ||
+          (l.phone ?? "").includes(q) ||
+          (l.interest ?? "").toLowerCase().includes(q);
+        if (!hit) return false;
+      }
+      if (stagePill === "initial" && l.stage !== "new" && l.stage !== "contacted") {
+        return false;
+      }
+      if (stagePill === "trial" && l.stage !== "trial_booked" && l.stage !== "trial_done") {
+        return false;
+      }
+      if (stagePill === "negotiation" && l.stage !== "negotiation") return false;
+      if (stagePill === "closed" && l.stage !== "joined" && l.stage !== "lost") return false;
+      if (stagePill === "overdue") {
+        const isOverdue =
+          Boolean(l.followUpDate) &&
+          l.followUpDate! <= today &&
+          l.stage !== "joined" &&
+          l.stage !== "lost";
+        if (!isOverdue) return false;
+      }
+      return true;
+    });
+  }, [leads, tempFilter, query, stagePill, today]);
 
   const submit = async (data: LeadValues) => {
     setError(null);
@@ -122,15 +179,75 @@ export default function LeadBoard({
         eyebrow="Pipeline"
         title={
           <>
-            Leads{" "}
+            Enquiries{" "}
             <span className="rounded-full bg-os-raised px-2.5 py-1 align-middle text-[11px] font-medium text-os-muted tabular-nums normal-case">
               {leads.length}
             </span>
           </>
         }
-        subtitle="From new enquiry to joined — pipeline with temperature tags."
+        subtitle="Walk-ins and phone leads. Follow up and convert them to members."
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-lg border border-os-line bg-os-inset p-0.5">
+              <button
+                type="button"
+                onClick={() => setView("cards")}
+                aria-label="Cards view"
+                className={cn(
+                  "rounded-md p-1.5 transition",
+                  view === "cards" ? "bg-os-accent text-white" : "text-os-muted hover:text-os-text"
+                )}
+              >
+                <LayoutGrid className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setView("board")}
+                aria-label="Kanban board view"
+                className={cn(
+                  "rounded-md p-1.5 transition",
+                  view === "board" ? "bg-os-accent text-white" : "text-os-muted hover:text-os-text"
+                )}
+              >
+                <Columns3 className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <a href="/api/v1/leads/export" className="os-btn os-btn-secondary os-btn-sm">
+              <Download className="h-3.5 w-3.5" /> Export CSV
+            </a>
+            <Button onClick={() => setAddOpen(true)}>
+              <Plus className="h-4 w-4" /> Add enquiry
+            </Button>
+          </div>
+        }
+      />
+
+      <div className="mt-4 space-y-3 rounded-2xl border border-os-line bg-os-surface p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {STAGE_PILLS.map((p) => {
+              const active = stagePill === p.value;
+              return (
+                <button
+                  key={p.value}
+                  type="button"
+                  onClick={() => {
+                    setStagePill(p.value);
+                    setLimit(36);
+                  }}
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-[11px] font-semibold transition",
+                    active
+                      ? "border-os-accent bg-os-accent-soft text-os-accent"
+                      : "border-os-line bg-os-inset text-os-secondary hover:text-os-text"
+                  )}
+                >
+                  {active && <Check className="h-3 w-3" />}
+                  {p.label}
+                </button>
+              );
+            })}
+          </div>
           <div className="os-segmented">
             {["all", ...LEAD_TEMPERATURES].map((t) => (
               <button
@@ -144,15 +261,26 @@ export default function LeadBoard({
               </button>
             ))}
           </div>
-          <Button onClick={() => setAddOpen(true)}>
-            <Plus className="h-4 w-4" /> Add lead
-          </Button>
-          <a href="/api/v1/leads/export" className="os-btn os-btn-secondary os-btn-sm">
-            Export CSV
-          </a>
-          </div>
-        }
-      />
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <label className="relative flex w-full max-w-md items-center">
+            <Search className="pointer-events-none absolute left-3 h-4 w-4 text-os-muted" />
+            <input
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setLimit(36);
+              }}
+              type="search"
+              placeholder="Search name, mobile or plan…"
+              className="os-input h-9 pl-9 text-[12px]"
+            />
+          </label>
+          <span className="text-[11px] text-os-muted tabular-nums">
+            Showing {visible.length} of {leads.length}
+          </span>
+        </div>
+      </div>
 
       {error && (
         <p className="mt-4 rounded-lg border border-[#ff4d4d]/30 bg-[#ff4d4d]/10 px-3.5 py-2.5 text-xs text-[#ff8a8a]">
@@ -181,6 +309,195 @@ export default function LeadBoard({
         </div>
       </div>
 
+      {view === "cards" ? (
+        <div className="mt-5 space-y-4">
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {visible.slice(0, limit).map((lead) => {
+              const due =
+                Boolean(lead.followUpDate) &&
+                lead.followUpDate! <= today &&
+                lead.stage !== "joined" &&
+                lead.stage !== "lost";
+              const digits = (lead.phone ?? "").replace(/\D/g, "").slice(-10);
+              const initials = lead.name
+                .split(" ")
+                .map((p) => p[0])
+                .slice(0, 2)
+                .join("")
+                .toUpperCase();
+              const stageLabel =
+                lead.stage === "new"
+                  ? "Initial Discussion"
+                  : LEAD_STAGE_LABEL[lead.stage as keyof typeof LEAD_STAGE_LABEL] ?? lead.stage;
+
+              return (
+                <div
+                  key={lead.id}
+                  className={cn(
+                    "flex flex-col justify-between rounded-2xl border border-os-line border-l-4 bg-os-surface p-4 transition hover:border-os-line-strong",
+                    due
+                      ? "border-l-rose-500"
+                      : lead.stage === "joined"
+                        ? "border-l-emerald-500"
+                        : "border-l-os-accent"
+                  )}
+                >
+                  <div>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-os-accent-soft text-xs font-bold text-os-accent">
+                          {initials || "?"}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate text-[14px] font-semibold text-os-text">
+                            {lead.name}
+                          </p>
+                          <p className="truncate text-[11px] text-os-muted tabular-nums">
+                            {digits ? `+91 ${digits}` : lead.phone ?? "No phone"}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="relative shrink-0">
+                        <button
+                          type="button"
+                          aria-label={`Actions for ${lead.name}`}
+                          onClick={() =>
+                            setOpenMenuId((cur) => (cur === lead.id ? null : lead.id))
+                          }
+                          className="rounded-lg p-1 text-os-muted hover:bg-os-inset hover:text-os-text"
+                        >
+                          <MoreVertical className="h-4 w-4" />
+                        </button>
+                        {openMenuId === lead.id && (
+                          <div
+                            onMouseLeave={() => setOpenMenuId(null)}
+                            className="absolute right-0 top-7 z-20 w-44 rounded-xl border border-os-line bg-os-raised p-1.5 shadow-xl"
+                          >
+                            {!demo &&
+                              lead.stage !== "trial_booked" &&
+                              lead.stage !== "joined" && (
+                                <button
+                                  type="button"
+                                  disabled={pending && busyId === lead.id}
+                                  onClick={() => {
+                                    setOpenMenuId(null);
+                                    startTrial(lead);
+                                  }}
+                                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12px] text-os-accent hover:bg-os-inset"
+                                >
+                                  Start 1-day trial
+                                </button>
+                              )}
+                            {LEAD_STAGES.filter((s) => s !== lead.stage).map((s) => (
+                              <button
+                                key={s}
+                                type="button"
+                                disabled={demo || (pending && busyId === lead.id)}
+                                onClick={() => {
+                                  setOpenMenuId(null);
+                                  move(lead, s);
+                                }}
+                                className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-[12px] text-os-text hover:bg-os-inset disabled:opacity-40"
+                              >
+                                <span>Move: {LEAD_STAGE_LABEL[s]}</span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      <span className="rounded-md border border-os-accent/30 bg-os-accent-soft px-2 py-0.5 text-[10px] font-semibold text-os-accent">
+                        {stageLabel}
+                      </span>
+                      {lead.interest && (
+                        <span className="inline-flex items-center gap-1 text-[11px] text-os-secondary">
+                          <Tag className="h-3 w-3 text-os-muted" />
+                          {lead.interest}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="mt-2.5 space-y-1 text-[11px]">
+                      {lead.followUpDate ? (
+                        <p
+                          className={cn(
+                            "flex items-center gap-1.5 font-medium",
+                            due ? "text-rose-400" : "text-os-secondary"
+                          )}
+                        >
+                          <CalendarClock className="h-3.5 w-3.5" />
+                          {due ? "Follow-up overdue" : "Follow-up"} ·{" "}
+                          {formatDateIST(lead.followUpDate)}
+                        </p>
+                      ) : (
+                        <p className="flex items-center gap-1.5 text-os-muted">
+                          <CalendarClock className="h-3.5 w-3.5" />
+                          No follow-up set
+                        </p>
+                      )}
+                      <p className="text-[10px] text-os-muted">
+                        Added {formatDateIST(lead.createdAt.slice(0, 10))}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-os-line/70 pt-2.5">
+                    <div className="flex items-center gap-3">
+                      {digits ? (
+                        <>
+                          <a
+                            href={`tel:+91${digits}`}
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-os-secondary hover:text-os-accent"
+                          >
+                            <Phone className="h-3.5 w-3.5" /> Call
+                          </a>
+                          <a
+                            href={`https://wa.me/91${digits}?text=${encodeURIComponent(
+                              `Hi ${lead.name}, following up on your enquiry at THE FREAK GYM!`
+                            )}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-400 hover:text-emerald-300"
+                          >
+                            <MessageCircle className="h-3.5 w-3.5" /> WhatsApp
+                          </a>
+                        </>
+                      ) : (
+                        <span className="text-[11px] text-os-muted">No phone</span>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={demo || (pending && busyId === lead.id)}
+                      onClick={() =>
+                        move(lead, lead.stage === "new" ? "contacted" : "negotiation")
+                      }
+                      className="text-[11px] font-semibold text-os-accent hover:underline disabled:opacity-40"
+                    >
+                      Follow up
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          {visible.length > limit && (
+            <div className="flex justify-center">
+              <button
+                type="button"
+                onClick={() => setLimit((n) => n + 36)}
+                className="os-btn os-btn-secondary"
+              >
+                Load {Math.min(36, visible.length - limit)} more ({visible.length - limit} remaining)
+              </button>
+            </div>
+          )}
+        </div>
+      ) : (
       <div className="mt-5 flex gap-3 overflow-x-auto pb-2">
         {LEAD_STAGES.map((stage) => {
           const items = visible.filter((l) => l.stage === stage);
@@ -309,6 +626,7 @@ export default function LeadBoard({
           );
         })}
       </div>
+      )}
 
       {demo && (
         <p className="mt-2 text-[10px] text-white/30">

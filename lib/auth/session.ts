@@ -116,12 +116,7 @@ export async function createDemoSession(
 }
 
 export function demoLoginEnabled(): boolean {
-  // Production-safe default: demo accounts are OFF unless explicitly enabled.
-  // Set DEMO_LOGIN_ENABLED=true only for staging/demo deployments.
-  if (process.env.NODE_ENV === "production") {
-    return process.env.DEMO_LOGIN_ENABLED === "true";
-  }
-  return process.env.DEMO_LOGIN_ENABLED !== "false";
+  return false;
 }
 
 /** Signs the cookie and records the revocable session row. */

@@ -1,0 +1,753 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
+import Link from "next/link";
+import {
+  ArrowRight,
+  Cake,
+  Calendar,
+  CalendarCheck,
+  CalendarClock,
+  Dumbbell,
+  IndianRupee,
+  ShieldBan,
+  UserCheck,
+  Users,
+  Wallet,
+  X,
+} from "lucide-react";
+import { formatDateIST, formatINR } from "@/lib/os/format";
+import type { MemberListRow } from "@/lib/os/members";
+import type { OwnerOverviewData } from "@/lib/os/overview";
+import type { DueCardRow, SalesCardRow } from "@/lib/os/reports";
+import MembersTable from "@/components/os/members/MembersTable";
+import ReportsCardsTabs from "@/components/os/reports/ReportsCardsTabs";
+import { cn } from "@/lib/utils";
+
+type Tab = "membership" | "finance" | "attendance";
+
+type PopupState =
+  | { kind: "members"; title: string; status: string }
+  | { kind: "sales"; title: string; initialTab: "sales" | "membership_dues" | "pt_dues" }
+  | null;
+
+export type MembershipCounts = {
+  attendanceToday: number;
+  birthdaysToday: number;
+  expiringToday: number;
+  ptExpiringToday: number;
+  exp1_3: number;
+  exp4_7: number;
+  exp8_15: number;
+  expired1_3: number;
+  expired4_7: number;
+  ptExp1_3: number;
+  ptExp4_7: number;
+  ptExp8_15: number;
+  activeMembers: number;
+  expiredMembers: number;
+  totalMembers: number;
+  blockedMembers: number;
+};
+
+const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+export default function OwnerOverviewTabs({
+  overview,
+  counts,
+  members,
+  planNames = [],
+  salesRows = [],
+  dueCards = [],
+  canRevenue = true,
+}: {
+  overview: OwnerOverviewData;
+  counts: MembershipCounts;
+  members?: MemberListRow[];
+  planNames?: string[];
+  salesRows?: SalesCardRow[];
+  dueCards?: DueCardRow[];
+  canRevenue?: boolean;
+}) {
+  const [tab, setTab] = useState<Tab>("membership");
+  const [selectedDate, setSelectedDate] = useState<string>(overview.today);
+  const [popup, setPopup] = useState<PopupState>(null);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (!popup) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setPopup(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [popup]);
+
+  const hasPopupData = Array.isArray(members);
+
+  const calMap = useMemo(() => {
+    const m = new Map<string, { count: number; members: string[] }>();
+    for (const d of overview.calendarDays) {
+      m.set(d.date, { count: d.count, members: d.members });
+    }
+    return m;
+  }, [overview.calendarDays]);
+
+  const calendarCells = useMemo(() => {
+    const [y, m] = overview.today.split("-").map(Number);
+    const first = new Date(Date.UTC(y, m - 1, 1));
+    const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    const offset = (first.getUTCDay() + 6) % 7;
+    const cells: ({ day: number; date: string; count: number } | null)[] = [];
+    for (let i = 0; i < offset; i++) cells.push(null);
+    for (let day = 1; day <= daysInMonth; day++) {
+      const date = `${y}-${String(m).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+      cells.push({ day, date, count: calMap.get(date)?.count ?? 0 });
+    }
+    return cells;
+  }, [overview.today, calMap]);
+
+  const maxCal = Math.max(1, ...overview.calendarDays.map((d) => d.count));
+  const selectedInfo = calMap.get(selectedDate);
+
+  const openMemberPopup = (title: string, status: string) => {
+    setPopup({ kind: "members", title, status });
+  };
+
+  const RowLink = ({
+    label,
+    value,
+    status,
+    href,
+    tone = "bg-os-accent-soft text-os-accent",
+    icon: Icon = CalendarClock,
+  }: {
+    label: string;
+    value: number;
+    status?: string;
+    href: string;
+    tone?: string;
+    icon?: typeof CalendarClock;
+  }) => {
+    const inner = (
+      <>
+        <span className="flex min-w-0 items-center gap-2.5">
+          <span
+            className={cn(
+              "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg",
+              tone
+            )}
+          >
+            <Icon className="h-3.5 w-3.5" />
+          </span>
+          <span className="truncate text-[12px] font-medium text-os-text">{label}</span>
+        </span>
+        <span className="flex shrink-0 items-center gap-2 text-[14px] font-bold text-os-text tabular-nums">
+          {value}
+          <ArrowRight className="h-3.5 w-3.5 text-os-muted transition group-hover:translate-x-0.5 group-hover:text-os-accent" />
+        </span>
+      </>
+    );
+
+    if (hasPopupData && status) {
+      return (
+        <button
+          type="button"
+          onClick={() => openMemberPopup(label, status)}
+          className="group flex w-full items-center justify-between gap-3 rounded-xl border border-os-line/70 bg-os-inset px-3.5 py-2.5 text-left transition hover:border-os-accent/40"
+        >
+          {inner}
+        </button>
+      );
+    }
+
+    return (
+      <Link
+        href={href}
+        className="group flex items-center justify-between gap-3 rounded-xl border border-os-line/70 bg-os-inset px-3.5 py-2.5 transition hover:border-os-accent/40"
+      >
+        {inner}
+      </Link>
+    );
+  };
+
+  return (
+    <>
+      <div className="rounded-2xl border border-os-line bg-os-surface p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-os-line pb-3">
+          <div>
+            <p className="text-[10px] font-semibold tracking-[0.16em] text-os-muted uppercase">
+              The Freak Gym
+            </p>
+            <p className="text-sm font-semibold text-os-text">
+              {formatDateIST(overview.today)}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-1 rounded-xl border border-os-line bg-os-inset p-1">
+            {[
+              { id: "membership" as Tab, label: "Membership", icon: Users },
+              { id: "finance" as Tab, label: "Finance", icon: Wallet },
+              { id: "attendance" as Tab, label: "Attendance", icon: CalendarCheck },
+            ].map((t) => {
+              const Icon = t.icon;
+              const active = tab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setTab(t.id)}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12px] font-semibold transition",
+                    active
+                      ? "bg-os-accent text-white"
+                      : "text-os-muted hover:text-os-text"
+                  )}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  {t.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {tab === "membership" && (
+          <div className="mt-4 space-y-4">
+            <div>
+              <p className="mb-2.5 flex items-center gap-1.5 text-[12px] font-semibold text-os-text">
+                <Calendar className="h-3.5 w-3.5 text-os-accent" />
+                Today — {formatDateIST(overview.today)}
+              </p>
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                {[
+                  {
+                    label: "Attendance",
+                    value: counts.attendanceToday,
+                    href: "/owner/attendance",
+                    status: undefined,
+                    icon: UserCheck,
+                    tone: "bg-os-accent-soft text-os-accent",
+                  },
+                  {
+                    label: "Birthdays",
+                    value: counts.birthdaysToday,
+                    href: "/owner/members?status=birthday_today",
+                    status: "birthday_today",
+                    icon: Cake,
+                    tone: "bg-amber-400/15 text-amber-300",
+                  },
+                  {
+                    label: "Membership Expiring Today",
+                    value: counts.expiringToday,
+                    href: "/owner/members?status=expiring_today",
+                    status: "expiring_today",
+                    icon: CalendarClock,
+                    tone: "bg-rose-500/15 text-rose-400",
+                  },
+                  {
+                    label: "PT Plan Expiring Today",
+                    value: counts.ptExpiringToday,
+                    href: "/owner/members?status=pt_expiring_today",
+                    status: "pt_expiring_today",
+                    icon: Dumbbell,
+                    tone: "bg-rose-500/15 text-rose-400",
+                  },
+                ].map((c) => {
+                  const Icon = c.icon;
+                  const body = (
+                    <>
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="text-[11px] font-medium text-os-secondary">
+                          {c.label}
+                        </span>
+                        <span
+                          className={cn(
+                            "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg",
+                            c.tone
+                          )}
+                        >
+                          <Icon className="h-3.5 w-3.5" />
+                        </span>
+                      </div>
+                      <div className="mt-3 flex items-center justify-between">
+                        <span className="text-2xl font-bold text-os-text tabular-nums">
+                          {c.value}
+                        </span>
+                        <ArrowRight className="h-4 w-4 text-os-muted transition group-hover:translate-x-0.5 group-hover:text-os-accent" />
+                      </div>
+                    </>
+                  );
+
+                  if (hasPopupData && c.status) {
+                    return (
+                      <button
+                        key={c.label}
+                        type="button"
+                        onClick={() => openMemberPopup(c.label, c.status!)}
+                        className="group flex flex-col justify-between rounded-xl border border-os-line bg-os-inset p-3.5 text-left transition hover:border-os-accent/50"
+                      >
+                        {body}
+                      </button>
+                    );
+                  }
+
+                  return (
+                    <Link
+                      key={c.label}
+                      href={c.href}
+                      className="group flex flex-col justify-between rounded-xl border border-os-line bg-os-inset p-3.5 transition hover:border-os-accent/50"
+                    >
+                      {body}
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="grid gap-4 lg:grid-cols-2">
+              <div className="space-y-2 rounded-xl border border-os-line bg-os-inset/40 p-3.5">
+                <p className="text-[12px] font-semibold text-os-text">
+                  Attendance — {overview.monthLabel}
+                </p>
+                <RowLink
+                  label="Monthly Check-ins"
+                  value={overview.monthlyCheckins}
+                  href="/owner/attendance"
+                  icon={CalendarCheck}
+                />
+                <RowLink
+                  label="Unique Members Attended"
+                  value={overview.uniqueAttended}
+                  href="/owner/attendance"
+                  icon={Users}
+                />
+              </div>
+
+              <div className="space-y-2 rounded-xl border border-os-line bg-os-inset/40 p-3.5">
+                <p className="text-[12px] font-semibold text-os-text">
+                  Membership Expiry
+                </p>
+                <RowLink
+                  label="Expiring (1–3d)"
+                  value={counts.exp1_3}
+                  status="expiring_1_3"
+                  href="/owner/members?status=expiring_1_3"
+                  tone="bg-rose-500/15 text-rose-400"
+                />
+                <RowLink
+                  label="Expiring (4–7d)"
+                  value={counts.exp4_7}
+                  status="expiring_4_7"
+                  href="/owner/members?status=expiring_4_7"
+                  tone="bg-amber-400/15 text-amber-300"
+                />
+                <RowLink
+                  label="Expiring (8–15d)"
+                  value={counts.exp8_15}
+                  status="expiring_8_15"
+                  href="/owner/members?status=expiring_8_15"
+                  tone="bg-amber-400/15 text-amber-300"
+                />
+              </div>
+
+              <div className="space-y-2 rounded-xl border border-os-line bg-os-inset/40 p-3.5">
+                <p className="text-[12px] font-semibold text-os-text">
+                  Membership Expired Recently
+                </p>
+                <RowLink
+                  label="Expired (1–3d ago)"
+                  value={counts.expired1_3}
+                  status="expired_1_3"
+                  href="/owner/members?status=expired_1_3"
+                  tone="bg-rose-500/15 text-rose-400"
+                />
+                <RowLink
+                  label="Expired (4–7d ago)"
+                  value={counts.expired4_7}
+                  status="expired_4_7"
+                  href="/owner/members?status=expired_4_7"
+                  tone="bg-rose-500/15 text-rose-400"
+                />
+              </div>
+
+              <div className="space-y-2 rounded-xl border border-os-line bg-os-inset/40 p-3.5">
+                <p className="text-[12px] font-semibold text-os-text">
+                  PT Plan Expiry
+                </p>
+                <RowLink
+                  label="Expiring (1–3d)"
+                  value={counts.ptExp1_3}
+                  status="pt_expiring_1_3"
+                  href="/owner/members?status=pt_expiring_1_3"
+                  icon={Dumbbell}
+                  tone="bg-rose-500/15 text-rose-400"
+                />
+                <RowLink
+                  label="Expiring (4–7d)"
+                  value={counts.ptExp4_7}
+                  status="pt_expiring_4_7"
+                  href="/owner/members?status=pt_expiring_4_7"
+                  icon={Dumbbell}
+                  tone="bg-amber-400/15 text-amber-300"
+                />
+                <RowLink
+                  label="Expiring (8–15d)"
+                  value={counts.ptExp8_15}
+                  status="pt_expiring_8_15"
+                  href="/owner/members?status=pt_expiring_8_15"
+                  icon={Dumbbell}
+                />
+              </div>
+
+              <div className="space-y-2 rounded-xl border border-os-line bg-os-inset/40 p-3.5">
+                <p className="text-[12px] font-semibold text-os-text">
+                  Membership Overview
+                </p>
+                <RowLink
+                  label="Active Members"
+                  value={counts.activeMembers}
+                  status="active"
+                  href="/owner/members?status=active"
+                  icon={UserCheck}
+                  tone="bg-emerald-500/15 text-emerald-400"
+                />
+                <RowLink
+                  label="Expired Members"
+                  value={counts.expiredMembers}
+                  status="expired"
+                  href="/owner/members?status=expired"
+                  icon={Users}
+                  tone="bg-rose-500/15 text-rose-400"
+                />
+                <RowLink
+                  label="Total Members"
+                  value={counts.totalMembers}
+                  status="all"
+                  href="/owner/members"
+                  icon={Users}
+                />
+                <RowLink
+                  label="Blocked Members"
+                  value={counts.blockedMembers}
+                  status="blocked"
+                  href="/owner/members?status=blocked"
+                  icon={ShieldBan}
+                  tone="bg-rose-500/15 text-rose-400"
+                />
+              </div>
+
+              <div className="space-y-2 rounded-xl border border-os-line bg-os-inset/40 p-3.5">
+                <p className="text-[12px] font-semibold text-os-text">
+                  PT Plan Overview
+                </p>
+                <RowLink
+                  label="Active PT Plans"
+                  value={overview.ptActive}
+                  status="pt_active"
+                  href="/owner/members?status=pt_active"
+                  icon={Dumbbell}
+                  tone="bg-emerald-500/15 text-emerald-400"
+                />
+                <RowLink
+                  label="Expired PT Plans"
+                  value={overview.ptExpired}
+                  status="pt_expired"
+                  href="/owner/members?status=pt_expired"
+                  icon={Dumbbell}
+                  tone="bg-rose-500/15 text-rose-400"
+                />
+                <RowLink
+                  label="Total PT Plans"
+                  value={overview.ptTotal}
+                  status="pt_all"
+                  href="/owner/members?status=pt_all"
+                  icon={Dumbbell}
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
+        {tab === "finance" && (
+          <div className="mt-4 space-y-4">
+            {hasPopupData ? (
+              <button
+                type="button"
+                onClick={() => setPopup({ kind: "sales", title: "Sales", initialTab: "sales" })}
+                className="flex w-full items-center justify-between rounded-xl border border-os-accent/30 bg-os-accent-soft p-4 text-left transition hover:border-os-accent"
+              >
+                <div>
+                  <p className="text-[11px] font-medium text-os-secondary">
+                    Today&apos;s Collection — {formatDateIST(overview.today)}
+                  </p>
+                  <p className="mt-1 text-2xl font-bold text-os-text tabular-nums">
+                    {canRevenue ? formatINR(overview.finance.collectedToday) : "Hidden"}
+                  </p>
+                </div>
+                <ArrowRight className="h-5 w-5 text-os-accent" />
+              </button>
+            ) : (
+              <Link
+                href="/owner/reports?period=today"
+                className="flex items-center justify-between rounded-xl border border-os-accent/30 bg-os-accent-soft p-4 transition hover:border-os-accent"
+              >
+                <div>
+                  <p className="text-[11px] font-medium text-os-secondary">
+                    Today&apos;s Collection — {formatDateIST(overview.today)}
+                  </p>
+                  <p className="mt-1 text-2xl font-bold text-os-text tabular-nums">
+                    {canRevenue ? formatINR(overview.finance.collectedToday) : "Hidden"}
+                  </p>
+                </div>
+                <ArrowRight className="h-5 w-5 text-os-accent" />
+              </Link>
+            )}
+
+            <div className="grid gap-4 lg:grid-cols-2">
+              <div className="space-y-2 rounded-xl border border-os-line bg-os-inset/40 p-4">
+                <p className="text-[12px] font-semibold text-os-text">
+                  This Month ({overview.monthLabel})
+                </p>
+                {[
+                  { label: "Collection This Month", val: overview.finance.collectionMonth, tab: "sales" as const },
+                  { label: "Membership Due (This Month)", val: overview.finance.membershipDueMonth, tab: "membership_dues" as const },
+                  { label: "PT Due (This Month)", val: overview.finance.ptDueMonth, tab: "pt_dues" as const },
+                  { label: "Current Month Expense", val: overview.finance.expenseMonth, tab: null },
+                ].map((r) => (
+                  <button
+                    key={r.label}
+                    type="button"
+                    disabled={!hasPopupData || !r.tab}
+                    onClick={() =>
+                      r.tab && setPopup({ kind: "sales", title: r.label, initialTab: r.tab })
+                    }
+                    className="flex w-full items-center justify-between rounded-lg border border-os-line/60 bg-os-inset px-3 py-2 text-left text-[12px] transition enabled:hover:border-os-accent/40 disabled:cursor-default"
+                  >
+                    <span className="text-os-secondary">{r.label}</span>
+                    <span className="flex items-center gap-2 font-semibold text-os-text tabular-nums">
+                      {canRevenue ? formatINR(r.val) : "Hidden"}
+                      {hasPopupData && r.tab && <ArrowRight className="h-3.5 w-3.5 text-os-muted" />}
+                    </span>
+                  </button>
+                ))}
+              </div>
+
+              <div className="space-y-2 rounded-xl border border-os-line bg-os-inset/40 p-4">
+                <p className="text-[12px] font-semibold text-os-text">
+                  Financial Summary (All time)
+                </p>
+                {[
+                  { label: "Total Collected", val: overview.finance.totalCollected, tab: "sales" as const },
+                  { label: "Total Membership Due", val: overview.finance.totalMembershipDue, tab: "membership_dues" as const },
+                  { label: "Total PT Due", val: overview.finance.totalPtDue, tab: "pt_dues" as const },
+                  { label: "Total Expense", val: overview.finance.totalExpense, tab: null },
+                ].map((r) => (
+                  <button
+                    key={r.label}
+                    type="button"
+                    disabled={!hasPopupData || !r.tab}
+                    onClick={() =>
+                      r.tab && setPopup({ kind: "sales", title: r.label, initialTab: r.tab })
+                    }
+                    className="flex w-full items-center justify-between rounded-lg border border-os-line/60 bg-os-inset px-3 py-2 text-left text-[12px] transition enabled:hover:border-os-accent/40 disabled:cursor-default"
+                  >
+                    <span className="text-os-secondary">{r.label}</span>
+                    <span className="flex items-center gap-2 font-semibold text-os-text tabular-nums">
+                      {canRevenue ? formatINR(r.val) : "Hidden"}
+                      {hasPopupData && r.tab && <ArrowRight className="h-3.5 w-3.5 text-os-muted" />}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex justify-end">
+              <Link
+                href="/owner/reports"
+                className="os-btn os-btn-secondary os-btn-sm inline-flex items-center gap-1.5"
+              >
+                <IndianRupee className="h-3.5 w-3.5" /> Open full Reports
+              </Link>
+            </div>
+          </div>
+        )}
+
+        {tab === "attendance" && (
+          <div className="mt-4 grid gap-4 lg:grid-cols-12">
+            <div className="rounded-xl border border-os-line bg-os-inset/40 p-4 lg:col-span-8">
+              <div className="mb-3 flex items-center justify-between">
+                <p className="text-sm font-semibold text-os-text">
+                  {overview.monthLabel}
+                </p>
+                <p className="text-[11px] text-os-muted tabular-nums">
+                  {overview.monthlyCheckins} check-ins
+                </p>
+              </div>
+
+              <div className="grid grid-cols-7 gap-1.5 text-center text-[10px] font-semibold text-os-muted">
+                {WEEKDAYS.map((d) => (
+                  <div key={d} className="py-1">
+                    {d}
+                  </div>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-7 gap-1.5">
+                {calendarCells.map((cell, i) => {
+                  if (!cell) return <div key={`empty-${i}`} className="h-12" />;
+                  const intensity = cell.count / maxCal;
+                  const isSel = selectedDate === cell.date;
+                  return (
+                    <button
+                      key={cell.date}
+                      type="button"
+                      onClick={() => setSelectedDate(cell.date)}
+                      className={cn(
+                        "flex h-12 flex-col justify-between rounded-lg border p-1.5 text-left transition",
+                        isSel
+                          ? "border-os-accent ring-1 ring-os-accent"
+                          : "border-os-line/70 hover:border-os-line-strong",
+                        cell.count === 0
+                          ? "bg-os-inset"
+                          : intensity > 0.66
+                            ? "bg-os-accent/35"
+                            : intensity > 0.33
+                              ? "bg-os-accent/20"
+                              : "bg-os-accent/10"
+                      )}
+                    >
+                      <span className="text-[10px] text-os-muted tabular-nums">
+                        {cell.day}
+                      </span>
+                      {cell.count > 0 && (
+                        <span className="self-end text-[11px] font-bold text-os-text tabular-nums">
+                          {cell.count}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-os-line bg-os-inset/40 p-4 lg:col-span-4">
+              <p className="text-sm font-semibold text-os-text">
+                {formatDateIST(selectedDate)}
+              </p>
+              {selectedInfo && selectedInfo.count > 0 ? (
+                <div className="mt-3 space-y-2">
+                  <p className="text-[11px] text-os-secondary">
+                    {selectedInfo.count} check-in{selectedInfo.count === 1 ? "" : "s"}
+                  </p>
+                  <ul className="space-y-1.5">
+                    {selectedInfo.members.slice(0, 12).map((name) => (
+                      <li
+                        key={name}
+                        className="rounded-lg border border-os-line/60 bg-os-inset px-2.5 py-1.5 text-[12px] text-os-text"
+                      >
+                        {name}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : (
+                <p className="mt-3 text-[12px] text-os-muted">
+                  No check-ins on this day.
+                </p>
+              )}
+              <Link
+                href="/owner/attendance"
+                className="mt-4 inline-flex items-center gap-1 text-[11px] font-semibold text-os-accent hover:underline"
+              >
+                Open Attendance register <ArrowRight className="h-3 w-3" />
+              </Link>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Centered Viewport Portal Modal (Overview > Members / Overview > Sales) */}
+      {mounted &&
+        popup &&
+        createPortal(
+          <div
+            onClick={() => setPopup(null)}
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm sm:p-6"
+            role="dialog"
+            aria-modal="true"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="flex max-h-[88vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-os-line bg-os-bg shadow-2xl"
+            >
+              <div className="flex items-center justify-between border-b border-os-line bg-os-surface px-5 py-3.5">
+                <div className="flex items-center gap-2 text-[12px]">
+                  <span className="text-os-muted">Overview</span>
+                  <span className="text-os-muted">&gt;</span>
+                  <span className="font-semibold text-os-text">{popup.title}</span>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Close popup"
+                  onClick={() => setPopup(null)}
+                  className="rounded-lg p-1.5 text-os-muted transition hover:bg-os-inset hover:text-os-text"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="overflow-y-auto p-4 sm:p-6">
+                {popup.kind === "members" && members && (
+                  <MembersTable
+                    key={popup.status}
+                    rows={members}
+                    planNames={planNames}
+                    initialStatus={popup.status}
+                  />
+                )}
+
+                {popup.kind === "sales" && (
+                  <div className="space-y-4">
+                    <h2 className="text-xl font-bold text-os-text">Reports</h2>
+                    <ReportsCardsTabs
+                      key={popup.initialTab}
+                      initialTab={popup.initialTab}
+                      periodLabel="Today"
+                      collectionPeriod={overview.finance.collectedToday}
+                      salesRows={salesRows}
+                      dueCards={dueCards}
+                      exportLinks={[
+                        {
+                          label: "Collection CSV",
+                          hint: "Today's collection",
+                          href: "/api/v1/reports/export?kind=collection&period=today",
+                        },
+                        {
+                          label: "Dues CSV",
+                          hint: "Pending member dues",
+                          href: "/api/v1/reports/export?kind=dues",
+                        },
+                      ]}
+                    >
+                      <div className="rounded-xl border border-os-line bg-os-surface p-5 text-xs text-os-secondary">
+                        Switch to <span className="font-semibold text-os-text">Sales</span>,{" "}
+                        <span className="font-semibold text-os-text">Membership dues</span>, or{" "}
+                        <span className="font-semibold text-os-text">PT dues</span> above to view cards.
+                      </div>
+                    </ReportsCardsTabs>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+    </>
+  );
+}
