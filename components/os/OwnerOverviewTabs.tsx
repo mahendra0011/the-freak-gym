@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
+import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowRight,
   Cake,
@@ -826,78 +827,91 @@ export default function OwnerOverviewTabs({
 
       {/* Centered Viewport Portal Modal (Overview > Members / Overview > Sales) */}
       {mounted &&
-        popup &&
         createPortal(
-          <div
-            onClick={() => setPopup(null)}
-            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm sm:p-6"
-            role="dialog"
-            aria-modal="true"
-          >
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="flex max-h-[88vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-os-line bg-os-bg shadow-2xl"
-            >
-              <div className="flex items-center justify-between border-b border-os-line bg-os-surface px-5 py-3.5">
-                <div className="flex items-center gap-2 text-[12px]">
-                  <span className="text-os-muted">Overview</span>
-                  <span className="text-os-muted">&gt;</span>
-                  <span className="font-semibold text-os-text">{popup.title}</span>
-                </div>
-                <button
-                  type="button"
-                  aria-label="Close popup"
-                  onClick={() => setPopup(null)}
-                  className="rounded-lg p-1.5 text-os-muted transition hover:bg-os-inset hover:text-os-text"
+          <AnimatePresence>
+            {popup && (
+              <motion.div
+                key="overview-modal-backdrop"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                onClick={() => setPopup(null)}
+                className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-4 backdrop-blur-md sm:p-6"
+                role="dialog"
+                aria-modal="true"
+              >
+                <motion.div
+                  key="overview-modal-panel"
+                  initial={{ opacity: 0, scale: 0.95, y: 14 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.96, y: 10 }}
+                  transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                  onClick={(e) => e.stopPropagation()}
+                  className="flex max-h-[88vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-os-line bg-os-bg shadow-[0_24px_80px_-16px_rgba(0,0,0,0.85)]"
                 >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-
-              <div className="overflow-y-auto p-4 sm:p-6">
-                {popup.kind === "members" && members && (
-                  <MembersTable
-                    key={popup.status}
-                    rows={members}
-                    planNames={planNames}
-                    initialStatus={popup.status}
-                  />
-                )}
-
-                {popup.kind === "sales" && (
-                  <div className="space-y-4">
-                    <h2 className="text-xl font-bold text-os-text">Reports</h2>
-                    <ReportsCardsTabs
-                      key={popup.initialTab}
-                      initialTab={popup.initialTab}
-                      periodLabel="Today"
-                      collectionPeriod={overview.finance.collectedToday}
-                      salesRows={salesRows}
-                      dueCards={dueCards}
-                      exportLinks={[
-                        {
-                          label: "Collection CSV",
-                          hint: "Today's collection",
-                          href: "/api/v1/reports/export?kind=collection&period=today",
-                        },
-                        {
-                          label: "Dues CSV",
-                          hint: "Pending member dues",
-                          href: "/api/v1/reports/export?kind=dues",
-                        },
-                      ]}
+                  <div className="flex items-center justify-between border-b border-os-line bg-os-surface px-5 py-3.5">
+                    <div className="flex items-center gap-2 text-[12px]">
+                      <span className="text-os-muted">Overview</span>
+                      <span className="text-os-muted">&gt;</span>
+                      <span className="font-semibold text-os-text">{popup.title}</span>
+                    </div>
+                    <button
+                      type="button"
+                      aria-label="Close popup"
+                      onClick={() => setPopup(null)}
+                      className="rounded-lg p-1.5 text-os-muted transition hover:bg-os-inset hover:text-os-text active:scale-95"
                     >
-                      <div className="rounded-xl border border-os-line bg-os-surface p-5 text-xs text-os-secondary">
-                        Switch to <span className="font-semibold text-os-text">Sales</span>,{" "}
-                        <span className="font-semibold text-os-text">Membership dues</span>, or{" "}
-                        <span className="font-semibold text-os-text">PT dues</span> above to view cards.
-                      </div>
-                    </ReportsCardsTabs>
+                      <X className="h-4 w-4" />
+                    </button>
                   </div>
-                )}
-              </div>
-            </div>
-          </div>,
+
+                  <div data-lenis-prevent className="overflow-y-auto overscroll-contain p-4 sm:p-6">
+                    {popup.kind === "members" && members && (
+                      <MembersTable
+                        key={popup.status}
+                        rows={members}
+                        planNames={planNames}
+                        initialStatus={popup.status}
+                      />
+                    )}
+
+                    {popup.kind === "sales" && (
+                      <div className="space-y-4">
+                        <h2 className="text-xl font-bold text-os-text">Reports</h2>
+                        <ReportsCardsTabs
+                          key={popup.initialTab}
+                          initialTab={popup.initialTab}
+                          periodLabel="Today"
+                          collectionPeriod={overview.finance.collectedToday}
+                          salesRows={salesRows}
+                          dueCards={dueCards}
+                          exportLinks={[
+                            {
+                              label: "Collection CSV",
+                              hint: "Today's collection",
+                              href: "/api/v1/reports/export?kind=collection&period=today",
+                            },
+                            {
+                              label: "Dues CSV",
+                              hint: "Pending member dues",
+                              href: "/api/v1/reports/export?kind=dues",
+                            },
+                          ]}
+                        >
+                          <div className="rounded-xl border border-os-line bg-os-surface p-5 text-xs text-os-secondary">
+                            Switch to <span className="font-semibold text-os-text">Sales</span>,{" "}
+                            <span className="font-semibold text-os-text">Membership dues</span>, or{" "}
+                            <span className="font-semibold text-os-text">PT dues</span> above to view cards.
+                          </div>
+                        </ReportsCardsTabs>
+                      </div>
+                    )}
+                  </div>
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>,
           document.body
         )}
     </>
