@@ -210,5 +210,17 @@ export async function POST(req: Request) {
     );
   }
 
+  // Best-effort raw AI artifact in Mongo (flexible payload; Postgres food
+  // logs remain authoritative once the member confirms them).
+  if (user.gymId) {
+    const { saveAiArtifact } = await import("@/lib/os/mongo");
+    void saveAiArtifact({
+      kind: "food-log",
+      gymId: user.gymId,
+      memberId: user.id,
+      payload: { items, model, hasImage: Boolean(image), transcriptLength: transcript.length },
+    });
+  }
+
   return NextResponse.json({ items, model });
 }

@@ -2,6 +2,7 @@ import { and, asc, eq, gte } from "drizzle-orm";
 import { withTenant } from "@/lib/db/client";
 import { healthSamples } from "@/lib/db/schema";
 import type { HealthSampleRow } from "./wearables-summary";
+import { saveHealthSampleDoc } from "./mongo";
 
 export type { HealthSampleRow, HealthSummary } from "./wearables-summary";
 export { summarizeHealth } from "./wearables-summary";
@@ -87,6 +88,9 @@ export async function importHealthSample(
       });
     }
   });
+
+  // Best-effort Mongo mirror (Postgres above stays the read source).
+  void saveHealthSampleDoc({ gymId, memberId, date, source, values });
 }
 
 export async function importHealthSamples(
