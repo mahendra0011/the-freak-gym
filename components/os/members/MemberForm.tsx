@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, UserPlus } from "lucide-react";
+import { ArrowLeft, Loader2, Upload, UserPlus } from "lucide-react";
 import { newMemberSchema, type NewMemberValues } from "@/lib/os/member-schema";
 import { createMemberAction } from "@/app/actions/members";
 import { Button } from "@/components/ui/button";
@@ -87,16 +87,59 @@ export default function MemberForm({
   customDefs?: string[];
 }) {
   const [serverError, setServerError] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   const {
     register,
     handleSubmit,
+    setValue,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm<NewMemberValues>({
     resolver: zodResolver(newMemberSchema) as unknown as Resolver<NewMemberValues>,
     mode: "onBlur",
     defaultValues: { gender: "", planId: "", consent: false },
   });
+  const photoUrl = watch("photoUrl");
+
+  const uploadPhoto = async (file: File) => {
+    setPhotoError(null);
+    if (!/^image\/(png|jpeg|webp|avif)$/i.test(file.type)) {
+      setPhotoError("Use a PNG, JPG, WEBP or AVIF image");
+      return;
+    }
+    if (file.size > 4 * 1024 * 1024) {
+      setPhotoError("Image must be under 4 MB");
+      return;
+    }
+    setUploading(true);
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(new Error("read failed"));
+        reader.readAsDataURL(file);
+      });
+      const res = await fetch("/api/v1/media/upload", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dataUrl, kind: "member-photo", folder: "freak-gym/members" }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { url?: string; message?: string };
+      if (!res.ok || !json.url) {
+        setPhotoError(json.message ?? "Upload failed. Try pasting a link instead.");
+        return;
+      }
+      setValue("photoUrl", json.url, { shouldValidate: true, shouldDirty: true });
+    } catch {
+      setPhotoError("Upload failed. Try pasting a link instead.");
+    } finally {
+      setUploading(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  };
 
   const submit = async (data: NewMemberValues) => {
     setServerError(null);
@@ -140,8 +183,47 @@ export default function MemberForm({
             <Input id="dob" type="date" {...register("dob")} />
           </FormRow>
 
-          <FormRow label="Photo URL (optional)" htmlFor="photoUrl" error={errors.photoUrl?.message}>
-            <Input id="photoUrl" placeholder="https://… (Drive/photo link)" {...register("photoUrl")} />
+          <FormRow
+            label="Photo (optional)"
+            htmlFor="photoUrl"
+            error={photoError ?? errors.photoUrl?.message}
+          >
+            <div className="flex items-center gap-2">
+              {photoUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={photoUrl}
+                  alt="Member photo preview"
+                  className="h-10 w-10 shrink-0 rounded-lg border border-white/10 object-cover"
+                />
+              ) : null}
+              <Input id="photoUrl" placeholder="Upload or paste a link" {...register("photoUrl")} />
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/avif"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) void uploadPhoto(file);
+                }}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={uploading}
+                onClick={() => fileRef.current?.click()}
+                className="shrink-0"
+              >
+                {uploading ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Upload className="h-4 w-4" />
+                )}
+                <span>{uploading ? "Uploading…" : "Upload"}</span>
+              </Button>
+            </div>
           </FormRow>
         </div>
       </Section>
