@@ -133,8 +133,21 @@ export default async function MembersPage({
         />
       </div>
 
+      <MembersTable
+        rows={rows}
+        planNames={planNames}
+        initialStatus={initialStatus}
+        demo={demo}
+      />
+
       {!demo && (birthdays.length > 0 || duplicates.length > 0) && (
-        <div className="grid gap-3 lg:grid-cols-2">
+        <div
+          className={
+            birthdays.length > 0 && duplicates.length > 0
+              ? "grid gap-3 lg:grid-cols-2"
+              : "grid gap-3 grid-cols-1"
+          }
+        >
           {birthdays.length > 0 && (
             <div className="rounded-xl border border-os-line bg-os-surface p-4">
               <div className="flex items-center gap-2">
@@ -144,9 +157,12 @@ export default async function MembersPage({
                   next 14 days
                 </span>
               </div>
-              <ul className="mt-3 space-y-2">
+              <ul className="mt-3 grid gap-2 sm:grid-cols-2">
                 {birthdays.slice(0, 6).map((b) => (
-                  <li key={b.memberId} className="flex items-center justify-between gap-3 text-[12px]">
+                  <li
+                    key={b.memberId}
+                    className="flex items-center justify-between gap-3 rounded-lg border border-os-line/60 bg-os-raised/40 px-3 py-2 text-[12px]"
+                  >
                     <a
                       href={`/owner/members/${b.memberId}`}
                       className="truncate font-medium text-os-text hover:text-os-accent"
@@ -182,8 +198,14 @@ export default async function MembersPage({
               <p className="mt-1 text-[11px] text-os-muted">
                 Same name or same phone — verify before merging.
               </p>
-              <ul className="mt-3 space-y-2">
-                {duplicates.slice(0, 5).map((g) => (
+              <ul
+                className={
+                  birthdays.length > 0
+                    ? "mt-3 space-y-2"
+                    : "mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3"
+                }
+              >
+                {duplicates.slice(0, 6).map((g) => (
                   <li key={g.key} className="rounded-lg border border-os-line bg-os-raised/50 px-3 py-2">
                     <p className="text-[10px] uppercase tracking-wider text-os-muted">
                       {g.key.startsWith("name:") ? "Same name" : "Same phone"}
@@ -207,13 +229,6 @@ export default async function MembersPage({
           )}
         </div>
       )}
-
-      <MembersTable
-        rows={rows}
-        planNames={planNames}
-        initialStatus={initialStatus}
-        demo={demo}
-      />
 
       <BatchManager batches={batches} trainers={trainers} />
 

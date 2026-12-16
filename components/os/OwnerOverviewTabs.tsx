@@ -477,47 +477,71 @@ export default function OwnerOverviewTabs({
 
         {tab === "finance" && (
           <div className="mt-4 space-y-4">
-            {hasPopupData ? (
-              <button
-                type="button"
-                onClick={() => setPopup({ kind: "sales", title: "Sales", initialTab: "sales" })}
-                className="flex w-full items-center justify-between rounded-xl border border-os-accent/30 bg-os-accent-soft p-4 text-left transition hover:border-os-accent"
-              >
-                <div>
-                  <p className="text-[11px] font-medium text-os-secondary">
-                    Today&apos;s Collection — {formatDateIST(overview.today)}
-                  </p>
-                  <p className="mt-1 text-2xl font-bold text-os-text tabular-nums">
-                    {canRevenue ? formatINR(overview.finance.collectedToday) : "Hidden"}
-                  </p>
+            {(() => {
+              const totalDueAll =
+                overview.finance.totalMembershipDue +
+                overview.finance.totalPtDue +
+                overview.finance.totalServiceDue;
+              const heroContent = (
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div className="flex items-center gap-3.5">
+                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-os-accent/35 bg-os-accent/20 text-os-accent shadow-[0_8px_24px_-8px_var(--os-accent)]">
+                      <IndianRupee className="h-5 w-5" />
+                    </span>
+                    <div>
+                      <p className="text-[11px] font-medium uppercase tracking-wider text-os-secondary">
+                        Today&apos;s Collection — {formatDateIST(overview.today)}
+                      </p>
+                      <p className="mt-0.5 text-2xl font-bold tracking-tight text-os-text tabular-nums sm:text-3xl">
+                        {canRevenue ? formatINR(overview.finance.collectedToday) : "Hidden"}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 tabular-nums">
+                      Month: {canRevenue ? formatINR(overview.finance.collectionMonth) : "—"}
+                    </span>
+                    <span className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-2.5 py-1 text-[11px] font-semibold text-amber-300 tabular-nums">
+                      Dues: {canRevenue ? formatINR(totalDueAll) : "—"}
+                    </span>
+                    <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-os-accent/30 bg-os-accent/15 text-os-accent">
+                      <ArrowRight className="h-4 w-4" />
+                    </span>
+                  </div>
                 </div>
-                <ArrowRight className="h-5 w-5 text-os-accent" />
-              </button>
-            ) : (
-              <Link
-                href="/owner/reports?period=today"
-                className="flex items-center justify-between rounded-xl border border-os-accent/30 bg-os-accent-soft p-4 transition hover:border-os-accent"
-              >
-                <div>
-                  <p className="text-[11px] font-medium text-os-secondary">
-                    Today&apos;s Collection — {formatDateIST(overview.today)}
-                  </p>
-                  <p className="mt-1 text-2xl font-bold text-os-text tabular-nums">
-                    {canRevenue ? formatINR(overview.finance.collectedToday) : "Hidden"}
-                  </p>
-                </div>
-                <ArrowRight className="h-5 w-5 text-os-accent" />
-              </Link>
-            )}
+              );
+
+              return hasPopupData ? (
+                <button
+                  type="button"
+                  onClick={() => setPopup({ kind: "sales", title: "Sales", initialTab: "sales" })}
+                  className="block w-full rounded-2xl border border-os-accent/30 bg-gradient-to-r from-[#0a8cff]/20 via-[#0a8cff]/10 to-emerald-500/10 p-4 text-left transition hover:border-os-accent/60 hover:shadow-[0_12px_32px_-16px_rgba(10,140,255,0.55)]"
+                >
+                  {heroContent}
+                </button>
+              ) : (
+                <Link
+                  href="/owner/reports?period=today"
+                  className="block rounded-2xl border border-os-accent/30 bg-gradient-to-r from-[#0a8cff]/20 via-[#0a8cff]/10 to-emerald-500/10 p-4 transition hover:border-os-accent/60"
+                >
+                  {heroContent}
+                </Link>
+              );
+            })()}
 
             <div className="grid gap-4 lg:grid-cols-2">
-              <div className="space-y-2 rounded-xl border border-os-line bg-os-inset/40 p-4">
+              <div className="space-y-2 rounded-2xl border border-os-line bg-os-inset/40 p-4">
                 <div className="flex items-center justify-between gap-2 pb-1">
-                  <p className="text-[12px] font-semibold text-os-text">
-                    {finPeriod === "this_month"
-                      ? `This Month (${overview.monthLabel})`
-                      : "Last Month"}
-                  </p>
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-6 w-6 items-center justify-center rounded-md bg-emerald-500/15 text-emerald-400">
+                      <Wallet className="h-3.5 w-3.5" />
+                    </span>
+                    <p className="text-[12.5px] font-semibold text-os-text">
+                      {finPeriod === "this_month"
+                        ? `This Month (${overview.monthLabel})`
+                        : "Last Month"}
+                    </p>
+                  </div>
                   <div className="flex items-center gap-1 rounded-lg border border-os-line bg-os-inset p-0.5 text-[11px]">
                     <button
                       type="button"
@@ -550,36 +574,43 @@ export default function OwnerOverviewTabs({
                     label: finPeriod === "this_month" ? "Admission Fees This Month" : "Admission Fees Last Month",
                     val: finPeriod === "this_month" ? overview.finance.admissionMonth : overview.finance.admissionLastMonth,
                     tab: "sales" as const,
+                    kind: "in" as const,
                   },
                   {
                     label: finPeriod === "this_month" ? "Collection This Month" : "Collection Last Month",
                     val: finPeriod === "this_month" ? overview.finance.collectionMonth : overview.finance.collectionLastMonth,
                     tab: "sales" as const,
+                    kind: "in" as const,
                   },
                   {
                     label: finPeriod === "this_month" ? "Membership Due (This Month)" : "Membership Due (Last Month)",
                     val: finPeriod === "this_month" ? overview.finance.membershipDueMonth : overview.finance.membershipDueLastMonth,
                     tab: "membership_dues" as const,
+                    kind: "due" as const,
                   },
                   {
                     label: finPeriod === "this_month" ? "PT Due (This Month)" : "PT Due (Last Month)",
                     val: finPeriod === "this_month" ? overview.finance.ptDueMonth : overview.finance.ptDueLastMonth,
                     tab: "pt_dues" as const,
+                    kind: "due" as const,
                   },
                   {
                     label: finPeriod === "this_month" ? "Service Paid (This Month)" : "Service Paid (Last Month)",
                     val: finPeriod === "this_month" ? overview.finance.servicePaidMonth : overview.finance.servicePaidLastMonth,
                     tab: "sales" as const,
+                    kind: "in" as const,
                   },
                   {
                     label: finPeriod === "this_month" ? "Service Due (This Month)" : "Service Due (Last Month)",
                     val: finPeriod === "this_month" ? overview.finance.serviceDueMonth : overview.finance.serviceDueLastMonth,
                     tab: null,
+                    kind: "due" as const,
                   },
                   {
                     label: finPeriod === "this_month" ? "Current Month Expense" : "Last Month Expense",
                     val: finPeriod === "this_month" ? overview.finance.expenseMonth : overview.finance.expenseLastMonth,
                     tab: null,
+                    kind: "out" as const,
                   },
                 ].map((r) => (
                   <button
@@ -589,10 +620,33 @@ export default function OwnerOverviewTabs({
                     onClick={() =>
                       r.tab && setPopup({ kind: "sales", title: r.label, initialTab: r.tab })
                     }
-                    className="flex w-full items-center justify-between rounded-lg border border-os-line/60 bg-os-inset px-3 py-2 text-left text-[12px] transition enabled:hover:border-os-accent/40 disabled:cursor-default"
+                    className="flex w-full items-center justify-between rounded-xl border border-os-line/70 bg-os-inset px-3 py-2.5 text-left text-[12px] transition enabled:hover:border-os-accent/45 enabled:hover:bg-os-raised/70 disabled:cursor-default"
                   >
-                    <span className="text-os-secondary">{r.label}</span>
-                    <span className="flex items-center gap-2 font-semibold text-os-text tabular-nums">
+                    <span className="flex items-center gap-2 text-os-secondary">
+                      <span
+                        className={cn(
+                          "h-2 w-2 shrink-0 rounded-full",
+                          r.kind === "in"
+                            ? "bg-emerald-400"
+                            : r.kind === "due"
+                              ? "bg-amber-400"
+                              : "bg-rose-400"
+                        )}
+                      />
+                      {r.label}
+                    </span>
+                    <span
+                      className={cn(
+                        "flex items-center gap-2 font-semibold tabular-nums",
+                        r.val === 0
+                          ? "text-os-muted"
+                          : r.kind === "in"
+                            ? "text-emerald-400"
+                            : r.kind === "due"
+                              ? "text-amber-300"
+                              : "text-rose-400"
+                      )}
+                    >
                       {canRevenue ? formatINR(r.val) : "Hidden"}
                       {hasPopupData && r.tab && <ArrowRight className="h-3.5 w-3.5 text-os-muted" />}
                     </span>
@@ -600,23 +654,28 @@ export default function OwnerOverviewTabs({
                 ))}
               </div>
 
-              <div className="space-y-2 rounded-xl border border-os-line bg-os-inset/40 p-4">
+              <div className="space-y-2 rounded-2xl border border-os-line bg-os-inset/40 p-4">
                 <div className="flex items-center justify-between gap-2 pb-1">
-                  <p className="text-[12px] font-semibold text-os-text">
-                    Financial Summary
-                  </p>
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-6 w-6 items-center justify-center rounded-md bg-os-accent/15 text-os-accent">
+                      <IndianRupee className="h-3.5 w-3.5" />
+                    </span>
+                    <p className="text-[12.5px] font-semibold text-os-text">
+                      Financial Summary
+                    </p>
+                  </div>
                   <span className="rounded-md border border-os-line bg-os-inset px-2 py-0.5 text-[11px] font-medium text-os-muted">
                     All time
                   </span>
                 </div>
                 {[
-                  { label: "Total Admission Fees", val: overview.finance.totalAdmission, tab: "sales" as const },
-                  { label: "Total Collected", val: overview.finance.totalCollected, tab: "sales" as const },
-                  { label: "Total Membership Due", val: overview.finance.totalMembershipDue, tab: "membership_dues" as const },
-                  { label: "Total PT Due", val: overview.finance.totalPtDue, tab: "pt_dues" as const },
-                  { label: "Total Service Paid", val: overview.finance.totalServicePaid, tab: "sales" as const },
-                  { label: "Total Service Due", val: overview.finance.totalServiceDue, tab: null },
-                  { label: "Total Expense", val: overview.finance.totalExpense, tab: null },
+                  { label: "Total Admission Fees", val: overview.finance.totalAdmission, tab: "sales" as const, kind: "in" as const },
+                  { label: "Total Collected", val: overview.finance.totalCollected, tab: "sales" as const, kind: "in" as const },
+                  { label: "Total Membership Due", val: overview.finance.totalMembershipDue, tab: "membership_dues" as const, kind: "due" as const },
+                  { label: "Total PT Due", val: overview.finance.totalPtDue, tab: "pt_dues" as const, kind: "due" as const },
+                  { label: "Total Service Paid", val: overview.finance.totalServicePaid, tab: "sales" as const, kind: "in" as const },
+                  { label: "Total Service Due", val: overview.finance.totalServiceDue, tab: null, kind: "due" as const },
+                  { label: "Total Expense", val: overview.finance.totalExpense, tab: null, kind: "out" as const },
                 ].map((r) => (
                   <button
                     key={r.label}
@@ -625,10 +684,33 @@ export default function OwnerOverviewTabs({
                     onClick={() =>
                       r.tab && setPopup({ kind: "sales", title: r.label, initialTab: r.tab })
                     }
-                    className="flex w-full items-center justify-between rounded-lg border border-os-line/60 bg-os-inset px-3 py-2 text-left text-[12px] transition enabled:hover:border-os-accent/40 disabled:cursor-default"
+                    className="flex w-full items-center justify-between rounded-xl border border-os-line/70 bg-os-inset px-3 py-2.5 text-left text-[12px] transition enabled:hover:border-os-accent/45 enabled:hover:bg-os-raised/70 disabled:cursor-default"
                   >
-                    <span className="text-os-secondary">{r.label}</span>
-                    <span className="flex items-center gap-2 font-semibold text-os-text tabular-nums">
+                    <span className="flex items-center gap-2 text-os-secondary">
+                      <span
+                        className={cn(
+                          "h-2 w-2 shrink-0 rounded-full",
+                          r.kind === "in"
+                            ? "bg-emerald-400"
+                            : r.kind === "due"
+                              ? "bg-amber-400"
+                              : "bg-rose-400"
+                        )}
+                      />
+                      {r.label}
+                    </span>
+                    <span
+                      className={cn(
+                        "flex items-center gap-2 font-semibold tabular-nums",
+                        r.val === 0
+                          ? "text-os-muted"
+                          : r.kind === "in"
+                            ? "text-emerald-400"
+                            : r.kind === "due"
+                              ? "text-amber-300"
+                              : "text-rose-400"
+                      )}
+                    >
                       {canRevenue ? formatINR(r.val) : "Hidden"}
                       {hasPopupData && r.tab && <ArrowRight className="h-3.5 w-3.5 text-os-muted" />}
                     </span>
