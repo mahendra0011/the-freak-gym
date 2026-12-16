@@ -52,6 +52,7 @@ jobs:
         run: |
           flutter create --platforms=android --project-name freak_gym_mobile --org com.thefreakgym .
           sed -i 's/android:label="freak_gym_mobile"/android:label="The Freak Gym"/g' android/app/src/main/AndroidManifest.xml
+          grep -q 'android.permission.INTERNET' android/app/src/main/AndroidManifest.xml || sed -i 's/<application/<uses-permission android:name="android.permission.INTERNET"\/>\n    <application/' android/app/src/main/AndroidManifest.xml
           flutter pub get
           dart run flutter_launcher_icons
           flutter build apk --release

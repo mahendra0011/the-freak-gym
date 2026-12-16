@@ -8,14 +8,8 @@ import 'package:share_plus/share_plus.dart';
 final FlutterLocalNotificationsPlugin _notifications =
     FlutterLocalNotificationsPlugin();
 
-Future<void> main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
-  const darwinInit = DarwinInitializationSettings();
-  await _notifications.initialize(
-    const InitializationSettings(android: androidInit, iOS: darwinInit),
-  );
-  await [Permission.camera, Permission.microphone, Permission.notification].request();
   runApp(const FreakGymWebViewApp());
 }
 
@@ -28,7 +22,7 @@ class FreakGymWebViewApp extends StatelessWidget {
       title: 'The Freak Gym',
       debugShowCheckedModeBanner: false,
       theme: ThemeData.dark().copyWith(
-        scaffoldBackgroundColor: const Color(0xFF020305),
+        scaffoldBackgroundColor: const Color(0xFF05070A),
       ),
       home: const WebViewShell(),
     );
@@ -45,6 +39,8 @@ class WebViewShell extends StatefulWidget {
 class _WebViewShellState extends State<WebViewShell> {
   InAppWebViewController? _controller;
   double _progress = 0;
+  bool _isLoading = true;
+  String? _loadError;
   final LocalAuthentication _auth = LocalAuthentication();
 
   static const String _appUrl = String.fromEnvironment(
@@ -52,9 +48,33 @@ class _WebViewShellState extends State<WebViewShell> {
     defaultValue: 'https://the-freak-gym.onrender.com/auth',
   );
 
-  /// Native JS bridges (notify/biometric/share) and top-level navigations
-  /// are only honoured on the app's own origin — a WebView that has wandered
-  /// to a third-party site must not reach them.
+  @override
+  void initState() {
+    super.initState();
+    _initNativeServices();
+  }
+
+  Future<void> _initNativeServices() async {
+    try {
+      const androidInit = AndroidInitializationSettings('@mipmap/launcher_icon');
+      const darwinInit = DarwinInitializationSettings();
+      await _notifications.initialize(
+        const InitializationSettings(android: androidInit, iOS: darwinInit),
+      );
+    } catch (_) {
+      // Fallback gracefully if icon resource isn't present
+    }
+    try {
+      await [
+        Permission.camera,
+        Permission.microphone,
+        Permission.notification,
+      ].request();
+    } catch (_) {
+      // Ignore permission prompt errors on older OS versions
+    }
+  }
+
   bool _isAppOrigin(String? url) {
     if (url == null) return false;
     final target = Uri.tryParse(_appUrl);
@@ -63,6 +83,19 @@ class _WebViewShellState extends State<WebViewShell> {
     return actual.scheme == target.scheme &&
         actual.host == target.host &&
         actual.port == target.port;
+  }
+
+  bool _isAllowedWebViewHost(String? url) {
+    if (url == null) return false;
+    if (_isAppOrigin(url)) return true;
+    final uri = Uri.tryParse(url);
+    if (uri == null) return false;
+    final host = uri.host.toLowerCase();
+    return host == 'accounts.google.com' ||
+        host.endsWith('.google.com') ||
+        host.endsWith('.googleusercontent.com') ||
+        host.endsWith('.gstatic.com') ||
+        host.endsWith('razorpay.com');
   }
 
   void _registerNativeHandlers(InAppWebViewController controller) {
@@ -130,6 +163,7 @@ class _WebViewShellState extends State<WebViewShell> {
         }
       },
       child: Scaffold(
+        backgroundColor: const Color(0xFF05070A),
         body: SafeArea(
           child: Stack(
             children: [
@@ -138,12 +172,17 @@ class _WebViewShellState extends State<WebViewShell> {
                 initialSettings: InAppWebViewSettings(
                   javaScriptEnabled: true,
                   domStorageEnabled: true,
+                  databaseEnabled: true,
+                  thirdPartyCookiesEnabled: true,
+                  useHybridComposition: true,
                   mediaPlaybackRequiresUserGesture: false,
                   allowsInlineMediaPlayback: true,
+                  mixedContentMode:
+                      MixedContentMode.MIXED_CONTENT_COMPATIBILITY_MODE,
                 ),
                 shouldOverrideUrlLoading: (_, navigationAction) async {
                   final target = navigationAction.request.url.toString();
-                  return _isAppOrigin(target)
+                  return _isAllowedWebViewHost(target)
                       ? NavigationActionPolicy.ALLOW
                       : NavigationActionPolicy.CANCEL;
                 },
@@ -161,10 +200,126 @@ class _WebViewShellState extends State<WebViewShell> {
                   _controller = controller;
                   _registerNativeHandlers(controller);
                 },
-                onProgressChanged: (_, progress) =>
-                    setState(() => _progress = progress / 100),
+                onLoadStart: (_, __) {
+                  if (mounted) {
+                    setState(() {
+                      _isLoading = true;
+                      _loadError = null;
+                    });
+                  }
+                },
+                onLoadStop: (_, __) {
+                  if (mounted) {
+                    setState(() => _isLoading = false);
+                  }
+                },
+                onReceivedError: (_, request, error) {
+                  if (request.isForMainFrame == true && mounted) {
+                    setState(() {
+                      _isLoading = false;
+                      _loadError = error.description;
+                    });
+                  }
+                },
+                onProgressChanged: (_, progress) {
+                  if (mounted) {
+                    setState(() => _progress = progress / 100);
+                  }
+                },
               ),
-              if (_progress < 1.0)
+              if (_isLoading && _loadError == null)
+                Container(
+                  color: const Color(0xFF05070A),
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Image.asset(
+                          'assets/icon/app_icon.png',
+                          width: 72,
+                          height: 72,
+                          errorBuilder: (_, __, ___) => const Icon(
+                            Icons.fitness_center,
+                            color: Color(0xFF0A8CFF),
+                            size: 48,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        const Text(
+                          'THE FREAK GYM',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 2.2,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        const SizedBox(
+                          width: 28,
+                          height: 28,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.5,
+                            color: Color(0xFF0A8CFF),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              if (_loadError != null)
+                Container(
+                  color: const Color(0xFF05070A),
+                  padding: const EdgeInsets.all(24),
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.wifi_off_rounded,
+                          color: Color(0xFF0A8CFF),
+                          size: 48,
+                        ),
+                        const SizedBox(height: 14),
+                        const Text(
+                          'Could not load The Freak Gym',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          _loadError!,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Colors.white54,
+                            fontSize: 12,
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        ElevatedButton(
+                          onPressed: () {
+                            setState(() {
+                              _loadError = null;
+                              _isLoading = true;
+                            });
+                            _controller?.loadUrl(
+                              urlRequest: URLRequest(url: WebUri(_appUrl)),
+                            );
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF0A8CFF),
+                            foregroundColor: Colors.white,
+                          ),
+                          child: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              if (_progress < 1.0 && _loadError == null)
                 LinearProgressIndicator(
                   value: _progress,
                   minHeight: 2,
