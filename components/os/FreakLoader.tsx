@@ -3,9 +3,12 @@
 import { useEffect, useState } from "react";
 
 export default function FreakLoader({ compact = false }: { compact?: boolean }) {
+  const [visible, setVisible] = useState(false);
   const [pct, setPct] = useState(12);
 
   useEffect(() => {
+    // Only show the full-screen loader when navigation genuinely takes > 400ms
+    const showTimer = setTimeout(() => setVisible(true), 400);
     const dur = 1800;
     let start: number | null = null;
     let rafId = 0;
@@ -19,8 +22,13 @@ export default function FreakLoader({ compact = false }: { compact?: boolean }) 
       rafId = requestAnimationFrame(frame);
     };
     rafId = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(rafId);
+    return () => {
+      clearTimeout(showTimer);
+      cancelAnimationFrame(rafId);
+    };
   }, []);
+
+  if (!visible) return null;
 
   return (
     <div
