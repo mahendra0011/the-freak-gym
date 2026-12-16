@@ -107,7 +107,7 @@ body {
   color: var(--foreground);
   font-family: var(--font-geist-sans), var(--font-devanagari), ui-sans-serif,
     system-ui, -apple-system, sans-serif;
-  overflow-x: hidden;
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }

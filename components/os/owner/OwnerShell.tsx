@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import Lenis from "lenis";
 import {
   AlertTriangle,
   Bell,
@@ -116,6 +117,35 @@ export default function OwnerShell({
   useEffect(() => {
     localStorage.setItem("freak:rail", collapsed ? "collapsed" : "expanded");
   }, [collapsed]);
+
+  const mainRef = useRef<HTMLElement>(null);
+  const mainContentRef = useRef<HTMLDivElement>(null);
+
+  // Dedicated Lenis smooth scroll for the independent desktop <main> pane
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!window.matchMedia("(min-width: 1024px)").matches) return;
+    const wrapper = mainRef.current;
+    const content = mainContentRef.current;
+    if (!wrapper || !content) return;
+
+    const lenis = new Lenis({
+      wrapper,
+      content,
+      lerp: 0.08,
+      smoothWheel: true,
+      wheelMultiplier: 0.9,
+      overscroll: false,
+      autoRaf: true,
+    });
+    return () => {
+      lenis.destroy();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (mainRef.current) mainRef.current.scrollTop = 0;
+  }, [pathname]);
 
   // Keyboard: "/" focus search, "[" toggle rail
   useEffect(() => {
@@ -703,10 +733,11 @@ export default function OwnerShell({
         </header>
 
         <main
+          ref={mainRef}
           data-lenis-prevent
           className="flex-1 px-4 pb-10 pt-5 sm:px-6 lg:overflow-y-auto lg:overscroll-contain lg:px-8"
         >
-          {children}
+          <div ref={mainContentRef}>{children}</div>
         </main>
       </div>
 

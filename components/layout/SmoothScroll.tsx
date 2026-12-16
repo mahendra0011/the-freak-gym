@@ -22,13 +22,11 @@ export default function SmoothScroll({
     }
 
     const lenis = new Lenis({
-      // lerp = buttery inertia (lower = smoother / longer glide).
-      // 0.06 bahut floaty/heavy lagta hai mobile par; 0.09 balanced smooth hai.
-      lerp: 0.09,
+      lerp: 0.075,
       smoothWheel: true,
-      wheelMultiplier: 0.85,
+      wheelMultiplier: 0.9,
       touchMultiplier: 1.0,
-      syncTouch: true, // follows touch directly — no "hand" feel
+      syncTouch: true,
       overscroll: false,
       autoRaf: false,
       anchors: false,
