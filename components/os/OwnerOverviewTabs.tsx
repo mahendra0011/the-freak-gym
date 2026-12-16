@@ -75,6 +75,7 @@ export default function OwnerOverviewTabs({
   const [finPeriod, setFinPeriod] = useState<"this_month" | "last_month">("this_month");
   const [selectedDate, setSelectedDate] = useState<string>(overview.today);
   const [popup, setPopup] = useState<PopupState>(null);
+  const [modalContentReady, setModalContentReady] = useState(false);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -82,12 +83,23 @@ export default function OwnerOverviewTabs({
   }, []);
 
   useEffect(() => {
-    if (!popup) return;
+    if (!popup) {
+      setModalContentReady(false);
+      return;
+    }
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => setModalContentReady(true));
+    });
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setPopup(null);
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
+      window.removeEventListener("keydown", onKey);
+    };
   }, [popup]);
 
   const hasPopupData = Array.isArray(members);
@@ -843,12 +855,12 @@ export default function OwnerOverviewTabs({
               >
                 <motion.div
                   key="overview-modal-panel"
-                  initial={{ opacity: 0, scale: 0.95, y: 14 }}
+                  initial={{ opacity: 0, scale: 0.94, y: 18 }}
                   animate={{ opacity: 1, scale: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0.96, y: 10 }}
-                  transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                  exit={{ opacity: 0, scale: 0.96, y: 12 }}
+                  transition={{ type: "spring", stiffness: 380, damping: 32, mass: 0.8 }}
                   onClick={(e) => e.stopPropagation()}
-                  className="flex max-h-[88vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-os-line bg-os-bg shadow-[0_24px_80px_-16px_rgba(0,0,0,0.85)]"
+                  className="flex max-h-[88vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-os-line bg-os-bg shadow-[0_24px_80px_-16px_rgba(0,0,0,0.85)] will-change-transform"
                 >
                   <div className="flex items-center justify-between border-b border-os-line bg-os-surface px-5 py-3.5">
                     <div className="flex items-center gap-2 text-[12px]">
@@ -867,45 +879,58 @@ export default function OwnerOverviewTabs({
                   </div>
 
                   <div data-lenis-prevent className="overflow-y-auto overscroll-contain p-4 sm:p-6">
-                    {popup.kind === "members" && members && (
-                      <MembersTable
-                        key={popup.status}
-                        rows={members}
-                        planNames={planNames}
-                        initialStatus={popup.status}
-                      />
-                    )}
-
-                    {popup.kind === "sales" && (
-                      <div className="space-y-4">
-                        <h2 className="text-xl font-bold text-os-text">Reports</h2>
-                        <ReportsCardsTabs
-                          key={popup.initialTab}
-                          initialTab={popup.initialTab}
-                          periodLabel="Today"
-                          collectionPeriod={overview.finance.collectedToday}
-                          salesRows={salesRows}
-                          dueCards={dueCards}
-                          exportLinks={[
-                            {
-                              label: "Collection CSV",
-                              hint: "Today's collection",
-                              href: "/api/v1/reports/export?kind=collection&period=today",
-                            },
-                            {
-                              label: "Dues CSV",
-                              hint: "Pending member dues",
-                              href: "/api/v1/reports/export?kind=dues",
-                            },
-                          ]}
-                        >
-                          <div className="rounded-xl border border-os-line bg-os-surface p-5 text-xs text-os-secondary">
-                            Switch to <span className="font-semibold text-os-text">Sales</span>,{" "}
-                            <span className="font-semibold text-os-text">Membership dues</span>, or{" "}
-                            <span className="font-semibold text-os-text">PT dues</span> above to view cards.
-                          </div>
-                        </ReportsCardsTabs>
+                    {!modalContentReady ? (
+                      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                        {Array.from({ length: 6 }).map((_, i) => (
+                          <div
+                            key={i}
+                            className="h-36 animate-pulse rounded-2xl border border-os-line/60 bg-os-surface/70"
+                          />
+                        ))}
                       </div>
+                    ) : (
+                      <>
+                        {popup.kind === "members" && members && (
+                          <MembersTable
+                            key={popup.status}
+                            rows={members}
+                            planNames={planNames}
+                            initialStatus={popup.status}
+                          />
+                        )}
+
+                        {popup.kind === "sales" && (
+                          <div className="space-y-4">
+                            <h2 className="text-xl font-bold text-os-text">Reports</h2>
+                            <ReportsCardsTabs
+                              key={popup.initialTab}
+                              initialTab={popup.initialTab}
+                              periodLabel="Today"
+                              collectionPeriod={overview.finance.collectedToday}
+                              salesRows={salesRows}
+                              dueCards={dueCards}
+                              exportLinks={[
+                                {
+                                  label: "Collection CSV",
+                                  hint: "Today's collection",
+                                  href: "/api/v1/reports/export?kind=collection&period=today",
+                                },
+                                {
+                                  label: "Dues CSV",
+                                  hint: "Pending member dues",
+                                  href: "/api/v1/reports/export?kind=dues",
+                                },
+                              ]}
+                            >
+                              <div className="rounded-xl border border-os-line bg-os-surface p-5 text-xs text-os-secondary">
+                                Switch to <span className="font-semibold text-os-text">Sales</span>,{" "}
+                                <span className="font-semibold text-os-text">Membership dues</span>, or{" "}
+                                <span className="font-semibold text-os-text">PT dues</span> above to view cards.
+                              </div>
+                            </ReportsCardsTabs>
+                          </div>
+                        )}
+                      </>
                     )}
                   </div>
                 </motion.div>
