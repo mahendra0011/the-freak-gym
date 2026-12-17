@@ -75,7 +75,7 @@ export async function getGymSettings(gymId: string): Promise<GymSettings | null>
       autoBlockExpired: branding.autoBlockExpired === true,
       currency: typeof branding.currency === "string" && branding.currency.trim() ? branding.currency.trim().toUpperCase() : "INR",
       upiId: typeof branding.upiId === "string" ? branding.upiId : "",
-      upiQrUrl: typeof branding.upiQrUrl === "string" ? branding.upiQrUrl : "",
+      upiQrUrl: typeof branding.upiQrUrl === "string" && branding.upiQrUrl.trim() ? branding.upiQrUrl : "/images/gym-upi-qr.jpg",
       logoUrl: typeof branding.logoUrl === "string" ? branding.logoUrl : "",
       phone: typeof branding.phone === "string" ? branding.phone : "",
       email: typeof branding.email === "string" ? branding.email : "",
