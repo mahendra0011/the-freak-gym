@@ -125,12 +125,14 @@ export default function Navbar({ onOpenTrial }: { onOpenTrial: () => void }) {
             <ThemeToggle />
           </span>
 
-          <Button asChild variant="outline" size="sm" className="inline-flex h-7 px-2.5 text-[11px] sm:hidden">
-            <Link href="/join?mode=enquiry">Enquiry</Link>
-          </Button>
-          <Button asChild size="sm" className="inline-flex h-7 px-2.5 text-[11px] sm:hidden">
-            <Link href="/join?mode=join">Join</Link>
-          </Button>
+          <div className="flex items-center gap-1.5 sm:hidden">
+            <Button asChild variant="outline" size="sm" className="h-7 px-2.5 text-[11px]">
+              <Link href="/join?mode=enquiry">Enquiry</Link>
+            </Button>
+            <Button asChild size="sm" className="h-7 px-2.5 text-[11px]">
+              <Link href="/join?mode=join">Join</Link>
+            </Button>
+          </div>
 
           <Button asChild variant="outline" size="sm" className="hidden rounded-full sm:inline-flex">
             <a

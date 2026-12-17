@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
 export default function WelcomeSplash() {
@@ -17,17 +18,17 @@ export default function WelcomeSplash() {
     }
   }, []);
 
-  if (!show) return null;
+  if (!show || typeof document === "undefined") return null;
 
-  return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black">
+  return createPortal(
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black">
       <video
         src="/videos/welcome-intro.mp4"
         autoPlay
         muted
         playsInline
         onEnded={() => setShow(false)}
-        className="h-full w-full object-cover"
+        className="h-full w-full object-contain"
       />
       <button
         type="button"
@@ -36,6 +37,7 @@ export default function WelcomeSplash() {
       >
         Skip <X className="h-3.5 w-3.5" />
       </button>
-    </div>
+    </div>,
+    document.body
   );
 }
