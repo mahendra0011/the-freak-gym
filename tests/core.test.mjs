@@ -388,7 +388,7 @@ test("geo helpers: haversine sanity + lat/lng parsing", () => {
 import { normalizeAttendanceMethods, DEFAULT_ATTENDANCE_METHODS } from "../lib/os/attendanceSettings.ts";
 
 test("attendance methods: defaults and normalization", () => {
-  assert.deepEqual(DEFAULT_ATTENDANCE_METHODS, { qr: true, manual: true, biometric: false, geoFence: true, card: false, pin: false, gateQr: true });
+  assert.deepEqual(DEFAULT_ATTENDANCE_METHODS, { qr: false, manual: true, biometric: false, geoFence: true, card: false, pin: false, gateQr: false });
   assert.deepEqual(normalizeAttendanceMethods(undefined), DEFAULT_ATTENDANCE_METHODS);
   assert.deepEqual(normalizeAttendanceMethods(null), DEFAULT_ATTENDANCE_METHODS);
   assert.deepEqual(normalizeAttendanceMethods({}), DEFAULT_ATTENDANCE_METHODS);

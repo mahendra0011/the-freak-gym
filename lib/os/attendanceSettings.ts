@@ -27,13 +27,13 @@ export type AttendanceMethods = {
 };
 
 export const DEFAULT_ATTENDANCE_METHODS: AttendanceMethods = {
-  qr: true,
+  qr: false,
   manual: true,
   biometric: false,
   geoFence: true,
   card: false,
   pin: false,
-  gateQr: true,
+  gateQr: false,
 };
 
 export function normalizeAttendanceMethods(raw: unknown): AttendanceMethods {

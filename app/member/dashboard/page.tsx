@@ -22,6 +22,7 @@ import { getCoaching, type CoachingView } from "@/lib/os/coaching";
 import { formatINR, formatDateIST, formatTimeIST } from "@/lib/os/format";
 import { todayIST } from "@/lib/os/membership";
 import { cn } from "@/lib/utils";
+import OneTapCheckInButton from "@/components/os/member/OneTapCheckInButton";
 import AppDownloadCard from "@/components/os/member/AppDownloadCard";
 
 const CARD = "rounded-2xl border border-os-line bg-os-surface p-5 text-left";
@@ -212,6 +213,9 @@ export default async function MemberDashboardPage() {
             <p className="mt-1.5 text-[10.5px] text-os-muted">Plan {progressPct}% complete</p>
           </div>
         )}
+        <div className="mt-4">
+          <OneTapCheckInButton />
+        </div>
       </section>
 
       {/* Today: diet + workout */}
