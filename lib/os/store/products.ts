@@ -679,7 +679,7 @@ export async function createProduct(
           costPrice: money(v.costPrice ?? cost),
           avgCost: (v.costPrice ?? cost).toFixed(4),
           stock: qty3(vStock),
-          reorderLevel: qty3(v.reorderLevel ?? input.reorderLevel ?? settings.defaultReorderLevel),
+          reorderLevel: String(Math.round(Number(v.reorderLevel ?? input.reorderLevel ?? settings.defaultReorderLevel ?? 5))),
         })
         .returning({ id: productVariants.id });
       if (vStock > 0) {
@@ -864,7 +864,7 @@ export async function updateProduct(
               mrp: money(v.mrp ?? toNum(ev.mrp)),
               price: money(v.price),
               costPrice: money(v.costPrice ?? toNum(ev.costPrice)),
-              reorderLevel: qty3(v.reorderLevel ?? toNum(ev.reorderLevel)),
+              reorderLevel: String(Math.round(Number(v.reorderLevel ?? toNum(ev.reorderLevel) ?? 5))),
               isActive: v.isActive ?? true,
               deletedAt: null,
               updatedAt: new Date(),
@@ -886,7 +886,7 @@ export async function updateProduct(
               costPrice: money(v.costPrice ?? toNum(existing.costPrice)),
               avgCost: (v.costPrice ?? toNum(existing.costPrice)).toFixed(4),
               stock: qty3(vStock),
-              reorderLevel: qty3(v.reorderLevel ?? toNum(existing.reorderLevel)),
+              reorderLevel: String(Math.round(Number(v.reorderLevel ?? toNum(existing.reorderLevel) ?? 5))),
             })
             .returning({ id: productVariants.id });
           if (vStock > 0) {
