@@ -86,6 +86,10 @@ export default function QrOnboardingClient({
   const [utr, setUtr] = useState("");
   const [paymentApp, setPaymentApp] = useState("GPay");
   const [paidAmount, setPaidAmount] = useState("");
+  const [splitPay, setSplitPay] = useState(false);
+  const [paidAmount2, setPaidAmount2] = useState("");
+  const [paymentApp2, setPaymentApp2] = useState("Cash");
+  const [utr2, setUtr2] = useState("");
   const [paidAt, setPaidAt] = useState(() => new Date().toISOString().slice(0, 10));
   const [proofDataUrl, setProofDataUrl] = useState("");
   const [qrPngUrl, setQrPngUrl] = useState("");
@@ -100,10 +104,13 @@ export default function QrOnboardingClient({
   const totalPayable = baseAmt + gstAmt;
 
   useEffect(() => {
-    if (totalPayable > 0 && !paidAmount) {
+    if (totalPayable > 0) {
       setPaidAmount(String(totalPayable));
     }
-  }, [totalPayable, paidAmount]);
+  }, [totalPayable]);
+
+  const totalPaidNow = (Number(paidAmount) || 0) + (splitPay ? Number(paidAmount2) || 0 : 0);
+  const remainingDue = Math.max(0, totalPayable - totalPaidNow);
 
   const upiUri = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(gymName)}&am=${totalPayable}&cu=INR&tn=${encodeURIComponent(activePlan?.name || "Gym Membership")}`;
 
@@ -238,10 +245,16 @@ export default function QrOnboardingClient({
           planName: activePlan?.name ?? "Membership Plan",
           startDate,
           totalAmount: totalPayable,
-          paidAmount: Number(paidAmount || totalPayable),
+          paidAmount: totalPaidNow,
           paidAt,
-          utr,
-          paymentApp,
+          utr: splitPay && utr2.trim() ? `${utr} | ${utr2.trim()}` : utr,
+          paymentApp: [
+            paymentApp,
+            splitPay && (Number(paidAmount2) || 0) > 0 ? `+ ${paymentApp2} (₹${Number(paidAmount2)})` : null,
+            remainingDue > 0 ? `Remaining ₹${remainingDue} Pay Later` : null,
+          ]
+            .filter(Boolean)
+            .join(" · "),
           proofDataUrl: proofDataUrl || undefined,
           qrSource,
           consent,
@@ -596,9 +609,9 @@ export default function QrOnboardingClient({
 
                 <div className="grid gap-4 rounded-xl border border-[#0a8cff]/30 bg-[#0a8cff]/8 p-4 sm:grid-cols-[200px_1fr]">
                   <div className="flex flex-col items-center justify-center rounded-xl bg-white p-2.5">
-                    {qrPngUrl ? (
+                    {upiQrUrl || qrPngUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={qrPngUrl} alt="Gym UPI QR" className="h-44 w-44 object-contain" />
+                      <img src={upiQrUrl || qrPngUrl} alt="Gym UPI QR" className="h-44 w-44 object-contain" />
                     ) : (
                       <QrCode className="h-24 w-24 text-slate-800" />
                     )}
@@ -617,10 +630,10 @@ export default function QrOnboardingClient({
                       </button>
                     </div>
                     <div className="flex flex-wrap gap-2 pt-1">
-                      {qrPngUrl && (
+                      {(upiQrUrl || qrPngUrl) && (
                         <a
-                          href={qrPngUrl}
-                          download={`${gymName.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-upi-qr.png`}
+                          href={upiQrUrl || qrPngUrl}
+                          download={`${gymName.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-upi-qr.jpg`}
                           className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-white/[0.06] px-3 py-1.5 text-xs font-semibold text-white"
                         >
                           <Download className="h-3.5 w-3.5" /> Download QR
@@ -657,8 +670,61 @@ export default function QrOnboardingClient({
                       <option value="PhonePe">PhonePe</option>
                       <option value="Paytm">Paytm</option>
                       <option value="BHIM / Bank UPI">BHIM / Bank UPI</option>
+                      <option value="Cash">Cash (at Gym Counter)</option>
                     </select>
                   </div>
+                  <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs">
+                    <div>
+                      <span className="text-white/60">Total Paid: </span>
+                      <strong className="text-emerald-400">₹{totalPaidNow.toLocaleString("en-IN")}</strong>
+                      {remainingDue > 0 && (
+                        <span className="ml-3 text-amber-300">
+                          Remaining Due: <strong>₹{remainingDue.toLocaleString("en-IN")}</strong>
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSplitPay((v) => !v)}
+                      className="text-[11px] font-semibold text-[#7cc4ff] hover:underline"
+                    >
+                      {splitPay ? "− Remove 2nd Payment" : "+ Add 2nd Payment (Split / Cash)"}
+                    </button>
+                  </div>
+                  {splitPay && (
+                    <div className="sm:col-span-2 grid gap-3 rounded-xl border border-white/10 bg-white/[0.02] p-3 sm:grid-cols-3">
+                      <div>
+                        <label className="mb-1 block text-xs text-white/70">2nd Amount (₹)</label>
+                        <input
+                          className={INPUT_CLASS}
+                          type="number"
+                          min={0}
+                          value={paidAmount2}
+                          onChange={(e) => setPaidAmount2(e.target.value)}
+                          placeholder={String(remainingDue || 0)}
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs text-white/70">2nd Payment Mode</label>
+                        <select className={INPUT_CLASS} value={paymentApp2} onChange={(e) => setPaymentApp2(e.target.value)}>
+                          <option value="Cash">Cash</option>
+                          <option value="GPay">Google Pay</option>
+                          <option value="PhonePe">PhonePe</option>
+                          <option value="Paytm">Paytm</option>
+                          <option value="BHIM / Bank UPI">BHIM / Bank UPI</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs text-white/70">2nd UTR (if UPI)</label>
+                        <input
+                          className={INPUT_CLASS}
+                          value={utr2}
+                          onChange={(e) => setUtr2(e.target.value)}
+                          placeholder="Optional for Cash"
+                        />
+                      </div>
+                    </div>
+                  )}
                   <div>
                     <label className="mb-1 block text-xs text-white/70">Upload Receipt / Screenshot *</label>
                     <label className="flex h-10 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-[#0a8cff]/50 bg-[#0a8cff]/10 px-3 text-xs font-semibold text-[#7cc4ff]">
