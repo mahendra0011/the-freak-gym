@@ -26,7 +26,7 @@ export default async function PublicJoinPage({
   let gymName = "THE FREAK GYM";
   let gymAddress = "3rd Floor above Woodland Showroom, Sadar, Jabalpur";
   let upiId = process.env.GYM_UPI_ID?.trim() || "";
-  let upiQrUrl = "";
+  let upiQrUrl = "/images/gym-upi-qr.jpg";
   const db = getDb();
   if (db) {
     try {
