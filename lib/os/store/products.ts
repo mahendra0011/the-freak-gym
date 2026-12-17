@@ -635,7 +635,7 @@ export async function createProduct(
         gstPercent: money(input.gstPercent ?? 0),
         hsnCode: input.hsnCode?.trim() || null,
         stock: qty3(openingStock),
-        reorderLevel: qty3(input.reorderLevel ?? settings.defaultReorderLevel),
+        reorderLevel: String(Math.round(Number(input.reorderLevel ?? settings.defaultReorderLevel ?? 5))),
         categoryId: input.categoryId || null,
         brandId: input.brandId || null,
         description: input.description?.trim() || null,

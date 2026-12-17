@@ -139,7 +139,8 @@ export async function createProductAction(input: ProductInput): Promise<StoreAct
     if (code === "42703" || /column .* does not exist/i.test(msg + causeMsg)) {
       return { ok: false, error: "Database schema update is pending (missing column). Please run db push." };
     }
-    return { ok: false, error: "Product could not be saved. Please check the details and try again." };
+    const detail = (causeMsg || msg).replace(/Failed query:[\s\S]*/i, "").trim().slice(0, 120);
+    return { ok: false, error: `Product could not be saved${code ? ` (${code})` : ""}${detail ? `: ${detail}` : ". Please check the details and try again."}` };
   }
 }
 
