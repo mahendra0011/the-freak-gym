@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { and, asc, desc, eq, inArray, isNull, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, lt, ne, sql } from "drizzle-orm";
 import { withTenant, type Db } from "@/lib/db/client";
 import {
   members,
@@ -12,10 +12,13 @@ import {
   sales,
   stockReservations,
   storeCoupons,
+  storeCustomers,
+  subscriptions,
   users,
 } from "@/lib/db/schema";
 import { cancelSale, checkout } from "./pos";
 import { createRazorpayOrder } from "@/lib/os/razorpay";
+import { todayIST } from "@/lib/os/membership";
 import { audit, getStoreSettings, money, nextDocNo, qty3, round2, StoreError, toNum } from "./core";
 import { validateCoupon } from "./coupons";
 import { awardLoyalty, customerForMember, redeemLoyalty, refundLoyalty } from "./loyalty";
@@ -71,6 +74,7 @@ export type MemberOrderView = {
   deliveryAddress: string | null;
   deliveryCharge: number;
   loyaltyPoints: number;
+  payLater: boolean;
   subtotal: number;
   discount: number;
   tax: number;
@@ -212,6 +216,7 @@ export type PlaceOrderInput = {
   deliveryAddress?: string | null;
   couponCode?: string | null;
   redeemPoints?: number;
+  payLater?: boolean;
 };
 
 export async function placeMemberOrder(
@@ -246,6 +251,13 @@ export async function placeMemberOrder(
       .where(and(eq(members.gymId, gymId), eq(members.userId, userId), isNull(members.deletedAt)))
       .limit(1);
     if (!m) throw new StoreError("MEMBER_NOT_FOUND", "Member profile not found", 404);
+
+    // Plan ke saath free products: active subscription hai to isFreeWithPlan items free.
+    const [planRow] = await tx
+      .select({ n: sql<number>`count(*)::int` })
+      .from(subscriptions)
+      .where(and(eq(subscriptions.memberId, m.id), eq(subscriptions.status, "active"), sql`${subscriptions.end} >= ${todayIST()}`));
+    const hasActivePlan = Number(planRow?.n ?? 0) > 0;
 
     const settings = await getStoreSettings(gymId, tx);
     const productIds = [...new Set(items.map((i) => i.productId))].sort();
@@ -303,11 +315,14 @@ export async function placeMemberOrder(
           409
         );
       }
+      const isPlanFree = p.isFreeWithPlan && hasActivePlan;
       const memberP = p.memberPrice != null && toNum(p.memberPrice) > 0 ? toNum(p.memberPrice) : null;
-      const price = variant
-        ? toNum(variant.price) || toNum(variant.mrp)
-        : memberP ?? (toNum(p.sellingPrice) || toNum(p.mrp));
-      if (!(price > 0)) throw new StoreError("INVALID_PRICE", `"${p.name}" ka price set not is`, 422);
+      const price = isPlanFree
+        ? 0
+        : variant
+          ? toNum(variant.price) || toNum(variant.mrp)
+          : memberP ?? (toNum(p.sellingPrice) || toNum(p.mrp));
+      if (!isPlanFree && !(price > 0)) throw new StoreError("INVALID_PRICE", `"${p.name}" ka price set not is`, 422);
 
       const gross = round2(price * it.qty);
       const gst = settings.taxEnabled ? toNum(p.gstPercent) : 0;
@@ -368,6 +383,32 @@ export async function placeMemberOrder(
     const payable = round2(rawTotal - discount);
     const total = settings.roundOff ? Math.round(payable) : payable;
 
+    // Add-to-account (pay later): owner ki permission + credit limit check.
+    let payLater = false;
+    if (input.payLater) {
+      if (!settings.memberOrderAllowDue) {
+        throw new StoreError("DUE_NOT_ALLOWED", "Add to account is not allowed for online orders", 403);
+      }
+      const cust = await customerForMember(tx, gymId, m.id);
+      if (!cust) throw new StoreError("CUSTOMER_NOT_FOUND", "Store account not found", 404);
+      const [custRow] = await tx
+        .select({ creditLimit: storeCustomers.creditLimit })
+        .from(storeCustomers)
+        .where(eq(storeCustomers.id, cust.id))
+        .limit(1)
+        .for("update");
+      const [dueRow] = await tx
+        .select({ due: sql<number>`coalesce(sum(${sales.due}), 0)::numeric` })
+        .from(sales)
+        .where(and(eq(sales.gymId, gymId), eq(sales.customerId, cust.id), ne(sales.status, "cancelled")));
+      const used = Number(dueRow?.due ?? 0);
+      const limit = Number(custRow?.creditLimit ?? 0);
+      if (limit > 0 && used + total > limit + 0.005) {
+        throw new StoreError("CREDIT_LIMIT", `Credit limit ₹${limit} would be exceeded (already used ₹${used})`, 422);
+      }
+      payLater = true;
+    }
+
     const orderNo = await nextDocNo(tx, gymId, "member_order", "ORD");
     const [created] = await tx
       .insert(orders)
@@ -385,6 +426,7 @@ export async function placeMemberOrder(
         couponId: coupon?.id ?? null,
         couponCode: coupon?.code ?? null,
         loyaltyPoints: loyaltyUsed,
+        payLater,
         tax: money0(taxTotal),
         total: money0(total),
         note: input.note?.trim() || null,
@@ -505,6 +547,7 @@ function mapOrder(o: typeof orders.$inferSelect, extras: { items: OrderItemView[
     deliveryAddress: o.deliveryAddress,
     deliveryCharge: toNum(o.deliveryCharge),
     loyaltyPoints: o.loyaltyPoints,
+    payLater: o.payLater,
     subtotal: toNum(o.subtotal),
     discount: toNum(o.discount),
     tax: toNum(o.tax),
@@ -728,8 +771,9 @@ export async function confirmMemberOrder(
   // Claim under lock: do concurrent confirms me se only ek checkout kare.
   const claimed = await withTenant(gymId, async (tx) => {
     const o = await lockOrder(tx, gymId, orderId);
-    if (o.status !== "payment_submitted") {
-      throw new StoreError("INVALID_STATE", "only payment-submitted order confirm ho can", 409);
+    // Pay-later (account due) orders admin directly confirm kar sakta hai.
+    if (o.status !== "payment_submitted" && !(o.payLater && o.status === "payment_pending")) {
+      throw new StoreError("INVALID_STATE", "Only payment-submitted orders can be confirmed", 409);
     }
     await tx.update(orders).set({ confirmedAt: new Date(), updatedAt: new Date() }).where(eq(orders.id, orderId));
     const [pay] = await tx
@@ -749,7 +793,9 @@ export async function confirmMemberOrder(
       {
         customer: { memberId: claimed.o.memberId },
         items: claimed.lines.map((l) => ({ productId: l.productId, variantId: l.variantId ?? undefined, qty: toNum(l.qty) })),
-        payments: [{ mode: "upi", amount: toNum(claimed.o.amountPaid), reference: claimed.pay?.utr ?? undefined }],
+        payments: claimed.o.payLater
+          ? []
+          : [{ mode: "upi", amount: toNum(claimed.o.amountPaid), reference: claimed.pay?.utr ?? undefined }],
         // Coupon discount ko sale par carry karo warna invoice total order total se zyada ho jayega.
         billDiscount: toNum(claimed.o.discount) > 0 ? { type: "amount", value: toNum(claimed.o.discount) } : null,
         notes: `Member Order ${claimed.o.orderNo} · UTR: ${claimed.pay?.utr ?? "-"}`,
@@ -776,7 +822,7 @@ export async function confirmMemberOrder(
         .update(orders)
         .set({
           status: "confirmed",
-          paymentStatus: paid >= saleTotal - 0.005 ? "verified" : "partial",
+          paymentStatus: claimed.o.payLater ? "partial" : paid >= saleTotal - 0.005 ? "verified" : "partial",
           pickupCode: code,
           saleId: sale.id,
           total: money0(saleTotal),
@@ -787,7 +833,16 @@ export async function confirmMemberOrder(
           updatedAt: new Date(),
         })
         .where(eq(orders.id, orderId));
-      await addHistory(tx, gymId, orderId, "confirmed", actorUserId, `Invoice ${sale.invoiceNo} · pickup code generated`);
+      await addHistory(
+        tx,
+        gymId,
+        orderId,
+        "confirmed",
+        actorUserId,
+        claimed.o.payLater
+          ? `Invoice ${sale.invoiceNo} · added to member account · pickup code generated`
+          : `Invoice ${sale.invoiceNo} · pickup code generated`
+      );
       await audit(tx, gymId, actorUserId, "store.member_order.confirm", "orders", orderId, { status: claimed.o.status }, { saleId: sale.id });
       // Loyalty earn on the confirmed sale (if enabled).
       const settings = await getStoreSettings(gymId, tx);
@@ -859,8 +914,155 @@ export async function rejectMemberOrder(
   }
 }
 
-export async function requestOrderCorrection(
+/** Admin: record a payment collected outside the app (cash at counter / partial). */
+export async function recordOrderPayment(
   gymId: string,
+  actorUserId: string,
+  orderId: string,
+  input: { amount: number; mode?: string; note?: string | null }
+): Promise<{ amountPaid: number; paymentStatus: string }> {
+  const amount = round2(Number(input.amount));
+  if (!(amount > 0)) throw new StoreError("INVALID_AMOUNT", "Enter a valid amount", 422);
+  return withTenant(gymId, async (tx) => {
+    const o = await lockOrder(tx, gymId, orderId);
+    if (["completed", "cancelled", "rejected"].includes(o.status)) {
+      throw new StoreError("INVALID_STATE", "This order is already closed", 409);
+    }
+    if (o.status === "confirmed" || o.status === "ready_for_pickup") {
+      throw new StoreError("INVALID_STATE", "Order already confirmed - collect the remaining amount on the sale", 409);
+    }
+    const paid = round2(toNum(o.amountPaid) + amount);
+    if (paid > toNum(o.total) + 0.005) {
+      throw new StoreError("OVERPAYMENT", `Order total is ₹${toNum(o.total)} - this amount exceeds it`, 422);
+    }
+    const paymentStatus = paid >= toNum(o.total) - 0.005 ? "verified" : "partial";
+    await tx.insert(orderPayments).values({
+      gymId,
+      orderId,
+      amount: money0(amount),
+      utr: null,
+      paidAt: new Date(),
+      proofUrl: null,
+      proofType: "counter",
+      status: "verified",
+      note: input.note?.trim() || `Collected at counter (${input.mode ?? "cash"})`,
+      verifiedBy: actorUserId,
+      verifiedAt: new Date(),
+    });
+    await tx
+      .update(orders)
+      .set({
+        amountPaid: money0(paid),
+        paymentStatus,
+        status: o.status === "payment_pending" || o.status === "need_correction" ? "payment_submitted" : o.status,
+        updatedAt: new Date(),
+      })
+      .where(eq(orders.id, orderId));
+    await addHistory(tx, gymId, orderId, "payment_submitted", actorUserId, `Counter payment ₹${amount} (${input.mode ?? "cash"})`);
+    return { amountPaid: paid, paymentStatus };
+  });
+}
+
+/** Admin: edit one order line's qty (0 removes the line) before confirmation. */
+export async function updateOrderItemQty(
+  gymId: string,
+  actorUserId: string,
+  orderId: string,
+  itemId: string,
+  newQty: number
+): Promise<void> {
+  const qty = Math.floor(Number(newQty));
+  if (!Number.isFinite(qty) || qty < 0) throw new StoreError("INVALID_QTY", "Enter a valid quantity", 422);
+  await withTenant(gymId, async (tx) => {
+    const o = await lockOrder(tx, gymId, orderId);
+    if (!["payment_pending", "need_correction", "payment_submitted"].includes(o.status)) {
+      throw new StoreError("INVALID_STATE", "Order is already confirmed - edit the sale instead", 409);
+    }
+    const [item] = await tx
+      .select()
+      .from(orderItems)
+      .where(and(eq(orderItems.id, itemId), eq(orderItems.orderId, orderId), eq(orderItems.gymId, gymId)))
+      .limit(1);
+    if (!item) throw new StoreError("NOT_FOUND", "Order item not found", 404);
+    const oldQty = toNum(item.qty);
+    if (qty === oldQty) return;
+
+    // Stock check qty badhne par (reservations others ko chhod ke).
+    if (qty > oldQty) {
+      const [p] = await tx
+        .select()
+        .from(products)
+        .where(and(eq(products.id, item.productId), eq(products.gymId, gymId)))
+        .limit(1)
+        .for("update");
+      if (!p) throw new StoreError("PRODUCT_NOT_FOUND", "Product not found", 404);
+      const [resRow] = await tx
+        .select({ reserved: sql<number>`coalesce(sum(${stockReservations.qty}), 0)::numeric` })
+        .from(stockReservations)
+        .where(
+          and(
+            eq(stockReservations.gymId, gymId),
+            eq(stockReservations.productId, item.productId),
+            item.variantId ? eq(stockReservations.variantId, item.variantId) : isNull(stockReservations.variantId),
+            eq(stockReservations.released, false),
+            eq(stockReservations.consumed, false),
+            sql`${stockReservations.orderId} <> ${orderId}`
+          )
+        );
+      const othersReserved = Number(resRow?.reserved ?? 0);
+      // Product-level stock (aggregate) - variant-level batches confirm par FEFO se check hote hain.
+      const stock = toNum(p.stock);
+      if (qty > stock - othersReserved + 0.0005) {
+        throw new StoreError("OUT_OF_STOCK", "Not enough stock available for this quantity", 409);
+      }
+    }
+
+    if (qty === 0) {
+      await tx.delete(orderItems).where(eq(orderItems.id, itemId));
+    } else {
+      const ratio = oldQty > 0 ? qty / oldQty : 1;
+      await tx
+        .update(orderItems)
+        .set({ qty: qty3(qty), tax: money(round2(toNum(item.tax) * ratio)), lineTotal: money(round2(toNum(item.lineTotal) * ratio)) })
+        .where(eq(orderItems.id, itemId));
+    }
+    // Reservation ko line qty ke saath sync karo (same product+variant rows).
+    const [sumRow] = await tx
+      .select({ total: sql<number>`coalesce(sum(${orderItems.qty}), 0)::numeric` })
+      .from(orderItems)
+      .where(and(eq(orderItems.orderId, orderId), eq(orderItems.gymId, gymId), eq(orderItems.productId, item.productId), item.variantId ? eq(orderItems.variantId, item.variantId) : isNull(orderItems.variantId)));
+    const lineTotalQty = Number(sumRow?.total ?? 0);
+    if (lineTotalQty <= 0) {
+      await tx
+        .update(stockReservations)
+        .set({ released: true })
+        .where(and(eq(stockReservations.orderId, orderId), eq(stockReservations.productId, item.productId), item.variantId ? eq(stockReservations.variantId, item.variantId) : isNull(stockReservations.variantId), eq(stockReservations.released, false)));
+    } else {
+      await tx
+        .update(stockReservations)
+        .set({ qty: qty3(lineTotalQty) })
+        .where(and(eq(stockReservations.orderId, orderId), eq(stockReservations.productId, item.productId), item.variantId ? eq(stockReservations.variantId, item.variantId) : isNull(stockReservations.variantId), eq(stockReservations.released, false)));
+    }
+
+    // Recompute order totals.
+    const lines = await tx.select().from(orderItems).where(and(eq(orderItems.orderId, orderId), eq(orderItems.gymId, gymId)));
+    const settings = await getStoreSettings(gymId, tx);
+    const lineTotalSum = round2(lines.reduce((s, l) => s + toNum(l.lineTotal), 0));
+    const taxSum = round2(lines.reduce((s, l) => s + toNum(l.tax), 0));
+    const subtotalSum = round2(lineTotalSum - taxSum);
+    const discount = toNum(o.discount);
+    const payable = round2(Math.max(0, lineTotalSum - discount));
+    const total = settings.roundOff ? Math.round(payable) : payable;
+    if (!lines.length) throw new StoreError("EMPTY_ORDER", "Order has no items left - cancel it instead", 422);
+    await tx
+      .update(orders)
+      .set({ subtotal: money0(subtotalSum), tax: money0(taxSum), total: money0(total), updatedAt: new Date() })
+      .where(eq(orders.id, orderId));
+    await addHistory(tx, gymId, orderId, o.status, actorUserId, `Item qty changed to ${qty}`);
+  });
+}
+
+export async function requestOrderCorrection(  gymId: string,
   actorUserId: string,
   orderId: string,
   note: string

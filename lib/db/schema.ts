@@ -2182,6 +2182,7 @@ export const orders = pgTable(
     couponId: uuid("coupon_id").references(() => storeCoupons.id, { onDelete: "set null" }),
     couponCode: text("coupon_code"),
     loyaltyPoints: integer("loyalty_points").notNull().default(0),
+    payLater: boolean("pay_later").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },

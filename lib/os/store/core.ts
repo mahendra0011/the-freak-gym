@@ -99,6 +99,8 @@ export type StoreSettings = {
   /** Member online orders: reservation timeout + pickup instructions. */
   orderReserveMinutes: number;
   orderPickupInstructions: string;
+  /** Allow members to put online orders on their store account (due). */
+  memberOrderAllowDue: boolean;
 };
 
 export const DEFAULT_STORE_SETTINGS: StoreSettings = {
@@ -142,6 +144,7 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   pointsPerRupee: 0,
   orderReserveMinutes: 45,
   orderPickupInstructions: "",
+  memberOrderAllowDue: false,
 };
 
 const KEY_MAP: Record<keyof StoreSettings, string> = {
@@ -185,6 +188,7 @@ const KEY_MAP: Record<keyof StoreSettings, string> = {
   pointsPerRupee: "loyalty.points_per_rupee",
   orderReserveMinutes: "orders.reserve_minutes",
   orderPickupInstructions: "orders.pickup_instructions",
+  memberOrderAllowDue: "orders.allow_due",
 };
 
 export async function getStoreSettings(gymId: string, tx?: Db): Promise<StoreSettings> {

@@ -8,7 +8,7 @@ import type { AdminOrderRow } from "@/lib/os/store/member-orders";
 import { formatDateTimeIST, formatINR } from "@/lib/os/format";
 import { Empty, Panel, Tag } from "@/components/os/owner/OwnerModule";
 
-type Action = "confirm" | "reject" | "request_correction" | "ready" | "complete" | "cancel";
+type Action = "confirm" | "reject" | "request_correction" | "ready" | "complete" | "cancel" | "record_payment";
 
 const STATUS_TONE: Record<string, "ok" | "bad" | "warn" | "neutral"> = {
   completed: "ok",
@@ -38,11 +38,19 @@ export default function StoreOrdersBoard({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [editOrder, setEditOrder] = useState<AdminOrderRow | null>(null);
+  const [editQty, setEditQty] = useState<Record<string, string>>({});
 
   async function act(id: string, action: Action) {
     setError(null);
     let reason = "";
     let pickupCode = "";
+    let amount = 0;
+    if (action === "record_payment") {
+      const raw = window.prompt("Amount collected at counter (₹):") ?? "";
+      amount = Number(raw);
+      if (!(amount > 0)) return;
+    }
     if (action === "reject" || action === "request_correction" || action === "cancel") {
       const label =
         action === "reject" ? "Rejection reason:" : action === "cancel" ? "Cancel reason:" : "Correction note (member ko will show):";
@@ -58,13 +66,38 @@ export default function StoreOrdersBoard({
       const res = await fetch(`/api/v1/store/orders/${id}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, reason, pickupCode }),
+        body: JSON.stringify({ action, reason, pickupCode, amount }),
       });
       const data = (await res.json()) as { message?: string };
       if (!res.ok) setError(data.message ?? "Action failed");
       else router.refresh();
     } catch {
       setError("Network error");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function saveEdit() {
+    if (!editOrder) return;
+    setBusyId(editOrder.id);
+    setError(null);
+    try {
+      for (const it of editOrder.items) {
+        const next = Number(editQty[it.id]);
+        if (!Number.isFinite(next) || next < 0 || next === it.qty) continue;
+        const res = await fetch(`/api/v1/store/orders/${editOrder.id}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "edit_item", itemId: it.id, qty: next }),
+        });
+        const d = (await res.json().catch(() => ({}))) as { message?: string };
+        if (!res.ok) throw new Error(d.message ?? "Item update failed");
+      }
+      setEditOrder(null);
+      router.refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Item update failed");
     } finally {
       setBusyId(null);
     }
@@ -160,6 +193,7 @@ export default function StoreOrdersBoard({
                   ) : null}
                   {o.latestUtr ? <span>UTR: <span className="font-mono text-os-secondary">{o.latestUtr}</span></span> : null}
                   {o.loyaltyPoints > 0 ? <span>{o.loyaltyPoints} loyalty points used</span> : null}
+                  {o.payLater ? <span className="text-os-warning">Pay later (account due)</span> : null}
                   {o.pickupCode ? <span>Pickup code: <span className="font-mono font-semibold text-os-text">{o.pickupCode}</span></span> : null}
                   {o.invoiceNo ? (
                     <Link href={`/owner/store/sales/${o.saleId}`} className="text-os-accent hover:underline">
@@ -176,7 +210,7 @@ export default function StoreOrdersBoard({
                       <Eye className="h-3.5 w-3.5" /> Receipt
                     </button>
                   )}
-                  {o.status === "payment_submitted" && (
+                  {(o.status === "payment_submitted" || (o.payLater && o.status === "payment_pending")) && (
                     <>
                       <button type="button" disabled={busyId === o.id} onClick={() => void act(o.id, "confirm")} className="os-btn os-btn-primary os-btn-sm">
                         <Check className="h-3.5 w-3.5" /> Confirm
@@ -199,6 +233,29 @@ export default function StoreOrdersBoard({
                       <Clock className="h-3.5 w-3.5" /> Handover (Code)
                     </button>
                   )}
+                  {["payment_pending", "payment_submitted", "need_correction"].includes(o.status) && (
+                    <button type="button" disabled={busyId === o.id} onClick={() => void act(o.id, "record_payment")} className="os-btn os-btn-secondary os-btn-sm">
+                      Record payment
+                    </button>
+                  )}
+                  {o.saleId && ["confirmed", "ready_for_pickup", "completed"].includes(o.status) && (
+                    <Link href={`/owner/store/sales/${o.saleId}`} className="os-btn os-btn-secondary os-btn-sm">
+                      Return / Refund
+                    </Link>
+                  )}
+                  {["payment_pending", "payment_submitted", "need_correction"].includes(o.status) && (
+                    <button
+                      type="button"
+                      disabled={busyId === o.id}
+                      onClick={() => {
+                        setEditOrder(o);
+                        setEditQty(Object.fromEntries(o.items.map((i) => [i.id, String(i.qty)])));
+                      }}
+                      className="os-btn os-btn-secondary os-btn-sm"
+                    >
+                      Edit items
+                    </button>
+                  )}
                   {!["completed", "cancelled", "rejected"].includes(o.status) && (
                     <button type="button" disabled={busyId === o.id} onClick={() => void act(o.id, "cancel")} className="os-btn os-btn-sm border border-os-line text-os-muted hover:text-os-danger">
                       Cancel
@@ -210,6 +267,40 @@ export default function StoreOrdersBoard({
           </div>
         )}
       </Panel>
+
+      {editOrder && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4" onClick={() => setEditOrder(null)}>
+          <div className="w-full max-w-md space-y-3 rounded-2xl border border-os-line bg-os-surface p-5" onClick={(e) => e.stopPropagation()}>
+            <h3 className="text-sm font-bold text-os-text">Edit items - {editOrder.orderNo}</h3>
+            <div className="space-y-2">
+              {editOrder.items.map((it) => (
+                <div key={it.id} className="flex items-center justify-between gap-3">
+                  <span className="min-w-0 flex-1 truncate text-xs text-os-secondary">
+                    {it.name}
+                    {it.variantName ? ` - ${it.variantName}` : ""}
+                  </span>
+                  <input
+                    type="number"
+                    min={0}
+                    value={editQty[it.id] ?? ""}
+                    onChange={(e) => setEditQty((prev) => ({ ...prev, [it.id]: e.target.value }))}
+                    className="h-8 w-20 rounded-lg border border-os-line bg-os-inset px-2 text-xs text-os-text"
+                  />
+                </div>
+              ))}
+            </div>
+            <p className="text-[10.5px] text-os-muted">Qty 0 = line remove. Order total dobara calculate hoga.</p>
+            <button
+              type="button"
+              disabled={busyId === editOrder.id}
+              onClick={() => void saveEdit()}
+              className="w-full rounded-xl bg-os-accent py-2.5 text-xs font-bold text-white disabled:opacity-50"
+            >
+              {busyId === editOrder.id ? "Saving…" : "Save changes"}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -39,6 +39,7 @@ type StoreProduct = {
   variants: Variant[];
   wished: boolean;
   notifyRequested: boolean;
+  freeWithPlan?: boolean;
   ratingAvg: number | null;
   ratingCount: number;
 };
@@ -187,6 +188,8 @@ export default function MemberStoreClient({
   const [fulfillment, setFulfillment] = useState<"pickup" | "delivery">("pickup");
   const [deliveryAddress, setDeliveryAddress] = useState("");
   const [loyalty, setLoyalty] = useState<{ enabled: boolean; balance: number; pointsPerRupee: number }>({ enabled: false, balance: 0, pointsPerRupee: 0 });
+  const [account, setAccount] = useState<{ allowDue: boolean; creditLimit: number; used: number; available: number | null }>({ allowDue: false, creditLimit: 0, used: 0, available: null });
+  const [payMethod, setPayMethod] = useState<"upi" | "due">("upi");
   const [redeemInput, setRedeemInput] = useState("");
   const [couponInput, setCouponInput] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState<{ code: string; discount: number } | null>(null);
@@ -242,12 +245,14 @@ export default function MemberStoreClient({
       brands?: { id: string; name: string }[];
       payment?: { storeName: string; upiId: string; upiQrUrl: string };
       loyalty?: { enabled: boolean; balance: number; pointsPerRupee: number };
+      account?: { allowDue: boolean; creditLimit: number; used: number; available: number | null };
     };
     setItems(d.items ?? []);
     setCategories(d.categories ?? []);
     setBrands(d.brands ?? []);
     if (d.payment) setPayment(d.payment);
     if (d.loyalty) setLoyalty(d.loyalty);
+    if (d.account) setAccount(d.account);
   }, [q, categoryId, brandId, sort]);
 
   const loadOrders = useCallback(async () => {
@@ -274,7 +279,7 @@ export default function MemberStoreClient({
     setError(null);
     const maxStock = variant ? variant.stock : p.stock;
     if (maxStock <= 0) return setError("Ye item out of stock is.");
-    const price = variant ? variant.price : p.memberPrice ?? p.sellingPrice;
+    const price = p.freeWithPlan ? 0 : variant ? variant.price : p.memberPrice ?? p.sellingPrice;
     const key = `${p.id}:${variant?.id ?? ""}`;
     setCart((prev) => {
       const existing = prev.find((l) => l.key === key);
@@ -306,6 +311,7 @@ export default function MemberStoreClient({
           deliveryAddress: fulfillment === "delivery" ? deliveryAddress.trim() || null : null,
           couponCode: appliedCoupon?.code ?? null,
           redeemPoints: Number(redeemInput) || 0,
+          payLater: payMethod === "due",
         }),
       });
       const d = (await res.json()) as { ok?: boolean; message?: string; order?: { id: string; orderNo: string; total: number } };
@@ -319,7 +325,12 @@ export default function MemberStoreClient({
       setRedeemInput("");
       await loadOrders();
       setTab("orders");
-      openPayment(d.order);
+      if (payMethod === "due") {
+        setNote("Order added to your account. Admin will confirm it - amount will show in your store dues.");
+      } else {
+        openPayment(d.order);
+      }
+      setPayMethod("upi");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Order could not be placed");
     } finally {
@@ -669,9 +680,17 @@ export default function MemberStoreClient({
                   </div>
                   <div className="mt-4 flex items-center justify-between border-t border-os-line pt-3">
                     <div>
-                      <span className="text-base font-bold text-os-text">₹{p.memberPrice ?? p.sellingPrice}</span>
-                      {p.mrp > (p.memberPrice ?? p.sellingPrice) && <span className="ml-1.5 text-[11px] text-os-muted line-through">₹{p.mrp}</span>}
-                      {p.memberPrice != null && <span className="ml-1 rounded bg-emerald-500/10 px-1 text-[9px] font-semibold text-emerald-400">MEMBER</span>}
+                      {p.freeWithPlan ? (
+                        <span className="text-base font-bold text-emerald-400">
+                          FREE <span className="rounded bg-emerald-500/10 px-1 text-[9px] font-semibold">WITH PLAN</span>
+                        </span>
+                      ) : (
+                        <>
+                          <span className="text-base font-bold text-os-text">₹{p.memberPrice ?? p.sellingPrice}</span>
+                          {p.mrp > (p.memberPrice ?? p.sellingPrice) && <span className="ml-1.5 text-[11px] text-os-muted line-through">₹{p.mrp}</span>}
+                          {p.memberPrice != null && <span className="ml-1 rounded bg-emerald-500/10 px-1 text-[9px] font-semibold text-emerald-400">MEMBER</span>}
+                        </>
+                      )}
                     </div>
                     <button
                       type="button"
@@ -932,7 +951,11 @@ export default function MemberStoreClient({
               </div>
               <div className="text-right">
                 <p className="text-[10px] text-os-muted">Max {maxQty} available</p>
-                <p className="text-base font-bold text-os-text">₹{Math.round((selectedVariant ? selectedVariant.price : viewProduct.memberPrice ?? viewProduct.sellingPrice) * qty * 100) / 100}</p>
+                <p className="text-base font-bold text-os-text">
+                  {viewProduct.freeWithPlan
+                    ? "FREE (with your plan)"
+                    : `₹${Math.round((selectedVariant ? selectedVariant.price : viewProduct.memberPrice ?? viewProduct.sellingPrice) * qty * 100) / 100}`}
+                </p>
               </div>
             </div>
             <button
@@ -1064,6 +1087,32 @@ export default function MemberStoreClient({
                 )}
               </div>
             )}
+            <div className="text-xs">
+              <span className="text-os-muted">Payment method</span>
+              <div className="mt-1 flex gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setPayMethod("upi")}
+                  className={`flex-1 rounded-lg border px-3 py-2 text-[11px] font-semibold ${payMethod === "upi" ? "border-os-accent bg-os-accent/10 text-os-accent" : "border-os-line text-os-secondary"}`}
+                >
+                  UPI (upload proof)
+                </button>
+                {account.allowDue && (
+                  <button
+                    type="button"
+                    onClick={() => setPayMethod("due")}
+                    className={`flex-1 rounded-lg border px-3 py-2 text-[11px] font-semibold ${payMethod === "due" ? "border-os-accent bg-os-accent/10 text-os-accent" : "border-os-line text-os-secondary"}`}
+                  >
+                    Add to my account{account.available != null ? ` (₹${account.available} available)` : ""}
+                  </button>
+                )}
+              </div>
+              {payMethod === "due" && (
+                <p className="mt-1 text-[10.5px] text-os-muted">
+                  Amount aapke store account par due hoga. Admin confirm karega.
+                </p>
+              )}
+            </div>
             <label className="block text-xs">
               <span className="text-os-muted">Order note (optional)</span>
               <input value={orderNote} onChange={(e) => setOrderNote(e.target.value)} placeholder="Pickup time, flavour…" className="mt-1 h-9 w-full rounded-lg border border-os-line bg-os-inset px-3 text-os-text" />

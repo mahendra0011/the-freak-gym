@@ -24,6 +24,7 @@ const placeSchema = z.object({
   deliveryAddress: z.string().max(500).nullish(),
   couponCode: z.string().max(24).nullish(),
   redeemPoints: z.number().min(0).max(100000).optional(),
+  payLater: z.boolean().optional(),
 });
 
 export async function GET() {

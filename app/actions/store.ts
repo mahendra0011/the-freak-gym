@@ -130,8 +130,16 @@ export async function createProductAction(input: ProductInput): Promise<StoreAct
   } catch (e) {
     if (e instanceof StoreError) return fail(e, "Product could not be saved.");
     const msg = e instanceof Error ? e.message : String(e);
+    const causeMsg = (e as { cause?: { message?: string; code?: string } })?.cause?.message ?? "";
+    const code = (e as { cause?: { code?: string } })?.cause?.code ?? "";
     console.error("[createProductAction]", e);
-    return { ok: false, error: `Product could not be saved: ${msg.slice(0, 140)}` };
+    if (code === "23505" || /duplicate key|unique constraint/i.test(msg + causeMsg)) {
+      return { ok: false, error: "This SKU or Barcode is already used by another product." };
+    }
+    if (code === "42703" || /column .* does not exist/i.test(msg + causeMsg)) {
+      return { ok: false, error: "Database schema update is pending (missing column). Please run db push." };
+    }
+    return { ok: false, error: "Product could not be saved. Please check the details and try again." };
   }
 }
 

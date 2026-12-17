@@ -26,6 +26,8 @@ export const PERMISSIONS = [
   // ---- Store module ----
   "store.dashboard",
   "store.pos",
+  "store.orders.manage",
+  "store.orders.verify",
   "store.products",
   "store.cost.view",
   "store.discount",
@@ -69,6 +71,8 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   // Store
   "store.dashboard": "Store dashboard",
   "store.pos": "Store POS billing",
+  "store.orders.manage": "Online orders manage (reject/cancel/edit)",
+  "store.orders.verify": "Verify order payments / handover",
   "store.products": "Store products & stock",
   "store.cost.view": "Purchase cost dekhna",
   "store.discount": "Store discount dena",
@@ -90,6 +94,8 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
 export const STORE_PERMISSIONS: Permission[] = [
   "store.dashboard",
   "store.pos",
+  "store.orders.manage",
+  "store.orders.verify",
   "store.products",
   "store.cost.view",
   "store.discount",
@@ -122,6 +128,8 @@ export const PRESET_PERMISSIONS: Record<StaffPreset, Permission[]> = {
     "inventory.manage",
     "store.dashboard",
     "store.pos",
+    "store.orders.manage",
+    "store.orders.verify",
     "store.products",
     "store.cost.view",
     "store.discount",
@@ -147,6 +155,7 @@ export const PRESET_PERMISSIONS: Record<StaffPreset, Permission[]> = {
     "crm.manage",
     "inventory.manage",
     "store.pos",
+    "store.orders.verify",
     "store.dues.collect",
   ],
   accountant: [

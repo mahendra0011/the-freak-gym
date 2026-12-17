@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, asc, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { getSessionUser } from "@/lib/auth/session";
 import { isDbConfigured, withTenant } from "@/lib/db/client";
 import {
@@ -8,15 +8,18 @@ import {
   productReviews,
   productVariants,
   products,
+  sales,
   stockReservations,
   storeBrands,
   storeCategories,
   storeCustomers,
   storeLoyaltyLedger,
+  subscriptions,
   wishlist,
 } from "@/lib/db/schema";
 import { getStoreSettings, toNum } from "@/lib/os/store/core";
 import { notifyBackInStock } from "@/lib/os/store/member-extras";
+import { todayIST } from "@/lib/os/membership";
 
 /**
  * GET /api/v1/member/store/catalog?q=&categoryId=&brandId=&sort=&limit=
@@ -59,6 +62,7 @@ export async function GET(req: Request) {
           memberPrice: products.memberPrice,
           gstPercent: products.gstPercent,
           stock: products.stock,
+          isFreeWithPlan: products.isFreeWithPlan,
           categoryName: storeCategories.name,
           brandName: storeBrands.name,
         })
@@ -116,6 +120,20 @@ export async function GET(req: Request) {
         .from(members)
         .where(and(eq(members.gymId, gymId), eq(members.userId, user.id), isNull(members.deletedAt)))
         .limit(1);
+      let hasActivePlan = false;
+      if (mem) {
+        const [planRow] = await tx
+          .select({ n: sql<number>`count(*)::int` })
+          .from(subscriptions)
+          .where(
+            and(
+              eq(subscriptions.memberId, mem.id),
+              eq(subscriptions.status, "active"),
+              sql`${subscriptions.end} >= ${todayIST()}`
+            )
+          );
+        hasActivePlan = Number(planRow?.n ?? 0) > 0;
+      }
       const wishIds = mem
         ? (await tx.select({ productId: wishlist.productId }).from(wishlist).where(and(eq(wishlist.gymId, gymId), eq(wishlist.memberId, mem.id)))).map((r) => r.productId)
         : [];
@@ -169,6 +187,7 @@ export async function GET(req: Request) {
           variants,
           wished: wishIds.includes(r.id),
           notifyRequested: notifyIds.includes(r.id),
+          freeWithPlan: r.isFreeWithPlan && hasActivePlan,
           ratingAvg: rating?.avg ?? null,
           ratingCount: rating?.count ?? 0,
         };
@@ -189,18 +208,26 @@ export async function GET(req: Request) {
 
       const settings = await getStoreSettings(gymId, tx);
       let loyaltyBalancePoints = 0;
+      let creditLimit = 0;
+      let creditUsed = 0;
       if (mem) {
         const [cust] = await tx
-          .select({ id: storeCustomers.id })
+          .select({ id: storeCustomers.id, creditLimit: storeCustomers.creditLimit })
           .from(storeCustomers)
           .where(and(eq(storeCustomers.gymId, gymId), eq(storeCustomers.memberId, mem.id)))
           .limit(1);
         if (cust) {
+          creditLimit = Number(cust.creditLimit ?? 0);
           const [bal] = await tx
             .select({ bal: sql<number>`coalesce(sum(${storeLoyaltyLedger.points}), 0)::int` })
             .from(storeLoyaltyLedger)
             .where(and(eq(storeLoyaltyLedger.gymId, gymId), eq(storeLoyaltyLedger.customerId, cust.id)));
           loyaltyBalancePoints = Number(bal?.bal ?? 0);
+          const [dueRow] = await tx
+            .select({ due: sql<number>`coalesce(sum(${sales.due}), 0)::numeric` })
+            .from(sales)
+            .where(and(eq(sales.gymId, gymId), eq(sales.customerId, cust.id), ne(sales.status, "cancelled")));
+          creditUsed = Number(dueRow?.due ?? 0);
         }
       }
       return {
@@ -209,6 +236,12 @@ export async function GET(req: Request) {
         brands: brands.filter((b) => b.id && b.name),
         payment: { storeName: settings.name, upiId: settings.upiId, upiQrUrl: settings.upiQrUrl, pickupInstructions: settings.orderPickupInstructions },
         loyalty: { enabled: settings.loyaltyEnabled, balance: loyaltyBalancePoints, pointsPerRupee: settings.pointsPerRupee },
+        account: {
+          allowDue: settings.memberOrderAllowDue,
+          creditLimit,
+          used: creditUsed,
+          available: creditLimit > 0 ? Math.max(0, creditLimit - creditUsed) : null,
+        },
       };
     });
     // Stock back aaya to "notify me" walon ko alert (best-effort).
