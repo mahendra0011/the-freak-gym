@@ -329,3 +329,28 @@ drop policy if exists notifications_tenant on notifications;
 create policy notifications_tenant on notifications
   using (exists (select 1 from users u where u.id = notifications.user_id and u.gym_id = app_gym_id()))
   with check (exists (select 1 from users u where u.id = notifications.user_id and u.gym_id = app_gym_id()));
+
+
+-- =====================================================================
+-- STORE MODULE RLS (migration 0013_store_module)
+-- =====================================================================
+do $$
+declare t text;
+begin
+  foreach t in array array[
+    'store_categories', 'store_brands', 'product_variants', 'product_images',
+    'purchase_orders', 'purchase_order_items', 'purchases', 'purchase_items',
+    'stock_batches', 'stock_movements', 'stock_adjustments', 'stock_adjustment_items',
+    'stock_counts', 'stock_count_items', 'store_customers', 'sale_item_batches',
+    'sale_payments', 'held_bills', 'sale_returns', 'sale_return_items', 'store_credit_notes',
+    'supplier_payments', 'supplier_payment_allocations', 'purchase_returns', 'purchase_return_items',
+    'store_settings', 'store_document_sequences', 'plan_free_products', 'store_loyalty_ledger'
+  ] loop
+    execute format('alter table %I enable row level security', t);
+    execute format('drop policy if exists %I on %I', t || '_tenant', t);
+    execute format(
+      'create policy %I on %I using (gym_id = app_gym_id()) with check (gym_id = app_gym_id())',
+      t || '_tenant', t
+    );
+  end loop;
+end $$;

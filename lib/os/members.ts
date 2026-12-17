@@ -562,9 +562,28 @@ export type JoinRequestRow = {
   email: string | null;
   memberCode: string;
   joinedOn: string;
+  appNo: string;
+  planName: string | null;
+  totalAmount: string | null;
+  paidAmount: string | null;
+  utr: string | null;
+  paymentApp: string | null;
+  proofUrl: string | null;
+  qrSource: string | null;
+  goal: string | null;
+  address: string | null;
 };
 
-/** Members who joined via gym code and still await owner approval. */
+function generate6CharPassword(): string {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
+  let out = "";
+  for (let i = 0; i < 6; i++) {
+    out += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return out;
+}
+
+/** Members who joined via gym code or public QR and await owner approval. */
 export async function listJoinRequests(gymId: string): Promise<JoinRequestRow[]> {
   return withTenant(gymId, async (tx) => {
     const rows = await tx
@@ -575,29 +594,209 @@ export async function listJoinRequests(gymId: string): Promise<JoinRequestRow[]>
         email: users.email,
         memberCode: members.memberCode,
         joinedOn: members.joinedOn,
+        customFieldsJson: members.customFieldsJson,
       })
       .from(members)
       .innerJoin(users, eq(users.id, members.userId))
       .where(
         sql`${members.source} = 'self-signup' and ${members.status} = 'trial' and ${members.deletedAt} is null`
       )
-      .orderBy(asc(members.joinedOn))
+      .orderBy(desc(members.joinedOn))
       .limit(50);
-    return rows.map((r) => ({ ...r, name: r.name ?? "Member" }));
+    return rows.map((r) => {
+      const cf = (r.customFieldsJson as Record<string, string> | null) ?? {};
+      return {
+        memberId: r.memberId,
+        name: r.name ?? "Member",
+        phone: r.phone,
+        email: r.email,
+        memberCode: r.memberCode,
+        joinedOn: r.joinedOn,
+        appNo: cf.appNo || r.memberCode,
+        planName: cf.joinPlanName || null,
+        totalAmount: cf.totalAmount || null,
+        paidAmount: cf.paidAmount || null,
+        utr: cf.utr || null,
+        paymentApp: cf.paymentApp || null,
+        proofUrl: cf.proofUrl || null,
+        qrSource: cf.qrSource || null,
+        goal: cf.trainingType || null,
+        address: cf.address || null,
+      };
+    });
   });
 }
 
-/** Approve a self-signup join → member becomes active (plan assigned at reception). */
-export async function approveJoinRequest(gymId: string, memberId: string): Promise<void> {
-  await withTenant(gymId, async (tx) => {
-    await tx.update(members).set({ status: "active" }).where(eq(members.id, memberId));
+/** Approve a self-signup / QR join -> activates member, creates subscription/payment if plan selected, generates 6-char password, emails welcome. */
+export async function approveJoinRequest(
+  gymId: string,
+  memberId: string
+): Promise<{ password: string; memberCode: string; emailSent: boolean }> {
+  const plainPassword = generate6CharPassword();
+  const { hashPassword } = await import("@/lib/auth/password");
+  const passwordHash = await hashPassword(plainPassword);
+
+  const info = await withTenant(gymId, async (tx) => {
+    const [row] = await tx
+      .select({
+        id: members.id,
+        userId: members.userId,
+        memberCode: members.memberCode,
+        joinedOn: members.joinedOn,
+        customFieldsJson: members.customFieldsJson,
+        name: users.name,
+        email: users.email,
+        phone: users.phone,
+      })
+      .from(members)
+      .innerJoin(users, eq(users.id, members.userId))
+      .where(and(eq(members.id, memberId), eq(members.gymId, gymId)))
+      .limit(1);
+    if (!row) throw new MemberError("Application not found");
+
+    const cf = (row.customFieldsJson as Record<string, string> | null) ?? {};
+    let nextCode = row.memberCode;
+    if (nextCode.startsWith("APP-")) {
+      const [{ n }] = await tx.select({ n: count() }).from(members).where(eq(members.gymId, gymId));
+      nextCode = `FRK-${String(Number(n ?? 0) + 1).padStart(4, "0")}`;
+    }
+
+    await tx
+      .update(users)
+      .set({ passwordHash, isActive: true })
+      .where(eq(users.id, row.userId!));
+
+    await tx
+      .update(members)
+      .set({
+        status: "active",
+        memberCode: nextCode,
+        customFieldsJson: {
+          ...cf,
+          applicationStatus: "approved",
+          approvedAt: new Date().toISOString(),
+        },
+        updatedAt: new Date(),
+      })
+      .where(eq(members.id, memberId));
+
+    // Create subscription + invoice + payment if QR application selected a plan UUID
+    const planId = cf.joinPlanId;
+    if (planId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(planId)) {
+      const [plan] = await tx
+        .select()
+        .from(membershipPlans)
+        .where(and(eq(membershipPlans.id, planId), eq(membershipPlans.gymId, gymId)))
+        .limit(1);
+      if (plan) {
+        const start = cf.startDate && /^\d{4}-\d{2}-\d{2}$/.test(cf.startDate) ? cf.startDate : todayIST();
+        const end = addDays(start, plan.durationDays + plan.bonusDays);
+        await tx.insert(subscriptions).values({
+          memberId: row.id,
+          planId: plan.id,
+          start,
+          end,
+          status: "active",
+        });
+
+        const price = Number(plan.price);
+        const joining = Number(plan.joiningFee);
+        const gstPct = Number(plan.gstPercent);
+        const subtotal = price + joining;
+        const gst = Math.round(subtotal * (gstPct / 100) * 100) / 100;
+        const total = Math.max(0, subtotal + gst);
+        const paidNow = Math.min(total, Math.max(0, Number(cf.paidAmount ?? total)));
+
+        const [invCount] = await tx.select({ n: count() }).from(invoices);
+        const invoiceNo = `FRK/${financialYearLabel(todayIST())}/${String(Number(invCount?.n ?? 0) + 1).padStart(4, "0")}`;
+
+        const [inv] = await tx
+          .insert(invoices)
+          .values({
+            gymId,
+            memberId: row.id,
+            invoiceNo,
+            itemsJson: [
+              { desc: plan.name, amount: price },
+              ...(joining > 0 ? [{ desc: "Admission fee", amount: joining }] : []),
+            ],
+            subtotal: subtotal.toFixed(2),
+            discount: "0.00",
+            gst: gst.toFixed(2),
+            total: total.toFixed(2),
+            status: paidNow >= total ? "paid" : paidNow > 0 ? "partially_paid" : "issued",
+            notes: cf.utr ? `QR UPI UTR: ${cf.utr}` : null,
+          })
+          .returning({ id: invoices.id });
+
+        if (paidNow > 0) {
+          await tx.insert(payments).values({
+            invoiceId: inv.id,
+            memberId: row.id,
+            amount: paidNow.toFixed(2),
+            mode: "upi",
+            status: "paid",
+          });
+        }
+        if (paidNow < total) {
+          await tx.insert(dues).values({
+            invoiceId: inv.id,
+            dueDate: addDays(todayIST(), 7),
+            amount: (total - paidNow).toFixed(2),
+            status: "pending",
+          });
+        }
+      }
+    }
+
+    return {
+      name: row.name,
+      email: row.email,
+      phone: row.phone,
+      memberCode: nextCode,
+      planName: cf.joinPlanName,
+      appNo: cf.appNo,
+    };
   });
+
+  let emailSent = false;
+  if (info.email) {
+    const { sendJoinWelcomeEmail } = await import("@/lib/auth/email");
+    const res = await sendJoinWelcomeEmail({
+      email: info.email,
+      name: info.name,
+      phone: info.phone ?? "",
+      password: plainPassword,
+      planName: info.planName,
+      appNo: info.appNo,
+    });
+    emailSent = res.sent;
+  }
+
+  return { password: plainPassword, memberCode: info.memberCode, emailSent };
 }
 
-/** Reject a self-signup join → blocked (can be unblocked from Members later). */
-export async function rejectJoinRequest(gymId: string, memberId: string): Promise<void> {
+/** Reject a self-signup join -> blocked with optional reason. */
+export async function rejectJoinRequest(gymId: string, memberId: string, reason?: string): Promise<void> {
   await withTenant(gymId, async (tx) => {
-    await tx.update(members).set({ status: "blocked" }).where(eq(members.id, memberId));
+    const [row] = await tx
+      .select({ customFieldsJson: members.customFieldsJson })
+      .from(members)
+      .where(and(eq(members.id, memberId), eq(members.gymId, gymId)))
+      .limit(1);
+    const cf = (row?.customFieldsJson as Record<string, string> | null) ?? {};
+    await tx
+      .update(members)
+      .set({
+        status: "blocked",
+        customFieldsJson: {
+          ...cf,
+          applicationStatus: "rejected",
+          rejectionReason: reason?.trim() || "Rejected by admin",
+        },
+        updatedAt: new Date(),
+      })
+      .where(eq(members.id, memberId));
   });
 }
 

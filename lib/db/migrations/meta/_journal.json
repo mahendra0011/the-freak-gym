@@ -92,6 +92,20 @@
       "when": 1797361082391,
       "tag": "0012_wakeful_masked_marvel",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797472507898,
+      "tag": "0013_store_module",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797560000000,
+      "tag": "0014_store_product_card",
+      "breakpoints": true
     }
   ]
 }

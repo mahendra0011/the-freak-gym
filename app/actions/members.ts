@@ -427,30 +427,36 @@ export async function restoreMemberAction(memberId: string): Promise<{ ok: boole
   }
 }
 
-export async function approveJoinAction(memberId: string): Promise<{ ok: boolean; error?: string }> {
+export async function approveJoinAction(
+  memberId: string
+): Promise<{ ok: boolean; error?: string; password?: string; memberCode?: string; emailSent?: boolean }> {
   const g = await memberGuard();
   if ("error" in g) return { ok: false, error: g.error };
   const parsed = z.string().uuid().safeParse(memberId);
   if (!parsed.success) return { ok: false, error: "Invalid member" };
   try {
     const { approveJoinRequest } = await import("@/lib/os/members");
-    await approveJoinRequest(g.gymId, parsed.data);
+    const result = await approveJoinRequest(g.gymId, parsed.data);
     revalidatePath("/owner/approvals");
     revalidatePath("/owner/members");
-    return { ok: true };
+    revalidatePath("/owner/billing");
+    return { ok: true, ...result };
   } catch {
     return { ok: false, error: "Could not approve this join. Please try again." };
   }
 }
 
-export async function rejectJoinAction(memberId: string): Promise<{ ok: boolean; error?: string }> {
+export async function rejectJoinAction(
+  memberId: string,
+  reason?: string
+): Promise<{ ok: boolean; error?: string }> {
   const g = await memberGuard();
   if ("error" in g) return { ok: false, error: g.error };
   const parsed = z.string().uuid().safeParse(memberId);
   if (!parsed.success) return { ok: false, error: "Invalid member" };
   try {
     const { rejectJoinRequest } = await import("@/lib/os/members");
-    await rejectJoinRequest(g.gymId, parsed.data);
+    await rejectJoinRequest(g.gymId, parsed.data, reason);
     revalidatePath("/owner/approvals");
     revalidatePath("/owner/members");
     return { ok: true };

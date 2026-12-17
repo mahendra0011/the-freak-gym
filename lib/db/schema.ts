@@ -19,6 +19,7 @@ import {
   numeric,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -45,6 +46,85 @@ export const accessLevelEnum = pgEnum("access_level", [
   "edit_only",
   "no_delete",
 ]);
+
+export const storeProductStatusEnum = pgEnum("store_product_status", ["active", "inactive"]);
+export const productUnitEnum = pgEnum("product_unit", [
+  "pcs",
+  "kg",
+  "g",
+  "packet",
+  "bottle",
+  "box",
+  "pair",
+  "set",
+]);
+export const storeCustomerTypeEnum = pgEnum("store_customer_type", ["member", "walk_in"]);
+export const storeSaleStatusEnum = pgEnum("store_sale_status", [
+  "paid",
+  "partial",
+  "due",
+  "cancelled",
+]);
+export const storePaymentModeEnum = pgEnum("store_payment_mode", [
+  "cash",
+  "upi",
+  "card",
+  "netbanking",
+  "cheque",
+  "online",
+  "store_credit",
+]);
+export const storeRefundModeEnum = pgEnum("store_refund_mode", [
+  "cash",
+  "upi",
+  "card",
+  "netbanking",
+  "credit_note",
+]);
+export const storeReturnReasonEnum = pgEnum("store_return_reason", [
+  "damaged",
+  "wrong_item",
+  "expired",
+  "customer_refused",
+  "other",
+]);
+export const stockMovementTypeEnum = pgEnum("stock_movement_type", [
+  "opening",
+  "purchase",
+  "sale",
+  "sale_return",
+  "purchase_return",
+  "adjustment",
+  "count",
+]);
+export const stockAdjustmentReasonEnum = pgEnum("stock_adjustment_reason", [
+  "damaged",
+  "expired",
+  "lost",
+  "count_mismatch",
+  "sample",
+  "other",
+]);
+export const stockAdjustmentStatusEnum = pgEnum("stock_adjustment_status", [
+  "pending",
+  "approved",
+  "rejected",
+  "cancelled",
+]);
+export const stockCountStatusEnum = pgEnum("stock_count_status", [
+  "counting",
+  "review",
+  "approved",
+  "cancelled",
+]);
+export const purchaseOrderStatusEnum = pgEnum("purchase_order_status", [
+  "draft",
+  "sent",
+  "partially_received",
+  "received",
+  "cancelled",
+]);
+export const purchaseStatusEnum = pgEnum("purchase_status", ["draft", "received", "cancelled"]);
 
 export const memberStatusEnum = pgEnum("member_status", [
   "trial",
@@ -200,6 +280,14 @@ export const staff = pgTable(
     permissionsJson: jsonb("permissions_json"),
     accessLevel: accessLevelEnum("access_level").notNull().default("no_delete"),
     salaryJson: jsonb("salary_json"),
+    /** Store module: max discount % this staff member may give (owner = 100). */
+    storeDiscountLimit: numeric("store_discount_limit", { precision: 5, scale: 2 })
+      .notNull()
+      .default("0"),
+    /** scrypt hash for manager-PIN approvals; null = PIN not set. */
+    approvalPinHash: text("approval_pin_hash"),
+    approvalPinFailedAttempts: integer("approval_pin_failed_attempts").notNull().default(0),
+    approvalPinLockedUntil: timestamp("approval_pin_locked_until", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index("staff_gym_idx").on(t.gymId)]
@@ -591,8 +679,11 @@ export const expenses = pgTable(
     receiptUrl: text("receipt_url"),
     notes: text("notes"),
     recurringRule: text("recurring_rule"),
+    /** gym = membership/gym expense, store = store P&L, general = shared. */
+    scope: text("scope").notNull().default("gym"),
     createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
   (t) => [index("expenses_gym_date_idx").on(t.gymId, t.date)]
 );
@@ -771,12 +862,55 @@ export const products = pgTable(
       .references(() => gyms.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     sku: text("sku"),
+    barcode: text("barcode"),
     mrp: numeric("mrp", { precision: 10, scale: 2 }).notNull().default("0"),
-    cost: numeric("cost", { precision: 10, scale: 2 }).notNull().default("0"),
+    sellingPrice: numeric("selling_price", { precision: 12, scale: 2 }).notNull().default("0"),
+    /** Last purchase (landed) cost. */
+    costPrice: numeric("cost_price", { precision: 12, scale: 2 }).notNull().default("0"),
+    /** Weighted-average cost (4 dp). */
+    avgCost: numeric("avg_cost", { precision: 12, scale: 4 }).notNull().default("0"),
     gstPercent: numeric("gst_percent", { precision: 5, scale: 2 }).notNull().default("0"),
-    stock: integer("stock").notNull().default(0),
-    lowStockAt: integer("low_stock_at").notNull().default(5),
+    hsnCode: text("hsn_code"),
+    /** Maintained stock cache; for variant products = SUM(variants.stock). */
+    stock: numeric("stock", { precision: 12, scale: 3 }).notNull().default("0"),
+    reorderLevel: numeric("reorder_level", { precision: 12, scale: 3 }).notNull().default("5"),
+    categoryId: uuid("category_id").references((): AnyPgColumn => storeCategories.id, {
+      onDelete: "set null",
+    }),
+    brandId: uuid("brand_id").references((): AnyPgColumn => storeBrands.id, {
+      onDelete: "set null",
+    }),
+    description: text("description"),
+    unit: productUnitEnum("unit").notNull().default("pcs"),
+    taxInclusive: boolean("tax_inclusive").notNull().default(true),
+    trackExpiry: boolean("track_expiry").notNull().default(false),
+    trackBatch: boolean("track_batch").notNull().default(false),
+    allowNegativeStock: boolean("allow_negative_stock").notNull().default(false),
+    maxDiscount: numeric("max_discount", { precision: 5, scale: 2 }),
+    trainerCommission: numeric("trainer_commission", { precision: 5, scale: 2 })
+      .notNull()
+      .default("0"),
+    /** Special price for verified members (POS/card shows it separately from selling price). */
+    memberPrice: numeric("member_price", { precision: 12, scale: 2 }),
+    /** Goal tags e.g. ["muscle_gain","energy","recovery"]. */
+    goalTags: jsonb("goal_tags").notNull().default([]),
+    /** veg | nonveg | egg | na */
+    foodType: text("food_type").notNull().default("na"),
+    servingsPerContainer: numeric("servings_per_container", { precision: 8, scale: 2 }),
+    /** One-line key info shown on product cards e.g. "24g protein per scoop". */
+    keyInfo: text("key_info"),
+    isBestSeller: boolean("is_best_seller").notNull().default(false),
+    isAuthentic: boolean("is_authentic").notNull().default(false),
+    isCombo: boolean("is_combo").notNull().default(false),
+    /** Optional authenticity QR target ("Scan to verify"). */
+    verifyUrl: text("verify_url"),
+    showInMemberApp: boolean("show_in_member_app").notNull().default(false),
+    isFreeWithPlan: boolean("is_free_with_plan").notNull().default(false),
+    status: storeProductStatusEnum("status").notNull().default("active"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
   (t) => [index("products_gym_idx").on(t.gymId)]
 );
@@ -958,11 +1092,40 @@ export const sales = pgTable(
     gymId: uuid("gym_id")
       .notNull()
       .references(() => gyms.id, { onDelete: "cascade" }),
+    branchId: uuid("branch_id").references(() => branches.id, { onDelete: "set null" }),
     memberId: uuid("member_id").references(() => members.id, { onDelete: "set null" }),
+    customerId: uuid("customer_id").references((): AnyPgColumn => storeCustomers.id, {
+      onDelete: "restrict",
+    }),
+    /** Combined-bill link to a membership invoice. */
+    invoiceId: uuid("invoice_id").references(() => invoices.id, { onDelete: "set null" }),
+    invoiceNo: text("invoice_no").notNull(),
+    subtotal: numeric("subtotal", { precision: 12, scale: 2 }).notNull().default("0"),
+    discount: numeric("discount", { precision: 12, scale: 2 }).notNull().default("0"),
+    taxableValue: numeric("taxable_value", { precision: 12, scale: 2 }).notNull().default("0"),
+    cgst: numeric("cgst", { precision: 12, scale: 2 }).notNull().default("0"),
+    sgst: numeric("sgst", { precision: 12, scale: 2 }).notNull().default("0"),
+    igst: numeric("igst", { precision: 12, scale: 2 }).notNull().default("0"),
+    tax: numeric("tax", { precision: 12, scale: 2 }).notNull().default("0"),
+    roundOff: numeric("round_off", { precision: 12, scale: 2 }).notNull().default("0"),
     total: numeric("total", { precision: 10, scale: 2 }).notNull(),
-    mode: paymentModeEnum("mode").notNull().default("cash"),
+    paid: numeric("paid", { precision: 12, scale: 2 }).notNull().default("0"),
+    due: numeric("due", { precision: 12, scale: 2 }).notNull().default("0"),
+    dueDate: date("due_date"),
+    status: storeSaleStatusEnum("status").notNull().default("paid"),
+    notes: text("notes"),
+    /** Idempotency key for offline POS / retried submissions. */
+    clientUuid: uuid("client_uuid"),
+    discountApprovedBy: uuid("discount_approved_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    discountReason: text("discount_reason"),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    cancelledBy: uuid("cancelled_by").references(() => users.id, { onDelete: "set null" }),
+    cancelReason: text("cancel_reason"),
     createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index("sales_gym_idx").on(t.gymId, t.createdAt)]
 );
@@ -974,9 +1137,36 @@ export const saleItems = pgTable("sale_items", {
     .references(() => sales.id, { onDelete: "cascade" }),
   productId: uuid("product_id")
     .notNull()
-    .references(() => products.id, { onDelete: "cascade" }),
-  qty: integer("qty").notNull(),
+    .references(() => products.id, { onDelete: "restrict" }),
+  variantId: uuid("variant_id").references((): AnyPgColumn => productVariants.id, {
+    onDelete: "restrict",
+  }),
+  qty: numeric("qty", { precision: 12, scale: 3 }).notNull(),
   price: numeric("price", { precision: 10, scale: 2 }).notNull(),
+  // snapshots + tax breakup
+  productName: text("product_name"),
+  sku: text("sku"),
+  hsnCode: text("hsn_code"),
+  mrp: numeric("mrp", { precision: 12, scale: 2 }),
+  discountAmount: numeric("discount_amount", { precision: 12, scale: 2 }).notNull().default("0"),
+  gstPercent: numeric("gst_percent", { precision: 5, scale: 2 }).notNull().default("0"),
+  taxInclusive: boolean("tax_inclusive").notNull().default(true),
+  taxableValue: numeric("taxable_value", { precision: 12, scale: 2 }).notNull().default("0"),
+  cgst: numeric("cgst", { precision: 12, scale: 2 }).notNull().default("0"),
+  sgst: numeric("sgst", { precision: 12, scale: 2 }).notNull().default("0"),
+  igst: numeric("igst", { precision: 12, scale: 2 }).notNull().default("0"),
+  lineTotal: numeric("line_total", { precision: 12, scale: 2 }).notNull().default("0"),
+  costPrice: numeric("cost_price", { precision: 12, scale: 2 }).notNull().default("0"),
+  commissionPercent: numeric("commission_percent", { precision: 5, scale: 2 })
+    .notNull()
+    .default("0"),
+  commissionAmount: numeric("commission_amount", { precision: 12, scale: 2 })
+    .notNull()
+    .default("0"),
+  isFree: boolean("is_free").notNull().default(false),
+  freeReason: text("free_reason"),
+  returnedQty: numeric("returned_qty", { precision: 12, scale: 3 }).notNull().default("0"),
+  sortOrder: integer("sort_order").notNull().default(0),
 });
 
 export const suppliers = pgTable("suppliers", {
@@ -986,20 +1176,60 @@ export const suppliers = pgTable("suppliers", {
     .references(() => gyms.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
   phone: text("phone"),
+  company: text("company"),
+  email: text("email"),
+  gstin: text("gstin"),
+  stateCode: text("state_code"),
+  address: text("address"),
+  paymentTermsDays: integer("payment_terms_days").notNull().default(15),
+  openingBalance: numeric("opening_balance", { precision: 12, scale: 2 }).notNull().default("0"),
+  notes: text("notes"),
+  isActive: boolean("is_active").notNull().default(true),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
 });
 
+/** Goods received (purchase entry) header. Old flat table = purchases_legacy. */
 export const purchases = pgTable("purchases", {
   id: uuid("id").primaryKey().defaultRandom(),
   gymId: uuid("gym_id")
     .notNull()
     .references(() => gyms.id, { onDelete: "cascade" }),
-  supplierId: uuid("supplier_id").references(() => suppliers.id, { onDelete: "set null" }),
-  productId: uuid("product_id").references(() => products.id, { onDelete: "set null" }),
-  qty: integer("qty").notNull(),
-  cost: numeric("cost", { precision: 10, scale: 2 }).notNull().default("0"),
-  date: date("date").notNull(),
+  branchId: uuid("branch_id").references(() => branches.id, { onDelete: "set null" }),
+  purchaseNo: text("purchase_no").notNull(),
+  supplierId: uuid("supplier_id")
+    .notNull()
+    .references(() => suppliers.id, { onDelete: "restrict" }),
+  supplierInvoiceNo: text("supplier_invoice_no"),
+  supplierInvoiceDate: date("supplier_invoice_date"),
+  purchaseDate: date("purchase_date").notNull(),
+  purchaseOrderId: uuid("purchase_order_id").references((): AnyPgColumn => purchaseOrders.id, {
+    onDelete: "set null",
+  }),
+  subtotal: numeric("subtotal", { precision: 12, scale: 2 }).notNull().default("0"),
+  discount: numeric("discount", { precision: 12, scale: 2 }).notNull().default("0"),
+  taxableValue: numeric("taxable_value", { precision: 12, scale: 2 }).notNull().default("0"),
+  cgst: numeric("cgst", { precision: 12, scale: 2 }).notNull().default("0"),
+  sgst: numeric("sgst", { precision: 12, scale: 2 }).notNull().default("0"),
+  igst: numeric("igst", { precision: 12, scale: 2 }).notNull().default("0"),
+  taxTotal: numeric("tax_total", { precision: 12, scale: 2 }).notNull().default("0"),
+  otherCharges: numeric("other_charges", { precision: 12, scale: 2 }).notNull().default("0"),
+  roundOff: numeric("round_off", { precision: 12, scale: 2 }).notNull().default("0"),
+  total: numeric("total", { precision: 12, scale: 2 }).notNull().default("0"),
+  paid: numeric("paid", { precision: 12, scale: 2 }).notNull().default("0"),
+  due: numeric("due", { precision: 12, scale: 2 }).notNull().default("0"),
+  status: purchaseStatusEnum("status").notNull().default("received"),
+  attachmentUrl: text("attachment_url"),
+  notes: text("notes"),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  cancelledBy: uuid("cancelled_by").references(() => users.id, { onDelete: "set null" }),
+  cancelReason: text("cancel_reason"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
 });
 
 /* ------------------------------------------------------------------ */
@@ -1251,3 +1481,677 @@ export const workoutSets = pgTable("workout_sets", {
   rpe: integer("rpe"),
   isPr: boolean("is_pr").notNull().default(false),
 });
+
+/* ================================================================== */
+/* STORE MODULE (migration 0013_store_module)                          */
+/* ================================================================== */
+
+export const storeCategories = pgTable(
+  "store_categories",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    parentId: uuid("parent_id").references((): AnyPgColumn => storeCategories.id, {
+      onDelete: "restrict",
+    }),
+    name: text("name").notNull(),
+    sortOrder: integer("sort_order").notNull().default(0),
+    isActive: boolean("is_active").notNull().default(true),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("store_categories_gym_idx").on(t.gymId, t.parentId, t.sortOrder)]
+);
+
+export const storeBrands = pgTable(
+  "store_brands",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    logoUrl: text("logo_url"),
+    isActive: boolean("is_active").notNull().default(true),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("store_brands_gym_idx").on(t.gymId)]
+);
+
+export const productVariants = pgTable(
+  "product_variants",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    attributesJson: jsonb("attributes_json").notNull().default({}),
+    sku: text("sku"),
+    barcode: text("barcode"),
+    mrp: numeric("mrp", { precision: 12, scale: 2 }).notNull().default("0"),
+    price: numeric("price", { precision: 12, scale: 2 }).notNull().default("0"),
+    costPrice: numeric("cost_price", { precision: 12, scale: 2 }).notNull().default("0"),
+    avgCost: numeric("avg_cost", { precision: 12, scale: 4 }).notNull().default("0"),
+    stock: numeric("stock", { precision: 12, scale: 3 }).notNull().default("0"),
+    reorderLevel: numeric("reorder_level", { precision: 12, scale: 3 }).notNull().default("5"),
+    isActive: boolean("is_active").notNull().default(true),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("product_variants_product_idx").on(t.productId)]
+);
+
+export const productImages = pgTable(
+  "product_images",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    url: text("url").notNull(),
+    sortOrder: integer("sort_order").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("product_images_product_idx").on(t.productId, t.sortOrder)]
+);
+
+export const purchaseOrders = pgTable(
+  "purchase_orders",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    branchId: uuid("branch_id").references(() => branches.id, { onDelete: "set null" }),
+    poNo: text("po_no").notNull(),
+    supplierId: uuid("supplier_id")
+      .notNull()
+      .references(() => suppliers.id, { onDelete: "restrict" }),
+    status: purchaseOrderStatusEnum("status").notNull().default("draft"),
+    expectedDate: date("expected_date"),
+    subtotal: numeric("subtotal", { precision: 12, scale: 2 }).notNull().default("0"),
+    tax: numeric("tax", { precision: 12, scale: 2 }).notNull().default("0"),
+    total: numeric("total", { precision: 12, scale: 2 }).notNull().default("0"),
+    notes: text("notes"),
+    terms: text("terms"),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("purchase_orders_gym_no_uq").on(t.gymId, t.poNo)]
+);
+
+export const purchaseOrderItems = pgTable(
+  "purchase_order_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    purchaseOrderId: uuid("purchase_order_id")
+      .notNull()
+      .references(() => purchaseOrders.id, { onDelete: "cascade" }),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "restrict" }),
+    variantId: uuid("variant_id").references(() => productVariants.id, { onDelete: "restrict" }),
+    qty: numeric("qty", { precision: 12, scale: 3 }).notNull(),
+    rate: numeric("rate", { precision: 12, scale: 2 }).notNull().default("0"),
+    gstPercent: numeric("gst_percent", { precision: 5, scale: 2 }).notNull().default("0"),
+    lineTotal: numeric("line_total", { precision: 12, scale: 2 }).notNull().default("0"),
+    receivedQty: numeric("received_qty", { precision: 12, scale: 3 }).notNull().default("0"),
+    sortOrder: integer("sort_order").notNull().default(0),
+  },
+  (t) => [index("purchase_order_items_po_idx").on(t.purchaseOrderId)]
+);
+
+export const purchaseItems = pgTable(
+  "purchase_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    purchaseId: uuid("purchase_id")
+      .notNull()
+      .references(() => purchases.id, { onDelete: "cascade" }),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "restrict" }),
+    variantId: uuid("variant_id").references(() => productVariants.id, { onDelete: "restrict" }),
+    qty: numeric("qty", { precision: 12, scale: 3 }).notNull(),
+    freeQty: numeric("free_qty", { precision: 12, scale: 3 }).notNull().default("0"),
+    rate: numeric("rate", { precision: 12, scale: 2 }).notNull(),
+    discountAmount: numeric("discount_amount", { precision: 12, scale: 2 }).notNull().default("0"),
+    gstPercent: numeric("gst_percent", { precision: 5, scale: 2 }).notNull().default("0"),
+    taxableValue: numeric("taxable_value", { precision: 12, scale: 2 }).notNull().default("0"),
+    cgst: numeric("cgst", { precision: 12, scale: 2 }).notNull().default("0"),
+    sgst: numeric("sgst", { precision: 12, scale: 2 }).notNull().default("0"),
+    igst: numeric("igst", { precision: 12, scale: 2 }).notNull().default("0"),
+    lineTotal: numeric("line_total", { precision: 12, scale: 2 }).notNull().default("0"),
+    mrp: numeric("mrp", { precision: 12, scale: 2 }),
+    sellingPrice: numeric("selling_price", { precision: 12, scale: 2 }),
+    batchNo: text("batch_no"),
+    expiryDate: date("expiry_date"),
+    sortOrder: integer("sort_order").notNull().default(0),
+  },
+  (t) => [index("purchase_items_purchase_idx").on(t.purchaseId)]
+);
+
+export const stockBatches = pgTable(
+  "stock_batches",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    branchId: uuid("branch_id").references(() => branches.id, { onDelete: "set null" }),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "restrict" }),
+    variantId: uuid("variant_id").references(() => productVariants.id, { onDelete: "restrict" }),
+    batchNo: text("batch_no"),
+    expiryDate: date("expiry_date"),
+    qtyIn: numeric("qty_in", { precision: 12, scale: 3 }).notNull().default("0"),
+    qtyAvailable: numeric("qty_available", { precision: 12, scale: 3 }).notNull().default("0"),
+    costPrice: numeric("cost_price", { precision: 12, scale: 2 }).notNull().default("0"),
+    mrp: numeric("mrp", { precision: 12, scale: 2 }),
+    purchaseItemId: uuid("purchase_item_id").references(() => purchaseItems.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("stock_batches_fefo_idx").on(t.gymId, t.productId, t.variantId, t.expiryDate)]
+);
+
+export const stockMovements = pgTable(
+  "stock_movements",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    branchId: uuid("branch_id").references(() => branches.id, { onDelete: "set null" }),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "restrict" }),
+    variantId: uuid("variant_id").references(() => productVariants.id, { onDelete: "restrict" }),
+    batchId: uuid("batch_id").references(() => stockBatches.id, { onDelete: "restrict" }),
+    type: stockMovementTypeEnum("type").notNull(),
+    qtyIn: numeric("qty_in", { precision: 12, scale: 3 }).notNull().default("0"),
+    qtyOut: numeric("qty_out", { precision: 12, scale: 3 }).notNull().default("0"),
+    balanceAfter: numeric("balance_after", { precision: 12, scale: 3 }).notNull(),
+    unitCost: numeric("unit_cost", { precision: 12, scale: 2 }),
+    referenceType: text("reference_type"),
+    referenceId: uuid("reference_id"),
+    reason: text("reason"),
+    note: text("note"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("stock_movements_product_idx").on(t.gymId, t.productId, t.createdAt)]
+);
+
+export const stockAdjustments = pgTable(
+  "stock_adjustments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    branchId: uuid("branch_id").references(() => branches.id, { onDelete: "set null" }),
+    adjustmentNo: text("adjustment_no").notNull(),
+    reason: stockAdjustmentReasonEnum("reason").notNull(),
+    note: text("note"),
+    status: stockAdjustmentStatusEnum("status").notNull().default("approved"),
+    approvedBy: uuid("approved_by").references(() => users.id, { onDelete: "set null" }),
+    approvedAt: timestamp("approved_at", { withTimezone: true }),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("stock_adjustments_gym_no_uq").on(t.gymId, t.adjustmentNo)]
+);
+
+export const stockAdjustmentItems = pgTable(
+  "stock_adjustment_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    adjustmentId: uuid("adjustment_id")
+      .notNull()
+      .references(() => stockAdjustments.id, { onDelete: "cascade" }),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "restrict" }),
+    variantId: uuid("variant_id").references(() => productVariants.id, { onDelete: "restrict" }),
+    batchId: uuid("batch_id").references(() => stockBatches.id, { onDelete: "restrict" }),
+    qtyChange: numeric("qty_change", { precision: 12, scale: 3 }).notNull(),
+    note: text("note"),
+  },
+  (t) => [index("stock_adjustment_items_adj_idx").on(t.adjustmentId)]
+);
+
+export const stockCounts = pgTable(
+  "stock_counts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    branchId: uuid("branch_id").references(() => branches.id, { onDelete: "set null" }),
+    countNo: text("count_no").notNull(),
+    status: stockCountStatusEnum("status").notNull().default("counting"),
+    note: text("note"),
+    startedBy: uuid("started_by").references(() => users.id, { onDelete: "set null" }),
+    approvedBy: uuid("approved_by").references(() => users.id, { onDelete: "set null" }),
+    approvedAt: timestamp("approved_at", { withTimezone: true }),
+    adjustmentId: uuid("adjustment_id").references(() => stockAdjustments.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex("stock_counts_gym_no_uq").on(t.gymId, t.countNo)]
+);
+
+export const stockCountItems = pgTable(
+  "stock_count_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    countId: uuid("count_id")
+      .notNull()
+      .references(() => stockCounts.id, { onDelete: "cascade" }),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "restrict" }),
+    variantId: uuid("variant_id").references(() => productVariants.id, { onDelete: "restrict" }),
+    batchId: uuid("batch_id").references(() => stockBatches.id, { onDelete: "restrict" }),
+    systemQty: numeric("system_qty", { precision: 12, scale: 3 }).notNull().default("0"),
+    countedQty: numeric("counted_qty", { precision: 12, scale: 3 }),
+    /** Generated column in DB: coalesce(counted_qty, 0) - system_qty. */
+    difference: numeric("difference", { precision: 12, scale: 3 }),
+  },
+  (t) => [index("stock_count_items_count_idx").on(t.countId)]
+);
+
+export const storeCustomers = pgTable(
+  "store_customers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    memberId: uuid("member_id")
+      .unique()
+      .references(() => members.id, { onDelete: "set null" }),
+    customerType: storeCustomerTypeEnum("customer_type").notNull().default("walk_in"),
+    name: text("name"),
+    phone: text("phone"),
+    email: text("email"),
+    creditLimit: numeric("credit_limit", { precision: 12, scale: 2 }).notNull().default("0"),
+    creditDays: integer("credit_days").notNull().default(0),
+    notes: text("notes"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  },
+  (t) => [index("store_customers_gym_name_idx").on(t.gymId, t.name)]
+);
+
+export const saleItemBatches = pgTable(
+  "sale_item_batches",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    saleId: uuid("sale_id")
+      .notNull()
+      .references(() => sales.id, { onDelete: "cascade" }),
+    saleItemId: uuid("sale_item_id")
+      .notNull()
+      .references(() => saleItems.id, { onDelete: "cascade" }),
+    batchId: uuid("batch_id")
+      .notNull()
+      .references(() => stockBatches.id, { onDelete: "restrict" }),
+    qty: numeric("qty", { precision: 12, scale: 3 }).notNull(),
+    unitCost: numeric("unit_cost", { precision: 12, scale: 2 }).notNull().default("0"),
+    returnedQty: numeric("returned_qty", { precision: 12, scale: 3 }).notNull().default("0"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("sale_item_batches_item_idx").on(t.saleItemId)]
+);
+
+export const storeCreditNotes = pgTable(
+  "store_credit_notes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    creditNoteNo: text("credit_note_no").notNull(),
+    customerId: uuid("customer_id")
+      .notNull()
+      .references(() => storeCustomers.id, { onDelete: "restrict" }),
+    returnId: uuid("return_id").references((): AnyPgColumn => saleReturns.id, {
+      onDelete: "set null",
+    }),
+    amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+    usedAmount: numeric("used_amount", { precision: 12, scale: 2 }).notNull().default("0"),
+    /** Generated column in DB: amount - used_amount. */
+    balance: numeric("balance", { precision: 12, scale: 2 }),
+    expiresAt: date("expires_at"),
+    note: text("note"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    cancelledBy: uuid("cancelled_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex("store_credit_notes_gym_no_uq").on(t.gymId, t.creditNoteNo)]
+);
+
+export const saleReturns = pgTable(
+  "sale_returns",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    returnNo: text("return_no").notNull(),
+    saleId: uuid("sale_id")
+      .notNull()
+      .references(() => sales.id, { onDelete: "restrict" }),
+    customerId: uuid("customer_id").references(() => storeCustomers.id, { onDelete: "set null" }),
+    reason: text("reason"),
+    refundMode: storeRefundModeEnum("refund_mode").notNull(),
+    subtotal: numeric("subtotal", { precision: 12, scale: 2 }).notNull().default("0"),
+    cgst: numeric("cgst", { precision: 12, scale: 2 }).notNull().default("0"),
+    sgst: numeric("sgst", { precision: 12, scale: 2 }).notNull().default("0"),
+    igst: numeric("igst", { precision: 12, scale: 2 }).notNull().default("0"),
+    tax: numeric("tax", { precision: 12, scale: 2 }).notNull().default("0"),
+    total: numeric("total", { precision: 12, scale: 2 }).notNull().default("0"),
+    refundAmount: numeric("refund_amount", { precision: 12, scale: 2 }).notNull().default("0"),
+    restoreDue: numeric("restore_due", { precision: 12, scale: 2 }).notNull().default("0"),
+    creditNoteId: uuid("credit_note_id").references((): AnyPgColumn => storeCreditNotes.id, {
+      onDelete: "set null",
+    }),
+    status: text("status").notNull().default("completed"),
+    processedBy: uuid("processed_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    cancelledBy: uuid("cancelled_by").references(() => users.id, { onDelete: "set null" }),
+    cancelReason: text("cancel_reason"),
+  },
+  (t) => [uniqueIndex("sale_returns_gym_no_uq").on(t.gymId, t.returnNo)]
+);
+
+export const saleReturnItems = pgTable(
+  "sale_return_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    returnId: uuid("return_id")
+      .notNull()
+      .references(() => saleReturns.id, { onDelete: "cascade" }),
+    saleItemId: uuid("sale_item_id")
+      .notNull()
+      .references(() => saleItems.id, { onDelete: "restrict" }),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "restrict" }),
+    variantId: uuid("variant_id").references(() => productVariants.id, { onDelete: "restrict" }),
+    batchId: uuid("batch_id").references(() => stockBatches.id, { onDelete: "restrict" }),
+    qty: numeric("qty", { precision: 12, scale: 3 }).notNull(),
+    restockQty: numeric("restock_qty", { precision: 12, scale: 3 }).notNull().default("0"),
+    damagedQty: numeric("damaged_qty", { precision: 12, scale: 3 }).notNull().default("0"),
+    taxableValue: numeric("taxable_value", { precision: 12, scale: 2 }).notNull().default("0"),
+    cgst: numeric("cgst", { precision: 12, scale: 2 }).notNull().default("0"),
+    sgst: numeric("sgst", { precision: 12, scale: 2 }).notNull().default("0"),
+    igst: numeric("igst", { precision: 12, scale: 2 }).notNull().default("0"),
+    lineRefund: numeric("line_refund", { precision: 12, scale: 2 }).notNull().default("0"),
+    reason: storeReturnReasonEnum("reason").notNull().default("other"),
+  },
+  (t) => [index("sale_return_items_return_idx").on(t.returnId)]
+);
+
+export const salePayments = pgTable(
+  "sale_payments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    saleId: uuid("sale_id")
+      .notNull()
+      .references(() => sales.id, { onDelete: "restrict" }),
+    mode: storePaymentModeEnum("mode").notNull(),
+    amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+    reference: text("reference"),
+    creditNoteId: uuid("credit_note_id").references(() => storeCreditNotes.id, {
+      onDelete: "restrict",
+    }),
+    receivedBy: uuid("received_by").references(() => users.id, { onDelete: "set null" }),
+    paidAt: timestamp("paid_at", { withTimezone: true }).defaultNow().notNull(),
+    reversedAt: timestamp("reversed_at", { withTimezone: true }),
+    reversalOf: uuid("reversal_of").references((): AnyPgColumn => salePayments.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("sale_payments_sale_idx").on(t.saleId, t.paidAt)]
+);
+
+export const heldBills = pgTable(
+  "held_bills",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    staffId: uuid("staff_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    label: text("label"),
+    customerId: uuid("customer_id").references(() => storeCustomers.id, { onDelete: "set null" }),
+    cartJson: jsonb("cart_json").notNull(),
+    note: text("note"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("held_bills_gym_staff_idx").on(t.gymId, t.staffId, t.createdAt)]
+);
+
+export const supplierPayments = pgTable(
+  "supplier_payments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    paymentNo: text("payment_no").notNull(),
+    supplierId: uuid("supplier_id")
+      .notNull()
+      .references(() => suppliers.id, { onDelete: "restrict" }),
+    amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+    unallocatedAmount: numeric("unallocated_amount", { precision: 12, scale: 2 })
+      .notNull()
+      .default("0"),
+    mode: paymentModeEnum("mode").notNull(),
+    paidOn: date("paid_on").notNull(),
+    reference: text("reference"),
+    note: text("note"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("supplier_payments_gym_no_uq").on(t.gymId, t.paymentNo)]
+);
+
+export const supplierPaymentAllocations = pgTable(
+  "supplier_payment_allocations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    paymentId: uuid("payment_id")
+      .notNull()
+      .references(() => supplierPayments.id, { onDelete: "cascade" }),
+    purchaseId: uuid("purchase_id")
+      .notNull()
+      .references(() => purchases.id, { onDelete: "restrict" }),
+    amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("supplier_payment_alloc_payment_idx").on(t.paymentId)]
+);
+
+export const purchaseReturns = pgTable(
+  "purchase_returns",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    returnNo: text("return_no").notNull(),
+    purchaseId: uuid("purchase_id")
+      .notNull()
+      .references(() => purchases.id, { onDelete: "restrict" }),
+    supplierId: uuid("supplier_id")
+      .notNull()
+      .references(() => suppliers.id, { onDelete: "restrict" }),
+    returnDate: date("return_date").notNull(),
+    reason: text("reason"),
+    subtotal: numeric("subtotal", { precision: 12, scale: 2 }).notNull().default("0"),
+    tax: numeric("tax", { precision: 12, scale: 2 }).notNull().default("0"),
+    total: numeric("total", { precision: 12, scale: 2 }).notNull().default("0"),
+    settlement: text("settlement").notNull().default("adjust_payable"),
+    note: text("note"),
+    status: text("status").notNull().default("completed"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    cancelledBy: uuid("cancelled_by").references(() => users.id, { onDelete: "set null" }),
+  },
+  (t) => [uniqueIndex("purchase_returns_gym_no_uq").on(t.gymId, t.returnNo)]
+);
+
+export const purchaseReturnItems = pgTable(
+  "purchase_return_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    purchaseReturnId: uuid("purchase_return_id")
+      .notNull()
+      .references(() => purchaseReturns.id, { onDelete: "cascade" }),
+    purchaseItemId: uuid("purchase_item_id")
+      .notNull()
+      .references(() => purchaseItems.id, { onDelete: "restrict" }),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "restrict" }),
+    variantId: uuid("variant_id").references(() => productVariants.id, { onDelete: "restrict" }),
+    batchId: uuid("batch_id").references(() => stockBatches.id, { onDelete: "restrict" }),
+    qty: numeric("qty", { precision: 12, scale: 3 }).notNull(),
+    rate: numeric("rate", { precision: 12, scale: 2 }).notNull().default("0"),
+    gstPercent: numeric("gst_percent", { precision: 5, scale: 2 }).notNull().default("0"),
+    lineTotal: numeric("line_total", { precision: 12, scale: 2 }).notNull().default("0"),
+  },
+  (t) => [index("purchase_return_items_ret_idx").on(t.purchaseReturnId)]
+);
+
+export const storeSettings = pgTable(
+  "store_settings",
+  {
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    value: jsonb("value").notNull(),
+    updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.gymId, t.key] })]
+);
+
+export const storeDocumentSequences = pgTable(
+  "store_document_sequences",
+  {
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    docType: text("doc_type").notNull(),
+    fy: text("fy").notNull(),
+    lastNo: integer("last_no").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.gymId, t.docType, t.fy] })]
+);
+
+export const planFreeProducts = pgTable(
+  "plan_free_products",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    planId: uuid("plan_id")
+      .notNull()
+      .references(() => membershipPlans.id, { onDelete: "cascade" }),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "restrict" }),
+    variantId: uuid("variant_id").references(() => productVariants.id, { onDelete: "restrict" }),
+    qty: numeric("qty", { precision: 12, scale: 3 }).notNull().default("1"),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("plan_free_products_plan_idx").on(t.planId)]
+);
+
+export const storeLoyaltyLedger = pgTable(
+  "store_loyalty_ledger",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    customerId: uuid("customer_id")
+      .notNull()
+      .references(() => storeCustomers.id, { onDelete: "cascade" }),
+    saleId: uuid("sale_id").references(() => sales.id, { onDelete: "set null" }),
+    type: text("type").notNull(),
+    points: integer("points").notNull(),
+    note: text("note"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("store_loyalty_ledger_customer_idx").on(t.gymId, t.customerId, t.createdAt)]
+);

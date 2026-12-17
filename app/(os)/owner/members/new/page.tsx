@@ -10,8 +10,16 @@ import PageHeader from "@/components/os/PageHeader";
 
 export const metadata: Metadata = { title: "Add Member" };
 
-export default async function NewMemberPage() {
+export default async function NewMemberPage({
+  searchParams,
+}: {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const user = await requirePermission("members.create");
+  const sp = (await searchParams) ?? {};
+  const initName = Array.isArray(sp.name) ? sp.name[0] : sp.name;
+  const initPhone = Array.isArray(sp.phone) ? sp.phone[0] : sp.phone;
+  const initSource = Array.isArray(sp.source) ? sp.source[0] : sp.source;
 
   let plans: Awaited<ReturnType<typeof listPlans>> = [];
   let batches: Awaited<ReturnType<typeof listBatches>> = [];
@@ -48,7 +56,12 @@ export default async function NewMemberPage() {
       />
 
       <div className="mt-6">
-        <MemberForm plans={plans} batches={batches} customDefs={customDefs} />
+        <MemberForm
+          plans={plans}
+          batches={batches}
+          customDefs={customDefs}
+          initialValues={{ name: initName ?? "", phone: initPhone ?? "", source: initSource ?? "" }}
+        />
       </div>
     </div>
   );

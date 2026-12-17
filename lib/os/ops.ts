@@ -13,7 +13,9 @@ import {
   payments,
   products,
   purchases,
+  purchaseItems,
   saleItems,
+  salePayments,
   sales,
   staff,
   staffAttendance,
@@ -391,16 +393,22 @@ export async function sellProduct(
       .limit(1)
       .for("update");
     if (!product) throw new OpsError("Product not found");
-    if (product.stock < input.qty) throw new OpsError("Insufficient stock");
+    if (Number(product.stock) < input.qty) throw new OpsError("Insufficient stock");
 
-    const total = Number(product.mrp) * input.qty;
+    const unitPrice = Number(product.sellingPrice) > 0 ? Number(product.sellingPrice) : Number(product.mrp);
+    const total = unitPrice * input.qty;
+    const invoiceNo = `LEG-${Date.now().toString(36).toUpperCase()}`;
     const [sale] = await tx
       .insert(sales)
       .values({
         gymId,
         memberId: input.memberId || null,
+        invoiceNo,
+        subtotal: total.toFixed(2),
+        taxableValue: total.toFixed(2),
         total: total.toFixed(2),
-        mode: input.mode,
+        paid: total.toFixed(2),
+        status: "paid",
         createdBy: staffUserId,
       })
       .returning({ id: sales.id });
@@ -408,8 +416,18 @@ export async function sellProduct(
     await tx.insert(saleItems).values({
       saleId: sale.id,
       productId: product.id,
-      qty: input.qty,
-      price: product.mrp,
+      qty: String(input.qty),
+      price: unitPrice.toFixed(2),
+      productName: product.name,
+      lineTotal: total.toFixed(2),
+    });
+
+    await tx.insert(salePayments).values({
+      gymId,
+      saleId: sale.id,
+      mode: input.mode,
+      amount: total.toFixed(2),
+      receivedBy: staffUserId,
     });
 
     const decremented = await tx
@@ -448,19 +466,20 @@ export async function listSupplierPayables(gymId: string): Promise<SupplierPayab
     const buys = await tx
       .select({
         supplierId: purchases.supplierId,
-        qty: purchases.qty,
-        cost: purchases.cost,
-        date: purchases.date,
+        total: purchases.total,
+        date: purchases.purchaseDate,
       })
       .from(purchases)
-      .where(eq(purchases.gymId, gymId))
-      .orderBy(desc(purchases.date));
+      .where(and(eq(purchases.gymId, gymId), isNull(purchases.deletedAt)))
+      .orderBy(desc(purchases.purchaseDate));
     return rows.map((s) => {
       const mine = buys.filter((b) => b.supplierId === s.id);
       return {
-        ...s,
+        id: s.id,
+        name: s.name,
+        phone: s.phone,
         purchasesCount: mine.length,
-        purchasesTotal: mine.reduce((a, b) => a + Number(b.qty) * Number(b.cost), 0),
+        purchasesTotal: mine.reduce((a, b) => a + Number(b.total), 0),
         lastPurchase: mine[0]?.date ?? null,
       };
     });
@@ -469,11 +488,12 @@ export async function listSupplierPayables(gymId: string): Promise<SupplierPayab
 
 export async function listSuppliers(gymId: string): Promise<SupplierRow[]> {
   return withTenant(gymId, async (tx) => {
-    return tx
+    const rows = await tx
       .select()
       .from(suppliers)
-      .where(eq(suppliers.gymId, gymId))
+      .where(and(eq(suppliers.gymId, gymId), isNull(suppliers.deletedAt)))
       .orderBy(asc(suppliers.name));
+    return rows.map((r) => ({ id: r.id, name: r.name, phone: r.phone }));
   });
 }
 
@@ -498,18 +518,47 @@ export async function recordPurchase(
       .limit(1);
     if (!product) throw new OpsError("Product not found");
 
-    await tx.insert(purchases).values({
+    let supplierId = input.supplierId || null;
+    if (!supplierId) {
+      const [sup] = await tx
+        .insert(suppliers)
+        .values({ gymId, name: "Walk-in vendor" })
+        .returning({ id: suppliers.id });
+      supplierId = sup.id;
+    }
+    const total = input.cost * input.qty;
+    const pDate = input.date || todayIST();
+    const [purchase] = await tx
+      .insert(purchases)
+      .values({
+        gymId,
+        purchaseNo: `LEG-${Date.now().toString(36).toUpperCase()}`,
+        supplierId,
+        purchaseDate: pDate,
+        subtotal: total.toFixed(2),
+        taxableValue: total.toFixed(2),
+        total: total.toFixed(2),
+        paid: total.toFixed(2),
+        status: "received",
+      })
+      .returning({ id: purchases.id });
+    await tx.insert(purchaseItems).values({
       gymId,
-      supplierId: input.supplierId || null,
-      productId: input.productId,
-      qty: input.qty,
-      cost: input.cost.toFixed(2),
-      date: input.date || todayIST(),
+      purchaseId: purchase.id,
+      productId: product.id,
+      qty: String(input.qty),
+      rate: input.cost.toFixed(2),
+      lineTotal: total.toFixed(2),
+      mrp: product.mrp,
+      sellingPrice: product.sellingPrice,
     });
-
     await tx
       .update(products)
-      .set({ stock: sql`${products.stock} + ${input.qty}`, cost: input.cost.toFixed(2) })
+      .set({
+        stock: sql`${products.stock} + ${input.qty}`,
+        costPrice: input.cost.toFixed(2),
+        avgCost: input.cost.toFixed(4),
+      })
       .where(and(eq(products.id, product.id), eq(products.gymId, gymId)));
   });
 }

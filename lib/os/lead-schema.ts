@@ -19,7 +19,7 @@ export const LEAD_STAGE_LABEL: Record<(typeof LEAD_STAGES)[number], string> = {
   trial_done: "Trial done",
   negotiation: "Negotiation",
   joined: "Joined",
-  lost: "Lost",
+  lost: "Not joined",
 };
 
 export const leadSchema = z.object({

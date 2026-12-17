@@ -1747,4 +1747,47 @@ body {
   }
 }
 
+/* Smooth CRM micro-interactions (60fps GPU-composited) */
+[data-os] main > * {
+  animation: os-rise 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+[data-os] [role="dialog"] > div,
+[data-os] [role="dialog"].rounded-2xl {
+  animation: os-scale-in 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+[data-os] .os-btn,
+[data-os] button {
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    opacity 160ms ease;
+}
+
+[data-os] .os-btn:active:not(:disabled),
+[data-os] button:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+[data-os] .os-card {
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-os] main > *,
+  [data-os] [role="dialog"] > div,
+  [data-os] [role="dialog"].rounded-2xl {
+    animation: none !important;
+  }
+  [data-os] .os-btn,
+  [data-os] button,
+  [data-os] .os-card {
+    transition: none !important;
+  }
+}
+
 

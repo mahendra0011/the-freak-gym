@@ -122,9 +122,25 @@ export default function AuthShell({
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.5, ease: EASE }}
               >
-                <p className="font-accent text-[10px] font-medium tracking-[0.18em] text-[#7cc4ff] uppercase">
-                  Member access
-                </p>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-accent text-[10px] font-medium tracking-[0.18em] text-[#7cc4ff] uppercase">
+                    Dashboard &amp; Onboarding
+                  </p>
+                  <div className="flex items-center gap-1.5">
+                    <Link
+                      href="/join?mode=enquiry"
+                      className="rounded-md border border-white/15 bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-white/80 transition hover:border-[#0a8cff]/50 hover:text-white"
+                    >
+                      Enquiry
+                    </Link>
+                    <Link
+                      href="/join"
+                      className="rounded-md border border-[#0a8cff]/35 bg-[#0a8cff]/15 px-2.5 py-1 text-[11px] font-semibold text-[#7cc4ff] transition hover:bg-[#0a8cff]/25"
+                    >
+                      Join Gym
+                    </Link>
+                  </div>
+                </div>
 
                 <AnimatePresence mode="wait">
                   <motion.h1
@@ -132,13 +148,13 @@ export default function AuthShell({
                     {...swap}
                     className="mt-2 font-display text-[2rem] leading-tight text-white"
                   >
-                    {mode === "login" ? "Welcome back" : "Create your account"}
+                    {mode === "login" ? "Login in Dashboard" : "Create your account"}
                   </motion.h1>
                 </AnimatePresence>
 
                 <p className="mt-1.5 text-[13px] text-white/45">
                   {mode === "login"
-                    ? "Sign in to view your plan and progress."
+                    ? "Sign in for Member App or Admin Dashboard, or send a quick enquiry."
                     : "Join The Freak Gym community in Jabalpur."}
                 </p>
 

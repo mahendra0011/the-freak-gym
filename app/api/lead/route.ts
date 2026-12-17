@@ -27,19 +27,45 @@ export async function POST(req: Request) {
       const db = getDb();
       if (db) {
         const { leads, gyms } = await import("@/lib/db/schema");
-        const { asc } = await import("drizzle-orm");
+        const { and, asc, eq } = await import("drizzle-orm");
         const [gym] = await db.select({ id: gyms.id }).from(gyms).orderBy(asc(gyms.createdAt)).limit(1);
         if (gym) {
-          await db.insert(leads).values({
-            gymId: gym.id,
-            name: parsed.data.name,
-            phone: parsed.data.phone,
-            source: "website",
-            interest: parsed.data.goal || null,
-            temperature: "warm",
-            stage: "new",
-            notes: parsed.data.message || null,
-          });
+          const [existingLead] = await db
+            .select({ id: leads.id, notes: leads.notes })
+            .from(leads)
+            .where(and(eq(leads.gymId, gym.id), eq(leads.phone, parsed.data.phone)))
+            .limit(1);
+
+          const extraNotes = [
+            parsed.data.email ? `Email: ${parsed.data.email}` : "",
+            parsed.data.timing ? `Timing: ${parsed.data.timing}` : "",
+            parsed.data.heardFrom ? `Heard from: ${parsed.data.heardFrom}` : "",
+            parsed.data.message || "",
+          ]
+            .filter(Boolean)
+            .join(" | ");
+
+          if (existingLead) {
+            const stamped = `[Re-enquired] ${parsed.data.goal}${extraNotes ? ` — ${extraNotes}` : ""}`;
+            await db
+              .update(leads)
+              .set({
+                interest: parsed.data.goal || null,
+                notes: existingLead.notes ? `${existingLead.notes}\n${stamped}` : stamped,
+              })
+              .where(eq(leads.id, existingLead.id));
+          } else {
+            await db.insert(leads).values({
+              gymId: gym.id,
+              name: parsed.data.name,
+              phone: parsed.data.phone,
+              source: parsed.data.qrSource || "website",
+              interest: parsed.data.goal || null,
+              temperature: "warm",
+              stage: "new",
+              notes: extraNotes || null,
+            });
+          }
           saved = true;
         }
       }

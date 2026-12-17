@@ -205,7 +205,7 @@ export default function InventoryBoard({
         <TabsList>
           <TabsTrigger value="equipment">Equipment ({equipment.length})</TabsTrigger>
           <TabsTrigger value="lockers">Lockers ({lockers.length})</TabsTrigger>
-          <TabsTrigger value="pos">POS Stock ({products.length})</TabsTrigger>
+          <TabsTrigger value="pos">Store Stock</TabsTrigger>
         </TabsList>
 
         <TabsContent value="equipment" className="mt-4">
@@ -348,116 +348,17 @@ export default function InventoryBoard({
           )}
         </TabsContent>
 
-        <TabsContent value="pos" className="mt-4 space-y-4">
-          <div className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0a0e13]">
-            <img
-              src="/images/generated/supplement-whey-store.jpg"
-              alt="Supplement and POS store"
-              className="h-32 w-full object-cover opacity-55 sm:h-40"
-            />
-            <div className="absolute inset-0 bg-gradient-to-r from-[#05070a] via-[#05070a]/75 to-transparent" />
-            <div className="absolute inset-0 flex items-center justify-between gap-4 px-5">
-              <div>
-                <p className="text-[10px] font-bold tracking-[0.18em] text-[#7cc4ff] uppercase">
-                  Nutrition &amp; Gear Counter
-                </p>
-                <p className="mt-1 text-base font-semibold text-white sm:text-lg">
-                  Supplements &amp; POS Stock
-                </p>
-                <p className="mt-0.5 text-[11px] text-white/60">
-                  Track whey, creatine, shakers and record instant member sales.
-                </p>
-              </div>
-              <Button size="sm" onClick={() => setOpenKind("product")} className="shrink-0">
-                <Plus className="h-3.5 w-3.5" /> Add product
-              </Button>
+        <TabsContent value="pos" className="mt-4">
+          <div className="rounded-2xl border border-white/[0.08] bg-[#0a0e13] p-6 text-center">
+            <p className="text-sm font-semibold text-white">Store stock ab naye Store module me manage hota hai</p>
+            <p className="mx-auto mt-1 max-w-xl text-[12px] text-white/50">
+              Products, batches, expiry, stock adjustments, physical counts aur POS billing ke liye Store Inventory / POS Billing use karo. Equipment aur lockers yahin manage hote rahenge.
+            </p>
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              <a href="/owner/store/inventory" className="os-btn os-btn-primary os-btn-sm">Open Store Inventory</a>
+              <a href="/owner/store/products" className="os-btn os-btn-secondary os-btn-sm">Store Products</a>
+              <a href="/owner/store/pos" className="os-btn os-btn-secondary os-btn-sm">POS Billing</a>
             </div>
-          </div>
-          <div className="overflow-hidden rounded-xl border border-white/[0.07] bg-[#0a0e13]">
-            {products.length === 0 ? (
-              <div className="flex flex-col items-center px-6 py-12 text-center">
-                <ShoppingCart className="h-6 w-6 text-white/20" />
-                <p className="mt-3 text-sm font-semibold text-white/55">No products yet</p>
-                <p className="mt-1 text-[11px] text-white/30">Protein, shakers, water — add POS stock.</p>
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-[13px] md:min-w-[700px]">
-                  <thead className="text-[10px] tracking-wide text-white/35 uppercase">
-                    <tr className="border-b border-white/[0.05]">
-                      <th className="px-4 py-2.5 font-medium">Product</th>
-                      <th className="hidden px-4 py-2.5 font-medium sm:table-cell">MRP</th>
-                      <th className="hidden px-4 py-2.5 font-medium md:table-cell">Cost</th>
-                      <th className="px-4 py-2.5 font-medium">Stock</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-white/[0.05]">
-                    {products.map((p) => (
-                      <tr key={p.id} className="transition-colors hover:bg-white/[0.02]">
-                        <td className="px-4 py-3">
-                          <div className="flex items-center gap-3">
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src="/images/generated/supplement-whey-store.jpg"
-                              alt={p.name}
-                              className="h-9 w-9 shrink-0 rounded-lg border border-white/10 object-cover"
-                            />
-                            <div className="min-w-0">
-                              <p className="font-medium text-white">{p.name}</p>
-                              {p.sku && <p className="text-[10px] text-white/35">{p.sku}</p>}
-                            </div>
-                          </div>
-                        </td>
-                        <td className="hidden px-4 py-3 text-white/60 tabular-nums sm:table-cell">{formatINR(Number(p.mrp))}</td>
-                        <td className="hidden px-4 py-3 text-white/60 tabular-nums md:table-cell">{formatINR(Number(p.cost))}</td>
-                        <td className="px-4 py-3">
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              aria-label="Decrease stock"
-                              disabled={pending && busyId === p.id}
-                              onClick={() => run(p.id, () => adjustStockAction(p.id, -1))}
-                              className="rounded-md border border-white/10 p-1 text-white/60 transition hover:text-white"
-                            >
-                              <Minus className="h-3 w-3" />
-                            </button>
-                            <span className={cn("min-w-[28px] text-center font-semibold tabular-nums", p.low ? "text-[#ff8a8a]" : "text-white")}>
-                              {p.stock}
-                            </span>
-                            <button
-                              type="button"
-                              aria-label="Increase stock"
-                              disabled={pending && busyId === p.id}
-                              onClick={() => run(p.id, () => adjustStockAction(p.id, 1))}
-                              className="rounded-md border border-white/10 p-1 text-white/60 transition hover:text-white"
-                            >
-                              <Plus className="h-3 w-3" />
-                            </button>
-                            {p.low && (
-                              <span className="rounded border border-[#ff4d4d]/25 bg-[#ff4d4d]/10 px-1.5 py-0.5 text-[9px] font-bold text-[#ff8a8a] uppercase">
-                                Low
-                              </span>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setSellFor(p);
-                                setSellQty("1");
-                                setSellMode("cash");
-                                setSellMember("");
-                              }}
-                              className="ml-1 rounded-md border border-[#00e676]/30 bg-[#00e676]/10 px-2 py-1 text-[10px] font-semibold text-[#7dffb8] transition hover:bg-[#00e676]/20"
-                            >
-                              Sell
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
           </div>
         </TabsContent>
       </Tabs>

@@ -9,18 +9,50 @@ import {
   type StaffPreset,
 } from "@/lib/auth/permissions";
 
+export type StaffProfileMeta = {
+  joiningDate?: string;
+  bloodGroup?: string;
+  address?: string;
+  shift?: string;
+  shiftStart?: string;
+  shiftEnd?: string;
+  employmentType?: string;
+  weeklyOff?: string;
+  salaryType?: string;
+  perSessionRate?: number;
+  commissionPercent?: number;
+  overtimeRate?: number;
+  bankOrUpi?: string;
+  emergencyName?: string;
+  emergencyPhone?: string;
+  emergencyRelation?: string;
+  specialization?: string;
+  experienceYears?: number;
+  certifications?: string;
+  certExpiry?: string;
+  maxCapacity?: number;
+  docType?: string;
+  docNumber?: string;
+  docUrl?: string;
+  selectedSections?: string[];
+};
+
 export type StaffRow = {
   id: string;
   name: string;
   phone: string | null;
   email: string | null;
+  gender: string | null;
+  dob: string | null;
   preset: string;
   accessLevel: string;
   permissions: string[];
   revenueVisible: boolean;
   isActive: boolean;
   salaryAmount: number | null;
+  storeDiscountLimit: number;
   hoursThisMonth: number;
+  profile: StaffProfileMeta;
 };
 
 export type AuditRow = {
@@ -39,10 +71,13 @@ export async function listStaff(gymId: string): Promise<StaffRow[]> {
         name: users.name,
         phone: users.phone,
         email: users.email,
+        gender: users.gender,
+        dob: users.dob,
         preset: staff.presetRole,
         accessLevel: staff.accessLevel,
         permissionsJson: staff.permissionsJson,
         salaryJson: staff.salaryJson,
+        storeDiscountLimit: staff.storeDiscountLimit,
         isActive: users.isActive,
         hoursMonth: sql<number>`coalesce((select sum(extract(epoch from (sa.out_at - sa.in_at)) / 3600) from staff_attendance sa where sa.staff_id = ${staff.id} and sa.out_at is not null and to_char(sa.in_at at time zone 'Asia/Kolkata', 'YYYY-MM') = ${todayIST().slice(0, 7)}), 0)::float8`,
       })
@@ -59,24 +94,81 @@ export async function listStaff(gymId: string): Promise<StaffRow[]> {
         r.accessLevel as AccessLevel,
         overrides
       );
+      const sj =
+        r.salaryJson && typeof r.salaryJson === "object"
+          ? (r.salaryJson as Record<string, unknown>)
+          : {};
+      const profile: StaffProfileMeta =
+        sj.profile && typeof sj.profile === "object"
+          ? (sj.profile as StaffProfileMeta)
+          : {};
       return {
         id: r.id,
         name: r.name,
         phone: r.phone,
         email: r.email,
+        gender: r.gender,
+        dob: r.dob,
         preset: r.preset,
         accessLevel: r.accessLevel,
         permissions: perms,
         revenueVisible: perms.includes("reports.revenue"),
         isActive: r.isActive,
-        salaryAmount:
-          r.salaryJson && typeof r.salaryJson === "object" && "amount" in (r.salaryJson as Record<string, unknown>)
-            ? Number((r.salaryJson as Record<string, unknown>).amount)
-            : null,
+        salaryAmount: typeof sj.amount === "number" ? sj.amount : sj.amount ? Number(sj.amount) : null,
+        storeDiscountLimit: Number(r.storeDiscountLimit ?? 0),
         hoursThisMonth: Math.round(Number(r.hoursMonth ?? 0) * 10) / 10,
+        profile,
       };
     });
   });
+}
+
+const SECTION_TO_PERMS: Record<string, Permission[]> = {
+  Members: ["members.view", "members.create", "members.edit"],
+  Attendance: ["attendance.manage"],
+  "Billing & Dues": ["billing.collect"],
+  Leads: ["crm.manage"],
+  PT: ["training.assign"],
+  Classes: ["training.assign"],
+  Plans: ["plans.manage"],
+  Expenses: ["reports.view", "store.expenses"],
+  "Cash book": ["reports.view"],
+  Reports: ["reports.view", "store.reports"],
+  "Inventory & Equipment": ["inventory.manage", "store.products", "store.purchase", "store.suppliers"],
+  Lockers: ["inventory.manage"],
+  "Messages & Campaigns": ["crm.manage"],
+  "Workouts & Diet": ["training.assign"],
+  "Form checks": ["training.assign"],
+  Challenges: ["crm.manage"],
+  Staff: ["staff.manage"],
+  Settings: ["settings.manage", "store.settings"],
+  "Store POS": ["store.pos", "store.dues.collect", "store.customers"],
+  Audit: ["reports.view"],
+};
+
+function computeStaffOverrides(
+  preset: StaffPreset,
+  accessLevel: AccessLevel,
+  revenueVisible: boolean,
+  selectedSections?: string[]
+): Permission[] | null {
+  let perms: Permission[];
+  if (selectedSections && selectedSections.length > 0) {
+    const set = new Set<Permission>();
+    for (const sec of selectedSections) {
+      for (const p of SECTION_TO_PERMS[sec] ?? []) set.add(p);
+    }
+    if (revenueVisible) set.add("reports.revenue");
+    perms = Array.from(set);
+  } else {
+    if (revenueVisible) return null;
+    perms = permissionsForStaff(preset, accessLevel).filter((p) => p !== "reports.revenue");
+  }
+  return applyAccessLevelSafe(perms, accessLevel);
+}
+
+function applyAccessLevelSafe(perms: Permission[], accessLevel: AccessLevel): Permission[] {
+  return permissionsForStaff("manager", accessLevel, perms);
 }
 
 export async function createStaff(
@@ -85,10 +177,14 @@ export async function createStaff(
     name: string;
     phone: string;
     email?: string;
+    gender?: string;
+    dob?: string;
     preset: StaffPreset;
     accessLevel: AccessLevel;
     revenueVisible: boolean;
     salaryAmount?: number;
+    storeDiscountLimit?: number;
+    profile?: StaffProfileMeta;
   }
 ): Promise<{ id: string }> {
   return withTenant(gymId, async (tx) => {
@@ -106,18 +202,28 @@ export async function createStaff(
         name: input.name.trim(),
         phone: input.phone,
         email: input.email?.trim().toLowerCase() || null,
+        gender: (input.gender === "male" || input.gender === "female" || input.gender === "other" ? input.gender : null),
+        dob: input.dob?.trim() || null,
         role: "staff",
       })
       .returning({ id: users.id });
 
-    // null overrides = preset defaults. If revenue should be hidden,
-    // store an explicit list without reports.revenue.
-    let overrides: Permission[] | null = null;
-    if (!input.revenueVisible) {
-      overrides = permissionsForStaff(input.preset, input.accessLevel).filter(
-        (p) => p !== "reports.revenue"
-      );
-    }
+    const overrides = computeStaffOverrides(
+      input.preset,
+      input.accessLevel,
+      input.revenueVisible,
+      input.profile?.selectedSections
+    );
+
+    const hasProfile = input.profile && Object.keys(input.profile).length > 0;
+    const salaryJson =
+      input.salaryAmount != null || hasProfile
+        ? {
+            amount: input.salaryAmount ?? 0,
+            basis: "monthly",
+            profile: input.profile ?? {},
+          }
+        : null;
 
     const [row] = await tx
       .insert(staff)
@@ -127,7 +233,8 @@ export async function createStaff(
         presetRole: input.preset,
         accessLevel: input.accessLevel,
         permissionsJson: overrides,
-        salaryJson: input.salaryAmount ? { amount: input.salaryAmount, basis: "monthly" } : null,
+        salaryJson,
+        storeDiscountLimit: String(Math.min(100, Math.max(0, input.storeDiscountLimit ?? 0))),
       })
       .returning({ id: staff.id });
 
@@ -135,7 +242,7 @@ export async function createStaff(
   });
 }
 
-/** Edit staff details (user row + preset/access/salary). */
+/** Edit staff details (user row + preset/access/salary/profile). */
 export async function updateStaff(
   gymId: string,
   staffId: string,
@@ -143,10 +250,14 @@ export async function updateStaff(
     name: string;
     phone: string;
     email?: string;
+    gender?: string;
+    dob?: string;
     preset: StaffPreset;
     accessLevel: AccessLevel;
     revenueVisible: boolean;
     salaryAmount?: number;
+    storeDiscountLimit?: number;
+    profile?: StaffProfileMeta;
   }
 ): Promise<void> {
   let identifiersChanged = false;
@@ -183,15 +294,27 @@ export async function updateStaff(
         name: input.name.trim(),
         phone: input.phone,
         email: input.email?.trim().toLowerCase() || null,
+        gender: (input.gender === "male" || input.gender === "female" || input.gender === "other" ? input.gender : null),
+        dob: input.dob?.trim() || null,
       })
       .where(eq(users.id, row.userId));
 
-    let overrides: Permission[] | null = null;
-    if (!input.revenueVisible) {
-      overrides = permissionsForStaff(input.preset, input.accessLevel).filter(
-        (p) => p !== "reports.revenue"
-      );
-    }
+    const overrides = computeStaffOverrides(
+      input.preset,
+      input.accessLevel,
+      input.revenueVisible,
+      input.profile?.selectedSections
+    );
+
+    const hasProfile = input.profile && Object.keys(input.profile).length > 0;
+    const salaryJson =
+      input.salaryAmount != null || hasProfile
+        ? {
+            amount: input.salaryAmount ?? 0,
+            basis: "monthly",
+            profile: input.profile ?? {},
+          }
+        : null;
 
     await tx
       .update(staff)
@@ -199,7 +322,8 @@ export async function updateStaff(
         presetRole: input.preset,
         accessLevel: input.accessLevel,
         permissionsJson: overrides,
-        salaryJson: input.salaryAmount ? { amount: input.salaryAmount, basis: "monthly" } : null,
+        salaryJson,
+        storeDiscountLimit: String(Math.min(100, Math.max(0, input.storeDiscountLimit ?? 0))),
       })
       .where(eq(staff.id, staffId));
   });

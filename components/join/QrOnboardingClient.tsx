@@ -1,0 +1,650 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import QRCode from "qrcode";
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Copy,
+  Download,
+  Dumbbell,
+  Loader2,
+  LogIn,
+  MessageSquarePlus,
+  QrCode,
+  Search,
+  Upload,
+  UserPlus,
+} from "lucide-react";
+
+type JoinPlanOption = {
+  id: string;
+  name: string;
+  durationMonths: number;
+  price: number;
+  joiningFee: number;
+  gstPercent: number;
+  features: string[];
+};
+
+const INPUT_CLASS =
+  "flex h-10 w-full rounded-xl border border-white/12 bg-white/[0.04] px-3.5 text-sm text-white placeholder:text-white/35 focus:border-[#0a8cff] focus:outline-none";
+
+export default function QrOnboardingClient({
+  initialMode = "landing",
+  qrSource = "qr",
+  gymName,
+  upiId,
+  plans,
+}: {
+  initialMode?: "landing" | "join" | "enquiry";
+  qrSource?: string;
+  gymName: string;
+  upiId: string;
+  plans: JoinPlanOption[];
+}) {
+  const [mode, setMode] = useState<"landing" | "join" | "enquiry">(initialMode);
+  const [joinStep, setJoinStep] = useState<1 | 2 | 3 | 4>(1);
+
+  // Enquiry state
+  const [eqName, setEqName] = useState("");
+  const [eqPhone, setEqPhone] = useState("");
+  const [eqEmail, setEqEmail] = useState("");
+  const [eqInterest, setEqInterest] = useState("Gym Membership");
+  const [eqTiming, setEqTiming] = useState("Morning");
+  const [eqHeard, setEqHeard] = useState("QR Scan / Walk-in");
+  const [eqMsg, setEqMsg] = useState("");
+  const [eqBusy, setEqBusy] = useState(false);
+  const [eqDone, setEqDone] = useState(false);
+  const [eqError, setEqError] = useState<string | null>(null);
+
+  // Join application state
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+  const [dob, setDob] = useState("");
+  const [gender, setGender] = useState<"male" | "female" | "other">("male");
+  const [address, setAddress] = useState("");
+  const [emergencyName, setEmergencyName] = useState("");
+  const [emergencyPhone, setEmergencyPhone] = useState("");
+  const [emergencyRelation, setEmergencyRelation] = useState("Father");
+  const [bloodGroup, setBloodGroup] = useState("");
+  const [goal, setGoal] = useState("Weight Loss & Fitness");
+  const [medicalNotes, setMedicalNotes] = useState("");
+  const [timing, setTiming] = useState("Morning (6–10 AM)");
+  const [consent, setConsent] = useState(false);
+
+  const [selectedPlanId, setSelectedPlanId] = useState(plans[0]?.id ?? "");
+  const [startDate, setStartDate] = useState(() => new Date().toISOString().slice(0, 10));
+
+  const [utr, setUtr] = useState("");
+  const [paymentApp, setPaymentApp] = useState("GPay");
+  const [paidAmount, setPaidAmount] = useState("");
+  const [proofDataUrl, setProofDataUrl] = useState("");
+  const [qrPngUrl, setQrPngUrl] = useState("");
+
+  const [joinBusy, setJoinBusy] = useState(false);
+  const [joinError, setJoinError] = useState<string | null>(null);
+  const [appNo, setAppNo] = useState("");
+
+  const activePlan = plans.find((p) => p.id === selectedPlanId) ?? plans[0];
+  const baseAmt = (activePlan?.price ?? 0) + (activePlan?.joiningFee ?? 0);
+  const gstAmt = Math.round(baseAmt * ((activePlan?.gstPercent ?? 0) / 100));
+  const totalPayable = baseAmt + gstAmt;
+
+  useEffect(() => {
+    if (totalPayable > 0 && !paidAmount) {
+      setPaidAmount(String(totalPayable));
+    }
+  }, [totalPayable, paidAmount]);
+
+  const upiUri = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(gymName)}&am=${totalPayable}&cu=INR&tn=${encodeURIComponent(activePlan?.name || "Gym Membership")}`;
+
+  useEffect(() => {
+    if (joinStep !== 3) return;
+    QRCode.toDataURL(upiUri, { width: 320, margin: 2 })
+      .then(setQrPngUrl)
+      .catch(() => {});
+  }, [joinStep, upiUri]);
+
+  const submitEnquiry = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setEqError(null);
+    setEqBusy(true);
+    try {
+      const res = await fetch("/api/lead", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: eqName.trim(),
+          phone: eqPhone.replace(/\D/g, "").slice(-10),
+          email: eqEmail.trim(),
+          goal: eqInterest,
+          timing: eqTiming,
+          heardFrom: eqHeard,
+          qrSource,
+          message: eqMsg.trim(),
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      if (!res.ok || !json.ok) {
+        setEqError(json.error ?? "Please check your name & 10-digit phone.");
+      } else {
+        setEqDone(true);
+      }
+    } catch {
+      setEqError("Network error. Please try again.");
+    } finally {
+      setEqBusy(false);
+    }
+  };
+
+  const handleProofUpload = (file: File) => {
+    if (file.size > 4 * 1024 * 1024) {
+      setJoinError("File must be under 4 MB.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => setProofDataUrl(String(reader.result));
+    reader.readAsDataURL(file);
+  };
+
+  const submitJoinApplication = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setJoinError(null);
+    setJoinBusy(true);
+    try {
+      const res = await fetch("/api/public/join", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name,
+          phone: phone.replace(/\D/g, "").slice(-10),
+          email,
+          dob,
+          gender,
+          address,
+          emergencyName,
+          emergencyPhone: emergencyPhone.replace(/\D/g, "").slice(-10),
+          emergencyRelation,
+          bloodGroup,
+          goal,
+          medicalNotes,
+          timing,
+          planId: activePlan?.id ?? "custom",
+          planName: activePlan?.name ?? "Membership Plan",
+          startDate,
+          totalAmount: totalPayable,
+          paidAmount: Number(paidAmount || totalPayable),
+          utr,
+          paymentApp,
+          proofDataUrl: proofDataUrl || undefined,
+          qrSource,
+          consent,
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; appNo?: string };
+      if (!res.ok || !json.ok) {
+        setJoinError(json.error ?? "Submission failed. Please check all fields.");
+      } else {
+        setAppNo(json.appNo ?? "APP-SUBMITTED");
+        setJoinStep(4);
+      }
+    } catch {
+      setJoinError("Network error. Please try again.");
+    } finally {
+      setJoinBusy(false);
+    }
+  };
+
+  return (
+    <main className="min-h-dvh bg-[#05070a] px-4 py-8 text-white">
+      <div className="mx-auto max-w-3xl space-y-6">
+        {/* Top Brand Bar */}
+        <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#0a0e13] px-5 py-4">
+          <Link href="/" className="flex items-center gap-3">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0a8cff] font-display text-xl text-white">
+              <Dumbbell className="h-5 w-5" />
+            </span>
+            <div>
+              <h1 className="font-display text-lg tracking-wide text-white uppercase">{gymName}</h1>
+              <p className="text-[11px] text-white/45">3rd Floor above Woodland Showroom, Sadar, Jabalpur</p>
+            </div>
+          </Link>
+          <div className="flex items-center gap-2">
+            <Link
+              href="/join/status"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/12 bg-white/[0.04] px-3 text-xs font-medium text-white/80 hover:text-white"
+            >
+              <Search className="h-3.5 w-3.5" /> Track Status
+            </Link>
+            <Link
+              href="/auth"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#0a8cff] px-3.5 text-xs font-semibold text-white hover:bg-[#0a8cff]/90"
+            >
+              <LogIn className="h-3.5 w-3.5" /> Login
+            </Link>
+          </div>
+        </header>
+
+        {/* Mode Switcher */}
+        <div className="grid grid-cols-2 gap-3">
+          <button
+            type="button"
+            onClick={() => setMode("join")}
+            className={`flex items-center justify-between rounded-2xl border p-4 text-left transition ${
+              mode === "join" || mode === "landing"
+                ? "border-[#0a8cff] bg-[#0a8cff]/12"
+                : "border-white/10 bg-[#0a0e13] hover:border-white/25"
+            }`}
+          >
+            <div>
+              <p className="text-sm font-bold text-white">Join Membership</p>
+              <p className="mt-0.5 text-[11px] text-white/55">Select plan, pay UPI QR &amp; upload receipt</p>
+            </div>
+            <UserPlus className="h-5 w-5 shrink-0 text-[#7cc4ff]" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode("enquiry")}
+            className={`flex items-center justify-between rounded-2xl border p-4 text-left transition ${
+              mode === "enquiry"
+                ? "border-[#0a8cff] bg-[#0a8cff]/12"
+                : "border-white/10 bg-[#0a0e13] hover:border-white/25"
+            }`}
+          >
+            <div>
+              <p className="text-sm font-bold text-white">Quick Enquiry</p>
+              <p className="mt-0.5 text-[11px] text-white/55">30-sec callback / free trial visit</p>
+            </div>
+            <MessageSquarePlus className="h-5 w-5 shrink-0 text-[#00e676]" />
+          </button>
+        </div>
+
+        {/* ENQUIRY FLOW */}
+        {mode === "enquiry" && (
+          <section className="rounded-2xl border border-white/10 bg-[#0a0e13] p-6">
+            {eqDone ? (
+              <div className="py-8 text-center">
+                <CheckCircle2 className="mx-auto h-12 w-12 text-[#00e676]" />
+                <h2 className="mt-3 text-xl font-bold text-white">Enquiry Submitted!</h2>
+                <p className="mt-1.5 text-sm text-white/60">
+                  Hamari team jald hi aapse contact karegi. Ya aap seedha Join Membership bhi kar sakte hain!
+                </p>
+                <div className="mt-5 flex justify-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setMode("join")}
+                    className="rounded-xl bg-[#0a8cff] px-5 py-2.5 text-xs font-semibold text-white"
+                  >
+                    Join Membership Now
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setEqDone(false); setEqName(""); setEqPhone(""); setEqMsg(""); }}
+                    className="rounded-xl border border-white/15 px-4 py-2.5 text-xs text-white/75"
+                  >
+                    Submit another
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <form onSubmit={submitEnquiry} className="space-y-4">
+                <div>
+                  <h2 className="text-lg font-bold text-white">Gym Enquiry Form</h2>
+                  <p className="text-xs text-white/50">Short form — no login required.</p>
+                </div>
+                <div className="grid gap-3.5 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-xs text-white/70">Full name *</label>
+                    <input className={INPUT_CLASS} required placeholder="Your full name" value={eqName} onChange={(e) => setEqName(e.target.value)} />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs text-white/70">Phone *</label>
+                    <input className={INPUT_CLASS} required maxLength={10} inputMode="numeric" placeholder="9876543210" value={eqPhone} onChange={(e) => setEqPhone(e.target.value)} />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs text-white/70">Email (optional)</label>
+                    <input className={INPUT_CLASS} type="email" placeholder="you@example.com" value={eqEmail} onChange={(e) => setEqEmail(e.target.value)} />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs text-white/70">Interested in *</label>
+                    <select className={INPUT_CLASS} value={eqInterest} onChange={(e) => setEqInterest(e.target.value)}>
+                      <option value="Gym Membership">Gym Membership</option>
+                      <option value="Personal Training">Personal Training</option>
+                      <option value="Weight Loss Program">Weight Loss Program</option>
+                      <option value="Muscle Gain / Strength">Muscle Gain / Strength</option>
+                      <option value="1-Day Trial">1-Day Trial</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs text-white/70">Preferred timing</label>
+                    <select className={INPUT_CLASS} value={eqTiming} onChange={(e) => setEqTiming(e.target.value)}>
+                      <option value="Morning">Morning (6 AM – 11 AM)</option>
+                      <option value="Evening">Evening (4 PM – 10 PM)</option>
+                      <option value="Afternoon">Afternoon</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs text-white/70">How did you hear about us?</label>
+                    <select className={INPUT_CLASS} value={eqHeard} onChange={(e) => setEqHeard(e.target.value)}>
+                      <option value="QR Scan / Walk-in">QR Scan / Walk-in</option>
+                      <option value="Instagram">Instagram</option>
+                      <option value="Friend / Referral">Friend / Referral</option>
+                      <option value="Google">Google Maps</option>
+                    </select>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="mb-1 block text-xs text-white/70">Message (optional)</label>
+                    <textarea
+                      rows={2}
+                      className="w-full rounded-xl border border-white/12 bg-white/[0.04] p-3 text-sm text-white placeholder:text-white/35 focus:border-[#0a8cff] focus:outline-none"
+                      placeholder="Any questions or fitness goals…"
+                      value={eqMsg}
+                      onChange={(e) => setEqMsg(e.target.value)}
+                    />
+                  </div>
+                </div>
+                {eqError && <p className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">{eqError}</p>}
+                <button
+                  type="submit"
+                  disabled={eqBusy}
+                  className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#00e676] text-sm font-bold text-[#031018] disabled:opacity-50"
+                >
+                  {eqBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                  Submit Enquiry
+                </button>
+              </form>
+            )}
+          </section>
+        )}
+
+        {/* JOIN MEMBERSHIP FLOW */}
+        {(mode === "join" || mode === "landing") && (
+          <section className="rounded-2xl border border-white/10 bg-[#0a0e13] p-6">
+            {/* Step Progress */}
+            <div className="mb-5 flex items-center justify-between border-b border-white/10 pb-3 text-xs">
+              <span className={joinStep === 1 ? "font-bold text-[#7cc4ff]" : "text-white/45"}>1. Personal Details</span>
+              <span className={joinStep === 2 ? "font-bold text-[#7cc4ff]" : "text-white/45"}>2. Select Plan</span>
+              <span className={joinStep === 3 ? "font-bold text-[#7cc4ff]" : "text-white/45"}>3. UPI Payment &amp; Proof</span>
+              <span className={joinStep === 4 ? "font-bold text-[#00e676]" : "text-white/45"}>4. Done</span>
+            </div>
+
+            {joinStep === 1 && (
+              <div className="space-y-4">
+                <h2 className="text-base font-bold text-white">Step 1: Personal, Emergency &amp; Health Details</h2>
+                <div className="grid gap-3.5 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-xs text-white/70">Full name *</label>
+                    <input className={INPUT_CLASS} value={name} onChange={(e) => setName(e.target.value)} placeholder="Member full name" />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs text-white/70">Phone (unique) *</label>
+                    <input className={INPUT_CLASS} maxLength={10} inputMode="numeric" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="9876543210" />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs text-white/70">Email (password will be sent here) *</label>
+                    <input className={INPUT_CLASS} type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="member@gmail.com" />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs text-white/70">Date of birth *</label>
+                    <input className={INPUT_CLASS} type="date" value={dob} onChange={(e) => setDob(e.target.value)} />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs text-white/70">Gender *</label>
+                    <select className={INPUT_CLASS} value={gender} onChange={(e) => setGender(e.target.value as "male" | "female" | "other")}>
+                      <option value="male">Male</option>
+                      <option value="female">Female</option>
+                      <option value="other">Other</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs text-white/70">Blood group (optional)</label>
+                    <select className={INPUT_CLASS} value={bloodGroup} onChange={(e) => setBloodGroup(e.target.value)}>
+                      <option value="">Select</option>
+                      {["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"].map((bg) => (
+                        <option key={bg} value={bg}>{bg}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="mb-1 block text-xs text-white/70">Address *</label>
+                    <input className={INPUT_CLASS} value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Area, City" />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs text-white/70">Emergency contact name *</label>
+                    <input className={INPUT_CLASS} value={emergencyName} onChange={(e) => setEmergencyName(e.target.value)} placeholder="Contact person" />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs text-white/70">Emergency contact phone *</label>
+                    <input className={INPUT_CLASS} maxLength={10} inputMode="numeric" value={emergencyPhone} onChange={(e) => setEmergencyPhone(e.target.value)} placeholder="9876543210" />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs text-white/70">Relation</label>
+                    <input className={INPUT_CLASS} value={emergencyRelation} onChange={(e) => setEmergencyRelation(e.target.value)} placeholder="Father / Spouse" />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs text-white/70">Fitness goal *</label>
+                    <select className={INPUT_CLASS} value={goal} onChange={(e) => setGoal(e.target.value)}>
+                      <option value="Weight Loss & Fitness">Weight Loss &amp; Fitness</option>
+                      <option value="Muscle Gain & Strength">Muscle Gain &amp; Strength</option>
+                      <option value="General Training">General Training</option>
+                      <option value="Personal Training">Personal Training</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs text-white/70">Preferred timing</label>
+                    <input className={INPUT_CLASS} value={timing} onChange={(e) => setTiming(e.target.value)} />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs text-white/70">Medical / injuries (if any)</label>
+                    <input className={INPUT_CLASS} value={medicalNotes} onChange={(e) => setMedicalNotes(e.target.value)} placeholder="Optional" />
+                  </div>
+                </div>
+                <label className="flex items-start gap-2.5 rounded-xl border border-white/10 bg-white/[0.02] p-3 text-xs text-white/65">
+                  <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#0a8cff]" />
+                  <span>I declare I am physically fit to train and agree to THE FREAK GYM terms &amp; health disclaimer.</span>
+                </label>
+                {joinError && <p className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">{joinError}</p>}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setJoinError(null);
+                    if (!name.trim() || phone.replace(/\D/g, "").length < 10 || !email.includes("@") || !dob || !address.trim() || !emergencyName.trim() || emergencyPhone.replace(/\D/g, "").length < 10 || !consent) {
+                      setJoinError("Please fill all required (*) fields and accept consent.");
+                      return;
+                    }
+                    setJoinStep(2);
+                  }}
+                  className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#0a8cff] text-sm font-bold text-white"
+                >
+                  Save &amp; Select Plan <ArrowRight className="h-4 w-4" />
+                </button>
+              </div>
+            )}
+
+            {joinStep === 2 && (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-base font-bold text-white">Step 2: Choose Membership Plan</h2>
+                  <button type="button" onClick={() => setJoinStep(1)} className="inline-flex items-center gap-1 text-xs text-white/60 hover:text-white">
+                    <ArrowLeft className="h-3.5 w-3.5" /> Back
+                  </button>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {plans.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedPlanId(p.id);
+                        const b = p.price + p.joiningFee;
+                        setPaidAmount(String(b + Math.round(b * (p.gstPercent / 100))));
+                      }}
+                      className={`rounded-xl border p-4 text-left transition ${
+                        selectedPlanId === p.id
+                          ? "border-[#0a8cff] bg-[#0a8cff]/15"
+                          : "border-white/10 bg-white/[0.02] hover:border-white/25"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <p className="text-sm font-bold text-white">{p.name}</p>
+                        <span className="text-xs font-semibold text-[#7cc4ff]">{p.durationMonths} mo</span>
+                      </div>
+                      <p className="mt-1 text-lg font-bold text-white tabular-nums">₹{p.price.toLocaleString("en-IN")}</p>
+                      {p.joiningFee > 0 && <p className="text-[11px] text-white/50">+ ₹{p.joiningFee} admission fee</p>}
+                    </button>
+                  ))}
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-xs text-white/70">Start date</label>
+                    <input className={INPUT_CLASS} type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+                  </div>
+                  <div className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2.5">
+                    <p className="text-[11px] text-white/50">Total payable (incl. fees &amp; GST)</p>
+                    <p className="text-xl font-bold text-[#00e676] tabular-nums">₹{totalPayable.toLocaleString("en-IN")}</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setJoinStep(3)}
+                  className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#0a8cff] text-sm font-bold text-white"
+                >
+                  Continue to UPI Payment <ArrowRight className="h-4 w-4" />
+                </button>
+              </div>
+            )}
+
+            {joinStep === 3 && (
+              <form onSubmit={submitJoinApplication} className="space-y-5">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-base font-bold text-white">Step 3: UPI Payment &amp; Receipt Upload</h2>
+                  <button type="button" onClick={() => setJoinStep(2)} className="inline-flex items-center gap-1 text-xs text-white/60 hover:text-white">
+                    <ArrowLeft className="h-3.5 w-3.5" /> Change Plan
+                  </button>
+                </div>
+
+                <div className="grid gap-4 rounded-xl border border-[#0a8cff]/30 bg-[#0a8cff]/8 p-4 sm:grid-cols-[200px_1fr]">
+                  <div className="flex flex-col items-center justify-center rounded-xl bg-white p-2.5">
+                    {qrPngUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={qrPngUrl} alt="Gym UPI QR" className="h-44 w-44 object-contain" />
+                    ) : (
+                      <QrCode className="h-24 w-24 text-slate-800" />
+                    )}
+                  </div>
+                  <div className="space-y-2.5 text-xs">
+                    <p className="text-[11px] uppercase tracking-wider text-[#7cc4ff] font-semibold">Pay ₹{totalPayable.toLocaleString("en-IN")} via UPI</p>
+                    <p className="text-2xl font-bold text-white tabular-nums">₹{totalPayable.toLocaleString("en-IN")}</p>
+                    <div className="flex items-center gap-2">
+                      <code className="rounded bg-black/40 px-2.5 py-1 text-xs text-white">{upiId}</code>
+                      <button
+                        type="button"
+                        onClick={() => navigator.clipboard?.writeText(upiId)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-white/15 px-2.5 py-1 text-[11px] text-white/80 hover:text-white"
+                      >
+                        <Copy className="h-3 w-3" /> Copy UPI
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      {qrPngUrl && (
+                        <a
+                          href={qrPngUrl}
+                          download="the-freak-gym-upi-qr.png"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-white/[0.06] px-3 py-1.5 text-xs font-semibold text-white"
+                        >
+                          <Download className="h-3.5 w-3.5" /> Download QR
+                        </a>
+                      )}
+                      <a
+                        href={upiUri}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#00e676] px-3 py-1.5 text-xs font-bold text-[#031018]"
+                      >
+                        Pay with UPI App
+                      </a>
+                    </div>
+                    <p className="text-[11px] text-white/55">1. Scan/download QR → 2. Pay amount → 3. Upload screenshot &amp; UTR below.</p>
+                  </div>
+                </div>
+
+                <div className="grid gap-3.5 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-xs text-white/70">UTR / Transaction ID *</label>
+                    <input className={INPUT_CLASS} required placeholder="12-digit UTR number" value={utr} onChange={(e) => setUtr(e.target.value)} />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs text-white/70">Amount paid (₹) *</label>
+                    <input className={INPUT_CLASS} type="number" required value={paidAmount} onChange={(e) => setPaidAmount(e.target.value)} />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs text-white/70">Payment App</label>
+                    <select className={INPUT_CLASS} value={paymentApp} onChange={(e) => setPaymentApp(e.target.value)}>
+                      <option value="GPay">Google Pay</option>
+                      <option value="PhonePe">PhonePe</option>
+                      <option value="Paytm">Paytm</option>
+                      <option value="BHIM / Bank UPI">BHIM / Bank UPI</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs text-white/70">Upload Receipt / Screenshot *</label>
+                    <label className="flex h-10 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-[#0a8cff]/50 bg-[#0a8cff]/10 px-3 text-xs font-semibold text-[#7cc4ff]">
+                      <Upload className="h-3.5 w-3.5" />
+                      {proofDataUrl ? "Screenshot attached ✓" : "Upload Screenshot (JPG/PNG)"}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (f) handleProofUpload(f);
+                        }}
+                      />
+                    </label>
+                  </div>
+                </div>
+
+                {joinError && <p className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">{joinError}</p>}
+
+                <button
+                  type="submit"
+                  disabled={joinBusy}
+                  className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#00e676] text-sm font-bold text-[#031018] disabled:opacity-50"
+                >
+                  {joinBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                  Submit Application for Approval
+                </button>
+              </form>
+            )}
+
+            {joinStep === 4 && (
+              <div className="py-8 text-center space-y-3">
+                <CheckCircle2 className="mx-auto h-12 w-12 text-[#00e676]" />
+                <h2 className="text-xl font-bold text-white">Application Submitted!</h2>
+                <p className="text-sm text-white/65">
+                  Application ID: <strong className="font-mono text-[#7cc4ff]">{appNo}</strong>
+                </p>
+                <p className="mx-auto max-w-md text-xs text-white/55">
+                  Aapki application aur payment proof submit ho gayi hai. Admin verification &amp; approval ke baad aapko email par aapke 6-character login details mil jayenge.
+                </p>
+                <div className="pt-3 flex flex-wrap justify-center gap-3">
+                  <Link
+                    href={`/join/status?q=${encodeURIComponent(appNo)}`}
+                    className="rounded-xl bg-[#0a8cff] px-5 py-2.5 text-xs font-bold text-white"
+                  >
+                    Track Application Status
+                  </Link>
+                  <Link href="/" className="rounded-xl border border-white/15 px-4 py-2.5 text-xs text-white/75">
+                    Back to Website
+                  </Link>
+                </div>
+              </div>
+            )}
+          </section>
+        )}
+      </div>
+    </main>
+  );
+}

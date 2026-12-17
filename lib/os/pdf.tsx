@@ -992,14 +992,15 @@ const cardStyles = StyleSheet.create({
     borderColor: "#0a8cff",
     borderRadius: 12,
     padding: 16,
-    margin: 40,
+    margin: 16,
     alignItems: "center",
   },
-  header: { flexDirection: "row", justifyContent: "space-between", marginBottom: 12 },
+  header: { width: "100%", flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 },
+  headerBadge: { fontSize: 8, color: "#94a3b8", fontWeight: "bold", letterSpacing: 1 },
   gymName: { fontSize: 12, fontWeight: "bold", color: "#0a8cff" },
   memberName: { fontSize: 14, fontWeight: "bold", color: "#fff", marginTop: 4 },
-  memberCode: { fontSize: 10, color: "#7cc4ff", fontWeight: "bold", marginTop: 2 },
-  detailRow: { flexDirection: "row", justifyContent: "space-between", marginTop: 6 },
+  memberCode: { fontSize: 10, color: "#7cc4ff", fontWeight: "bold", marginTop: 2, marginBottom: 6 },
+  detailRow: { width: "100%", flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 6 },
   detailLabel: { fontSize: 8, color: "#666" },
   detailValue: { fontSize: 10, color: "#ccc" },
   qrPlaceholder: { marginTop: 10, fontSize: 8, color: "#666" },
@@ -1020,11 +1021,11 @@ export function buildMembershipCardPdf({
 }) {
   return (
     <Document>
-      <Page size={[300, 260]} style={cardStyles.page}>
+      <Page size={[340, 230]} style={cardStyles.page}>
         <View style={cardStyles.card}>
           <View style={cardStyles.header}>
             <Text style={cardStyles.gymName}>{gymName}</Text>
-            <Text style={cardStyles.header}>MEMBER CARD</Text>
+            <Text style={cardStyles.headerBadge}>MEMBER CARD</Text>
           </View>
           <Text style={cardStyles.memberName}>{memberName}</Text>
           <Text style={cardStyles.memberCode}>{memberCode}</Text>

@@ -81,10 +81,12 @@ export default function MemberForm({
   plans,
   batches = [],
   customDefs = [],
+  initialValues,
 }: {
   plans: PlanOption[];
   batches?: BatchOption[];
   customDefs?: string[];
+  initialValues?: { name?: string; phone?: string; source?: string };
 }) {
   const [serverError, setServerError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -100,7 +102,14 @@ export default function MemberForm({
   } = useForm<NewMemberValues>({
     resolver: zodResolver(newMemberSchema) as unknown as Resolver<NewMemberValues>,
     mode: "onBlur",
-    defaultValues: { gender: "", planId: "", consent: false },
+    defaultValues: {
+      name: initialValues?.name ?? "",
+      phone: initialValues?.phone ?? "",
+      source: initialValues?.source ?? "",
+      gender: "",
+      planId: "",
+      consent: false,
+    },
   });
   const photoUrl = watch("photoUrl");
 

@@ -35,10 +35,11 @@ export async function findUserByEmail(email: string): Promise<UserRow | null> {
 
 function parseOverrides(value: unknown): Permission[] | null {
   if (!Array.isArray(value)) return null;
-  const valid = value.filter((p): p is Permission =>
+  // An explicit array (even empty) is an override; only null/undefined means
+  // "use preset defaults". Legacy rows are NULL, so they keep working.
+  return value.filter((p): p is Permission =>
     (PERMISSIONS as readonly string[]).includes(String(p))
   );
-  return valid.length ? valid : null;
 }
 
 /** Resolve the effective permission list for a signed-in user. */

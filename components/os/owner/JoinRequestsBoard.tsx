@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Loader2, UserPlus, X } from "lucide-react";
+import { Check, Copy, Eye, Loader2, UserPlus, X } from "lucide-react";
 import { approveJoinAction, rejectJoinAction } from "@/app/actions/members";
 import type { JoinRequestRow } from "@/lib/os/members";
 import { formatDateIST } from "@/lib/os/format";
@@ -13,17 +13,42 @@ export default function JoinRequestsBoard({ requests }: { requests: JoinRequestR
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
+  const [previewProof, setPreviewProof] = useState<string | null>(null);
+  const [approvedCreds, setApprovedCreds] = useState<{
+    name: string;
+    memberCode: string;
+    password: string;
+    emailSent?: boolean;
+  } | null>(null);
 
   const visible = requests.filter((r) => !hidden.has(r.memberId));
 
-  const act = (id: string, approve: boolean) => {
+  const act = (r: JoinRequestRow, approve: boolean) => {
     setError(null);
-    setBusyId(id);
+    let reason: string | undefined;
+    if (!approve) {
+      reason = window.prompt("Rejection reason (visible to applicant):") ?? undefined;
+      if (!reason?.trim()) return;
+    }
+    setBusyId(r.memberId);
     startTransition(async () => {
-      const res = approve ? await approveJoinAction(id) : await rejectJoinAction(id);
+      const res = approve
+        ? await approveJoinAction(r.memberId)
+        : await rejectJoinAction(r.memberId, reason);
       setBusyId(null);
       if (res.ok) {
-        setHidden((prev) => new Set(prev).add(id));
+        setHidden((prev) => new Set(prev).add(r.memberId));
+        if (approve) {
+          const appRes = res as { password?: string; memberCode?: string; emailSent?: boolean };
+          if (appRes.password) {
+            setApprovedCreds({
+              name: r.name,
+              memberCode: appRes.memberCode ?? r.memberCode,
+              password: appRes.password,
+              emailSent: appRes.emailSent,
+            });
+          }
+        }
         router.refresh();
       } else setError(res.error ?? "Action failed. Please try again.");
     });
@@ -33,13 +58,48 @@ export default function JoinRequestsBoard({ requests }: { requests: JoinRequestR
     <section className="space-y-3">
       <h2 className="flex items-center gap-2 text-[14px] font-semibold text-os-text">
         <UserPlus className="h-4 w-4 text-os-accent" />
-        New member joins
+        Membership Requests &amp; QR Joins
         {visible.length > 0 && (
           <span className="rounded-full bg-os-accent/20 px-2 py-0.5 text-[10px] font-bold text-os-accent">
             {visible.length} pending
           </span>
         )}
       </h2>
+
+      {approvedCreds && (
+        <div className="rounded-2xl border border-os-success/40 bg-os-success/10 p-4 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="font-semibold text-os-success">
+                Approved: {approvedCreds.name} ({approvedCreds.memberCode})
+              </p>
+              <p className="mt-1 text-os-text">
+                1-Time Generated 6-char Password:{" "}
+                <strong className="font-mono text-sm tracking-widest text-os-success">
+                  {approvedCreds.password}
+                </strong>
+                {approvedCreds.emailSent ? " · Welcome email sent!" : ""}
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => navigator.clipboard?.writeText(approvedCreds.password)}
+                className="inline-flex h-8 items-center gap-1 rounded-lg border border-os-success/40 px-2.5 text-[11px] font-semibold text-os-success"
+              >
+                <Copy className="h-3 w-3" /> Copy password
+              </button>
+              <button
+                type="button"
+                onClick={() => setApprovedCreds(null)}
+                className="rounded-lg px-2 py-1 text-[11px] text-os-muted hover:text-os-text"
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {error && (
         <p className="rounded-xl border border-os-danger/30 bg-os-danger/10 px-3 py-2 text-xs text-os-danger">
@@ -49,31 +109,64 @@ export default function JoinRequestsBoard({ requests }: { requests: JoinRequestR
 
       {visible.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-os-line p-6 text-center">
-          <p className="text-[12.5px] text-os-muted">No pending join requests. New gym-code signups will appear here.</p>
+          <p className="text-[12.5px] text-os-muted">
+            No pending membership requests. New QR / gym-code signups will appear here.
+          </p>
         </div>
       ) : (
         visible.map((r) => {
           const busy = busyId === r.memberId && pending;
+          const amountMismatch =
+            r.totalAmount && r.paidAmount && Number(r.paidAmount) < Number(r.totalAmount);
           return (
             <div
               key={r.memberId}
               className="flex flex-col justify-between gap-3 rounded-2xl border border-os-line bg-os-surface p-4 sm:flex-row sm:items-center"
             >
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-os-text">
-                  {r.name}{" "}
-                  <span className="font-mono text-[10px] text-os-muted">{r.memberCode}</span>
-                </p>
-                <p className="mt-0.5 truncate text-[11.5px] text-os-muted">
+              <div className="min-w-0 space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-sm font-semibold text-os-text">{r.name}</p>
+                  <span className="rounded bg-os-inset px-1.5 py-0.5 font-mono text-[10px] text-os-accent">
+                    {r.appNo}
+                  </span>
+                  {r.qrSource && (
+                    <span className="rounded bg-os-accent/15 px-1.5 py-0.5 text-[10px] font-medium text-os-accent">
+                      {r.qrSource}
+                    </span>
+                  )}
+                </div>
+                <p className="truncate text-[11.5px] text-os-muted">
                   {r.phone ? `+91 ${r.phone}` : "No phone"}
-                  {r.email ? ` · ${r.email}` : ""} · Joined {formatDateIST(r.joinedOn)}
+                  {r.email ? ` · ${r.email}` : ""} · Submitted {formatDateIST(r.joinedOn)}
                 </p>
+                {(r.planName || r.utr || r.paidAmount) && (
+                  <p className="text-[11.5px] text-os-secondary">
+                    {r.planName ? `Plan: ${r.planName}` : ""}
+                    {r.paidAmount ? ` · Paid: ₹${r.paidAmount}` : ""}
+                    {r.utr ? ` · UTR: ${r.utr}` : ""}
+                    {r.paymentApp ? ` (${r.paymentApp})` : ""}
+                  </p>
+                )}
+                {amountMismatch && (
+                  <p className="text-[11px] font-medium text-os-warning">
+                    Note: Paid ₹{r.paidAmount} vs Payable ₹{r.totalAmount} (remaining will be recorded as pending due)
+                  </p>
+                )}
               </div>
-              <div className="flex shrink-0 items-center gap-2">
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                {r.proofUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setPreviewProof(r.proofUrl)}
+                    className="inline-flex h-8 items-center gap-1 rounded-lg border border-os-line px-2.5 text-[11px] font-medium text-os-text hover:border-os-accent/50"
+                  >
+                    <Eye className="h-3 w-3" /> Receipt
+                  </button>
+                )}
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => act(r.memberId, true)}
+                  onClick={() => act(r, true)}
                   className="inline-flex h-8 items-center gap-1 rounded-lg bg-os-success px-3 text-[11px] font-semibold text-[#031018] disabled:opacity-50"
                 >
                   {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />}
@@ -82,7 +175,7 @@ export default function JoinRequestsBoard({ requests }: { requests: JoinRequestR
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => act(r.memberId, false)}
+                  onClick={() => act(r, false)}
                   className="inline-flex h-8 items-center gap-1 rounded-lg border border-os-danger/40 px-3 text-[11px] font-semibold text-os-danger disabled:opacity-50"
                 >
                   <X className="h-3 w-3" /> Reject
@@ -91,6 +184,24 @@ export default function JoinRequestsBoard({ requests }: { requests: JoinRequestR
             </div>
           );
         })
+      )}
+
+      {previewProof && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
+          onClick={() => setPreviewProof(null)}
+        >
+          <div className="max-h-[85vh] max-w-lg overflow-auto rounded-2xl border border-os-line bg-os-surface p-3" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-2 flex items-center justify-between">
+              <p className="text-xs font-semibold text-os-text">Payment Proof Screenshot</p>
+              <button type="button" onClick={() => setPreviewProof(null)} className="text-xs text-os-muted hover:text-os-text">
+                Close
+              </button>
+            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={previewProof} alt="Payment receipt" className="max-h-[72vh] w-full rounded-lg object-contain" />
+          </div>
+        </div>
       )}
     </section>
   );

@@ -1,0 +1,593 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>FREAK OS · Store — UI Mockups (POS + Add Product)</title>
+<style>
+  :root{
+    --bg:#05070a; --bg-deep:#03050a; --surf:#0a0e13; --raised:#0d1219; --inset:#070b10;
+    --text:#f3f7fd; --text2:#9fb0c4; --muted:#62748a;
+    --accent:#0a8cff; --accent-strong:#2ba0ff; --accent-soft:rgba(10,140,255,.14);
+    --success:#00e676; --success-soft:rgba(0,230,118,.12);
+    --warning:#f5a524; --warning-soft:rgba(245,165,36,.14);
+    --danger:#ff4d4d; --danger-soft:rgba(255,77,77,.13);
+    --line:rgba(255,255,255,.08); --line-strong:rgba(255,255,255,.14);
+    --r-sm:8px; --r-md:12px; --r-lg:16px;
+    --mono:ui-monospace,"SFMono-Regular",Consolas,monospace;
+    --sans:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg-deep);color:var(--text);font-family:var(--sans);font-size:13px;line-height:1.45}
+  button,input,select,textarea{font:inherit;color:inherit}
+  .mono{font-family:var(--mono)}
+  .num{font-variant-numeric:tabular-nums}
+  .muted{color:var(--muted)} .t2{color:var(--text2)}
+
+  /* top switcher */
+  .topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:14px;padding:12px 22px;
+    background:rgba(5,7,10,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.4px}
+  .brand .dot{width:22px;height:22px;border-radius:7px;background:linear-gradient(135deg,var(--accent),#6d5efc);
+    display:grid;place-items:center;font-size:11px;color:#fff}
+  .brand small{font-weight:500;color:var(--muted);letter-spacing:0}
+  .tabs{display:flex;gap:6px;margin-left:auto;background:var(--raised);padding:4px;border-radius:12px;border:1px solid var(--line)}
+  .tabs button{border:0;background:transparent;padding:7px 14px;border-radius:9px;color:var(--text2);cursor:pointer;font-weight:600}
+  .tabs button.on{background:var(--accent);color:#fff;box-shadow:0 6px 18px -8px var(--accent)}
+  .mock-note{padding:10px 22px;color:var(--muted);font-size:12px;border-bottom:1px solid var(--line);background:var(--bg)}
+  .screen{display:none;padding:22px;max-width:1480px;margin:0 auto}
+  .screen.on{display:block}
+  .frame{background:var(--bg);border:1px solid var(--line);border-radius:18px;overflow:hidden;
+    box-shadow:0 30px 80px -40px rgba(0,0,0,.9)}
+  .frame + .frame{margin-top:26px}
+  .caption{display:flex;align-items:center;gap:10px;margin:0 0 10px;font-size:12px;color:var(--text2)}
+  .caption b{color:var(--text);font-size:13px}
+  .pill{display:inline-flex;align-items:center;gap:6px;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:600;
+    border:1px solid var(--line-strong);color:var(--text2);background:var(--raised)}
+  .pill.ok{color:var(--success);border-color:rgba(0,230,118,.35);background:var(--success-soft)}
+  .pill.warn{color:var(--warning);border-color:rgba(245,165,36,.35);background:var(--warning-soft)}
+  .pill.bad{color:var(--danger);border-color:rgba(255,77,77,.4);background:var(--danger-soft)}
+  .pill.acc{color:var(--accent-strong);border-color:rgba(10,140,255,.4);background:var(--accent-soft)}
+
+  /* generic controls */
+  .os-input,.os-select,.os-area{width:100%;background:var(--inset);border:1px solid var(--line);border-radius:10px;
+    padding:9px 11px;color:var(--text);outline:none}
+  .os-input:focus,.os-select:focus,.os-area:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+  .os-input::placeholder,.os-area::placeholder{color:var(--muted)}
+  .os-select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);
+    background-position:calc(100% - 16px) 52%,calc(100% - 11px) 52%;background-size:5px 5px,5px 5px;background-repeat:no-repeat;padding-right:30px}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:9px 14px;border-radius:10px;
+    border:1px solid var(--line-strong);background:var(--raised);cursor:pointer;font-weight:600;white-space:nowrap}
+  .btn:hover{border-color:var(--accent)}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn.ghost{background:transparent}
+  .btn.sm{padding:6px 10px;font-size:12px;border-radius:8px}
+  .btn.big{padding:15px 18px;font-size:16px;border-radius:14px;font-weight:800;letter-spacing:.2px}
+  .btn.danger{background:var(--danger-soft);border-color:rgba(255,77,77,.4);color:#ff8c8c}
+  kbd{font-family:var(--mono);font-size:10px;padding:2px 5px;border-radius:5px;background:rgba(255,255,255,.07);
+    border:1px solid var(--line-strong);color:var(--text2)}
+  .field label{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600;color:var(--text2);margin-bottom:5px;letter-spacing:.2px}
+  .field .req{color:var(--danger)} .field .hint{font-size:11px;color:var(--muted);margin-top:4px}
+  .field + .field{margin-top:12px}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+  .card{background:var(--surf);border:1px solid var(--line);border-radius:var(--r-lg);padding:16px}
+  .card h3{margin:0 0 2px;font-size:13px;display:flex;align-items:center;gap:8px}
+  .card .sec-tag{width:22px;height:22px;border-radius:7px;background:var(--accent-soft);color:var(--accent-strong);
+    display:grid;place-items:center;font-size:11px;font-weight:800}
+  .card .sub{font-size:11px;color:var(--muted);margin:0 0 14px}
+  .switch{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px dashed var(--line)}
+  .switch:last-child{border-bottom:0}
+  .switch .lab b{display:block;font-weight:600;font-size:12.5px}
+  .switch .lab span{font-size:11px;color:var(--muted)}
+  .toggle{position:relative;width:38px;height:22px;border-radius:999px;background:rgba(255,255,255,.12);flex:0 0 auto}
+  .toggle::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.15s}
+  .toggle.on{background:var(--accent)} .toggle.on::after{left:19px}
+
+  /* ---------- POS ---------- */
+  .pos{display:grid;grid-template-columns:1fr 410px;min-height:740px}
+  .pos-main{display:flex;flex-direction:column;border-right:1px solid var(--line);min-width:0}
+  .pos-top{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line);background:var(--raised)}
+  .search{position:relative;flex:1}
+  .search input{padding-left:36px;height:44px;font-size:14px;border-radius:12px;background:var(--inset)}
+  .search svg{position:absolute;left:12px;top:13px;opacity:.65}
+  .search .kbd{position:absolute;right:10px;top:11px;display:flex;gap:4px}
+  .cats{display:flex;gap:8px;padding:12px 14px 4px;overflow:auto;scrollbar-width:none}
+  .cats::-webkit-scrollbar{display:none}
+  .chip{padding:7px 13px;border-radius:999px;border:1px solid var(--line);background:var(--raised);
+    color:var(--text2);font-weight:600;font-size:12px;white-space:nowrap;cursor:pointer}
+  .chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:12px 14px 16px;overflow:auto;align-content:start}
+  .pcard{position:relative;background:var(--raised);border:1px solid var(--line);border-radius:14px;padding:11px;cursor:pointer;
+    display:flex;flex-direction:column;gap:6px;min-height:118px;transition:.12s}
+  .pcard:hover{border-color:var(--accent);transform:translateY(-1px);box-shadow:0 12px 26px -18px var(--accent)}
+  .pcard .thumb{width:100%;height:44px;border-radius:9px;background:
+      radial-gradient(120% 120% at 0% 0%,rgba(10,140,255,.35),transparent 60%),var(--inset);
+    display:grid;place-items:center;font-size:20px}
+  .pcard .nm{font-weight:700;font-size:12.5px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .pcard .meta{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:auto}
+  .pcard .price{font-weight:800;font-size:14px}
+  .pcard .stk{font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:6px}
+  .stk.ok{color:var(--success);background:var(--success-soft)} .stk.low{color:var(--warning);background:var(--warning-soft)}
+  .stk.out{color:var(--danger);background:var(--danger-soft)} .stk.exp{color:var(--text2);background:rgba(255,255,255,.08)}
+  .pcard.disabled{opacity:.42;cursor:not-allowed;filter:grayscale(.4)}
+  .pcard .flag{position:absolute;top:8px;right:8px;font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:6px;letter-spacing:.3px}
+  .flag.low{background:var(--warning);color:#1b1200} .flag.out{background:var(--danger);color:#fff} .flag.exp{background:#3a4350;color:#cfd8e3}
+
+  .pos-side{display:flex;flex-direction:column;background:var(--raised);min-width:0}
+  .cust{padding:12px 14px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+  .cust .who{display:flex;align-items:center;gap:10px}
+  .avatar{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:12px;
+    background:linear-gradient(135deg,var(--accent),#6d5efc);flex:0 0 auto}
+  .avatar.walk{background:rgba(255,255,255,.1);color:var(--text2)}
+  .cust .nm{font-weight:700;font-size:13px} .cust .sub{font-size:11px;color:var(--muted)}
+  .cart{flex:1;overflow:auto;padding:8px 14px}
+  .line{display:grid;grid-template-columns:1fr auto;gap:4px 10px;padding:10px 0;border-bottom:1px dashed var(--line)}
+  .line .ln{font-weight:600;font-size:12.5px} .line .ls{font-size:11px;color:var(--muted)}
+  .line .rt{text-align:right;font-weight:800;font-size:13px}
+  .line .ctrl{display:flex;align-items:center;gap:8px;grid-column:1 / -1;justify-content:space-between}
+  .qty{display:inline-flex;align-items:center;border:1px solid var(--line-strong);border-radius:9px;overflow:hidden}
+  .qty button{width:28px;height:28px;border:0;background:var(--inset);cursor:pointer;font-weight:800}
+  .qty span{min-width:36px;text-align:center;font-weight:800}
+  .line .disc{font-size:11px;color:var(--success);font-weight:600}
+  .line .rm{border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:11px}
+  .line .rm:hover{color:var(--danger)}
+  .totals{padding:12px 14px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
+  .trow{display:flex;justify-content:space-between;color:var(--text2);font-size:12.5px}
+  .trow.grand{margin-top:6px;padding-top:10px;border-top:1px solid var(--line-strong);color:var(--text);font-weight:800;font-size:20px}
+  .trow .neg{color:var(--success)}
+  .modes{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:4px}
+  .mode{padding:8px 4px;border-radius:10px;border:1px solid var(--line);background:var(--inset);text-align:center;font-size:11.5px;font-weight:700;color:var(--text2);cursor:pointer}
+  .mode.on{border-color:var(--accent);background:var(--accent-soft);color:var(--text)}
+  .mode small{display:block;font-weight:500;font-size:9.5px;color:var(--muted)}
+  .pos-pay{padding:12px 14px 14px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:9px}
+  .cashrow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .shortcuts{display:flex;flex-wrap:wrap;gap:6px 14px;padding:9px 14px;border-top:1px solid var(--line);font-size:11px;color:var(--muted);background:var(--bg)}
+  .shortcuts span{display:inline-flex;align-items:center;gap:5px}
+
+  /* ---------- Modal mock ---------- */
+  .modalwrap{display:grid;grid-template-columns:1.15fr .85fr;gap:22px;align-items:start}
+  .modal{background:var(--surf);border:1px solid var(--line-strong);border-radius:20px;overflow:hidden;box-shadow:0 40px 90px -40px #000}
+  .modal .mh{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--line);background:var(--raised)}
+  .modal .mh b{font-size:15px}
+  .modal .mb{padding:18px;display:grid;grid-template-columns:1fr 250px;gap:20px}
+  .payline{display:grid;grid-template-columns:112px 1fr 104px 30px;gap:8px;align-items:center;margin-bottom:8px}
+  .payline .mode-pick{display:flex;align-items:center;justify-content:center;padding:9px 6px;border-radius:9px;background:var(--inset);border:1px solid var(--line);font-weight:700;font-size:12px}
+  .qr{aspect-ratio:1;border-radius:14px;background:
+      repeating-linear-gradient(0deg,transparent 0 7px,rgba(255,255,255,.1) 7px 8px),
+      repeating-linear-gradient(90deg,transparent 0 7px,rgba(255,255,255,.1) 7px 8px),#fff;
+    border:8px solid #fff;display:grid;place-items:center;color:#111;font-weight:800;font-size:11px;text-align:center}
+  .summary{background:var(--inset);border:1px solid var(--line);border-radius:13px;padding:12px;display:flex;flex-direction:column;gap:8px}
+  .summary .big{font-size:26px;font-weight:800}
+  .denom{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  .denom button{padding:8px 0;border-radius:9px;border:1px solid var(--line);background:var(--raised);cursor:pointer;font-weight:700}
+  .modal .mf{display:flex;gap:10px;justify-content:flex-end;padding:14px 18px;border-top:1px solid var(--line);background:var(--raised)}
+  .warnbox{border:1px solid rgba(245,165,36,.35);background:var(--warning-soft);border-radius:12px;padding:11px 12px;font-size:12px;color:#ffd28a}
+  .dangerbox{border:1px solid rgba(255,77,77,.35);background:var(--danger-soft);border-radius:12px;padding:11px 12px;font-size:12px;color:#ffb3b3}
+
+  /* ---------- Add Product ---------- */
+  .ap-head{display:flex;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid var(--line);background:var(--raised)}
+  .crumb{font-size:12px;color:var(--muted)} .crumb b{color:var(--text2)}
+  .ap{display:grid;grid-template-columns:minmax(0,1fr) 330px}
+  .ap-main{padding:18px 20px;display:flex;flex-direction:column;gap:14px;min-width:0}
+  .ap-side{border-left:1px solid var(--line);background:var(--raised);padding:18px;display:flex;flex-direction:column;gap:14px}
+  .ap-side .sticky{position:sticky;top:64px;display:flex;flex-direction:column;gap:14px}
+  .ap-foot{display:flex;align-items:center;gap:10px;justify-content:flex-end;padding:13px 20px;border-top:1px solid var(--line);background:var(--raised)}
+  .badge-soft{font-size:10px;font-weight:700;padding:2px 7px;border-radius:6px;background:var(--accent-soft);color:var(--accent-strong)}
+  .badge-soft.warn{background:var(--warning-soft);color:var(--warning)}
+  .badge-soft.ok{background:var(--success-soft);color:var(--success)}
+  .inp-add{display:flex;gap:6px} .inp-add .btn{flex:0 0 auto}
+  .upload{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+  .up{aspect-ratio:1;border-radius:12px;border:1px dashed var(--line-strong);background:var(--inset);display:grid;place-items:center;color:var(--muted);font-size:11px;text-align:center;padding:6px}
+  .up.has{border-style:solid;background:radial-gradient(100% 100% at 0 0,rgba(10,140,255,.3),transparent 60%),var(--inset);color:var(--text2)}
+  table.vt{width:100%;border-collapse:collapse;font-size:12px}
+  table.vt th{text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);font-weight:700;padding:0 6px 7px}
+  table.vt td{padding:5px 4px;vertical-align:middle}
+  table.vt .os-input{padding:7px 8px;border-radius:8px;font-size:12px}
+  .preview{background:var(--inset);border:1px solid var(--line);border-radius:14px;padding:12px}
+  .preview .ph{height:110px;border-radius:11px;background:radial-gradient(120% 120% at 20% 0%,rgba(10,140,255,.4),transparent 60%),linear-gradient(160deg,#101823,#0a0e13);display:grid;place-items:center;font-size:34px}
+  .kv{display:flex;justify-content:space-between;gap:10px;font-size:12px;padding:4px 0}
+  .kv span{color:var(--muted)} .kv b{font-weight:700}
+  .check{display:flex;gap:8px;align-items:flex-start;font-size:12px;color:var(--text2);padding:6px 0}
+  .check .box{width:16px;height:16px;border-radius:5px;border:1px solid var(--line-strong);flex:0 0 auto;margin-top:1px;display:grid;place-items:center;font-size:10px}
+  .check .box.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  @media (max-width:1180px){ .pos{grid-template-columns:1fr} .pos-main{border-right:0;border-bottom:1px solid var(--line)}
+    .grid{grid-template-columns:repeat(3,minmax(0,1fr))} .ap{grid-template-columns:1fr} .ap-side{border-left:0;border-top:1px solid var(--line)}
+    .modalwrap{grid-template-columns:1fr} .modal .mb{grid-template-columns:1fr} }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand"><span class="dot">F</span> THE FREAK GYM OS <small>· Store module mockups</small></div>
+  <div class="tabs" role="tablist">
+    <button class="on" data-tab="pos">POS Billing</button>
+    <button data-tab="modal">Payment Modal</button>
+    <button data-tab="ap">Add Product</button>
+  </div>
+</div>
+<div class="mock-note">Static design mockup (sample data) — tokens match <span class="mono">app/globals.css</span> dark theme. Real screens are built with the existing <span class="mono">os-btn / os-input</span> classes in <span class="mono">the-freak-gym</span>.</div>
+
+<!-- =============================================================== -->
+<!-- TAB 1 : POS                                                     -->
+<!-- =============================================================== -->
+<section class="screen on" id="tab-pos">
+  <div class="caption"><b>POS — Billing screen</b> <span class="pill acc">Desktop / Tablet landscape</span> <span class="pill">Route: /owner/store/pos</span></div>
+  <div class="frame">
+    <div class="pos">
+      <!-- LEFT -->
+      <div class="pos-main">
+        <div class="pos-top">
+          <div class="search">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#9fb0c4" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input class="os-input" placeholder="Scan barcode or search product / SKU…" autofocus aria-label="Search product" />
+            <span class="kbd"><kbd>F2</kbd><kbd>Enter</kbd></span>
+          </div>
+          <span class="pill ok">● Online</span>
+          <button class="btn sm">Hold <kbd>F7</kbd></button>
+          <button class="btn sm">Resume <span class="pill acc" style="padding:0 6px">3</span></button>
+          <span class="pill">Aarti · Reception</span>
+        </div>
+
+        <div class="cats">
+          <span class="chip on">All</span><span class="chip">Whey Protein</span><span class="chip">Pre-Workout</span>
+          <span class="chip">Creatine</span><span class="chip">BCAA</span><span class="chip">Mass Gainer</span>
+          <span class="chip">Shaker &amp; Bottles</span><span class="chip">Gym Wear</span><span class="chip">Accessories</span>
+        </div>
+
+        <div class="grid">
+          <div class="pcard"><span class="flag low">LOW 3</span><div class="thumb">🥤</div><div class="nm">Whey Protein 2kg — Chocolate</div><div class="meta"><span class="price num">₹5,499</span><span class="stk low">3 left</span></div></div>
+          <div class="pcard"><span class="flag low">LOW 2</span><div class="thumb">🥤</div><div class="nm">Whey Protein 2kg — Vanilla</div><div class="meta"><span class="price num">₹5,499</span><span class="stk low">2 left</span></div></div>
+          <div class="pcard"><div class="thumb">⚡</div><div class="nm">Pre-Workout 300g — Blue Razz</div><div class="meta"><span class="price num">₹1,899</span><span class="stk ok">14 left</span></div></div>
+          <div class="pcard"><span class="flag exp">EXP 12d</span><div class="thumb">🧪</div><div class="nm">Creatine Monohydrate 250g</div><div class="meta"><span class="price num">₹899</span><span class="stk exp">6 left</span></div></div>
+          <div class="pcard"><div class="thumb">🍶</div><div class="nm">Shaker Bottle 700ml — Black</div><div class="meta"><span class="price num">₹399</span><span class="stk ok">28 left</span></div></div>
+          <div class="pcard"><div class="thumb">🧤</div><div class="nm">Gym Gloves — L</div><div class="meta"><span class="price num">₹649</span><span class="stk ok">9 left</span></div></div>
+          <div class="pcard disabled"><span class="flag out">OUT</span><div class="thumb">💊</div><div class="nm">BCAA 250g — Watermelon</div><div class="meta"><span class="price num">₹1,299</span><span class="stk out">0 left</span></div></div>
+          <div class="pcard"><div class="thumb">🍫</div><div class="nm">Mass Gainer 3kg — Chocolate</div><div class="meta"><span class="price num">₹2,999</span><span class="stk ok">7 left</span></div></div>
+          <div class="pcard"><div class="thumb">🏋️</div><div class="nm">Lifting Belt — M</div><div class="meta"><span class="price num">₹1,499</span><span class="stk ok">4 left</span></div></div>
+          <div class="pcard"><div class="thumb">🧢</div><div class="nm">Freak Gym Cap</div><div class="meta"><span class="price num">₹499</span><span class="stk ok">18 left</span></div></div>
+          <div class="pcard"><div class="thumb">🥛</div><div class="nm">Casein 1kg — Kesar</div><div class="meta"><span class="price num">₹2,799</span><span class="stk ok">5 left</span></div></div>
+          <div class="pcard"><div class="thumb">🧻</div><div class="nm">Resistance Band Set</div><div class="meta"><span class="price num">₹799</span><span class="stk ok">11 left</span></div></div>
+        </div>
+
+        <div class="shortcuts">
+          <span><kbd>F2</kbd> Search</span><span><kbd>F3</kbd> Customer</span><span><kbd>F4</kbd> Discount</span>
+          <span><kbd>F7</kbd> Hold bill</span><span><kbd>F8</kbd> Pay</span><span><kbd>Del</kbd> Remove line</span>
+          <span><kbd>Esc</kbd> Clear bill</span><span class="muted">USB barcode scanner = keyboard input → search box always focused</span>
+        </div>
+      </div>
+
+      <!-- RIGHT : cart -->
+      <aside class="pos-side">
+        <div class="cust">
+          <div class="who">
+            <div class="avatar">RS</div>
+            <div style="flex:1;min-width:0">
+              <div class="nm">Rahul Sharma <span class="pill acc" style="margin-left:4px">Member</span></div>
+              <div class="sub">GYM-0042 · 98765 43210 · Store due <b style="color:var(--warning)">₹1,250</b></div>
+            </div>
+            <button class="btn sm ghost">Change <kbd>F3</kbd></button>
+          </div>
+          <div class="sub">Credit limit ₹2,000 · used ₹1,250 · <b style="color:var(--text2)">₹750 available</b></div>
+        </div>
+
+        <div class="cart">
+          <div class="line">
+            <div><div class="ln">Whey Protein 2kg — Chocolate</div><div class="ls">Batch CH24A · exp 08/2027 · ₹5,499</div></div>
+            <div class="rt num">₹5,499</div>
+            <div class="ctrl"><span class="qty"><button>−</button><span class="num">1</span><button>+</button></span><span class="disc">No discount</span><button class="rm">Remove</button></div>
+          </div>
+          <div class="line">
+            <div><div class="ln">Shaker Bottle 700ml — Black</div><div class="ls">₹399 × 2 · <span style="color:var(--success)">10% off (−₹79.80)</span></div></div>
+            <div class="rt num">₹718.20</div>
+            <div class="ctrl"><span class="qty"><button>−</button><span class="num">2</span><button>+</button></span><span class="disc">−₹79.80</span><button class="rm">Remove</button></div>
+          </div>
+          <div class="line">
+            <div><div class="ln">Creatine Monohydrate 250g</div><div class="ls">FEFO batch CR-0912 · exp 29/12/2026 (12 days)</div></div>
+            <div class="rt num">₹899</div>
+            <div class="ctrl"><span class="qty"><button>−</button><span class="num">1</span><button>+</button></span><span class="disc">No discount</span><button class="rm">Remove</button></div>
+          </div>
+          <div style="margin-top:10px" class="row2">
+            <button class="btn sm ghost">+ Add item note</button>
+            <button class="btn sm ghost">Bill discount <kbd>F4</kbd></button>
+          </div>
+        </div>
+
+        <div class="totals">
+          <div class="trow"><span>Subtotal (3 items, incl. tax)</span><span class="num">₹7,196.00</span></div>
+          <div class="trow"><span>Discounts (line ₹79.80 + bill ₹200)</span><span class="num neg">−₹279.80</span></div>
+          <div class="trow"><span>Taxable value</span><span class="num">₹5,861.19</span></div>
+          <div class="trow"><span>CGST 9%</span><span class="num">₹527.51</span></div>
+          <div class="trow"><span>SGST 9%</span><span class="num">₹527.50</span></div>
+          <div class="trow"><span>Round off</span><span class="num">−₹0.20</span></div>
+          <div class="trow grand"><span>Total</span><span class="num">₹6,916</span></div>
+        </div>
+
+        <div class="pos-pay">
+          <div class="modes">
+            <div class="mode on">Cash</div><div class="mode">UPI</div><div class="mode">Card</div>
+            <div class="mode">Split<small>2+ modes</small></div><div class="mode">Udhaar<small>member only</small></div>
+          </div>
+          <div class="cashrow">
+            <div><div class="field"><label>Cash given</label><input class="os-input num" value="7,000" /></div></div>
+            <div><div class="field"><label>Change</label><input class="os-input num" value="₹84" readonly style="color:var(--success);font-weight:800" /></div></div>
+          </div>
+          <button class="btn primary big">Pay ₹6,916 <kbd style="background:rgba(255,255,255,.22);color:#fff;border-color:transparent">F8</kbd></button>
+        </div>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<!-- =============================================================== -->
+<!-- TAB 2 : PAYMENT MODAL                                           -->
+<!-- =============================================================== -->
+<section class="screen" id="tab-modal">
+  <div class="caption"><b>Payment modal (F8)</b> <span class="pill acc">Split payment · UPI QR · Udhaar guard · Manager PIN</span></div>
+  <div class="modalwrap">
+    <div class="frame">
+      <div class="caption" style="padding:12px 14px 0;margin:0"><b>State A — Split payment (Cash + UPI)</b></div>
+      <div class="modal" style="margin:10px 14px 16px">
+        <div class="mh"><b>Collect payment · GYM-S-2026-0148</b><span class="pill">Rahul Sharma · GYM-0042</span></div>
+        <div class="mb">
+          <div>
+            <div class="payline"><div class="mode-pick">Cash</div><input class="os-input num" value="4,000" aria-label="Cash amount" /><div class="num" style="text-align:right;color:var(--muted)">tender</div><button class="btn sm ghost" title="Remove">✕</button></div>
+            <div class="payline"><div class="mode-pick">UPI</div><input class="os-input num" value="2,916" aria-label="UPI amount" /><input class="os-input" placeholder="UPI ref / txn id" /><button class="btn sm ghost" title="Remove">✕</button></div>
+            <button class="btn sm ghost" style="margin-top:2px">+ Add payment mode</button>
+            <div class="warnbox" style="margin-top:14px">Stock check: <b>Creatine</b> batch CR-0912 expires in 12 days — FEFO will pick it automatically. Expired lots are blocked from sale.</div>
+          </div>
+          <div class="summary">
+            <div class="trow"><span>Bill total</span><span class="num">₹6,916</span></div>
+            <div class="trow"><span>Paying now</span><span class="num">₹6,916</span></div>
+            <div class="trow"><span>Remaining</span><span class="num" style="color:var(--success);font-weight:800">₹0</span></div>
+            <div style="height:1px;background:var(--line)"></div>
+            <div class="muted" style="font-size:11px">Cash received</div>
+            <div class="denom"><button>₹500</button><button>₹1,000</button><button>₹2,000</button><button>Exact</button></div>
+            <div class="check"><span class="box on">✓</span><span>Print thermal bill after save (auto-print setting is ON)</span></div>
+            <div class="check"><span class="box"></span><span>Share invoice on WhatsApp</span></div>
+          </div>
+        </div>
+        <div class="mf"><button class="btn ghost">Cancel <kbd>Esc</kbd></button><button class="btn primary">Confirm &amp; Save <kbd style="background:rgba(255,255,255,.22);color:#fff;border-color:transparent">Enter</kbd></button></div>
+      </div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:22px">
+      <div class="frame">
+        <div class="caption" style="padding:12px 14px 0;margin:0"><b>State B — UPI QR</b></div>
+        <div class="modal" style="margin:10px 14px 16px">
+          <div class="mh"><b>UPI · ₹6,916</b><span class="pill ok">Amount locked</span></div>
+          <div style="padding:16px;display:grid;grid-template-columns:150px 1fr;gap:14px;align-items:center">
+            <div class="qr">UPI QR<br/>(store UPI ID)</div>
+            <div>
+              <div class="kv"><span>Pay to</span><b>thefreakgym@upi</b></div>
+              <div class="kv"><span>Ref</span><b class="mono">GYM-S-2026-0148</b></div>
+              <div class="field" style="margin-top:8px"><label>UPI txn id (optional)</label><input class="os-input" placeholder="e.g. 428913770021" /></div>
+              <p class="muted" style="font-size:11px;margin:8px 0 0">Reception confirms after seeing the customer's success screen. No payment gateway needed in MVP.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="frame">
+        <div class="caption" style="padding:12px 14px 0;margin:0"><b>State C — Udhaar (Pay later)</b></div>
+        <div class="modal" style="margin:10px 14px 16px">
+          <div class="mh"><b>Udhaar / Pay later</b><span class="pill warn">Member only</span></div>
+          <div style="padding:16px;display:flex;flex-direction:column;gap:10px">
+            <div class="row2">
+              <div class="field"><label>Add to due</label><input class="os-input num" value="₹6,916" /></div>
+              <div class="field"><label>Due date</label><input class="os-input" value="24/12/2026" /></div>
+            </div>
+            <div class="summary">
+              <div class="trow"><span>Credit limit</span><span class="num">₹10,000</span></div>
+              <div class="trow"><span>Already due</span><span class="num">₹1,250</span></div>
+              <div class="trow"><span>After this bill</span><span class="num" style="color:var(--warning);font-weight:800">₹8,166</span></div>
+            </div>
+            <div class="dangerbox">If the new due crosses the credit limit, the bill is blocked — owner can raise the limit in the customer profile or collect part payment (<b>Split</b> → part cash + part Udhaar).</div>
+          </div>
+          <div class="mf"><button class="btn ghost">Back</button><button class="btn primary">Save as Due</button></div>
+        </div>
+      </div>
+
+      <div class="frame">
+        <div class="caption" style="padding:12px 14px 0;margin:0"><b>State D — Discount beyond limit → Manager PIN</b></div>
+        <div class="modal" style="margin:10px 14px 16px">
+          <div class="mh"><b>Approval required</b><span class="pill bad">Limit crossed</span></div>
+          <div style="padding:16px;display:flex;flex-direction:column;gap:10px">
+            <div class="warnbox">Aarti (Reception) ne <b>12%</b> discount diya — allowed limit <b>5%</b> (product max 15%, role limit 5%). Manager PIN se approve karein.</div>
+            <div class="row2">
+              <div class="field"><label>Manager</label><select class="os-select"><option>Neha (Manager)</option></select></div>
+              <div class="field"><label>Manager PIN</label><input class="os-input mono" type="password" value="••••" /></div>
+            </div>
+            <div class="field"><label>Reason (optional)</label><input class="os-input" placeholder="Regular customer / festival offer" /></div>
+          </div>
+          <div class="mf"><button class="btn ghost">Cancel</button><button class="btn primary">Approve discount</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =============================================================== -->
+<!-- TAB 3 : ADD PRODUCT                                             -->
+<!-- =============================================================== -->
+<section class="screen" id="tab-ap">
+  <div class="caption"><b>Add Product</b> <span class="pill acc">Route: /owner/store/products/new</span> <span class="pill">Edit = same form, prefilled</span></div>
+  <div class="frame">
+    <div class="ap-head">
+      <div class="crumb">Store / Products / <b>Add Product</b></div>
+      <span class="pill" style="margin-left:auto">Draft auto-saved</span>
+      <span class="pill ok">Owner · cost &amp; profit visible</span>
+    </div>
+    <div class="ap">
+      <!-- MAIN FORM -->
+      <div class="ap-main">
+        <!-- A. Basic info -->
+        <div class="card">
+          <h3><span class="sec-tag">A</span> Basic Info</h3>
+          <p class="sub">Product ka naam, pehchaan aur catalog details</p>
+          <div class="row2">
+            <div class="field"><label>Product name <span class="req">*</span></label><input class="os-input" value="Whey Protein 2kg" /></div>
+            <div class="field"><label>SKU <span class="badge-soft" style="margin-left:4px">auto</span></label>
+              <div class="inp-add"><input class="os-input mono" value="WHY-2KG-CHO" /><button class="btn sm">Regenerate</button></div>
+              <div class="hint">Auto: CATEGORY-BRAND-SIZE, editable. Unique per gym.</div>
+            </div>
+          </div>
+          <div class="row2">
+            <div class="field"><label>Barcode</label>
+              <div class="inp-add"><input class="os-input mono" placeholder="Scan or type" value="8901234567890" /><button class="btn sm">Scan</button><button class="btn sm">Generate</button></div>
+            </div>
+            <div class="field"><label>Status <span class="req">*</span></label>
+              <div style="display:flex;gap:8px"><span class="chip on">Active</span><span class="chip">Inactive</span></div>
+            </div>
+          </div>
+          <div class="row2">
+            <div class="field"><label>Category <span class="req">*</span></label>
+              <div class="inp-add"><select class="os-select"><option>Protein → Whey</option><option>Protein → Isolate</option><option>Pre-Workout</option></select><button class="btn sm">+ New</button></div>
+            </div>
+            <div class="field"><label>Brand</label>
+              <div class="inp-add"><select class="os-select"><option>MuscleBlaze</option><option>Optimum Nutrition</option><option>— None —</option></select><button class="btn sm">+ New</button></div>
+            </div>
+          </div>
+          <div class="field"><label>Description</label><textarea class="os-area" rows="2" placeholder="Optional — flavour, servings, key highlights">24g protein per scoop, 60 servings, digestive enzymes added.</textarea></div>
+          <div class="field"><label>Photos <span class="muted" style="font-weight:500">(max 5 · JPG/PNG/WebP · ≤ 2 MB each)</span></label>
+            <div class="upload">
+              <div class="up has">🥤<br/>Main</div><div class="up has">🖼</div><div class="up has">🖼</div><div class="up">+ Add</div><div class="up" style="opacity:.4">4/5</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- B. Pricing -->
+        <div class="card">
+          <h3><span class="sec-tag">B</span> Pricing &amp; Tax</h3>
+          <p class="sub">Cost sirf <span class="badge-soft">store.cost.view</span> permission wale roles ko dikhta hai (server-side strip)</p>
+          <div class="row3">
+            <div class="field"><label>Purchase price (cost) <span class="req">*</span> <span class="badge-soft warn">restricted</span></label><input class="os-input num" value="₹4,100.00" /></div>
+            <div class="field"><label>MRP <span class="req">*</span></label><input class="os-input num" value="₹5,999.00" /></div>
+            <div class="field"><label>Selling price <span class="req">*</span></label><input class="os-input num" value="₹5,499.00" /></div>
+          </div>
+          <div class="row3">
+            <div class="field"><label>GST % <span class="req">*</span></label><select class="os-select"><option>18%</option><option>5%</option><option>12%</option><option>28%</option><option>0%</option></select></div>
+            <div class="field"><label>HSN code</label><input class="os-input mono" placeholder="e.g. 2106" value="2106" /></div>
+            <div class="field"><label>Max discount allowed (%)</label><input class="os-input num" placeholder="Optional" value="15" /><div class="hint">Effective limit = min(product limit, staff role limit).</div></div>
+          </div>
+          <div class="switch" style="margin-top:6px">
+            <div class="lab"><b>Price inclusive of tax?</b><span>Selling price &amp; MRP already include GST (common for retail). OFF = GST added on top at billing.</span></div>
+            <span class="toggle on" role="switch" aria-checked="true"></span>
+          </div>
+        </div>
+
+        <!-- C. Inventory -->
+        <div class="card">
+          <h3><span class="sec-tag">C</span> Inventory Settings</h3>
+          <p class="sub">Opening stock sirf create ke waqt — baad mein sirf Purchase / Adjustment se badlega</p>
+          <div class="row3">
+            <div class="field"><label>Unit</label><select class="os-select"><option>pcs</option><option>kg</option><option>g</option><option>packet</option><option>bottle</option><option>box</option></select></div>
+            <div class="field"><label>Opening stock</label><input class="os-input num" value="6" /></div>
+            <div class="field"><label>Reorder level</label><input class="os-input num" value="5" /><div class="hint">Isse neeche → low-stock alert (yellow badge).</div></div>
+          </div>
+          <div class="row3">
+            <div class="field"><label>Opening batch no. <span class="badge-soft warn">batch ON</span></label><input class="os-input mono" value="CH24A" /></div>
+            <div class="field"><label>Opening expiry date</label><input class="os-input" value="08/08/2027" /></div>
+            <div class="field"><label>Opening cost / unit</label><input class="os-input num" value="₹4,100.00" /></div>
+          </div>
+          <div style="margin-top:6px">
+            <div class="switch"><div class="lab"><b>Track expiry</b><span>Supplements ke liye ON — expired lots sale se block, FEFO lagu</span></div><span class="toggle on"></span></div>
+            <div class="switch"><div class="lab"><b>Track batches</b><span>Har lot ka batch no., expiry aur cost alag</span></div><span class="toggle on"></span></div>
+            <div class="switch"><div class="lab"><b>Allow negative stock</b><span>Default OFF — stock se zyada qty POS par block hogi</span></div><span class="toggle"></span></div>
+          </div>
+        </div>
+
+        <!-- D. Variants -->
+        <div class="card">
+          <h3><span class="sec-tag">D</span> Variants <span class="badge-soft" style="margin-left:4px">optional</span></h3>
+          <p class="sub">Flavour / Size / Colour — har variant ka apna SKU, barcode, price aur stock. Base product ka stock = variants ka sum.</p>
+          <div class="switch">
+            <div class="lab"><b>This product has variants</b><span>ON karne par base price/stock hide hote hain, stock variants se aata hai</span></div>
+            <span class="toggle on"></span>
+          </div>
+          <div style="overflow:auto;margin-top:10px">
+            <table class="vt">
+              <thead><tr><th>Variant name</th><th>Flavour</th><th>Size</th><th>SKU</th><th>Barcode</th><th>MRP</th><th>Selling</th><th>Cost</th><th>Opening stock</th><th></th></tr></thead>
+              <tbody>
+                <tr>
+                  <td><input class="os-input" value="Chocolate 1kg" /></td><td><input class="os-input" value="Chocolate" /></td><td><input class="os-input" value="1kg" /></td>
+                  <td><input class="os-input mono" value="WHY-1KG-CHO" /></td><td><input class="os-input mono" value="8901234567891" /></td>
+                  <td><input class="os-input num" value="3,199" /></td><td><input class="os-input num" value="2,899" /></td><td><input class="os-input num" value="2,150" /></td><td><input class="os-input num" value="4" /></td><td><button class="btn sm ghost">✕</button></td>
+                </tr>
+                <tr>
+                  <td><input class="os-input" value="Chocolate 2kg" /></td><td><input class="os-input" value="Chocolate" /></td><td><input class="os-input" value="2kg" /></td>
+                  <td><input class="os-input mono" value="WHY-2KG-CHO" /></td><td><input class="os-input mono" value="8901234567890" /></td>
+                  <td><input class="os-input num" value="5,999" /></td><td><input class="os-input num" value="5,499" /></td><td><input class="os-input num" value="4,100" /></td><td><input class="os-input num" value="6" /></td><td><button class="btn sm ghost">✕</button></td>
+                </tr>
+                <tr>
+                  <td><input class="os-input" placeholder="Vanilla 1kg" /></td><td><input class="os-input" placeholder="Vanilla" /></td><td><input class="os-input" placeholder="1kg" /></td>
+                  <td><input class="os-input mono" placeholder="auto" /></td><td><input class="os-input mono" /></td>
+                  <td><input class="os-input num" /></td><td><input class="os-input num" /></td><td><input class="os-input num" /></td><td><input class="os-input num" /></td><td><button class="btn sm ghost">✕</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <button class="btn sm ghost" style="margin-top:8px">+ Add variant row</button>
+        </div>
+
+        <!-- E. Gym specific -->
+        <div class="card">
+          <h3><span class="sec-tag">E</span> Gym-specific</h3>
+          <p class="sub">Trainer commission aur member app / plan perks</p>
+          <div class="row3">
+            <div class="field"><label>Trainer commission %</label><input class="os-input num" value="5" /><div class="hint">Sale ke waqt snapshot hota hai — baad mein badalne se purani commission nahi badlegi.</div></div>
+            <div class="field"><label>Show in member app</label><div style="padding-top:6px"><span class="toggle on"></span></div></div>
+            <div class="field"><label>Free with membership plan</label><div style="padding-top:6px"><span class="toggle"></span></div><div class="hint">ON karne par plan mapping chunein (Phase 3).</div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SIDE -->
+      <aside class="ap-side">
+        <div class="sticky">
+          <div class="preview">
+            <div class="ph">🥤</div>
+            <div style="font-weight:800;margin-top:10px">Whey Protein 2kg — Chocolate</div>
+            <div class="muted" style="font-size:11.5px;margin-bottom:8px">MuscleBlaze · Protein → Whey · WHY-2KG-CHO</div>
+            <div style="display:flex;align-items:baseline;gap:8px"><span style="font-size:22px;font-weight:800" class="num">₹5,499</span><span class="num muted" style="text-decoration:line-through">₹5,999</span><span class="pill ok">11% off</span></div>
+            <div class="muted" style="font-size:11px">Incl. 18% GST · taxable ₹4,660.17</div>
+          </div>
+
+          <div class="card" style="padding:14px">
+            <h3 style="margin-bottom:8px">Margin <span class="badge-soft warn" style="margin-left:auto">cost.view</span></h3>
+            <div class="kv"><span>Cost (ex-tax)</span><b class="num">₹4,100.00</b></div>
+            <div class="kv"><span>Selling (ex-tax)</span><b class="num">₹4,660.17</b></div>
+            <div class="kv"><span>Profit / unit</span><b class="num" style="color:var(--success)">₹560.17</b></div>
+            <div class="kv"><span>Margin</span><b class="num" style="color:var(--success)">12.0%</b></div>
+            <div class="kv"><span>Stock value (cost)</span><b class="num">₹24,600</b></div>
+          </div>
+
+          <div class="card" style="padding:14px">
+            <h3 style="margin-bottom:8px">Checklist</h3>
+            <div class="check"><span class="box on">✓</span><span>Name, category, cost, MRP, selling price, GST bhare</span></div>
+            <div class="check"><span class="box on">✓</span><span>SKU unique (auto-generated)</span></div>
+            <div class="check"><span class="box"></span><span>Opening batch se expiry date — 08/2027</span></div>
+            <div class="check"><span class="box on">✓</span><span>Opening stock movement <span class="mono">opening</span> ledger mein jayega</span></div>
+          </div>
+        </div>
+      </aside>
+    </div>
+    <div class="ap-foot">
+      <span class="muted" style="margin-right:auto;font-size:11.5px"><kbd>Ctrl</kbd>+<kbd>S</kbd> Save · <kbd>Esc</kbd> Cancel</span>
+      <button class="btn ghost">Cancel</button>
+      <button class="btn">Save &amp; Add Another</button>
+      <button class="btn primary">Save Product</button>
+    </div>
+  </div>
+</section>
+
+<script>
+  const tabs = document.querySelectorAll('.tabs button');
+  tabs.forEach(b => b.addEventListener('click', () => {
+    tabs.forEach(x => x.classList.toggle('on', x === b));
+    document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === 'tab-' + b.dataset.tab));
+    window.scrollTo({ top: 0 });
+  }));
+</script>
+</body>
+</html>

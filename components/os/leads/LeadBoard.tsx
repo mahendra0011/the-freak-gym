@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -59,15 +60,27 @@ function sourceBadge(source: string | null | undefined) {
 const SELECT_CLASS =
   "flex h-10 w-full rounded-lg border border-input bg-secondary/60 px-3.5 py-2 text-sm text-foreground transition-colors focus:border-primary focus:bg-secondary focus-visible:outline-none";
 
-type StagePill = "all" | "initial" | "overdue" | "trial" | "negotiation" | "closed";
+type StagePill =
+  | "all"
+  | "new"
+  | "contacted"
+  | "overdue"
+  | "trial_booked"
+  | "trial_done"
+  | "negotiation"
+  | "joined"
+  | "lost";
 
 const STAGE_PILLS: { value: StagePill; label: string }[] = [
   { value: "all", label: "All" },
-  { value: "initial", label: "Initial Discussion" },
+  { value: "new", label: "New" },
+  { value: "contacted", label: "Contacted" },
   { value: "overdue", label: "Follow-up overdue" },
-  { value: "trial", label: "Trial" },
-  { value: "negotiation", label: "Payment / Negotiation" },
-  { value: "closed", label: "Closed" },
+  { value: "trial_booked", label: "Trial booked" },
+  { value: "trial_done", label: "Trial done" },
+  { value: "negotiation", label: "Negotiation" },
+  { value: "joined", label: "Joined" },
+  { value: "lost", label: "Not joined" },
 ];
 
 export default function LeadBoard({
@@ -88,6 +101,12 @@ export default function LeadBoard({
   const [tempFilter, setTempFilter] = useState<string>("all");
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [dragLeadId, setDragLeadId] = useState<string | null>(null);
+  const [dragOverStage, setDragOverStage] = useState<string | null>(null);
+  const [optimisticStages, setOptimisticStages] = useState<Record<string, string>>({});
+  const topScrollRef = useRef<HTMLDivElement>(null);
+  const boardScrollRef = useRef<HTMLDivElement>(null);
+  const syncingScroll = useRef<"top" | "board" | null>(null);
   const [pending, startTransition] = useTransition();
 
   const {
@@ -101,16 +120,24 @@ export default function LeadBoard({
       temperature: "warm",
       name: "",
       phone: "",
-      source: "",
+      source: "walk-in",
       interest: "",
       followUpDate: "",
       notes: "",
     },
   });
 
+  const effectiveLeads = useMemo(
+    () =>
+      leads.map((l) =>
+        optimisticStages[l.id] ? { ...l, stage: optimisticStages[l.id] } : l
+      ),
+    [leads, optimisticStages]
+  );
+
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return leads.filter((l) => {
+    return effectiveLeads.filter((l) => {
       if (tempFilter !== "all" && l.temperature !== tempFilter) return false;
       if (q) {
         const hit =
@@ -119,14 +146,13 @@ export default function LeadBoard({
           (l.interest ?? "").toLowerCase().includes(q);
         if (!hit) return false;
       }
-      if (stagePill === "initial" && l.stage !== "new" && l.stage !== "contacted") {
+      if (
+        stagePill !== "all" &&
+        stagePill !== "overdue" &&
+        l.stage !== stagePill
+      ) {
         return false;
       }
-      if (stagePill === "trial" && l.stage !== "trial_booked" && l.stage !== "trial_done") {
-        return false;
-      }
-      if (stagePill === "negotiation" && l.stage !== "negotiation") return false;
-      if (stagePill === "closed" && l.stage !== "joined" && l.stage !== "lost") return false;
       if (stagePill === "overdue") {
         const isOverdue =
           Boolean(l.followUpDate) &&
@@ -137,7 +163,7 @@ export default function LeadBoard({
       }
       return true;
     });
-  }, [leads, tempFilter, query, stagePill, today]);
+  }, [effectiveLeads, tempFilter, query, stagePill, today]);
 
   const submit = async (data: LeadValues) => {
     setError(null);
@@ -154,11 +180,18 @@ export default function LeadBoard({
   const move = (lead: LeadRow, stage: string) => {
     setError(null);
     setBusyId(lead.id);
+    setOptimisticStages((prev) => ({ ...prev, [lead.id]: stage }));
     startTransition(async () => {
       const res = await moveLeadStageAction(lead.id, stage);
       setBusyId(null);
-      if (res.ok) router.refresh();
-      else setError(res.error ?? "Stage could not be updated. Please try again");
+      if (!res.ok) {
+        setOptimisticStages((prev) => {
+          const next = { ...prev };
+          delete next[lead.id];
+          return next;
+        });
+        setError(res.error ?? "Stage could not be updated. Please try again");
+      }
     });
   };
 
@@ -333,14 +366,7 @@ export default function LeadBoard({
               return (
                 <div
                   key={lead.id}
-                  className={cn(
-                    "flex flex-col justify-between rounded-2xl border border-os-line border-l-4 bg-os-surface p-4 transition hover:border-os-line-strong",
-                    due
-                      ? "border-l-rose-500"
-                      : lead.stage === "joined"
-                        ? "border-l-emerald-500"
-                        : "border-l-os-accent"
-                  )}
+                  className="flex flex-col justify-between rounded-2xl border border-os-line bg-os-surface p-4 transition hover:border-os-accent/40"
                 >
                   <div>
                     <div className="flex items-start justify-between gap-2">
@@ -470,16 +496,26 @@ export default function LeadBoard({
                       )}
                     </div>
 
-                    <button
-                      type="button"
-                      disabled={demo || (pending && busyId === lead.id)}
-                      onClick={() =>
-                        move(lead, lead.stage === "new" ? "contacted" : "negotiation")
-                      }
-                      className="text-[11px] font-semibold text-os-accent hover:underline disabled:opacity-40"
-                    >
-                      Follow up
-                    </button>
+                    <div className="flex items-center gap-2.5">
+                      {lead.stage !== "joined" && (
+                        <Link
+                          href={`/owner/members/new?name=${encodeURIComponent(lead.name)}&phone=${encodeURIComponent(digits)}&source=${encodeURIComponent(lead.source || "walk-in")}`}
+                          className="text-[11px] font-semibold text-emerald-400 hover:underline"
+                        >
+                          Become member
+                        </Link>
+                      )}
+                      <button
+                        type="button"
+                        disabled={demo || (pending && busyId === lead.id)}
+                        onClick={() =>
+                          move(lead, lead.stage === "new" ? "contacted" : "negotiation")
+                        }
+                        className="text-[11px] font-semibold text-os-accent hover:underline disabled:opacity-40"
+                      >
+                        Follow up
+                      </button>
+                    </div>
                   </div>
                 </div>
               );
@@ -498,13 +534,65 @@ export default function LeadBoard({
           )}
         </div>
       ) : (
-      <div className="mt-5 flex gap-3 overflow-x-auto pb-2">
+      <div className="mt-5 space-y-2">
+        <div
+          ref={topScrollRef}
+          onScroll={() => {
+            if (syncingScroll.current === "board") return;
+            syncingScroll.current = "top";
+            if (boardScrollRef.current && topScrollRef.current) {
+              boardScrollRef.current.scrollLeft = topScrollRef.current.scrollLeft;
+            }
+            requestAnimationFrame(() => {
+              syncingScroll.current = null;
+            });
+          }}
+          className="overflow-x-auto pb-1"
+        >
+          <div style={{ width: LEAD_STAGES.length * 240 }} className="h-1" />
+        </div>
+        <div
+          ref={boardScrollRef}
+          onScroll={() => {
+            if (syncingScroll.current === "top") return;
+            syncingScroll.current = "board";
+            if (topScrollRef.current && boardScrollRef.current) {
+              topScrollRef.current.scrollLeft = boardScrollRef.current.scrollLeft;
+            }
+            requestAnimationFrame(() => {
+              syncingScroll.current = null;
+            });
+          }}
+          className="flex gap-3 overflow-x-auto pb-2"
+        >
         {LEAD_STAGES.map((stage) => {
           const items = visible.filter((l) => l.stage === stage);
+          const isDropTarget = dragOverStage === stage;
           return (
             <div
               key={stage}
-              className="w-[228px] shrink-0 rounded-xl border border-os-line bg-os-surface"
+              onDragOver={(e) => {
+                if (demo) return;
+                e.preventDefault();
+                e.dataTransfer.dropEffect = "move";
+                if (dragOverStage !== stage) setDragOverStage(stage);
+              }}
+              onDragLeave={() => {
+                if (dragOverStage === stage) setDragOverStage(null);
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                setDragOverStage(null);
+                const id = e.dataTransfer.getData("text/plain") || dragLeadId;
+                setDragLeadId(null);
+                if (!id || demo) return;
+                const dropped = leads.find((l) => l.id === id);
+                if (dropped && dropped.stage !== stage) void move(dropped, stage);
+              }}
+              className={cn(
+                "w-[228px] shrink-0 rounded-xl border bg-os-surface transition-colors",
+                isDropTarget ? "border-os-accent ring-1 ring-os-accent/40" : "border-os-line"
+              )}
             >
               <div className="flex items-center justify-between border-b border-os-line px-3 py-2.5">
                 <span className="flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.08em] text-os-secondary uppercase">
@@ -516,7 +604,7 @@ export default function LeadBoard({
                 </span>
               </div>
 
-              <div className="space-y-2 p-2">
+              <div className="min-h-[260px] space-y-2 p-2">
                 {items.length === 0 ? (
                   <p className="px-2 py-5 text-center text-[10px] text-os-muted">
                     Empty
@@ -538,7 +626,21 @@ export default function LeadBoard({
                     return (
                       <div
                         key={lead.id}
-                        className="rounded-lg border border-os-line bg-os-inset/50 p-2.5 transition-colors hover:border-os-line-strong hover:bg-os-raised/60"
+                        draggable={!demo}
+                        onDragStart={(e) => {
+                          setDragLeadId(lead.id);
+                          e.dataTransfer.setData("text/plain", lead.id);
+                          e.dataTransfer.effectAllowed = "move";
+                        }}
+                        onDragEnd={() => {
+                          setDragLeadId(null);
+                          setDragOverStage(null);
+                        }}
+                        className={cn(
+                          "rounded-lg border border-os-line bg-os-inset/50 p-2.5 transition-colors hover:border-os-line-strong hover:bg-os-raised/60",
+                          !demo && "cursor-grab active:cursor-grabbing",
+                          dragLeadId === lead.id && "opacity-50"
+                        )}
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex min-w-0 items-center gap-2">
@@ -626,6 +728,7 @@ export default function LeadBoard({
           );
         })}
       </div>
+      </div>
       )}
 
       {demo && (
@@ -676,18 +779,51 @@ export default function LeadBoard({
               </div>
 
               <div>
+                <Label htmlFor="lead-stage">Stage</Label>
+                <select id="lead-stage" className={SELECT_CLASS} defaultValue="new">
+                  {LEAD_STAGES.map((s) => (
+                    <option key={s} value={s}>
+                      {LEAD_STAGE_LABEL[s]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
                 <Label htmlFor="lead-followup">Follow-up date</Label>
                 <Input id="lead-followup" type="date" {...register("followUpDate")} />
               </div>
 
               <div>
                 <Label htmlFor="lead-source">Source</Label>
-                <Input id="lead-source" placeholder="Walk-in / Instagram…" {...register("source")} />
+                <select id="lead-source" className={SELECT_CLASS} {...register("source")}>
+                  <option value="walk-in">Walk-in</option>
+                  <option value="instagram">Instagram</option>
+                  <option value="referral">Referral</option>
+                  <option value="google">Google</option>
+                  <option value="website">Website</option>
+                  <option value="justdial">Justdial</option>
+                </select>
               </div>
 
               <div>
                 <Label htmlFor="lead-interest">Interested in</Label>
                 <Input id="lead-interest" placeholder="3 months plan…" {...register("interest")} />
+              </div>
+
+              <div>
+                <Label htmlFor="lead-email">Email (optional)</Label>
+                <Input id="lead-email" type="email" placeholder="name@example.com" />
+              </div>
+
+              <div>
+                <Label htmlFor="lead-gender">Gender</Label>
+                <select id="lead-gender" className={SELECT_CLASS} defaultValue="">
+                  <option value="">Select</option>
+                  <option value="male">Male</option>
+                  <option value="female">Female</option>
+                  <option value="other">Other</option>
+                </select>
               </div>
 
               <div className="sm:col-span-2">

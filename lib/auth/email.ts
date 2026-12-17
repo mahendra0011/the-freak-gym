@@ -189,3 +189,69 @@ export async function sendOtpEmail(email: string, code: string): Promise<EmailSe
     return { sent: false, configured: true, error: "Email provider unreachable" };
   }
 }
+
+export async function sendJoinWelcomeEmail(input: {
+  email: string;
+  name: string;
+  phone: string;
+  password: string;
+  planName?: string;
+  appNo?: string;
+}): Promise<EmailSendResult> {
+  const brevoKey = process.env.BREVO_API_KEY?.trim();
+  const resendKey = process.env.RESEND_API_KEY?.trim();
+  if (!brevoKey && !resendKey) return { sent: false, configured: false };
+
+  const loginUrl = `${process.env.NEXT_PUBLIC_APP_URL || "https://thefreakgym.in"}/auth`;
+  const subject = `Welcome to THE FREAK GYM — Your Dashboard Login`;
+  const text = `Hi ${input.name}, your membership (${input.planName ?? "Gym Plan"}) is approved! Login at ${loginUrl} with Email: ${input.email} or Phone: ${input.phone}, Password: ${input.password}. Please change your password after signing in.`;
+  const html = `<!doctype html><html><body style="margin:0;padding:24px;background:#05070a;color:#fff;font-family:Inter,Arial,sans-serif;">
+  <div style="max-width:520px;margin:0 auto;border:1px solid rgba(255,255,255,0.12);border-radius:16px;background:#0a0e13;padding:28px;">
+    <p style="margin:0;font-size:11px;letter-spacing:0.18em;color:#7cc4ff;text-transform:uppercase;font-weight:700;">THE FREAK GYM · JABALPUR</p>
+    <h1 style="margin:10px 0 8px;font-size:22px;color:#fff;">Membership Approved!</h1>
+    <p style="margin:0 0 18px;font-size:14px;color:rgba(255,255,255,0.7);line-height:1.6;">
+      Hi ${input.name}, your ${input.planName ?? "membership"} application${input.appNo ? ` (${input.appNo})` : ""} has been approved. Sign in to view your dashboard, attendance &amp; receipts.
+    </p>
+    <div style="border:1px solid rgba(10,140,255,0.35);background:rgba(10,140,255,0.08);border-radius:12px;padding:16px;margin-bottom:20px;">
+      <p style="margin:0 0 6px;font-size:12px;color:#7cc4ff;">Login credentials</p>
+      <p style="margin:4px 0;font-size:13px;color:#fff;"><strong>Email / Phone:</strong> ${input.email} / ${input.phone}</p>
+      <p style="margin:4px 0;font-size:18px;color:#00e676;letter-spacing:0.14em;font-family:monospace;"><strong>Password: ${input.password}</strong></p>
+    </div>
+    <a href="${loginUrl}" style="display:inline-block;background:#0a8cff;color:#fff;text-decoration:none;padding:11px 20px;border-radius:10px;font-weight:700;font-size:13px;">Login to Dashboard</a>
+    <p style="margin:16px 0 0;font-size:11px;color:rgba(255,255,255,0.45);">For security, please change your password after your first login.</p>
+  </div></body></html>`;
+
+  if (brevoKey) {
+    const sender = parseSender(process.env.EMAIL_FROM);
+    try {
+      const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+        method: "POST",
+        headers: {
+          "api-key": brevoKey,
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({ sender, to: [{ email: input.email }], subject, htmlContent: html, textContent: text }),
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!res.ok) return { sent: false, configured: true, error: `Brevo error (${res.status})` };
+      return { sent: true, provider: "brevo" };
+    } catch {
+      return { sent: false, configured: true, error: "Brevo provider unreachable" };
+    }
+  }
+
+  const from = process.env.EMAIL_FROM?.trim() || "THE FREAK GYM <onboarding@resend.dev>";
+  try {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ from, to: [input.email], subject, html, text }),
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!res.ok) return { sent: false, configured: true, error: "Email provider error" };
+    return { sent: true, provider: "resend" };
+  } catch {
+    return { sent: false, configured: true, error: "Email provider unreachable" };
+  }
+}

@@ -6,19 +6,28 @@ import { usePathname, useRouter } from "next/navigation";
 import Lenis from "lenis";
 import {
   AlertTriangle,
+  BarChart3,
   Bell,
+  CalendarCheck,
   ChevronDown,
   ChevronRight,
+  Dumbbell,
+  FileText,
+  IndianRupee,
   Keyboard,
+  LayoutDashboard,
   LifeBuoy,
   LogOut,
   MapPin,
   Menu,
+  Package,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
   Search,
   Settings,
+  Users,
+  Wallet,
   X,
 } from "lucide-react";
 import { logout } from "@/app/actions/auth";
@@ -56,6 +65,7 @@ export default function OwnerShell({
   const router = useRouter();
 
   const [collapsed, setCollapsed] = useState(false);
+  const [sidebarMode, setSidebarMode] = useState<"gym" | "store" | "staff">("gym");
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
   const [branchOpen, setBranchOpen] = useState(false);
@@ -284,7 +294,53 @@ export default function OwnerShell({
         </div>
 
         <nav data-lenis-prevent className="flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-2 py-3">
-          {groups.map((group, gi) => (
+          {!rail && (
+            <div className="mb-3 grid grid-cols-3 gap-1 rounded-xl border border-os-line bg-os-surface-inset/80 p-1">
+              {(
+                [
+                  { id: "gym", label: "Gym", icon: Dumbbell },
+                  { id: "store", label: "Store", icon: Package },
+                  { id: "staff", label: "Staff", icon: Users },
+                ] as const
+              ).map((m) => {
+                const MIcon = m.icon;
+                const active = sidebarMode === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setSidebarMode(m.id)}
+                    className={cn(
+                      "inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-[11px] font-semibold transition-all",
+                      active
+                        ? "bg-gradient-to-b from-os-accent to-[#0070d6] text-white shadow-[0_2px_10px_rgba(10,140,255,0.35)]"
+                        : "text-os-muted hover:bg-os-raised/60 hover:text-os-text"
+                    )}
+                  >
+                    <MIcon className="h-3 w-3 shrink-0" />
+                    <span>{m.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {(sidebarMode === "gym"
+            ? groups.filter((g) => g.label !== "Store")
+            : sidebarMode === "store"
+              ? groups.filter((g) => g.label === "Store")
+              : [
+                  {
+                    label: "Staff",
+                    items: [
+                      { href: "/owner/staff", label: "Staff Directory", icon: Users },
+                      { href: "/owner/attendance?tab=staff", label: "Attendance & Shifts", icon: CalendarCheck },
+                      { href: "/owner/staff", label: "Payroll & Advances", icon: Wallet },
+                      { href: "/owner/pt", label: "Trainers & PT", icon: Dumbbell },
+                      { href: "/owner/audit", label: "Staff Activity Log", icon: FileText },
+                    ],
+                  },
+                ]
+          ).map((group, gi) => (
             <div key={group.label} className={cn(gi > 0 && "mt-1")}>
               {rail ? (
                 gi > 0 && <div className="mx-2 my-2 border-t border-os-line" />
@@ -294,7 +350,9 @@ export default function OwnerShell({
                 </p>
               )}
               <div className="space-y-0.5">
-                {group.items.map(({ href, label, icon: Icon, badge }) => {
+                {group.items.map((item) => {
+                  const { href, label, icon: Icon } = item;
+                  const badge = "badge" in item ? item.badge : undefined;
                   const active = activeHref === href;
                   const row = (
                     <Link

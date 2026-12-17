@@ -5,15 +5,12 @@ export const leadSchema = z.object({
   phone: z
     .string()
     .regex(/^[6-9]\d{9}$/, "Enter a valid 10-digit Indian mobile number"),
-  goal: z.enum([
-    "Weight Loss",
-    "Muscle Gain",
-    "Strength",
-    "Fitness",
-    "Personal Training",
-    "Other",
-  ]),
-  message: z.string().max(300, "Message must be under 300 characters").optional(),
+  email: z.union([z.string().email("Enter a valid email"), z.literal("")]).optional(),
+  goal: z.string().min(2, "Select what you are interested in").max(80),
+  timing: z.string().max(40).optional(),
+  heardFrom: z.string().max(60).optional(),
+  qrSource: z.string().max(60).optional(),
+  message: z.string().max(500, "Message must be under 500 characters").optional(),
   website: z.string().max(0).optional(), // honeypot
 });
 

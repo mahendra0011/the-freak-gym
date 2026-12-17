@@ -1,0 +1,65 @@
+import type { Metadata } from "next";
+import { asc } from "drizzle-orm";
+import { getDb } from "@/lib/db/client";
+import { gyms } from "@/lib/db/schema";
+import { getPublicPlans } from "@/lib/os/public-plans";
+import QrOnboardingClient from "@/components/join/QrOnboardingClient";
+
+export const metadata: Metadata = {
+  title: "Join Membership or Enquiry · THE FREAK GYM",
+  description: "Scan Gym QR to apply for membership, pay via UPI, or submit an enquiry.",
+};
+
+export default async function PublicJoinPage({
+  searchParams,
+}: {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const sp = (await searchParams) ?? {};
+  const rawMode = Array.isArray(sp.mode) ? sp.mode[0] : sp.mode;
+  const rawSrc = Array.isArray(sp.src) ? sp.src[0] : sp.src;
+  const rawBranch = Array.isArray(sp.branch) ? sp.branch[0] : sp.branch;
+  const initialMode = rawMode === "enquiry" ? "enquiry" : rawMode === "join" ? "join" : "landing";
+
+  const { plans } = await getPublicPlans();
+
+  let gymName = "THE FREAK GYM";
+  let upiId = process.env.GYM_UPI_ID?.trim() || "9630947917@ybl";
+  const db = getDb();
+  if (db) {
+    try {
+      const [g] = await db
+        .select({ name: gyms.name, brandingJson: gyms.brandingJson })
+        .from(gyms)
+        .orderBy(asc(gyms.createdAt))
+        .limit(1);
+      if (g) {
+        gymName = g.name || gymName;
+        const bj = g.brandingJson as Record<string, unknown> | null;
+        if (bj && typeof bj.upiId === "string" && bj.upiId.trim()) {
+          upiId = bj.upiId.trim();
+        }
+      }
+    } catch {
+      // use fallback
+    }
+  }
+
+  return (
+    <QrOnboardingClient
+      initialMode={initialMode}
+      qrSource={rawSrc || (rawBranch ? `qr-${rawBranch}` : "qr")}
+      gymName={gymName}
+      upiId={upiId}
+      plans={plans.map((p) => ({
+        id: p.id,
+        name: p.name,
+        durationMonths: p.durationMonths,
+        price: p.gymOnlyPrice,
+        joiningFee: p.joiningFee,
+        gstPercent: p.gstPercent,
+        features: p.features,
+      }))}
+    />
+  );
+}

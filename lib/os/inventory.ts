@@ -136,10 +136,10 @@ export async function listProducts(gymId: string): Promise<ProductRow[]> {
       name: r.name,
       sku: r.sku,
       mrp: r.mrp,
-      cost: r.cost,
-      stock: r.stock,
-      lowStockAt: r.lowStockAt,
-      low: r.stock <= r.lowStockAt,
+      cost: r.costPrice,
+      stock: Number(r.stock),
+      lowStockAt: Number(r.reorderLevel),
+      low: Number(r.stock) <= Number(r.reorderLevel),
     }));
   });
 }
@@ -156,9 +156,11 @@ export async function createProduct(
         name: input.name.trim(),
         sku: input.sku || null,
         mrp: input.mrp.toFixed(2),
-        cost: input.cost.toFixed(2),
-        stock: input.stock,
-        lowStockAt: input.lowStockAt ?? 5,
+        sellingPrice: input.mrp.toFixed(2),
+        costPrice: input.cost.toFixed(2),
+        avgCost: input.cost.toFixed(4),
+        stock: String(input.stock),
+        reorderLevel: String(input.lowStockAt ?? 5),
       })
       .returning({ id: products.id });
     return { id: row.id };

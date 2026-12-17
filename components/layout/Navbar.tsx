@@ -134,6 +134,12 @@ export default function Navbar({ onOpenTrial }: { onOpenTrial: () => void }) {
           </Button>
 
           <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex">
+            <Link href="/join?mode=enquiry">
+              Enquiry
+            </Link>
+          </Button>
+
+          <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex">
             <Link href="/auth">
               <User className="h-3.5 w-3.5" />
               Login
@@ -201,6 +207,15 @@ export default function Navbar({ onOpenTrial }: { onOpenTrial: () => void }) {
               </div>
 
               <div className="mt-6 flex flex-col gap-2.5">
+                <Button asChild variant="outline" size="lg" className="rounded-full">
+                  <Link href="/join?mode=enquiry">Enquiry</Link>
+                </Button>
+                <Button asChild variant="outline" size="lg" className="rounded-full">
+                  <Link href="/auth">
+                    <User className="h-4 w-4" />
+                    Login
+                  </Link>
+                </Button>
                 <Button asChild variant="secondary" size="lg" className="rounded-full">
                   <a
                     href={APK_URL}

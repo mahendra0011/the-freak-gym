@@ -1,7 +1,7 @@
 import { asc, desc, gte, sql } from "drizzle-orm";
 import { withTenant } from "@/lib/db/client";
 import { cashBook, expenses } from "@/lib/db/schema";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import type { paymentModeEnum } from "@/lib/db/schema";
 import { todayIST } from "./membership";
 
@@ -26,7 +26,7 @@ export async function listExpenses(gymId: string): Promise<ExpenseRow[]> {
         recurringRule: expenses.recurringRule,
       })
       .from(expenses)
-      .where(eq(expenses.gymId, gymId))
+      .where(and(eq(expenses.gymId, gymId), eq(expenses.scope, "gym"), isNull(expenses.deletedAt)))
       .orderBy(desc(expenses.date), desc(expenses.createdAt))
       .limit(60);
   });
@@ -44,7 +44,7 @@ export async function expenseSummary(gymId: string) {
         v: sql<string>`coalesce(sum(${expenses.amount}), 0)::text`,
       })
       .from(expenses)
-      .where(and(eq(expenses.gymId, gymId), gte(expenses.date, monthStart)))
+      .where(and(eq(expenses.gymId, gymId), eq(expenses.scope, "gym"), isNull(expenses.deletedAt), gte(expenses.date, monthStart)))
       .groupBy(expenses.category)
       .orderBy(asc(expenses.category));
 

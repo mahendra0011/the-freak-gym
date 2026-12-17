@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import QRCode from "qrcode";
 import { useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { MapPin, Plus, Settings2 } from "lucide-react";
+import { Download, MapPin, Plus, QrCode, Settings2 } from "lucide-react";
 import { Dialog, DialogModalContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import PageHeader from "@/components/os/PageHeader";
@@ -123,6 +124,14 @@ export default function SettingsPanel({
   const [saved, setSaved] = useState(false);
   const [geoMsg, setGeoMsg] = useState<string | null>(null);
   const [branchOpen, setBranchOpen] = useState(false);
+  const [qrSourceTag, setQrSourceTag] = useState("reception");
+  const [joinQrDataUrl, setJoinQrDataUrl] = useState("");
+
+  useEffect(() => {
+    const origin = typeof window !== "undefined" ? window.location.origin : "https://thefreakgym.in";
+    const targetUrl = `${origin}/join?src=${encodeURIComponent(qrSourceTag)}`;
+    QRCode.toDataURL(targetUrl, { width: 320, margin: 2 }).then(setJoinQrDataUrl).catch(() => {});
+  }, [qrSourceTag]);
 
   const {
     register,
@@ -619,6 +628,40 @@ export default function SettingsPanel({
             >
               Download backup (.json)
             </a>
+          </div>
+
+          <div className="mt-4 rounded-xl border border-[#0a8cff]/25 bg-[#0a8cff]/[0.04] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="flex items-center gap-1.5 text-[12px] font-semibold text-os-text">
+                  <QrCode className="h-3.5 w-3.5 text-[#0a8cff]" /> Gym Onboarding QR (/join)
+                </p>
+                <p className="mt-0.5 text-[10px] text-os-muted">
+                  Print &amp; paste at reception, posters or Instagram bio — lets visitors Join Membership or submit Enquiry without login.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <select
+                  value={qrSourceTag}
+                  onChange={(e) => setQrSourceTag(e.target.value)}
+                  className="h-8 rounded-lg border border-white/10 bg-[#0d131c] px-2 text-xs text-white/80"
+                >
+                  <option value="reception">Reception Desk</option>
+                  <option value="poster">Poster / Banner</option>
+                  <option value="instagram">Instagram Bio</option>
+                  <option value="card">Visiting Card</option>
+                </select>
+                {joinQrDataUrl && (
+                  <a
+                    href={joinQrDataUrl}
+                    download={`the-freak-gym-join-qr-${qrSourceTag}.png`}
+                    className="os-btn os-btn-primary os-btn-sm"
+                  >
+                    <Download className="h-3.5 w-3.5" /> Download QR
+                  </a>
+                )}
+              </div>
+            </div>
           </div>
         </div>
       </div>
