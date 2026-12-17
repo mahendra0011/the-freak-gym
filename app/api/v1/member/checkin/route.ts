@@ -23,7 +23,10 @@ export async function POST(req: Request) {
       );
     }
     if (settings.geoLat != null && settings.geoLng != null) {
-      const dist = haversineMeters(settings.geoLat, settings.geoLng, body.lat, body.lng);
+      const dist = haversineMeters(
+        { lat: settings.geoLat, lng: settings.geoLng },
+        { lat: body.lat, lng: body.lng }
+      );
       if (dist > settings.geoRadiusM) {
         return NextResponse.json(
           { message: `You are ${Math.round(dist)}m away (must be within ${settings.geoRadiusM}m of gym).` },
