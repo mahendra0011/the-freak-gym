@@ -223,7 +223,7 @@ export default async function MemberProfilePage({
               </a>
             )}
           </div>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
+          <div className="mt-3 flex flex-wrap items-center gap-2.5">
             <div className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1.5">
               <p className="text-[10px] text-white/40">Current plan</p>
               <p className="text-[12px] font-semibold text-white">
@@ -246,31 +246,33 @@ export default async function MemberProfilePage({
                 {formatINR(member.dueAmount)}
               </p>
             </div>
-            <Link
-              href={`/owner/members/${member.id}/card`}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#0a8cff]/35 bg-[#0a8cff]/10 px-3 py-2 text-[11px] font-semibold text-[#7cc4ff] transition hover:bg-[#0a8cff]/20"
-            >
-              <CreditCard className="h-3.5 w-3.5" /> Card
-            </Link>
-            <EditMemberModal
-              member={{
-                id: member.id,
-                name: member.name,
-                phone: member.phone,
-                email: member.email,
-                gender: member.gender,
-                dob: member.dob,
-                source: member.source,
-                trainingType: custom.trainingType ?? custom.training_type ?? "General training",
-                occupation: custom.occupation ?? "",
-                address: custom.address ?? "",
-                emergencyName: emergency.name ?? "",
-                emergencyPhone: emergency.phone ?? "",
-                emergencyRelation: emergency.relation ?? "",
-                conditions: medical.conditions ?? "",
-                injuries: medical.injuries ?? "",
-              }}
-            />
+            <div className="flex items-center gap-2">
+              <Link
+                href={`/owner/members/${member.id}/card`}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#0a8cff]/35 bg-[#0a8cff]/10 px-3 text-[11px] font-semibold text-[#7cc4ff] transition hover:bg-[#0a8cff]/20"
+              >
+                <CreditCard className="h-3.5 w-3.5" /> Card
+              </Link>
+              <EditMemberModal
+                member={{
+                  id: member.id,
+                  name: member.name,
+                  phone: member.phone,
+                  email: member.email,
+                  gender: member.gender,
+                  dob: member.dob,
+                  source: member.source,
+                  trainingType: custom.trainingType ?? custom.training_type ?? "General training",
+                  occupation: custom.occupation ?? "",
+                  address: custom.address ?? "",
+                  emergencyName: emergency.name ?? "",
+                  emergencyPhone: emergency.phone ?? "",
+                  emergencyRelation: emergency.relation ?? "",
+                  conditions: medical.conditions ?? "",
+                  injuries: medical.injuries ?? "",
+                }}
+              />
+            </div>
           </div>
         </div>
 
