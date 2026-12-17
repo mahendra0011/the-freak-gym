@@ -29,6 +29,7 @@ export type GymSettings = {
   autoBlockExpired: boolean;
   currency: string;
   upiId: string;
+  upiQrUrl: string;
   logoUrl: string;
   phone: string;
   email: string;
@@ -74,6 +75,7 @@ export async function getGymSettings(gymId: string): Promise<GymSettings | null>
       autoBlockExpired: branding.autoBlockExpired === true,
       currency: typeof branding.currency === "string" && branding.currency.trim() ? branding.currency.trim().toUpperCase() : "INR",
       upiId: typeof branding.upiId === "string" ? branding.upiId : "",
+      upiQrUrl: typeof branding.upiQrUrl === "string" ? branding.upiQrUrl : "",
       logoUrl: typeof branding.logoUrl === "string" ? branding.logoUrl : "",
       phone: typeof branding.phone === "string" ? branding.phone : "",
       email: typeof branding.email === "string" ? branding.email : "",
@@ -98,7 +100,7 @@ export async function getGymSettings(gymId: string): Promise<GymSettings | null>
 
 export async function updateGymSettings(
   gymId: string,
-  input: { name: string; gstNo?: string; address?: string; upiId?: string; logoUrl?: string; phone?: string; email?: string; tagline?: string; holidays?: string; rules?: string; customFields?: string; autoBlockExpired?: boolean; currency?: string; geoLat?: number | null; geoLng?: number | null; geoRadiusM?: number; attendance?: AttendanceMethods; attendanceConfig?: AttendanceConfig }
+  input: { name: string; gstNo?: string; address?: string; upiId?: string; upiQrUrl?: string; logoUrl?: string; phone?: string; email?: string; tagline?: string; holidays?: string; rules?: string; customFields?: string; autoBlockExpired?: boolean; currency?: string; geoLat?: number | null; geoLng?: number | null; geoRadiusM?: number; attendance?: AttendanceMethods; attendanceConfig?: AttendanceConfig }
 ): Promise<void> {
   await withTenant(gymId, async (tx) => {
     const [existing] = await tx
@@ -117,6 +119,7 @@ export async function updateGymSettings(
       autoBlockExpired: input.autoBlockExpired === true,
       currency: (input.currency?.trim().toUpperCase() || "INR").slice(0, 3),
       upiId: input.upiId?.trim() ?? (typeof ((existing?.brandingJson ?? {}) as Record<string, unknown>).upiId === "string" ? (((existing?.brandingJson ?? {}) as Record<string, unknown>).upiId as string) : ""),
+      upiQrUrl: input.upiQrUrl?.trim() ?? (typeof ((existing?.brandingJson ?? {}) as Record<string, unknown>).upiQrUrl === "string" ? (((existing?.brandingJson ?? {}) as Record<string, unknown>).upiQrUrl as string) : ""),
       logoUrl: input.logoUrl?.trim() ?? (typeof ((existing?.brandingJson ?? {}) as Record<string, unknown>).logoUrl === "string" ? (((existing?.brandingJson ?? {}) as Record<string, unknown>).logoUrl as string) : ""),
       phone: input.phone?.trim() ?? (typeof ((existing?.brandingJson ?? {}) as Record<string, unknown>).phone === "string" ? (((existing?.brandingJson ?? {}) as Record<string, unknown>).phone as string) : ""),
       email: input.email?.trim() ?? (typeof ((existing?.brandingJson ?? {}) as Record<string, unknown>).email === "string" ? (((existing?.brandingJson ?? {}) as Record<string, unknown>).email as string) : ""),

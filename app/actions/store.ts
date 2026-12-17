@@ -127,7 +127,10 @@ export async function createProductAction(input: ProductInput): Promise<StoreAct
     bumpStore("/owner/store/catalog");
     return ok(res);
   } catch (e) {
-    return fail(e, "Product save nahi hua. Try again.");
+    if (e instanceof StoreError) return fail(e, "Product save nahi hua.");
+    const msg = e instanceof Error ? e.message : String(e);
+    console.error("[createProductAction]", e);
+    return { ok: false, error: `Product save nahi hua: ${msg.slice(0, 140)}` };
   }
 }
 

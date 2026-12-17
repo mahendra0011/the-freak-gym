@@ -19,6 +19,7 @@ const DEMO_GYM: GymSettings = {
   autoBlockExpired: false,
   currency: "INR",
   upiId: "",
+  upiQrUrl: "",
   logoUrl: "",
   phone: "",
   email: "",

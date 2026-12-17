@@ -25,7 +25,8 @@ export default async function PublicJoinPage({
 
   let gymName = "THE FREAK GYM";
   let gymAddress = "3rd Floor above Woodland Showroom, Sadar, Jabalpur";
-  let upiId = process.env.GYM_UPI_ID?.trim() || "9630947917@ybl";
+  let upiId = process.env.GYM_UPI_ID?.trim() || "";
+  let upiQrUrl = "";
   const db = getDb();
   if (db) {
     try {
@@ -41,6 +42,9 @@ export default async function PublicJoinPage({
         if (bj && typeof bj.upiId === "string" && bj.upiId.trim()) {
           upiId = bj.upiId.trim();
         }
+        if (bj && typeof bj.upiQrUrl === "string" && bj.upiQrUrl.trim()) {
+          upiQrUrl = bj.upiQrUrl.trim();
+        }
       }
     } catch {
       // use fallback
@@ -54,6 +58,7 @@ export default async function PublicJoinPage({
       gymName={gymName}
       gymAddress={gymAddress}
       upiId={upiId}
+      upiQrUrl={upiQrUrl}
       plans={plans.map((p) => ({
         id: p.id,
         name: p.name,

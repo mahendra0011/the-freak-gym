@@ -18,6 +18,7 @@ export async function updateSettingsAction(input: {
   gstNo?: string;
   address?: string;
   upiId?: string;
+  upiQrUrl?: string;
   logoUrl?: string;
   phone?: string;
   email?: string;
@@ -43,6 +44,7 @@ export async function updateSettingsAction(input: {
       gstNo: z.string().optional(),
       address: z.string().optional(),
       upiId: z.string().max(120).optional(),
+      upiQrUrl: z.string().max(500).optional(),
       logoUrl: z.string().max(500).optional(),
       phone: z.string().max(30).optional(),
       email: z.string().max(120).optional(),

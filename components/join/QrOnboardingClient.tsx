@@ -38,6 +38,7 @@ export default function QrOnboardingClient({
   gymName,
   gymAddress,
   upiId,
+  upiQrUrl = "",
   plans,
 }: {
   initialMode?: "landing" | "join" | "enquiry";
@@ -45,6 +46,7 @@ export default function QrOnboardingClient({
   gymName: string;
   gymAddress: string;
   upiId: string;
+  upiQrUrl?: string;
   plans: JoinPlanOption[];
 }) {
   const [mode, setMode] = useState<"landing" | "join" | "enquiry">(initialMode);

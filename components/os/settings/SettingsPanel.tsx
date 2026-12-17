@@ -6,7 +6,7 @@ import QRCode from "qrcode";
 import { useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Download, MapPin, Plus, QrCode, Settings2 } from "lucide-react";
+import { Download, MapPin, Plus, QrCode, Settings2, Upload } from "lucide-react";
 import { Dialog, DialogModalContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import PageHeader from "@/components/os/PageHeader";
@@ -21,6 +21,7 @@ const gymSchema = z.object({
   gstNo: z.string().optional(),
   address: z.string().optional(),
   upiId: z.string().max(120).optional(),
+  upiQrUrl: z.string().max(500).optional(),
   logoUrl: z.string().max(500).optional(),
   phone: z.string().max(30).optional(),
   email: z.string().max(120).optional(),
@@ -131,6 +132,45 @@ export default function SettingsPanel({
   const [branchOpen, setBranchOpen] = useState(false);
   const [qrSourceTag, setQrSourceTag] = useState("reception");
   const [joinQrDataUrl, setJoinQrDataUrl] = useState("");
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [uploadingQr, setUploadingQr] = useState(false);
+
+  const handleImageUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    field: "logoUrl" | "upiQrUrl"
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (field === "logoUrl") setUploadingLogo(true);
+    else setUploadingQr(true);
+    setError(null);
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const fr = new FileReader();
+        fr.onload = () => resolve(String(fr.result ?? ""));
+        fr.onerror = () => reject(new Error("File read failed"));
+        fr.readAsDataURL(file);
+      });
+      const res = await fetch("/api/v1/media/upload", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          dataUrl,
+          kind: field === "logoUrl" ? "gym-logo" : "gym-upi-qr",
+          folder: "freak-gym/branding",
+        }),
+      });
+      const payload = (await res.json()) as { url?: string; message?: string };
+      if (!res.ok || !payload.url) throw new Error(payload.message || "Upload failed");
+      setValue(field, payload.url, { shouldDirty: true });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Upload failed");
+    } finally {
+      if (field === "logoUrl") setUploadingLogo(false);
+      else setUploadingQr(false);
+    }
+  };
 
   useEffect(() => {
     const origin = typeof window !== "undefined" ? window.location.origin : "https://thefreakgym.in";
@@ -151,6 +191,7 @@ export default function SettingsPanel({
       gstNo: gym.gstNo ?? "",
       address: gym.address ?? "",
       upiId: gym.upiId ?? "",
+      upiQrUrl: gym.upiQrUrl ?? "",
       logoUrl: gym.logoUrl ?? "",
       phone: gym.phone ?? "",
       email: gym.email ?? "",
@@ -196,6 +237,8 @@ export default function SettingsPanel({
   });
 
   const attWatch = watch("attendance");
+  const logoPreview = watch("logoUrl");
+  const upiQrPreview = watch("upiQrUrl");
 
   const {
     register: registerBranch,
@@ -308,6 +351,20 @@ export default function SettingsPanel({
               <Label htmlFor="set-upi">Gym UPI ID (for QR Join &amp; Payments)</Label>
               <Input id="set-upi" placeholder="yourgym@upi" {...register("upiId")} />
             </div>
+            <div>
+              <Label>Gym Payment UPI QR Image</Label>
+              <div className="mt-1.5 flex items-center gap-3">
+                {upiQrPreview ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={upiQrPreview} alt="UPI QR" className="h-14 w-14 rounded-xl border border-white/15 bg-white object-contain p-1" />
+                ) : null}
+                <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-4 text-xs font-semibold text-white transition hover:border-[#0a8cff]/50">
+                  <Upload className="h-4 w-4 text-[#0a8cff]" />
+                  {uploadingQr ? "Uploading…" : upiQrPreview ? "Change UPI QR" : "Upload UPI QR"}
+                  <input type="file" accept="image/*" onChange={(e) => void handleImageUpload(e, "upiQrUrl")} disabled={uploadingQr} className="hidden" />
+                </label>
+              </div>
+            </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <Label htmlFor="set-phone">Gym Contact Phone</Label>
@@ -323,8 +380,18 @@ export default function SettingsPanel({
               <Input id="set-tagline" placeholder="Strength · Conditioning · Nutrition" {...register("tagline")} />
             </div>
             <div>
-              <Label htmlFor="set-logo">Gym Logo URL (used in Member App &amp; PDFs)</Label>
-              <Input id="set-logo" placeholder="https://... or /images/logo-thumb.webp" {...register("logoUrl")} />
+              <Label>Gym Logo (used in Member App &amp; PDFs)</Label>
+              <div className="mt-1.5 flex items-center gap-3">
+                {logoPreview ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={logoPreview} alt="Gym logo" className="h-12 w-12 rounded-xl border border-white/15 bg-white object-contain p-1" />
+                ) : null}
+                <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-4 text-xs font-semibold text-white transition hover:border-[#0a8cff]/50">
+                  <Upload className="h-4 w-4 text-[#0a8cff]" />
+                  {uploadingLogo ? "Uploading…" : logoPreview ? "Change Logo" : "Upload Logo"}
+                  <input type="file" accept="image/*" onChange={(e) => void handleImageUpload(e, "logoUrl")} disabled={uploadingLogo} className="hidden" />
+                </label>
+              </div>
             </div>
             <div>
               <Label htmlFor="set-holidays">Holidays (comma-separated dates)</Label>
