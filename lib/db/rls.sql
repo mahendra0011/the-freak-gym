@@ -382,3 +382,22 @@ begin
     );
   end loop;
 end $$;
+
+-- =====================================================================
+-- MEMBER ORDERS RLS (migration 0017_member_orders)
+-- =====================================================================
+do $$
+declare t text;
+begin
+  foreach t in array array[
+    'orders', 'order_items', 'order_payments', 'order_status_history', 'stock_reservations',
+    'wishlist', 'product_notify_requests', 'product_reviews'
+  ] loop
+    execute format('alter table %I enable row level security', t);
+    execute format('drop policy if exists %I on %I', t || '_tenant', t);
+    execute format(
+      'create policy %I on %I using (gym_id = app_gym_id()) with check (gym_id = app_gym_id())',
+      t || '_tenant', t
+    );
+  end loop;
+end $$;

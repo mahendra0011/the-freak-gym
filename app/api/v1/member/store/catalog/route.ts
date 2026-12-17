@@ -1,14 +1,26 @@
 import { NextResponse } from "next/server";
-import { and, asc, eq, gt, ilike, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 import { getSessionUser } from "@/lib/auth/session";
 import { isDbConfigured, withTenant } from "@/lib/db/client";
-import { products, storeBrands, storeCategories } from "@/lib/db/schema";
-import { toNum } from "@/lib/os/store/core";
+import {
+  members,
+  productNotifyRequests,
+  productReviews,
+  productVariants,
+  products,
+  stockReservations,
+  storeBrands,
+  storeCategories,
+  wishlist,
+} from "@/lib/db/schema";
+import { getStoreSettings, toNum } from "@/lib/os/store/core";
+import { notifyBackInStock } from "@/lib/os/store/member-extras";
 
 /**
- * GET /api/v1/member/store/catalog?q=&categoryId=&limit=
- * Member-facing store catalog: only active products flagged `showInMemberApp`
- * with live stock. Costs are never selected.
+ * GET /api/v1/member/store/catalog?q=&categoryId=&brandId=&sort=&limit=
+ * Member-facing store catalog. Costs are never selected; stock shown is
+ * available stock (physical minus active reservations). Wishlist / notify-me
+ * flags and review averages are included for the signed-in member.
  */
 export async function GET(req: Request) {
   const user = await getSessionUser();
@@ -20,6 +32,8 @@ export async function GET(req: Request) {
   const sp = new URL(req.url).searchParams;
   const q = (sp.get("q") ?? "").trim();
   const categoryId = sp.get("categoryId");
+  const brandId = sp.get("brandId");
+  const sort = sp.get("sort") ?? "name";
   const limit = Math.min(100, Math.max(1, Number(sp.get("limit") ?? 50) || 50));
   try {
     const data = await withTenant(gymId, async (tx) => {
@@ -28,10 +42,10 @@ export async function GET(req: Request) {
         isNull(products.deletedAt),
         eq(products.status, "active"),
         eq(products.showInMemberApp, true),
-        gt(products.stock, sql`0`),
       ];
       if (q) conds.push(or(ilike(products.name, `%${q}%`), ilike(products.sku, `%${q}%`))!);
       if (categoryId) conds.push(eq(products.categoryId, categoryId));
+      if (brandId) conds.push(eq(products.brandId, brandId));
       const rows = await tx
         .select({
           id: products.id,
@@ -40,6 +54,7 @@ export async function GET(req: Request) {
           unit: products.unit,
           mrp: products.mrp,
           sellingPrice: products.sellingPrice,
+          memberPrice: products.memberPrice,
           gstPercent: products.gstPercent,
           stock: products.stock,
           categoryName: storeCategories.name,
@@ -49,33 +64,138 @@ export async function GET(req: Request) {
         .leftJoin(storeCategories, eq(storeCategories.id, products.categoryId))
         .leftJoin(storeBrands, eq(storeBrands.id, products.brandId))
         .where(and(...conds))
-        .orderBy(asc(products.name))
+        .orderBy(
+          sort === "price_asc"
+            ? asc(products.sellingPrice)
+            : sort === "price_desc"
+              ? desc(products.sellingPrice)
+              : sort === "new"
+                ? desc(products.createdAt)
+                : asc(products.name)
+        )
         .limit(limit);
+
+      const ids = rows.map((r) => r.id);
+      const variantRows = ids.length
+        ? await tx
+            .select({
+              id: productVariants.id,
+              productId: productVariants.productId,
+              name: productVariants.name,
+              price: productVariants.price,
+              mrp: productVariants.mrp,
+              stock: productVariants.stock,
+            })
+            .from(productVariants)
+            .where(and(eq(productVariants.gymId, gymId), inArray(productVariants.productId, ids), isNull(productVariants.deletedAt), eq(productVariants.isActive, true)))
+            .orderBy(asc(productVariants.name))
+        : [];
+      const reservedRows = ids.length
+        ? await tx
+            .select({ productId: stockReservations.productId, variantId: stockReservations.variantId, qty: stockReservations.qty })
+            .from(stockReservations)
+            .where(
+              and(
+                eq(stockReservations.gymId, gymId),
+                inArray(stockReservations.productId, ids),
+                eq(stockReservations.released, false),
+                eq(stockReservations.consumed, false)
+              )
+            )
+        : [];
+      const reserved = new Map<string, number>();
+      for (const r of reservedRows) {
+        const key = `${r.productId}:${r.variantId ?? ""}`;
+        reserved.set(key, (reserved.get(key) ?? 0) + toNum(r.qty));
+      }
+
+      const [mem] = await tx
+        .select({ id: members.id })
+        .from(members)
+        .where(and(eq(members.gymId, gymId), eq(members.userId, user.id), isNull(members.deletedAt)))
+        .limit(1);
+      const wishIds = mem
+        ? (await tx.select({ productId: wishlist.productId }).from(wishlist).where(and(eq(wishlist.gymId, gymId), eq(wishlist.memberId, mem.id)))).map((r) => r.productId)
+        : [];
+      const notifyIds = mem
+        ? (
+            await tx
+              .select({ productId: productNotifyRequests.productId })
+              .from(productNotifyRequests)
+              .where(
+                and(
+                  eq(productNotifyRequests.gymId, gymId),
+                  eq(productNotifyRequests.memberId, mem.id),
+                  isNull(productNotifyRequests.notifiedAt)
+                )
+              )
+          ).map((r) => r.productId)
+        : [];
+      const ratingRows = ids.length
+        ? await tx
+            .select({
+              productId: productReviews.productId,
+              avg: sql<number>`avg(${productReviews.rating})::float8`,
+              count: sql<number>`count(*)::int`,
+            })
+            .from(productReviews)
+            .where(and(eq(productReviews.gymId, gymId), inArray(productReviews.productId, ids)))
+            .groupBy(productReviews.productId)
+        : [];
+      const ratingMap = new Map(ratingRows.map((r) => [r.productId, { avg: Math.round(Number(r.avg) * 10) / 10, count: Number(r.count) }]));
+
+      const items = rows.map((r) => {
+        const variants = variantRows
+          .filter((v) => v.productId === r.id)
+          .map((v) => ({
+            id: v.id,
+            name: v.name,
+            price: toNum(v.price),
+            mrp: toNum(v.mrp),
+            stock: Math.max(0, toNum(v.stock) - (reserved.get(`${r.id}:${v.id}`) ?? 0)),
+          }));
+        const productAvailable = Math.max(0, toNum(r.stock) - (reserved.get(`${r.id}:`) ?? 0));
+        const rating = ratingMap.get(r.id);
+        return {
+          ...r,
+          mrp: toNum(r.mrp),
+          sellingPrice: toNum(r.sellingPrice),
+          memberPrice: r.memberPrice == null ? null : toNum(r.memberPrice),
+          gstPercent: toNum(r.gstPercent),
+          stock: variants.length ? variants.reduce((s, v) => s + v.stock, 0) : productAvailable,
+          hasVariants: variants.length > 0,
+          variants,
+          wished: wishIds.includes(r.id),
+          notifyRequested: notifyIds.includes(r.id),
+          ratingAvg: rating?.avg ?? null,
+          ratingCount: rating?.count ?? 0,
+        };
+      });
+
       const cats = await tx
         .selectDistinct({ id: storeCategories.id, name: storeCategories.name })
         .from(products)
         .innerJoin(storeCategories, eq(storeCategories.id, products.categoryId))
-        .where(
-          and(
-            eq(products.gymId, gymId),
-            isNull(products.deletedAt),
-            eq(products.status, "active"),
-            eq(products.showInMemberApp, true),
-            gt(products.stock, sql`0`)
-          )
-        )
+        .where(and(eq(products.gymId, gymId), isNull(products.deletedAt), eq(products.status, "active"), eq(products.showInMemberApp, true)))
         .orderBy(asc(storeCategories.name));
+      const brands = await tx
+        .selectDistinct({ id: storeBrands.id, name: storeBrands.name })
+        .from(products)
+        .innerJoin(storeBrands, eq(storeBrands.id, products.brandId))
+        .where(and(eq(products.gymId, gymId), isNull(products.deletedAt), eq(products.status, "active"), eq(products.showInMemberApp, true)))
+        .orderBy(asc(storeBrands.name));
+
+      const settings = await getStoreSettings(gymId, tx);
       return {
-        items: rows.map((r) => ({
-          ...r,
-          mrp: toNum(r.mrp),
-          sellingPrice: toNum(r.sellingPrice),
-          gstPercent: toNum(r.gstPercent),
-          stock: toNum(r.stock),
-        })),
+        items,
         categories: cats.filter((c) => c.id && c.name),
+        brands: brands.filter((b) => b.id && b.name),
+        payment: { storeName: settings.name, upiId: settings.upiId, upiQrUrl: settings.upiQrUrl },
       };
     });
+    // Stock wapas aaya to "notify me" walon ko alert (best-effort).
+    // Await zaroori: response ke baad pending promise cancel ho sakti hai.
+    await notifyBackInStock(gymId, data.items.filter((i) => i.stock > 0).map((i) => i.id));
     return NextResponse.json({ ...data, total: data.items.length });
   } catch (e) {
     console.error("[member/store/catalog]", e);

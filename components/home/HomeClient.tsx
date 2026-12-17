@@ -21,7 +21,6 @@ import Contact from "@/components/sections/Contact";
 import Faq from "@/components/sections/Faq";
 import Schedule from "@/components/sections/Schedule";
 import Tools from "@/components/sections/Tools";
-import OfferPopup from "@/components/ui/OfferPopup";
 import Footer from "@/components/sections/Footer";
 import TrialModal from "@/components/ui/TrialModal";
 import ClickSpark from "@/components/reactbits/ClickSpark";
@@ -81,7 +80,6 @@ export default function HomeClient({
         onClose={() => setTrialOpen(false)}
         planLabel={trialLabel}
       />
-      <OfferPopup onOpenTrial={() => openTrialWithContext("Monthly offer")} />
     </ClickSpark>
   );
 }

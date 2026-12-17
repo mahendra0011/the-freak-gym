@@ -1,51 +1,49 @@
-import { NextResponse } from "next/server";
-import { requirePermission } from "@/lib/auth/session";
-import { isDbConfigured } from "@/lib/db/client";
-import { StoreError } from "@/lib/os/store/core";
+import { apiError } from "@/lib/auth/guard";
+import { canDo, isUuid, okJson, storeApiError, storeApiGuard } from "@/lib/os/store/api";
 import {
+  cancelOrderByAdmin,
   completeOrder,
   confirmMemberOrder,
   markOrderReady,
   rejectMemberOrder,
   requestOrderCorrection,
-} from "@/lib/os/store/orders";
+} from "@/lib/os/store/member-orders";
 
-export async function POST(
-  req: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  const user = await requirePermission("store.pos");
-  if (!user.gymId || !isDbConfigured()) {
-    return NextResponse.json({ message: "Database not configured" }, { status: 503 });
-  }
+/**
+ * POST /api/v1/store/orders/[id]
+ * Body: { action: "confirm" | "reject" | "request_correction" | "ready" | "complete" | "cancel", reason?, pickupCode? }
+ */
+export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const ctx = await storeApiGuard("store.pos");
+  if ("response" in ctx) return ctx.response;
   const { id } = await params;
+  if (!isUuid(id)) return apiError(400, "INVALID_ID", "Invalid id");
   try {
     const body = (await req.json()) as { action?: string; reason?: string; pickupCode?: string };
-    if (body.action === "confirm") {
-      const order = await confirmMemberOrder(user.gymId, user.id, id);
-      return NextResponse.json({ ok: true, order });
+    switch (body.action) {
+      case "confirm":
+        await confirmMemberOrder(ctx.gymId, ctx.user.id, id);
+        return okJson({ ok: true });
+      case "reject":
+        await rejectMemberOrder(ctx.gymId, ctx.user.id, id, String(body.reason ?? ""));
+        return okJson({ ok: true });
+      case "request_correction":
+        await requestOrderCorrection(ctx.gymId, ctx.user.id, id, String(body.reason ?? ""));
+        return okJson({ ok: true });
+      case "ready":
+        await markOrderReady(ctx.gymId, ctx.user.id, id);
+        return okJson({ ok: true });
+      case "complete":
+        await completeOrder(ctx.gymId, ctx.user.id, id, String(body.pickupCode ?? ""));
+        return okJson({ ok: true });
+      case "cancel":
+        if (!canDo(ctx, "store.sales.cancel")) return apiError(403, "FORBIDDEN", "Cancel permission nahi hai");
+        await cancelOrderByAdmin(ctx.gymId, ctx.user.id, id, String(body.reason ?? ""));
+        return okJson({ ok: true });
+      default:
+        return apiError(400, "INVALID_ACTION", "Invalid action");
     }
-    if (body.action === "reject") {
-      const order = await rejectMemberOrder(user.gymId, id, String(body.reason ?? ""));
-      return NextResponse.json({ ok: true, order });
-    }
-    if (body.action === "request_correction") {
-      const order = await requestOrderCorrection(user.gymId, id, String(body.reason ?? ""));
-      return NextResponse.json({ ok: true, order });
-    }
-    if (body.action === "ready") {
-      const order = await markOrderReady(user.gymId, id);
-      return NextResponse.json({ ok: true, order });
-    }
-    if (body.action === "complete") {
-      const order = await completeOrder(user.gymId, id, String(body.pickupCode ?? ""));
-      return NextResponse.json({ ok: true, order });
-    }
-    return NextResponse.json({ message: "Invalid action" }, { status: 400 });
   } catch (e) {
-    if (e instanceof StoreError) {
-      return NextResponse.json({ message: e.message, code: e.code }, { status: e.status });
-    }
-    return NextResponse.json({ message: "Order update failed" }, { status: 500 });
+    return storeApiError(e, "Order update nahi hua");
   }
 }
