@@ -354,3 +354,24 @@ begin
     );
   end loop;
 end $$;
+
+-- =====================================================================
+-- STAFF HR / PAYROLL RLS (migration 0015_staff_hr)
+-- =====================================================================
+do $$
+declare t text;
+begin
+  foreach t in array array[
+    'shifts', 'shift_roster', 'staff_payroll_settings', 'staff_trainer_profiles',
+    'staff_certifications', 'staff_documents', 'leave_types', 'leave_requests',
+    'leave_balances', 'salary_runs', 'payslips', 'salary_payments', 'staff_advances',
+    'staff_increments', 'commission_entries', 'staff_warnings', 'staff_ratings', 'staff_notes'
+  ] loop
+    execute format('alter table %I enable row level security', t);
+    execute format('drop policy if exists %I on %I', t || '_tenant', t);
+    execute format(
+      'create policy %I on %I using (gym_id = app_gym_id()) with check (gym_id = app_gym_id())',
+      t || '_tenant', t
+    );
+  end loop;
+end $$;

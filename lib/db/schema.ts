@@ -21,6 +21,7 @@ import {
   pgTable,
   primaryKey,
   text,
+  time,
   timestamp,
   uniqueIndex,
   uuid,
@@ -280,6 +281,12 @@ export const staff = pgTable(
     permissionsJson: jsonb("permissions_json"),
     accessLevel: accessLevelEnum("access_level").notNull().default("no_delete"),
     salaryJson: jsonb("salary_json"),
+    /** Human-readable staff code, e.g. FRK-ST-0001 (unique per gym). */
+    employeeId: text("employee_id"),
+    joiningDate: date("joining_date"),
+    employmentType: text("employment_type").notNull().default("full_time"),
+    probationEnd: date("probation_end"),
+    weeklyOff: text("weekly_off").array(),
     /** Store module: max discount % this staff member may give (owner = 100). */
     storeDiscountLimit: numeric("store_discount_limit", { precision: 5, scale: 2 })
       .notNull()
@@ -288,9 +295,14 @@ export const staff = pgTable(
     approvalPinHash: text("approval_pin_hash"),
     approvalPinFailedAttempts: integer("approval_pin_failed_attempts").notNull().default(0),
     approvalPinLockedUntil: timestamp("approval_pin_locked_until", { withTimezone: true }),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
-  (t) => [index("staff_gym_idx").on(t.gymId)]
+  (t) => [
+    index("staff_gym_idx").on(t.gymId),
+    uniqueIndex("staff_employee_id_uq").on(t.gymId, t.employeeId),
+  ]
 );
 
 /** Revocable sessions (token itself is a signed stateless cookie). */
@@ -716,13 +728,29 @@ export const staffAttendance = pgTable(
   "staff_attendance",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id").references(() => gyms.id, { onDelete: "cascade" }),
     staffId: uuid("staff_id")
       .notNull()
       .references(() => staff.id, { onDelete: "cascade" }),
+    /** IST business date for the shift this punch belongs to. */
+    workDate: date("work_date"),
     inAt: timestamp("in_at", { withTimezone: true }).defaultNow().notNull(),
     outAt: timestamp("out_at", { withTimezone: true }),
+    /** present | late | absent | leave | half_day | week_off | holiday */
+    status: text("status").notNull().default("present"),
+    /** app | qr | biometric | geo | manual */
+    method: text("method").notNull().default("app"),
+    notes: text("notes"),
+    lateMinutes: integer("late_minutes").notNull().default(0),
+    overtimeMinutes: integer("overtime_minutes").notNull().default(0),
+    editedBy: uuid("edited_by").references(() => users.id, { onDelete: "set null" }),
+    editReason: text("edit_reason"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
-  (t) => [index("staff_attendance_staff_idx").on(t.staffId)]
+  (t) => [
+    index("staff_attendance_staff_idx").on(t.staffId),
+    index("staff_attendance_gym_date_idx").on(t.gymId, t.workDate),
+  ]
 );
 
 /* ------------------------------------------------------------------ */
@@ -2154,4 +2182,420 @@ export const storeLoyaltyLedger = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index("store_loyalty_ledger_customer_idx").on(t.gymId, t.customerId, t.createdAt)]
+);
+
+/* ------------------------------------------------------------------ */
+/* Staff HR, payroll & operations                                      */
+/* ------------------------------------------------------------------ */
+
+export const shifts = pgTable(
+  "shifts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    startTime: time("start_time").notNull(),
+    endTime: time("end_time").notNull(),
+    graceMinutes: integer("grace_minutes").notNull().default(10),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex("shifts_gym_name_uq").on(t.gymId, t.name)]
+);
+
+export const shiftRoster = pgTable(
+  "shift_roster",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    staffId: uuid("staff_id")
+      .notNull()
+      .references(() => staff.id, { onDelete: "cascade" }),
+    shiftId: uuid("shift_id").references(() => shifts.id, { onDelete: "set null" }),
+    workDate: date("work_date").notNull(),
+    note: text("note"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex("shift_roster_staff_date_uq").on(t.staffId, t.workDate),
+    index("shift_roster_gym_date_idx").on(t.gymId, t.workDate),
+  ]
+);
+
+export const staffPayrollSettings = pgTable("staff_payroll_settings", {
+  staffId: uuid("staff_id")
+    .primaryKey()
+    .references(() => staff.id, { onDelete: "cascade" }),
+  gymId: uuid("gym_id")
+    .notNull()
+    .references(() => gyms.id, { onDelete: "cascade" }),
+  /** fixed | per_session | fixed_commission */
+  salaryType: text("salary_type").notNull().default("fixed"),
+  monthlySalary: numeric("monthly_salary", { precision: 12, scale: 2 }).notNull().default("0"),
+  perSessionRate: numeric("per_session_rate", { precision: 10, scale: 2 }).notNull().default("0"),
+  commissionPercent: numeric("commission_percent", { precision: 5, scale: 2 }).notNull().default("0"),
+  productCommissionPercent: numeric("product_commission_percent", { precision: 5, scale: 2 })
+    .notNull()
+    .default("0"),
+  overtimeRate: numeric("overtime_rate", { precision: 10, scale: 2 }).notNull().default("0"),
+  lateDeductionPerHour: numeric("late_deduction_per_hour", { precision: 10, scale: 2 })
+    .notNull()
+    .default("0"),
+  /** bank | upi | cash */
+  paymentMode: text("payment_mode").notNull().default("bank"),
+  /** Encrypted at the application layer (AES-256-GCM, staff field cipher). */
+  bankAccountEnc: text("bank_account_enc"),
+  ifsc: text("ifsc"),
+  upiId: text("upi_id"),
+  canViewRevenue: boolean("can_view_revenue").notNull().default(false),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const staffTrainerProfiles = pgTable("staff_trainer_profiles", {
+  staffId: uuid("staff_id")
+    .primaryKey()
+    .references(() => staff.id, { onDelete: "cascade" }),
+  gymId: uuid("gym_id")
+    .notNull()
+    .references(() => gyms.id, { onDelete: "cascade" }),
+  specializations: text("specializations").array(),
+  experienceYears: integer("experience_years").notNull().default(0),
+  capacity: integer("capacity").notNull().default(25),
+  bio: text("bio"),
+  showOnApp: boolean("show_on_app").notNull().default(true),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const staffCertifications = pgTable(
+  "staff_certifications",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    staffId: uuid("staff_id")
+      .notNull()
+      .references(() => staff.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    issuer: text("issuer"),
+    number: text("number"),
+    issueDate: date("issue_date"),
+    expiryDate: date("expiry_date"),
+    fileUrl: text("file_url"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  },
+  (t) => [index("staff_certifications_staff_idx").on(t.staffId)]
+);
+
+export const staffDocuments = pgTable(
+  "staff_documents",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    staffId: uuid("staff_id")
+      .notNull()
+      .references(() => staff.id, { onDelete: "cascade" }),
+    /** aadhaar | pan | dl | certificate | offer_letter | other */
+    docType: text("doc_type").notNull(),
+    numberMasked: text("number_masked"),
+    /** Full number, encrypted at the application layer. */
+    numberEnc: text("number_enc"),
+    fileName: text("file_name"),
+    fileUrl: text("file_url"),
+    expiryDate: date("expiry_date"),
+    uploadedBy: uuid("uploaded_by").references(() => users.id, { onDelete: "set null" }),
+    uploadedAt: timestamp("uploaded_at", { withTimezone: true }).defaultNow().notNull(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  },
+  (t) => [index("staff_documents_staff_idx").on(t.staffId)]
+);
+
+export const leaveTypes = pgTable(
+  "leave_types",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    paid: boolean("paid").notNull().default(true),
+    yearlyQuota: integer("yearly_quota").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex("leave_types_gym_name_uq").on(t.gymId, t.name)]
+);
+
+export const leaveRequests = pgTable(
+  "leave_requests",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    staffId: uuid("staff_id")
+      .notNull()
+      .references(() => staff.id, { onDelete: "cascade" }),
+    typeId: uuid("type_id")
+      .notNull()
+      .references(() => leaveTypes.id, { onDelete: "restrict" }),
+    fromDate: date("from_date").notNull(),
+    toDate: date("to_date").notNull(),
+    days: numeric("days", { precision: 5, scale: 1 }).notNull(),
+    reason: text("reason"),
+    /** pending | approved | rejected | cancelled */
+    status: text("status").notNull().default("pending"),
+    approvedBy: uuid("approved_by").references(() => users.id, { onDelete: "set null" }),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    replacementStaffId: uuid("replacement_staff_id").references(() => staff.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("leave_requests_gym_status_idx").on(t.gymId, t.status),
+    index("leave_requests_staff_idx").on(t.staffId, t.fromDate),
+  ]
+);
+
+export const leaveBalances = pgTable(
+  "leave_balances",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    staffId: uuid("staff_id")
+      .notNull()
+      .references(() => staff.id, { onDelete: "cascade" }),
+    typeId: uuid("type_id")
+      .notNull()
+      .references(() => leaveTypes.id, { onDelete: "cascade" }),
+    year: integer("year").notNull(),
+    quota: numeric("quota", { precision: 5, scale: 1 }).notNull().default("0"),
+    used: numeric("used", { precision: 5, scale: 1 }).notNull().default("0"),
+  },
+  (t) => [uniqueIndex("leave_balances_uq").on(t.staffId, t.typeId, t.year)]
+);
+
+export const salaryRuns = pgTable(
+  "salary_runs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    /** YYYY-MM (IST payroll month). */
+    month: text("month").notNull(),
+    /** draft | locked */
+    status: text("status").notNull().default("draft"),
+    totalsJson: jsonb("totals_json"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    lockedAt: timestamp("locked_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex("salary_runs_gym_month_uq").on(t.gymId, t.month)]
+);
+
+export const payslips = pgTable(
+  "payslips",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    staffId: uuid("staff_id")
+      .notNull()
+      .references(() => staff.id, { onDelete: "cascade" }),
+    salaryRunId: uuid("salary_run_id").references(() => salaryRuns.id, { onDelete: "set null" }),
+    month: text("month").notNull(),
+    baseSalary: numeric("base_salary", { precision: 12, scale: 2 }).notNull().default("0"),
+    perDaySalary: numeric("per_day_salary", { precision: 12, scale: 2 }).notNull().default("0"),
+    workingDays: integer("working_days").notNull().default(0),
+    presentDays: numeric("present_days", { precision: 5, scale: 1 }).notNull().default("0"),
+    paidLeaveDays: numeric("paid_leave_days", { precision: 5, scale: 1 }).notNull().default("0"),
+    unpaidLeaveDays: numeric("unpaid_leave_days", { precision: 5, scale: 1 }).notNull().default("0"),
+    absentDays: numeric("absent_days", { precision: 5, scale: 1 }).notNull().default("0"),
+    overtimeHours: numeric("overtime_hours", { precision: 6, scale: 1 }).notNull().default("0"),
+    overtimePay: numeric("overtime_pay", { precision: 12, scale: 2 }).notNull().default("0"),
+    ptEarnings: numeric("pt_earnings", { precision: 12, scale: 2 }).notNull().default("0"),
+    commissionAmount: numeric("commission_amount", { precision: 12, scale: 2 })
+      .notNull()
+      .default("0"),
+    bonus: numeric("bonus", { precision: 12, scale: 2 }).notNull().default("0"),
+    lateDeduction: numeric("late_deduction", { precision: 12, scale: 2 }).notNull().default("0"),
+    absentDeduction: numeric("absent_deduction", { precision: 12, scale: 2 }).notNull().default("0"),
+    advanceRecovery: numeric("advance_recovery", { precision: 12, scale: 2 }).notNull().default("0"),
+    otherDeduction: numeric("other_deduction", { precision: 12, scale: 2 }).notNull().default("0"),
+    gross: numeric("gross", { precision: 12, scale: 2 }).notNull().default("0"),
+    deductions: numeric("deductions", { precision: 12, scale: 2 }).notNull().default("0"),
+    net: numeric("net", { precision: 12, scale: 2 }).notNull().default("0"),
+    /** draft | locked | paid | partial */
+    status: text("status").notNull().default("draft"),
+    paidAmount: numeric("paid_amount", { precision: 12, scale: 2 }).notNull().default("0"),
+    generatedAt: timestamp("generated_at", { withTimezone: true }).defaultNow().notNull(),
+    lockedAt: timestamp("locked_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex("payslips_staff_month_uq").on(t.staffId, t.month)]
+);
+
+export const salaryPayments = pgTable(
+  "salary_payments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    staffId: uuid("staff_id")
+      .notNull()
+      .references(() => staff.id, { onDelete: "cascade" }),
+    payslipId: uuid("payslip_id").references(() => payslips.id, { onDelete: "set null" }),
+    amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+    /** cash | upi | bank | cheque */
+    mode: text("mode").notNull().default("bank"),
+    reference: text("reference"),
+    proofUrl: text("proof_url"),
+    paidOn: date("paid_on").notNull(),
+    paidBy: uuid("paid_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("salary_payments_staff_idx").on(t.staffId, t.paidOn)]
+);
+
+export const staffAdvances = pgTable(
+  "staff_advances",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    staffId: uuid("staff_id")
+      .notNull()
+      .references(() => staff.id, { onDelete: "cascade" }),
+    amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+    givenOn: date("given_on").notNull(),
+    monthlyRecovery: numeric("monthly_recovery", { precision: 12, scale: 2 })
+      .notNull()
+      .default("0"),
+    recovered: numeric("recovered", { precision: 12, scale: 2 }).notNull().default("0"),
+    balance: numeric("balance", { precision: 12, scale: 2 }).notNull(),
+    /** open | closed */
+    status: text("status").notNull().default("open"),
+    notes: text("notes"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("staff_advances_staff_idx").on(t.staffId, t.status)]
+);
+
+export const staffIncrements = pgTable(
+  "staff_increments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    staffId: uuid("staff_id")
+      .notNull()
+      .references(() => staff.id, { onDelete: "cascade" }),
+    oldSalary: numeric("old_salary", { precision: 12, scale: 2 }).notNull().default("0"),
+    newSalary: numeric("new_salary", { precision: 12, scale: 2 }).notNull(),
+    effectiveDate: date("effective_date").notNull(),
+    reason: text("reason"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("staff_increments_staff_idx").on(t.staffId)]
+);
+
+export const commissionEntries = pgTable(
+  "commission_entries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    staffId: uuid("staff_id")
+      .notNull()
+      .references(() => staff.id, { onDelete: "cascade" }),
+    /** pt | product | signup | manual | adjustment */
+    source: text("source").notNull(),
+    sourceId: text("source_id"),
+    amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+    /** pending | approved | paid | reversed */
+    status: text("status").notNull().default("pending"),
+    month: text("month").notNull(),
+    notes: text("notes"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("commission_entries_staff_month_idx").on(t.staffId, t.month)]
+);
+
+export const staffWarnings = pgTable(
+  "staff_warnings",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    staffId: uuid("staff_id")
+      .notNull()
+      .references(() => staff.id, { onDelete: "cascade" }),
+    note: text("note").notNull(),
+    /** info | warning | serious */
+    severity: text("severity").notNull().default("warning"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("staff_warnings_staff_idx").on(t.staffId)]
+);
+
+export const staffRatings = pgTable(
+  "staff_ratings",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    staffId: uuid("staff_id")
+      .notNull()
+      .references(() => staff.id, { onDelete: "cascade" }),
+    memberId: uuid("member_id").references(() => members.id, { onDelete: "set null" }),
+    rating: integer("rating").notNull(),
+    comment: text("comment"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("staff_ratings_staff_idx").on(t.staffId)]
+);
+
+export const staffNotes = pgTable(
+  "staff_notes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    staffId: uuid("staff_id")
+      .notNull()
+      .references(() => staff.id, { onDelete: "cascade" }),
+    note: text("note").notNull(),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("staff_notes_staff_idx").on(t.staffId)]
 );

@@ -7,6 +7,7 @@ import { listJoinRequests } from "@/lib/os/members";
 import PageHeader from "@/components/os/PageHeader";
 import ApprovalsBoard from "@/components/os/owner/ApprovalsBoard";
 import JoinRequestsBoard from "@/components/os/owner/JoinRequestsBoard";
+import GymQrCard from "@/components/os/owner/GymQrCard";
 
 export const metadata: Metadata = { title: "Approvals" };
 
@@ -38,6 +39,7 @@ export default async function ApprovalsPage() {
         title="Approvals"
         subtitle="Approve new member joins and AI-generated diet plans. Diet plans go live for the member instantly after approval."
       />
+      {canSeeJoins && <GymQrCard />}
       {canSeeJoins && <JoinRequestsBoard requests={joinRequests} />}
       <ApprovalsBoard plans={pending} />
     </div>

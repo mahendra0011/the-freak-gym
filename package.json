@@ -8,7 +8,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test tests/core.test.mjs tests/store.test.mjs",
+    "test": "node --test tests/core.test.mjs tests/store.test.mjs tests/staff.test.mjs",
     "cap:sync": "npx cap sync android",
     "cap:android": "npx cap open android",
     "electron:dev": "npx electron .",
