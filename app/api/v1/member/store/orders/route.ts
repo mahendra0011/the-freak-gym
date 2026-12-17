@@ -20,7 +20,10 @@ const placeSchema = z.object({
     .min(1)
     .max(30),
   note: z.string().max(500).nullish(),
-  fulfillmentType: z.literal("pickup").optional(),
+  fulfillmentType: z.enum(["pickup", "delivery"]).optional(),
+  deliveryAddress: z.string().max(500).nullish(),
+  couponCode: z.string().max(24).nullish(),
+  redeemPoints: z.number().min(0).max(100000).optional(),
 });
 
 export async function GET() {

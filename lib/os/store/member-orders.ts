@@ -11,10 +11,14 @@ import {
   products,
   sales,
   stockReservations,
+  storeCoupons,
   users,
 } from "@/lib/db/schema";
 import { cancelSale, checkout } from "./pos";
+import { createRazorpayOrder } from "@/lib/os/razorpay";
 import { audit, getStoreSettings, money, nextDocNo, qty3, round2, StoreError, toNum } from "./core";
+import { validateCoupon } from "./coupons";
+import { awardLoyalty, customerForMember, redeemLoyalty, refundLoyalty } from "./loyalty";
 
 /* ------------------------------------------------------------------ */
 /* Types                                                               */
@@ -64,6 +68,9 @@ export type MemberOrderView = {
   status: OrderStatus;
   paymentStatus: OrderPaymentStatus;
   fulfillmentType: string;
+  deliveryAddress: string | null;
+  deliveryCharge: number;
+  loyaltyPoints: number;
   subtotal: number;
   discount: number;
   tax: number;
@@ -96,7 +103,7 @@ export type AdminOrderRow = MemberOrderView & {
 };
 
 /** 45 min me payment proof not aaya to reservation release + order cancel. */
-const RESERVE_MINUTES = 45;
+// Reservation timeout comes from store settings (`orders.reserve_minutes`).
 
 async function addHistory(
   tx: Db,
@@ -149,10 +156,19 @@ async function expireStaleTx(tx: Db, gymId: string): Promise<void> {
         lt(orders.reservedUntil, new Date())
       )
     )
-    .returning({ id: orders.id });
+    .returning({ id: orders.id, memberId: orders.memberId, loyaltyPoints: orders.loyaltyPoints });
   for (const o of stale) {
     await releaseReservations(tx, gymId, o.id);
-    await addHistory(tx, gymId, o.id, "cancelled", null, "Payment timeout - auto cancelled");
+    const refunded = o.loyaltyPoints > 0 ? await refundLoyalty(tx, gymId, { memberId: o.memberId, points: o.loyaltyPoints }) : 0;
+    if (refunded > 0) await tx.update(orders).set({ loyaltyPoints: 0 }).where(eq(orders.id, o.id));
+    await addHistory(
+      tx,
+      gymId,
+      o.id,
+      "cancelled",
+      null,
+      refunded > 0 ? `Payment timeout - auto cancelled (${refunded} loyalty points refunded)` : "Payment timeout - auto cancelled"
+    );
   }
 }
 
@@ -192,7 +208,10 @@ function money0(v: number): string {
 export type PlaceOrderInput = {
   items: { productId: string; variantId?: string | null; qty: number }[];
   note?: string | null;
-  fulfillmentType?: "pickup";
+  fulfillmentType?: "pickup" | "delivery";
+  deliveryAddress?: string | null;
+  couponCode?: string | null;
+  redeemPoints?: number;
 };
 
 export async function placeMemberOrder(
@@ -212,6 +231,11 @@ export async function placeMemberOrder(
   }
   const items = [...merged.values()];
   if (!items.length) throw new StoreError("EMPTY", "Cart is empty", 422);
+  const fulfillmentType = input.fulfillmentType === "delivery" ? "delivery" : "pickup";
+  const deliveryAddress = input.deliveryAddress?.trim() || null;
+  if (fulfillmentType === "delivery" && !deliveryAddress) {
+    throw new StoreError("ADDRESS_REQUIRED", "Delivery address is required", 422);
+  }
 
   return withTenant(gymId, async (tx) => {
     await expireStaleTx(tx, gymId);
@@ -243,7 +267,8 @@ export async function placeMemberOrder(
     const varMap = new Map(varRows.map((v) => [v.id, v]));
     const reserved = await reservedByProduct(tx, gymId, productIds);
 
-    const expiresAt = new Date(Date.now() + RESERVE_MINUTES * 60_000);
+    const reserveMinutes = Math.min(24 * 60, Math.max(5, Number(settings.orderReserveMinutes) || 45));
+    const expiresAt = new Date(Date.now() + reserveMinutes * 60_000);
     let subtotal = 0;
     let taxTotal = 0;
     let rawTotal = 0;
@@ -317,7 +342,31 @@ export async function placeMemberOrder(
     subtotal = round2(subtotal);
     taxTotal = round2(taxTotal);
     rawTotal = round2(rawTotal);
-    const total = settings.roundOff ? Math.round(rawTotal) : rawTotal;
+    let discount = 0;
+    let coupon: { id: string; code: string } | null = null;
+    if (input.couponCode?.trim()) {
+      const c = await validateCoupon(tx, gymId, input.couponCode, rawTotal);
+      discount = c.discount;
+      coupon = { id: c.id, code: c.code };
+    }
+    // Loyalty redemption (1 point = ₹1), capped by balance and payable amount.
+    let loyaltyUsed = 0;
+    const wantPoints = Math.floor(Number(input.redeemPoints) || 0);
+    if (settings.loyaltyEnabled && wantPoints > 0) {
+      const cust = await customerForMember(tx, gymId, m.id);
+      if (cust) {
+        loyaltyUsed = await redeemLoyalty(
+          tx,
+          gymId,
+          cust.id,
+          Math.min(wantPoints, Math.floor(round2(rawTotal - discount))),
+          "Redeemed on member order"
+        );
+        discount = round2(discount + loyaltyUsed);
+      }
+    }
+    const payable = round2(rawTotal - discount);
+    const total = settings.roundOff ? Math.round(payable) : payable;
 
     const orderNo = await nextDocNo(tx, gymId, "member_order", "ORD");
     const [created] = await tx
@@ -328,9 +377,14 @@ export async function placeMemberOrder(
         memberId: m.id,
         status: "payment_pending",
         paymentStatus: "pending",
-        fulfillmentType: input.fulfillmentType ?? "pickup",
+        fulfillmentType,
+        deliveryAddress: fulfillmentType === "delivery" ? deliveryAddress : null,
+        deliveryCharge: "0",
         subtotal: money0(subtotal),
-        discount: "0",
+        discount: money0(discount),
+        couponId: coupon?.id ?? null,
+        couponCode: coupon?.code ?? null,
+        loyaltyPoints: loyaltyUsed,
         tax: money0(taxTotal),
         total: money0(total),
         note: input.note?.trim() || null,
@@ -448,6 +502,9 @@ function mapOrder(o: typeof orders.$inferSelect, extras: { items: OrderItemView[
     status: o.status as OrderStatus,
     paymentStatus: o.paymentStatus as OrderPaymentStatus,
     fulfillmentType: o.fulfillmentType,
+    deliveryAddress: o.deliveryAddress,
+    deliveryCharge: toNum(o.deliveryCharge),
+    loyaltyPoints: o.loyaltyPoints,
     subtotal: toNum(o.subtotal),
     discount: toNum(o.discount),
     tax: toNum(o.tax),
@@ -595,11 +652,12 @@ export async function cancelMemberOrder(gymId: string, memberId: string, orderId
       throw new StoreError("INVALID_STATE", "Ab order cancel cannot be done - support se baat do", 409);
     }
     await releaseReservations(tx, gymId, orderId);
+    if (o.loyaltyPoints > 0) await refundLoyalty(tx, gymId, { memberId: o.memberId, points: o.loyaltyPoints });
     await tx
       .update(orders)
-      .set({ status: "cancelled", cancelledAt: new Date(), updatedAt: new Date() })
+      .set({ status: "cancelled", cancelledAt: new Date(), loyaltyPoints: 0, updatedAt: new Date() })
       .where(eq(orders.id, orderId));
-    await addHistory(tx, gymId, orderId, "cancelled", null, "Member ne cancel kiya");
+    await addHistory(tx, gymId, orderId, "cancelled", null, "Member cancelled the order");
   });
 }
 
@@ -692,6 +750,8 @@ export async function confirmMemberOrder(
         customer: { memberId: claimed.o.memberId },
         items: claimed.lines.map((l) => ({ productId: l.productId, variantId: l.variantId ?? undefined, qty: toNum(l.qty) })),
         payments: [{ mode: "upi", amount: toNum(claimed.o.amountPaid), reference: claimed.pay?.utr ?? undefined }],
+        // Coupon discount ko sale par carry karo warna invoice total order total se zyada ho jayega.
+        billDiscount: toNum(claimed.o.discount) > 0 ? { type: "amount", value: toNum(claimed.o.discount) } : null,
         notes: `Member Order ${claimed.o.orderNo} · UTR: ${claimed.pay?.utr ?? "-"}`,
       }
     );
@@ -706,6 +766,12 @@ export async function confirmMemberOrder(
           .where(eq(orderPayments.id, claimed.pay.id));
       }
       await consumeReservations(tx, gymId, orderId);
+      if (claimed.o.couponId) {
+        await tx
+          .update(storeCoupons)
+          .set({ usedCount: sql`${storeCoupons.usedCount} + 1`, updatedAt: new Date() })
+          .where(eq(storeCoupons.id, claimed.o.couponId));
+      }
       await tx
         .update(orders)
         .set({
@@ -723,6 +789,17 @@ export async function confirmMemberOrder(
         .where(eq(orders.id, orderId));
       await addHistory(tx, gymId, orderId, "confirmed", actorUserId, `Invoice ${sale.invoiceNo} · pickup code generated`);
       await audit(tx, gymId, actorUserId, "store.member_order.confirm", "orders", orderId, { status: claimed.o.status }, { saleId: sale.id });
+      // Loyalty earn on the confirmed sale (if enabled).
+      const settings = await getStoreSettings(gymId, tx);
+      if (settings.loyaltyEnabled && sale.customerId) {
+        await awardLoyalty(tx, gymId, {
+          customerId: sale.customerId,
+          saleId: sale.id,
+          total: saleTotal,
+          pointsPerRupee: toNum(settings.pointsPerRupee),
+          createdBy: actorUserId,
+        });
+      }
     });
     try {
       const { notifyMemberUser } = await import("@/lib/os/notifications");
@@ -763,9 +840,10 @@ export async function rejectMemberOrder(
       .set({ status: "rejected", verifiedBy: actorUserId, verifiedAt: new Date() })
       .where(and(eq(orderPayments.orderId, orderId), eq(orderPayments.status, "submitted")));
     await releaseReservations(tx, gymId, orderId);
+    if (o.loyaltyPoints > 0) await refundLoyalty(tx, gymId, { memberId: o.memberId, points: o.loyaltyPoints });
     await tx
       .update(orders)
-      .set({ status: "rejected", paymentStatus: "rejected", rejectionReason: why, updatedAt: new Date() })
+      .set({ status: "rejected", paymentStatus: "rejected", rejectionReason: why, loyaltyPoints: 0, updatedAt: new Date() })
       .where(eq(orders.id, orderId));
     await addHistory(tx, gymId, orderId, "rejected", actorUserId, why);
     await audit(tx, gymId, actorUserId, "store.member_order.reject", "orders", orderId, null, { reason: why });
@@ -885,6 +963,90 @@ export async function cancelOrderByAdmin(
       await addHistory(tx, gymId, orderId, "cancelled", actorUserId, `Sale cancelled: ${why}`);
     });
   }
+}
+
+/* ------------------------------------------------------------------ */
+/* Online gateway (Razorpay) - same pattern as membership payment      */
+/* ------------------------------------------------------------------ */
+
+export async function createOrderGatewayIntent(
+  gymId: string,
+  memberId: string,
+  orderId: string
+): Promise<{ orderId: string; amount: number; currency: string; key: string; orderNo: string }> {
+  const [o] = await withTenant(gymId, (tx) =>
+    tx
+      .select()
+      .from(orders)
+      .where(and(eq(orders.id, orderId), eq(orders.gymId, gymId), eq(orders.memberId, memberId)))
+      .limit(1)
+  );
+  if (!o) throw new StoreError("NOT_FOUND", "Order not found", 404);
+  if (o.status !== "payment_pending" && o.status !== "need_correction") {
+    throw new StoreError("INVALID_STATE", "This order cannot be paid online right now", 409);
+  }
+  const amount = round2(toNum(o.total) - toNum(o.amountPaid));
+  if (!(amount > 0)) throw new StoreError("INVALID_AMOUNT", "Nothing to pay for this order", 422);
+  const rz = await createRazorpayOrder({
+    invoiceId: orderId,
+    amount,
+    memberId,
+    gymId,
+    receipt: o.orderNo,
+    notes: { gymId, memberId, orderId, source: "member_store_order" },
+  });
+  if ("error" in rz) throw new StoreError("GATEWAY_ERROR", rz.error, 502);
+  return { ...rz, orderNo: o.orderNo };
+}
+
+export async function verifyOrderGatewayPayment(
+  gymId: string,
+  memberId: string,
+  input: { orderId: string; razorpayOrderId: string; razorpayPaymentId: string; razorpaySignature: string }
+): Promise<void> {
+  const keySecret = process.env.RAZORPAY_KEY_SECRET;
+  if (!keySecret) throw new StoreError("GATEWAY_ERROR", "Razorpay is not configured", 503);
+  const expected = crypto
+    .createHmac("sha256", keySecret)
+    .update(`${input.razorpayOrderId}|${input.razorpayPaymentId}`)
+    .digest("hex");
+  const a = Buffer.from(expected);
+  const b = Buffer.from(input.razorpaySignature ?? "");
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    throw new StoreError("INVALID_SIGNATURE", "Payment signature is invalid", 400);
+  }
+
+  await withTenant(gymId, async (tx) => {
+    const o = await lockOrder(tx, gymId, input.orderId);
+    if (o.memberId !== memberId) throw new StoreError("NOT_FOUND", "Order not found", 404);
+    if (!["payment_pending", "need_correction", "payment_submitted"].includes(o.status)) {
+      throw new StoreError("INVALID_STATE", "Order is already processed", 409);
+    }
+    // Idempotent: same gateway payment dobara record na ho.
+    const [existing] = await tx
+      .select({ id: orderPayments.id })
+      .from(orderPayments)
+      .where(and(eq(orderPayments.gymId, gymId), eq(orderPayments.utr, input.razorpayPaymentId)))
+      .limit(1);
+    if (existing) return;
+    await tx.insert(orderPayments).values({
+      gymId,
+      orderId: input.orderId,
+      amount: money0(toNum(o.total)),
+      utr: input.razorpayPaymentId,
+      paidAt: new Date(),
+      proofUrl: null,
+      proofType: "gateway",
+      status: "verified",
+      note: `Razorpay order ${input.razorpayOrderId}`,
+      verifiedAt: new Date(),
+    });
+    await tx
+      .update(orders)
+      .set({ status: "payment_submitted", paymentStatus: "verified", amountPaid: money0(toNum(o.total)), updatedAt: new Date() })
+      .where(eq(orders.id, input.orderId));
+    await addHistory(tx, gymId, input.orderId, "payment_submitted", null, `Online payment received (Razorpay ${input.razorpayPaymentId})`);
+  });
 }
 
 /* ------------------------------------------------------------------ */

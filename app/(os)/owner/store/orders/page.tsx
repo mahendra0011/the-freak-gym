@@ -6,9 +6,13 @@ import { isDbConfigured } from "@/lib/db/client";
 import { billingSummary, listInvoices } from "@/lib/os/billing";
 import { listJoinRequests } from "@/lib/os/members";
 import { listAdminOrders } from "@/lib/os/store/member-orders";
+import { getStoreSettings } from "@/lib/os/store/core";
+import { listCoupons } from "@/lib/os/store/coupons";
 import { formatDateIST, formatINR } from "@/lib/os/format";
 import { Empty, ModuleHeader, Panel, StatGrid, Tag } from "@/components/os/owner/OwnerModule";
 import StoreOrdersBoard from "@/components/os/store/StoreOrdersBoard";
+import OrderSettingsCard from "@/components/os/store/OrderSettingsCard";
+import CouponsCard from "@/components/os/store/CouponsCard";
 
 export const metadata: Metadata = { title: "Orders" };
 
@@ -160,14 +164,25 @@ export default async function StoreOrdersPage({
     );
   }
 
-  const orders = await listAdminOrders(user.gymId, active);
+  const [orders, settings, coupons] = await Promise.all([
+    listAdminOrders(user.gymId, active),
+    getStoreSettings(user.gymId),
+    listCoupons(user.gymId),
+  ]);
+  const canEditOrderSettings = hasPermission({ role: user.role, perms }, "store.settings");
   return (
     <div className="mx-auto max-w-7xl space-y-5">
       <ModuleHeader
         title="Orders"
-        desc="Member app se aaye online orders - payment proof verify and confirm, reject ya handover do."
+        desc="Online orders from the member app - verify payment proof, then confirm, reject or hand over."
       />
       <MainTabSwitch active="product" />
+      <OrderSettingsCard
+        reserveMinutes={settings.orderReserveMinutes}
+        pickupInstructions={settings.orderPickupInstructions}
+        canEdit={canEditOrderSettings}
+      />
+      {canEditOrderSettings && <CouponsCard coupons={coupons} />}
       <StoreOrdersBoard orders={orders} tabs={STATUS_TABS} active={active} />
     </div>
   );

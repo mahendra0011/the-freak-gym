@@ -677,14 +677,14 @@ export default function OwnerShell({
                             onClick={() => setNotifOpen(false)}
                             className={cn(
                               "block px-3.5 py-2.5 transition hover:bg-os-raised",
-                              !n.read && "bg-os-accent/[0.06]"
+                              !n.read && "border-l-2 border-os-accent bg-os-accent/12"
                             )}
                           >
                             <div className="flex items-start gap-2">
                               <span
                                 className={cn(
-                                  "mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full",
-                                  n.read ? "bg-transparent" : "bg-os-accent"
+                                  "mt-1.5 h-2 w-2 shrink-0 rounded-full",
+                                  n.read ? "bg-transparent" : "bg-os-accent shadow-[0_0_8px_rgba(10,140,255,0.9)]"
                                 )}
                               />
                               <div className="min-w-0 flex-1">

@@ -154,7 +154,12 @@ export default function StoreOrdersBoard({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 text-[11px] text-os-muted">
+                  <span>{o.fulfillmentType === "delivery" ? "Delivery" : "Pickup"}</span>
+                  {o.fulfillmentType === "delivery" && o.deliveryAddress ? (
+                    <span className="text-os-secondary">Address: {o.deliveryAddress}</span>
+                  ) : null}
                   {o.latestUtr ? <span>UTR: <span className="font-mono text-os-secondary">{o.latestUtr}</span></span> : null}
+                  {o.loyaltyPoints > 0 ? <span>{o.loyaltyPoints} loyalty points used</span> : null}
                   {o.pickupCode ? <span>Pickup code: <span className="font-mono font-semibold text-os-text">{o.pickupCode}</span></span> : null}
                   {o.invoiceNo ? (
                     <Link href={`/owner/store/sales/${o.saleId}`} className="text-os-accent hover:underline">

@@ -9,6 +9,7 @@ import { isDbConfigured, withTenant } from "@/lib/db/client";
 import { staff } from "@/lib/db/schema";
 import { resolveStoreActor } from "@/lib/os/store/actor";
 import { hashPin, StoreError, updateStoreSettings, type StoreSettings } from "@/lib/os/store/core";
+import { deleteCoupon, saveCoupon, type CouponInput } from "@/lib/os/store/coupons";
 import {
   createBrand,
   createCategory,
@@ -704,7 +705,7 @@ export async function updateStoreSettingsAction(patch: Partial<Record<keyof Stor
   if ("error" in g) return { ok: false, error: g.error };
   try {
     if (patch.discountMaxByRole !== undefined || patch.payModes !== undefined) {
-      if (g.actor.role !== "owner") return { ok: false, error: "only owner payment modes / discount rules change kar can" };
+      if (g.actor.role !== "owner") return { ok: false, error: "Only the owner can change payment modes / discount rules" };
     }
     const res = await withTenant(g.gymId, (tx) => updateStoreSettings(tx, g.gymId, g.actor.userId, patch));
     bumpStore("/owner/store/settings");
@@ -714,8 +715,31 @@ export async function updateStoreSettingsAction(patch: Partial<Record<keyof Stor
   }
 }
 
-export async function setApprovalPinAction(pin: string): Promise<StoreActionResult> {
+export async function saveStoreCouponAction(input: CouponInput): Promise<StoreActionResult<{ id: string }>> {
   const g = await guard("store.settings");
+  if ("error" in g) return { ok: false, error: g.error };
+  try {
+    const res = await saveCoupon(g.gymId, input);
+    bumpStore("/owner/store/orders");
+    return ok(res);
+  } catch (e) {
+    return fail(e, "Coupon could not be saved.");
+  }
+}
+
+export async function deleteStoreCouponAction(id: string): Promise<StoreActionResult> {
+  const g = await guard("store.settings");
+  if ("error" in g) return { ok: false, error: g.error };
+  try {
+    await deleteCoupon(g.gymId, id);
+    bumpStore("/owner/store/orders");
+    return ok(null);
+  } catch (e) {
+    return fail(e, "Coupon could not be deleted.");
+  }
+}
+
+export async function setApprovalPinAction(pin: string): Promise<StoreActionResult> {  const g = await guard("store.settings");
   if ("error" in g) return { ok: false, error: g.error };
   const p = String(pin ?? "").trim();
   if (!/^\d{4,6}$/.test(p)) return { ok: false, error: "PIN 4 se 6 digits ka hona is required" };

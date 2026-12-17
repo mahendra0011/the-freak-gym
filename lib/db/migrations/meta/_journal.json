@@ -134,6 +134,27 @@
       "when": 1797859200000,
       "tag": "0018_member_store_extras",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797945600000,
+      "tag": "0019_order_delivery",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798032000000,
+      "tag": "0020_store_coupons",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798118400000,
+      "tag": "0021_order_loyalty",
+      "breakpoints": true
     }
   ]
 }

@@ -96,6 +96,9 @@ export type StoreSettings = {
   discountMaxByRole: Record<string, number>;
   loyaltyEnabled: boolean;
   pointsPerRupee: number;
+  /** Member online orders: reservation timeout + pickup instructions. */
+  orderReserveMinutes: number;
+  orderPickupInstructions: string;
 };
 
 export const DEFAULT_STORE_SETTINGS: StoreSettings = {
@@ -137,6 +140,8 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   discountMaxByRole: { owner: 100, manager: 20, receptionist: 5, trainer: 0, accountant: 0 },
   loyaltyEnabled: false,
   pointsPerRupee: 0,
+  orderReserveMinutes: 45,
+  orderPickupInstructions: "",
 };
 
 const KEY_MAP: Record<keyof StoreSettings, string> = {
@@ -178,6 +183,8 @@ const KEY_MAP: Record<keyof StoreSettings, string> = {
   discountMaxByRole: "discount.max_by_role",
   loyaltyEnabled: "loyalty.enabled",
   pointsPerRupee: "loyalty.points_per_rupee",
+  orderReserveMinutes: "orders.reserve_minutes",
+  orderPickupInstructions: "orders.pickup_instructions",
 };
 
 export async function getStoreSettings(gymId: string, tx?: Db): Promise<StoreSettings> {

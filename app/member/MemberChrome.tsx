@@ -12,13 +12,16 @@ import {
   Dumbbell,
   History,
   Home,
+  Heart,
   IndianRupee,
   LogOut,
   Menu,
   MessageSquare,
   QrCode,
+  Receipt,
   ScanLine,
   ShoppingBag,
+  ShoppingCart,
   Sparkles,
   TrendingUp,
   Trophy,
@@ -43,6 +46,9 @@ const NAV = [
   { href: "/member/onboarding", labelKey: "onboarding", icon: User },
   { href: "/member/membership", labelKey: "membership", icon: IndianRupee },
   { href: "/member/store", labelKey: "store", icon: ShoppingBag },
+  { href: "/member/store?tab=cart", labelKey: "cart", icon: ShoppingCart },
+  { href: "/member/store?tab=orders", labelKey: "myOrders", icon: Receipt },
+  { href: "/member/store?tab=wishlist", labelKey: "wishlist", icon: Heart },
   { href: "/member/qr", labelKey: "checkinQr", icon: QrCode },
 { href: "/member/scan", labelKey: "scanGate", icon: ScanLine },
   { href: "/member/attendance", labelKey: "attendance", icon: CalendarClock },
@@ -50,6 +56,14 @@ const NAV = [
   { href: "/member/wearables", labelKey: "wearables", icon: Activity },
   { href: "/member/profile", labelKey: "profile", icon: User },
 ] as const;
+
+/** Sidebar menu groups: Product = store-related items, everything else = Gym. */
+const PRODUCT_HREFS = new Set<string>([
+  "/member/store",
+  "/member/store?tab=cart",
+  "/member/store?tab=orders",
+  "/member/store?tab=wishlist",
+]);
 
 export default function MemberChrome({
   userName,
@@ -69,6 +83,9 @@ export default function MemberChrome({
   const L = normalizeLang(lang);
   const pathname = usePathname();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [menuTab, setMenuTab] = useState<"gym" | "product">(() =>
+    pathname.startsWith("/member/store") ? "product" : "gym"
+  );
   const initials = userName
     .split(" ")
     .map((p) => p[0])
@@ -128,10 +145,42 @@ export default function MemberChrome({
         <p className="px-2 pb-2 text-[10px] font-bold tracking-[0.18em] text-os-muted uppercase">
           {t(L, "menu")}
         </p>
+        {/* Gym | Product switch - matches Admin Panel style */}
+        <div className="mb-3 grid grid-cols-2 gap-1 rounded-xl border border-os-line bg-os-surface-inset/80 p-1">
+          {(
+            [
+              { id: "gym", label: "Gym", icon: Dumbbell },
+              { id: "product", label: "Product", icon: ShoppingBag },
+            ] as const
+          ).map((g) => {
+            const GIcon = g.icon;
+            const active = menuTab === g.id;
+            return (
+              <button
+                key={g.id}
+                type="button"
+                onClick={() => setMenuTab(g.id)}
+                aria-pressed={active}
+                className={cn(
+                  "inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-[11px] font-semibold transition-all",
+                  active
+                    ? "bg-gradient-to-b from-os-accent to-[#0070d6] text-white shadow-[0_2px_10px_rgba(10,140,255,0.35)]"
+                    : "text-os-muted hover:bg-os-raised/60 hover:text-os-text"
+                )}
+              >
+                <GIcon className="h-3 w-3 shrink-0" />
+                <span>{g.label}</span>
+              </button>
+            );
+          })}
+        </div>
         <div className="space-y-1">
-          {NAV.map((item) => {
-            const isActive =
-              pathname === item.href || pathname.startsWith(`${item.href}/`);
+          {NAV.filter((item) =>
+            menuTab === "product" ? PRODUCT_HREFS.has(item.href) : !PRODUCT_HREFS.has(item.href)
+          ).map((item) => {
+            const isActive = item.href.includes("?")
+              ? false
+              : pathname === item.href || pathname.startsWith(`${item.href}/`);
             return (
               <Link
                 key={item.href}

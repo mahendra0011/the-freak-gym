@@ -11,6 +11,8 @@ import {
   stockReservations,
   storeBrands,
   storeCategories,
+  storeCustomers,
+  storeLoyaltyLedger,
   wishlist,
 } from "@/lib/db/schema";
 import { getStoreSettings, toNum } from "@/lib/os/store/core";
@@ -186,11 +188,27 @@ export async function GET(req: Request) {
         .orderBy(asc(storeBrands.name));
 
       const settings = await getStoreSettings(gymId, tx);
+      let loyaltyBalancePoints = 0;
+      if (mem) {
+        const [cust] = await tx
+          .select({ id: storeCustomers.id })
+          .from(storeCustomers)
+          .where(and(eq(storeCustomers.gymId, gymId), eq(storeCustomers.memberId, mem.id)))
+          .limit(1);
+        if (cust) {
+          const [bal] = await tx
+            .select({ bal: sql<number>`coalesce(sum(${storeLoyaltyLedger.points}), 0)::int` })
+            .from(storeLoyaltyLedger)
+            .where(and(eq(storeLoyaltyLedger.gymId, gymId), eq(storeLoyaltyLedger.customerId, cust.id)));
+          loyaltyBalancePoints = Number(bal?.bal ?? 0);
+        }
+      }
       return {
         items,
         categories: cats.filter((c) => c.id && c.name),
         brands: brands.filter((b) => b.id && b.name),
-        payment: { storeName: settings.name, upiId: settings.upiId, upiQrUrl: settings.upiQrUrl },
+        payment: { storeName: settings.name, upiId: settings.upiId, upiQrUrl: settings.upiQrUrl, pickupInstructions: settings.orderPickupInstructions },
+        loyalty: { enabled: settings.loyaltyEnabled, balance: loyaltyBalancePoints, pointsPerRupee: settings.pointsPerRupee },
       };
     });
     // Stock back aaya to "notify me" walon ko alert (best-effort).

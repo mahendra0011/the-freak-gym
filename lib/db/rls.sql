@@ -391,7 +391,7 @@ declare t text;
 begin
   foreach t in array array[
     'orders', 'order_items', 'order_payments', 'order_status_history', 'stock_reservations',
-    'wishlist', 'product_notify_requests', 'product_reviews'
+    'wishlist', 'product_notify_requests', 'product_reviews', 'store_coupons'
   ] loop
     execute format('alter table %I enable row level security', t);
     execute format('drop policy if exists %I on %I', t || '_tenant', t);

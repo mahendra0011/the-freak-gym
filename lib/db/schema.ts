@@ -2161,6 +2161,8 @@ export const orders = pgTable(
     status: text("status").notNull().default("payment_pending"),
     paymentStatus: text("payment_status").notNull().default("pending"),
     fulfillmentType: text("fulfillment_type").notNull().default("pickup"),
+    deliveryAddress: text("delivery_address"),
+    deliveryCharge: numeric("delivery_charge", { precision: 12, scale: 2 }).notNull().default("0"),
     subtotal: numeric("subtotal", { precision: 12, scale: 2 }).notNull().default("0"),
     discount: numeric("discount", { precision: 12, scale: 2 }).notNull().default("0"),
     tax: numeric("tax", { precision: 12, scale: 2 }).notNull().default("0"),
@@ -2177,6 +2179,9 @@ export const orders = pgTable(
     completedAt: timestamp("completed_at", { withTimezone: true }),
     cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
     saleId: uuid("sale_id").references(() => sales.id, { onDelete: "set null" }),
+    couponId: uuid("coupon_id").references(() => storeCoupons.id, { onDelete: "set null" }),
+    couponCode: text("coupon_code"),
+    loyaltyPoints: integer("loyalty_points").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
@@ -2334,6 +2339,31 @@ export const productReviews = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index("product_reviews_product_idx").on(t.productId, t.createdAt)]
+);
+
+export const storeCoupons = pgTable(
+  "store_coupons",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    code: text("code").notNull(),
+    description: text("description"),
+    discountType: text("discount_type").notNull().default("percent"),
+    value: numeric("value", { precision: 12, scale: 2 }).notNull(),
+    minOrderAmount: numeric("min_order_amount", { precision: 12, scale: 2 }).notNull().default("0"),
+    maxDiscount: numeric("max_discount", { precision: 12, scale: 2 }),
+    usageLimit: integer("usage_limit"),
+    usedCount: integer("used_count").notNull().default(0),
+    startsAt: timestamp("starts_at", { withTimezone: true }),
+    endsAt: timestamp("ends_at", { withTimezone: true }),
+    active: boolean("active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  },
+  (t) => [index("store_coupons_gym_idx").on(t.gymId, t.active)]
 );
 
 export const planFreeProducts = pgTable(
