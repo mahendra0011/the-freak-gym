@@ -102,15 +102,15 @@ export default function InventoryBoard({
         qtyChange: num(i.qtyChange, 0),
         note: i.note.trim() || null,
       }));
-    if (items.length === 0) return r.setError("Kam se kam ek item mein product + non-zero qty change daalo");
+    if (items.length === 0) return r.setError("Kam se kam ek item in product + non-zero qty change add");
     for (const it of items) {
       const p = getProduct(it.productId);
-      if (p?.hasVariants && !it.variantId) return r.setError(`"${p.name}" ke liye variant select karo`);
+      if (p?.hasVariants && !it.variantId) return r.setError(`"${p.name}" for variant select`);
     }
     await r.run(
       () => createAdjustmentAction({ reason: adjReason, note: adjNote.trim() || null, items }),
       {
-        success: "Adjustment save ho gaya",
+        success: "Adjustment save is done",
         onOk: () => {
           setAdjOpen(false);
           setAdjItems([{ key: `a${Date.now()}`, productId: "", variantId: "", qtyChange: "", note: "" }]);
@@ -124,13 +124,13 @@ export default function InventoryBoard({
     const items = countItems
       .filter((i) => i.productId && i.countedQty.trim() !== "")
       .map((i) => ({ productId: i.productId, variantId: i.variantId || null, countedQty: Math.max(0, num(i.countedQty, 0)) }));
-    if (items.length === 0) return r.setError("Kam se kam ek product ki counted quantity daalo");
+    if (items.length === 0) return r.setError("Kam se kam ek product ki counted quantity add");
     for (const it of items) {
       const p = getProduct(it.productId);
-      if (p?.hasVariants && !it.variantId) return r.setError(`"${p.name}" ke liye variant select karo`);
+      if (p?.hasVariants && !it.variantId) return r.setError(`"${p.name}" for variant select`);
     }
     await r.run(() => createStockCountAction({ note: countNote.trim() || null, items }), {
-      success: "Stock count save ho gaya — review karke approve karo",
+      success: "Stock count save is done — review and approve do",
       onOk: () => {
         setCountOpen(false);
         setCountItems([{ key: `c${Date.now()}`, productId: "", variantId: "", countedQty: "" }]);
@@ -184,7 +184,7 @@ export default function InventoryBoard({
         <>
           <SectionCard
             title="Expiring / expired batches (FEFO)"
-            desc="Sale hamesha earliest expiry wale batch se pehle nikalti hai."
+            desc="Sale hamesha earliest expiry wale batch se first nikalti is."
             action={
               <select value={expDays} onChange={(e) => setExpDays(num(e.target.value, 90))} className="os-select w-36">
                 <option value={30}>Next 30 days</option>
@@ -196,7 +196,7 @@ export default function InventoryBoard({
             }
           >
             {expiring.length === 0 ? (
-              <p className="px-4 py-6 text-center text-[12px] text-os-muted">Is window mein koi batch expire nahi ho raha 👍</p>
+              <p className="px-4 py-6 text-center text-[12px] text-os-muted">Is window in any batch expire not ho raha 👍</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[620px] text-left text-[12px]">
@@ -238,9 +238,9 @@ export default function InventoryBoard({
             )}
           </SectionCard>
 
-          <SectionCard title="All live batches" desc="Stock sirf purchase, opening stock, adjustment, sale/return se badalta hai.">
+          <SectionCard title="All live batches" desc="Stock only purchase, opening stock, adjustment, sale/return se badalta is.">
             {batches.length === 0 ? (
-              <p className="px-4 py-6 text-center text-[12px] text-os-muted">Koi stock batch nahi — Purchase entry ya product opening stock se batch banega.</p>
+              <p className="px-4 py-6 text-center text-[12px] text-os-muted">any stock batch not — Purchase entry ya product opening stock se batch banega.</p>
             ) : (
               <div className="max-h-[420px] overflow-auto">
                 <table className="w-full min-w-[620px] text-left text-[12px]">
@@ -277,9 +277,9 @@ export default function InventoryBoard({
       )}
 
       {tab === "adjustments" && (
-        <SectionCard title="Stock adjustments" desc={`Large adjustment (> ${largeAdjustmentQty} qty) staff ke liye approval par jaata hai.`}>
+        <SectionCard title="Stock adjustments" desc={`Large adjustment (> ${largeAdjustmentQty} qty) staff for approval par is.`}>
           {adjustments.length === 0 ? (
-            <p className="px-4 py-8 text-center text-[12px] text-os-muted">Koi adjustment nahi. Damage/expiry/loss yahan se record karo.</p>
+            <p className="px-4 py-8 text-center text-[12px] text-os-muted">any adjustment not. Damage/expiry/loss yahan se record do.</p>
           ) : (
             <ul className="divide-y divide-os-line/70">
               {adjustments.map((a) => (
@@ -298,10 +298,10 @@ export default function InventoryBoard({
                       <StatusTag status={a.status} />
                       {a.status === "pending" && canAdjust && (
                         <>
-                          <Btn variant="success" disabled={r.busy} onClick={() => void r.run(() => decideAdjustmentAction(a.id, true), { success: "Adjustment approve ho gaya" })}>
+                          <Btn variant="success" disabled={r.busy} onClick={() => void r.run(() => decideAdjustmentAction(a.id, true), { success: "Adjustment approve is done" })}>
                             <Check className="h-3.5 w-3.5" /> Approve
                           </Btn>
-                          <Btn variant="danger" disabled={r.busy} onClick={() => void r.run(() => decideAdjustmentAction(a.id, false), { success: "Adjustment reject ho gaya" })}>
+                          <Btn variant="danger" disabled={r.busy} onClick={() => void r.run(() => decideAdjustmentAction(a.id, false), { success: "Adjustment reject is done" })}>
                             <X className="h-3.5 w-3.5" /> Reject
                           </Btn>
                         </>
@@ -323,9 +323,9 @@ export default function InventoryBoard({
       )}
 
       {tab === "counts" && (
-        <SectionCard title="Physical stock counts" desc="Count save karo → review → approve karne par variance adjustment auto-ban jaata hai.">
+        <SectionCard title="Physical stock counts" desc="Count save → review → approve to par variance adjustment auto-ban is.">
           {counts.length === 0 ? (
-            <p className="px-4 py-8 text-center text-[12px] text-os-muted">Koi stock count nahi. Mahine ke end mein physical count karo.</p>
+            <p className="px-4 py-8 text-center text-[12px] text-os-muted">any stock count not. Mahine ke end in physical count do.</p>
           ) : (
             <ul className="divide-y divide-os-line/70">
               {counts.map((c) => {
@@ -343,10 +343,10 @@ export default function InventoryBoard({
                         <StatusTag status={c.status} />
                         {(c.status === "review" || c.status === "counting") && canCount && (
                           <>
-                            <Btn variant="success" disabled={r.busy} onClick={() => void r.run(() => decideStockCountAction(c.id, true), { success: "Count approve ho gaya — variance adjust ho gaya" })}>
+                            <Btn variant="success" disabled={r.busy} onClick={() => void r.run(() => decideStockCountAction(c.id, true), { success: "Count approve is done — variance adjust is done" })}>
                               <Check className="h-3.5 w-3.5" /> Approve
                             </Btn>
-                            <Btn variant="danger" disabled={r.busy} onClick={() => void r.run(() => decideStockCountAction(c.id, false), { success: "Count cancel ho gaya" })}>
+                            <Btn variant="danger" disabled={r.busy} onClick={() => void r.run(() => decideStockCountAction(c.id, false), { success: "Count cancel is done" })}>
                               <X className="h-3.5 w-3.5" /> Cancel
                             </Btn>
                           </>
@@ -373,7 +373,7 @@ export default function InventoryBoard({
       {tab === "movements" && (
         <SectionCard title="Stock movement ledger" desc="Append-only: opening, purchase, sale, returns, adjustment, count.">
           {movements.length === 0 ? (
-            <p className="px-4 py-8 text-center text-[12px] text-os-muted">Koi movement nahi.</p>
+            <p className="px-4 py-8 text-center text-[12px] text-os-muted">any movement not.</p>
           ) : (
             <div className="max-h-[520px] overflow-auto">
               <table className="w-full min-w-[680px] text-left text-[12px]">
@@ -512,7 +512,7 @@ export default function InventoryBoard({
           <Field label="Note">
             <input value={countNote} onChange={(e) => setCountNote(e.target.value)} placeholder="e.g. Month-end count — shelf A" className={inputCls} />
           </Field>
-          <p className="text-[11px] text-os-muted">System qty auto-compare hogi; approve karne par difference ka adjustment ban jayega.</p>
+          <p className="text-[11px] text-os-muted">System qty auto-compare will be; approve to par difference ka adjustment ban jayega.</p>
           {countItems.map((it) => {
             const p = getProduct(it.productId);
             const sysQty = it.variantId && p ? p.variants.find((v) => v.id === it.variantId)?.stock ?? 0 : p?.stock ?? 0;

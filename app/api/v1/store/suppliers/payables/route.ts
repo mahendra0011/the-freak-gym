@@ -33,6 +33,6 @@ export async function GET(req: Request) {
       },
     });
   } catch (e) {
-    return storeApiError(e, "Payables load nahi hue");
+    return storeApiError(e, "Payables failed to load");
   }
 }

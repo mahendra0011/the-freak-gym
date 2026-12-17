@@ -20,9 +20,9 @@ export default async function StoreDashboardPage({
   if (!user.gymId || !isDbConfigured()) {
     return (
       <div className="mx-auto max-w-7xl space-y-5">
-        <ModuleHeader title="Store Dashboard" desc="Store module ke liye gym account + database zaroori hai." />
+        <ModuleHeader title="Store Dashboard" desc="Store module for gym account + database is required." />
         <Panel>
-          <Empty title="Store data available nahi hai" hint="Ye account kisi gym se linked nahi hai ya database configure nahi hai." />
+          <Empty title="Store data is not available" hint="Ye account kisi gym se linked not is ya database configure not is." />
         </Panel>
       </div>
     );
@@ -122,7 +122,7 @@ export default async function StoreDashboardPage({
       <div className="grid gap-4 lg:grid-cols-3">
         <Panel title="Recent bills" className="lg:col-span-2">
           {d.recentSales.length === 0 ? (
-            <Empty title="Abhi koi store bill nahi hai" hint="Pehla bill POS se banao." />
+            <Empty title="now any store bill not is" hint="Pehla bill POS se banao." />
           ) : (
             <Table head={["Invoice", "Customer", "Total", "Status", "Time"]}>
               {d.recentSales.map((s) => (
@@ -147,7 +147,7 @@ export default async function StoreDashboardPage({
         <div className="space-y-4">
           <Panel title="Top products">
             {d.topProducts.length === 0 ? (
-              <Empty title="Koi sale data nahi" />
+              <Empty title="any sale data not" />
             ) : (
               <ul className="divide-y divide-os-line/70">
                 {d.topProducts.map((p) => (
@@ -164,7 +164,7 @@ export default async function StoreDashboardPage({
           </Panel>
           <Panel title="Payment split">
             {d.paymentSplit.length === 0 ? (
-              <Empty title="Koi payment nahi" />
+              <Empty title="any payment not" />
             ) : (
               <ul className="divide-y divide-os-line/70">
                 {d.paymentSplit.map((m) => (

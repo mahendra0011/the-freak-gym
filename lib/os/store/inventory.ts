@@ -97,7 +97,7 @@ export async function applyStockChange(
     variant = variants.find((v) => v.id === variantId) ?? null;
     if (!variant) throw new StoreError("VARIANT_NOT_FOUND", "Product variant not found", 404);
   } else if (hasVariants) {
-    throw new StoreError("VARIANT_REQUIRED", `"${product.name}" ke liye variant select karo`, 422);
+    throw new StoreError("VARIANT_REQUIRED", `"${product.name}" for variant select`, 422);
   }
 
   const currentStock = toNum(variant ? variant.stock : product.stock);
@@ -135,7 +135,7 @@ export async function applyStockChange(
           and(
             eq(stockBatches.id, batchId),
             eq(stockBatches.gymId, gymId),
-            // Batch isi product/variant ka hona chahiye - warna stock reconcile hi nahi hoga.
+            // Batch isi product/variant ka hona is required - otherwise stock reconcile hi not will be.
             eq(stockBatches.productId, product.id),
             variantId ? eq(stockBatches.variantId, variantId) : isNull(stockBatches.variantId)
           )
@@ -203,9 +203,9 @@ export async function applyStockChange(
 
   // Stock out: FEFO (earliest expiry first, no-expiry last), or a single given lot.
   const today = todayIST();
-  // Expired lots sirf FEFO sale/count-out me skip karo. Explicit batch (purchase
-  // return/cancel) aur adjustment (expiry write-off) ko expired stock bhi chhune do,
-  // warna expired maal system se kabhi nikal hi nahi sakta.
+  // Expired lots only FEFO sale/count-out me skip do. Explicit batch (purchase
+  // return/cancel) aur adjustment (expiry write-off) ko expired stock also chhune do,
+  // otherwise expired maal system se kabhi nikal hi not can.
   const skipExpired = !change.batchId && change.type !== "adjustment" && change.type !== "purchase_return";
   const lots = await tx
     .select()
@@ -261,7 +261,7 @@ export async function applyStockChange(
   }
 
   if (sellable < absQty && !product.allowNegativeStock) {
-    throw new StoreError("INSUFFICIENT_STOCK", `"${product.name}" ka stock kam hai (available ${sellable})`, 409, {
+    throw new StoreError("INSUFFICIENT_STOCK", `"${product.name}" ka stock kam is (available ${sellable})`, 409, {
       productId: product.id,
       available: sellable,
       required: absQty,
@@ -324,7 +324,7 @@ export async function applyStockChange(
     remaining = 0;
   }
   if (remaining > 0) {
-    throw new StoreError("INSUFFICIENT_STOCK", `"${product.name}" ka stock kam hai`, 409);
+    throw new StoreError("INSUFFICIENT_STOCK", `"${product.name}" ka stock kam is`, 409);
   }
 
   const finalStock = currentStock - absQty;
@@ -490,10 +490,10 @@ export async function createStockAdjustment(
   actor: ActorCtx,
   input: { reason: "damaged" | "expired" | "lost" | "count_mismatch" | "sample" | "other"; note?: string | null; items: AdjustmentItemInput[] }
 ): Promise<{ id: string; status: "pending" | "approved" }> {
-  if (!input.items.length) throw new StoreError("EMPTY", "Kam se kam ek item add karo", 422);
+  if (!input.items.length) throw new StoreError("EMPTY", "Kam se kam ek item add", 422);
   for (const it of input.items) {
     if (!it.productId || !Number.isFinite(it.qtyChange) || it.qtyChange === 0) {
-      throw new StoreError("INVALID_ITEM", "Har item mein product aur non-zero qty change chahiye", 422);
+      throw new StoreError("INVALID_ITEM", "Har item in product aur non-zero qty change is required", 422);
     }
   }
   return withTenant(gymId, async (tx) => {
@@ -559,10 +559,10 @@ export async function decideStockAdjustment(
       .limit(1)
       .for("update");
     if (!adj) throw new StoreError("NOT_FOUND", "Adjustment not found", 404);
-    if (adj.status !== "pending") throw new StoreError("ALREADY_DECIDED", "Ye adjustment already decide ho chuka hai", 409);
+    if (adj.status !== "pending") throw new StoreError("ALREADY_DECIDED", "Ye adjustment already decide has already been done", 409);
     // Maker-checker: jisne adjustment banayi wo khud approve na kar sake (owner exempt).
     if (!actor.isOwner && adj.createdBy === actor.userId) {
-      throw new StoreError("SELF_APPROVAL", "Apni banayi adjustment khud approve nahi kar sakte - owner se approve karwao", 403);
+      throw new StoreError("SELF_APPROVAL", "Apni banayi adjustment khud approve cannot - owner se approve karwao", 403);
     }
     if (!approve) {
       await tx
@@ -660,7 +660,7 @@ export async function createStockCount(
   actor: ActorCtx,
   input: { note?: string | null; items: { productId: string; variantId?: string | null; countedQty: number }[] }
 ): Promise<{ id: string }> {
-  if (!input.items.length) throw new StoreError("EMPTY", "Count ke liye kam se kam ek item chahiye", 422);
+  if (!input.items.length) throw new StoreError("EMPTY", "Count for kam se kam ek item is required", 422);
   return withTenant(gymId, async (tx) => {
     const settings = await getStoreSettings(gymId, tx);
     const countNo = await nextDocNo(tx, gymId, "stock_count", settings.prefixCount);
@@ -721,11 +721,11 @@ export async function decideStockCount(
       .for("update");
     if (!count) throw new StoreError("NOT_FOUND", "Stock count not found", 404);
     if (count.status !== "review" && count.status !== "counting") {
-      throw new StoreError("ALREADY_DECIDED", "Ye count already decide ho chuka hai", 409);
+      throw new StoreError("ALREADY_DECIDED", "Ye count already decide has already been done", 409);
     }
     // Maker-checker: jisne count start kiya wo khud approve na kar sake (owner exempt).
     if (!actor.isOwner && count.startedBy === actor.userId) {
-      throw new StoreError("SELF_APPROVAL", "Apna start kiya count khud approve nahi kar sakte - owner se karwao", 403);
+      throw new StoreError("SELF_APPROVAL", "Apna start kiya count khud approve cannot - owner se karwao", 403);
     }
     if (!approve) {
       await tx.update(stockCounts).set({ status: "cancelled", updatedAt: new Date() }).where(eq(stockCounts.id, id));

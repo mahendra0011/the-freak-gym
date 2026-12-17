@@ -17,7 +17,7 @@ export default async function StorePendingDuesPage() {
     return (
       <div className="mx-auto max-w-7xl space-y-5">
         <ModuleHeader title="Pending Dues" desc="Customer udhaar aur recovery." />
-        <Panel><Empty title="Dues available nahi hain" hint="Gym account + database configuration zaroori hai." /></Panel>
+        <Panel><Empty title="Dues available not are" hint="Gym account + database configuration is required." /></Panel>
       </div>
     );
   }

@@ -154,7 +154,7 @@ function computeStaffOverrides(
 ): Permission[] | null {
   let perms: Permission[];
   if (selectedSections) {
-    // Explicit [] = owner ne sab sections hata diye -> kuch bhi mat do (fail-closed).
+    // Explicit [] = owner ne sab sections hata diye -> something also mat do (fail-closed).
     const set = new Set<Permission>();
     for (const sec of selectedSections) {
       for (const p of SECTION_TO_PERMS[sec] ?? []) set.add(p);

@@ -23,7 +23,7 @@ export default async function StorePosPage({
       <div className="mx-auto max-w-7xl space-y-5">
         <ModuleHeader title="POS Billing" desc="Store ka fast billing counter." />
         <Panel>
-          <Empty title="POS available nahi hai" hint="Gym account + database configuration zaroori hai." />
+          <Empty title="POS is not available" hint="Gym account + database configuration is required." />
         </Panel>
       </div>
     );
@@ -42,7 +42,7 @@ export default async function StorePosPage({
     <div className="mx-auto max-w-[1500px] space-y-4">
       <ModuleHeader
         title="POS Billing"
-        desc="Product search / barcode scan → cart → split payment, udhaar ya credit note ke saath bill complete karo."
+        desc="Product search / barcode scan → cart → split payment, udhaar ya credit note ke saath bill complete do."
         action={
           <div className="flex flex-wrap gap-2">
             <Link href="/owner/store/sales" className="os-btn os-btn-secondary os-btn-sm">Sales</Link>

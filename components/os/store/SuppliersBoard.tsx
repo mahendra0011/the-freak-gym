@@ -112,7 +112,7 @@ export default function SuppliersBoard({
     const payload = payloadOf(d);
     const res = await r.run(
       () => (editId ? updateSupplierAction(editId, payload) : createSupplierAction(payload)),
-      { success: editId ? "Supplier update ho gaya" : "Supplier add ho gaya", refresh: false }
+      { success: editId ? "Supplier update is done" : "Supplier add is done", refresh: false }
     );
     if (res !== null || !r.error) {
       setFormOpen(false);
@@ -121,8 +121,8 @@ export default function SuppliersBoard({
   }
 
   async function remove(s: SupplierListRow) {
-    if (!confirm(`Supplier "${s.name}" delete karna hai?`)) return;
-    const res = await r.run(() => deleteSupplierAction(s.id), { success: "Supplier delete ho gaya", refresh: false });
+    if (!confirm(`Supplier "${s.name}" delete do is?`)) return;
+    const res = await r.run(() => deleteSupplierAction(s.id), { success: "Supplier delete is done", refresh: false });
     if (res !== null || !r.error) router.refresh();
   }
 
@@ -136,7 +136,7 @@ export default function SuppliersBoard({
   async function submitPay() {
     if (!payFor) return;
     const amount = num(pay.amount, 0);
-    if (!(amount > 0)) return r.setError("Amount 0 se zyada hona chahiye");
+    if (!(amount > 0)) return r.setError("Amount 0 se zyada hona is required");
     const res = await r.run(
       () =>
         createSupplierPaymentAction({
@@ -147,7 +147,7 @@ export default function SuppliersBoard({
           reference: pay.reference.trim() || null,
           note: pay.note.trim() || null,
         }),
-      { success: "Supplier payment record ho gaya", refresh: false }
+      { success: "Supplier payment record is done", refresh: false }
     );
     if (res) {
       setPayFor(null);
@@ -179,7 +179,7 @@ export default function SuppliersBoard({
       <SectionCard title={`Suppliers (${filtered.length})`}>
         {filtered.length === 0 ? (
           <p className="px-4 py-10 text-center text-[12.5px] text-os-muted">
-            {suppliers.length === 0 ? "Koi supplier nahi — pehla supplier add karo (e.g. local supplement distributor)." : "Koi supplier match nahi hua."}
+            {suppliers.length === 0 ? "any supplier not — pehla supplier add (e.g. local supplement distributor)." : "any supplier match not done."}
           </p>
         ) : (
           <div className="overflow-x-auto">
@@ -241,9 +241,9 @@ export default function SuppliersBoard({
         )}
       </SectionCard>
 
-      <SectionCard title="Recent supplier payments" desc="Payments yahan se record hote hain; purchase bill ke against allocation automated FIFO hai (unallocated advance ban jaata hai).">
+      <SectionCard title="Recent supplier payments" desc="Payments yahan se record hote are; purchase bill ke against allocation automated FIFO is (unallocated advance ban is).">
         {payments.length === 0 ? (
-          <p className="px-4 py-8 text-center text-[12px] text-os-muted">Koi supplier payment nahi.</p>
+          <p className="px-4 py-8 text-center text-[12px] text-os-muted">any supplier payment not.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-left text-[12px]">
@@ -304,7 +304,7 @@ export default function SuppliersBoard({
             <Field label="Email">
               <input value={d.email} onChange={(e) => setD({ ...d, email: e.target.value })} inputMode="email" className={inputCls} />
             </Field>
-            <Field label="GSTIN" hint="15-char GSTIN (optional) — inter-state IGST ke liye state code bhi daalo">
+            <Field label="GSTIN" hint="15-char GSTIN (optional) — inter-state IGST for state code also add">
               <input value={d.gstin} onChange={(e) => setD({ ...d, gstin: e.target.value.toUpperCase() })} placeholder="27ABCDE1234F1Z5" className={inputCls} />
             </Field>
             <Field label="State code" hint="e.g. 27 = Maharashtra, 07 = Delhi">
@@ -370,7 +370,7 @@ export default function SuppliersBoard({
               </Field>
             </div>
             <p className="text-[11px] text-os-muted">
-              Payment pehle purane due bills mein automatically allocate hoti hai; extra amount supplier advance ban jaati hai.
+              Payments are automatically allocated to the oldest due bills first; any extra amount becomes a supplier advance.
             </p>
           </div>
         )}

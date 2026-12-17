@@ -25,7 +25,7 @@ export default async function NewPurchasePage({
     return (
       <div className="mx-auto max-w-6xl space-y-5">
         <ModuleHeader title="New Purchase" desc="Supplier se stock kharido — batch, expiry aur landed cost ke saath." />
-        <Panel><Empty title="Available nahi hai" hint="Gym account + database configuration zaroori hai." /></Panel>
+        <Panel><Empty title="is not available" hint="Gym account + database configuration is required." /></Panel>
       </div>
     );
   }
@@ -82,7 +82,7 @@ export default async function NewPurchasePage({
     <div className="mx-auto max-w-6xl space-y-5">
       <ModuleHeader
         title="New Purchase"
-        desc="Supplier bill entry karo — stock batch-wise add hoga, weighted average cost update hoga aur supplier payable track hoga."
+        desc="Supplier bill entry do — stock batch-wise add will be, weighted average cost update will be aur supplier payable track will be."
         action={
           <div className="flex flex-wrap gap-2">
             <Link href="/owner/store/suppliers" className="os-btn os-btn-secondary os-btn-sm">Suppliers</Link>
@@ -93,8 +93,8 @@ export default async function NewPurchasePage({
       {supplierOpts.length === 0 ? (
         <Panel>
           <Empty
-            title="Pehle supplier add karo"
-            hint="Purchase ke liye kam se kam ek supplier chahiye. Suppliers page par jaake supplier add karo."
+            title="first supplier add"
+            hint="Purchase for kam se kam ek supplier is required. Suppliers page par jaake supplier add."
           />
           <div className="flex justify-center pb-6">
             <Link href="/owner/store/suppliers" className="os-btn os-btn-primary os-btn-sm">Go to suppliers</Link>

@@ -18,7 +18,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
     return (
       <div className="mx-auto max-w-7xl space-y-5">
         <ModuleHeader title="Customer" desc="Ledger, bills aur credit notes." />
-        <Panel><Empty title="Customer available nahi hai" hint="Gym account + database configuration zaroori hai." /></Panel>
+        <Panel><Empty title="Customer is not available" hint="Gym account + database configuration is required." /></Panel>
       </div>
     );
   }
@@ -118,7 +118,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
 
       <Panel title="Running ledger" action={<span className="text-[11px] text-os-muted">Closing due {formatINR(closingDue)}</span>}>
         {ledger.length === 0 ? (
-          <Empty title="Koi ledger entry nahi" hint="Bills, payments ya returns hone par entries aayengi." />
+          <Empty title="any ledger entry not" hint="Bills, payments ya returns hone par entries aayengi." />
         ) : (
           <Table head={["Date", "Type", "Ref", "Note", "Amount", "Balance"]}>
             {ledger.map((e, idx) => (
@@ -141,7 +141,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
 
       <Panel title="Bills" action={<Link href="/owner/store/sales" className="text-[11px] font-semibold text-os-accent hover:underline">All sales →</Link>}>
         {sales.length === 0 ? (
-          <Empty title="Koi bill nahi" hint="Is customer ka pehla bill POS se banao." />
+          <Empty title="any bill not" hint="Is customer ka pehla bill POS se banao." />
         ) : (
           <Table head={["Invoice", "Date", "Status", "Items", "Total", "Paid", "Due", ""]}>
             {sales.map((s) => (
@@ -164,7 +164,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
 
       <Panel title="Favourite products" action={<span className="text-[11px] text-os-muted">Most purchased</span>}>
         {favourites.length === 0 ? (
-          <Empty title="Abhi koi purchase nahi" hint="Bills hone par sabse zyada kharide gaye products yahan dikhenge." />
+          <Empty title="now any purchase not" hint="Bills hone par sabse zyada kharide gaye products yahan dikhenge." />
         ) : (
           <Table head={["Product", "Qty bought", "Amount"]}>
             {favourites.map((p) => (
@@ -180,7 +180,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
 
       <Panel title="Credit notes" action={<Link href="/owner/store/credit-notes" className="text-[11px] font-semibold text-os-accent hover:underline">All credit notes →</Link>}>
         {notes.length === 0 ? (
-          <Empty title="Koi credit note nahi" hint="Refunds ya goodwill credit yahan dikhenge." />
+          <Empty title="any credit note not" hint="Refunds ya goodwill credit yahan dikhenge." />
         ) : (
           <Table head={["Credit note", "Date", "Amount", "Used", "Balance", "Expiry", ""]}>
             {notes.map((n) => (

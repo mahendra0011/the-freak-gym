@@ -88,6 +88,6 @@ export async function GET(req: Request) {
     return NextResponse.json(data);
   } catch (e) {
     console.error("[member/store/purchases]", e);
-    return NextResponse.json({ code: "ERROR", message: "Purchases load nahi hue" }, { status: 500 });
+    return NextResponse.json({ code: "ERROR", message: "Purchases failed to load" }, { status: 500 });
   }
 }

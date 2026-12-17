@@ -31,7 +31,7 @@ export default function About() {
             trigger: sectionRef.current,
             start: "top bottom",
             end: "bottom top",
-            scrub: 0.5, // 1:1 scrub micro-jank dikhta hai; 0.5 se smooth
+            scrub: 0.5, // 1:1 scrub shows micro-jank; 0.5 is smoother
           },
         });
       }

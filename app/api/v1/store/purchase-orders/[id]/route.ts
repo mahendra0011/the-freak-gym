@@ -20,7 +20,7 @@ export async function GET(_req: Request, { params }: Ctx) {
     if (!po) return apiError(404, "NOT_FOUND", "Purchase order not found");
     return okJson(po);
   } catch (e) {
-    return storeApiError(e, "Purchase order load nahi hua");
+    return storeApiError(e, "Purchase order failed to load");
   }
 }
 
@@ -51,11 +51,11 @@ export async function PATCH(req: Request, { params }: Ctx) {
       return { ok: true as const };
     });
     if ("error" in res) {
-      return res.error === 404 ? apiError(404, "NOT_FOUND", "Purchase order not found") : apiError(409, "NOT_DRAFT", "Sirf draft PO edit ho sakta hai");
+      return res.error === 404 ? apiError(404, "NOT_FOUND", "Purchase order not found") : apiError(409, "NOT_DRAFT", "only draft PO edit ho can");
     }
     return okJson({ id });
   } catch (e) {
-    return storeApiError(e, "Purchase order update nahi hua");
+    return storeApiError(e, "Purchase order could not be updated");
   }
 }
 
@@ -82,10 +82,10 @@ export async function DELETE(_req: Request, { params }: Ctx) {
       return { ok: true as const };
     });
     if ("error" in res) {
-      return res.error === 404 ? apiError(404, "NOT_FOUND", "Purchase order not found") : apiError(409, "NOT_DRAFT", "Sirf draft PO delete ho sakta hai");
+      return res.error === 404 ? apiError(404, "NOT_FOUND", "Purchase order not found") : apiError(409, "NOT_DRAFT", "only draft PO delete ho can");
     }
     return okJson({ id, deleted: true });
   } catch (e) {
-    return storeApiError(e, "Purchase order delete nahi hua");
+    return storeApiError(e, "Purchase order could not be deleted");
   }
 }

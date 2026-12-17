@@ -32,7 +32,7 @@ export default function ExpensesBoard({
       const dataUrl = await new Promise<string>((resolve, reject) => {
         const fr = new FileReader();
         fr.onload = () => resolve(String(fr.result ?? ""));
-        fr.onerror = () => reject(new Error("File read nahi hui"));
+        fr.onerror = () => reject(new Error("File read not done"));
         fr.readAsDataURL(file);
       });
       const res = await fetch("/api/v1/media/upload", {
@@ -74,7 +74,7 @@ export default function ExpensesBoard({
 
   async function save() {
     const amount = num(f.amount, 0);
-    if (!(amount > 0)) return r.setError("Amount 0 se zyada hona chahiye");
+    if (!(amount > 0)) return r.setError("Amount 0 se zyada hona is required");
     const payload = {
       category: f.category,
       amount,
@@ -86,7 +86,7 @@ export default function ExpensesBoard({
     };
     const res = await r.run(
       () => (editId ? updateStoreExpenseAction(editId, payload) : createStoreExpenseAction(payload)),
-      { success: editId ? "Expense update ho gaya" : "Expense save ho gaya" }
+      { success: editId ? "Expense update is done" : "Expense save is done" }
     );
     if (res) {
       setOpen(false);
@@ -96,8 +96,8 @@ export default function ExpensesBoard({
   }
 
   async function remove(row: StoreExpenseRow) {
-    if (!confirm(`Expense "${row.category}" (${money2(row.amount)}) delete karna hai?`)) return;
-    await r.run(() => deleteStoreExpenseAction(row.id), { success: "Expense delete ho gaya" });
+    if (!confirm(`Expense "${row.category}" (${money2(row.amount)}) delete do is?`)) return;
+    await r.run(() => deleteStoreExpenseAction(row.id), { success: "Expense delete is done" });
   }
 
   return (
@@ -109,9 +109,9 @@ export default function ExpensesBoard({
         </Btn>
       </div>
 
-      <SectionCard title={`Store expenses — ${monthLabel}`} desc="Sirf store ke expenses yahan dikhte hain; gym ke expenses gym Expenses page par alag rehte hain.">
+      <SectionCard title={`Store expenses — ${monthLabel}`} desc="only store ke expenses yahan dikhte are; gym ke expenses gym Expenses page par alag rehte are.">
         {expenses.length === 0 ? (
-          <p className="px-4 py-10 text-center text-[12.5px] text-os-muted">Is month mein koi store expense nahi. Packaging, rent share, electricity, salary etc. add karo.</p>
+          <p className="px-4 py-10 text-center text-[12.5px] text-os-muted">Is month in any store expense not. Packaging, rent share, electricity, salary etc. add.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[680px] text-left text-[12px]">
@@ -203,7 +203,7 @@ export default function ExpensesBoard({
             <Field label="Notes">
               <input value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} className={inputCls} />
             </Field>
-            <Field label="Bill photo / receipt" className="sm:col-span-2" hint="Optional — image upload karo ya URL daalo">
+            <Field label="Bill photo / receipt" className="sm:col-span-2" hint="Optional — image upload ya URL add">
               <div className="flex items-center gap-2">
                 <input value={f.receiptUrl} onChange={(e) => setF({ ...f, receiptUrl: e.target.value })} placeholder="https://… ya upload" className={inputCls} />
                 <Btn variant="secondary" size="md" disabled={uploading} onClick={() => receiptRef.current?.click()}>

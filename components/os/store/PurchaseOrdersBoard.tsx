@@ -57,14 +57,14 @@ export default function PurchaseOrdersBoard({
   }, 0);
 
   async function submit() {
-    if (!supplierId) return r.setError("Supplier select karo");
+    if (!supplierId) return r.setError("Supplier select");
     const items = lines
       .filter((l) => l.productId && num(l.qty, 0) > 0)
       .map((l) => ({ productId: l.productId, variantId: l.variantId || null, qty: num(l.qty, 0), rate: Math.max(0, num(l.rate, 0)), gstPercent: Math.max(0, num(l.gstPercent, 0)) }));
-    if (items.length === 0) return r.setError("Kam se kam ek product + qty daalo");
+    if (items.length === 0) return r.setError("Kam se kam ek product + qty add");
     for (const it of items) {
       const p = prodMap.get(it.productId);
-      if (p?.hasVariants && !it.variantId) return r.setError(`"${p.name}" ke liye variant select karo`);
+      if (p?.hasVariants && !it.variantId) return r.setError(`"${p.name}" for variant select`);
     }
     await r.run(
       () =>
@@ -76,7 +76,7 @@ export default function PurchaseOrdersBoard({
           items,
         }),
       {
-        success: "Purchase order create ho gaya",
+        success: "Purchase order create is done",
         onOk: () => {
           setOpen(false);
           setSupplierId("");
@@ -106,7 +106,7 @@ export default function PurchaseOrdersBoard({
       {orders.length === 0 ? (
         <SectionCard title="Purchase orders">
           <p className="px-4 py-10 text-center text-[12.5px] text-os-muted">
-            Koi purchase order nahi. Stock khatam hone se pehle supplier ko PO bhejo, phir aane par receive karo.
+            No purchase orders. Send a PO to the supplier before stock runs out, then receive it when it arrives.
           </p>
         </SectionCard>
       ) : (
@@ -124,7 +124,7 @@ export default function PurchaseOrdersBoard({
                     <button
                       type="button"
                       className="os-btn os-btn-secondary os-btn-sm"
-                      title="PO WhatsApp par share karo"
+                      title="PO WhatsApp par share do"
                       onClick={() => {
                         const lines = o.items.map((i) => `- ${i.productName} x${i.qty} @ ₹${i.rate}`).join("\n");
                         const msg = `Purchase Order ${o.poNo}\nSupplier: ${o.supplierName}\n\n${lines}\n\nTotal: ₹${o.total}${o.expectedDate ? `\nExpected: ${o.expectedDate}` : ""}`;
@@ -142,7 +142,7 @@ export default function PurchaseOrdersBoard({
                       PDF
                     </a>
                     {o.status === "draft" && (
-                      <Btn variant="secondary" disabled={r.busy} onClick={() => void setStatus(o.id, "sent", "PO sent mark ho gaya")}>
+                      <Btn variant="secondary" disabled={r.busy} onClick={() => void setStatus(o.id, "sent", "PO sent mark is done")}>
                         <Send className="h-3.5 w-3.5" /> Mark sent
                       </Btn>
                     )}
@@ -152,7 +152,7 @@ export default function PurchaseOrdersBoard({
                       </Link>
                     )}
                     {(o.status === "draft" || o.status === "sent") && (
-                      <Btn variant="ghost" disabled={r.busy} onClick={() => { if (confirm(`PO ${o.poNo} cancel karna hai?`)) void setStatus(o.id, "cancelled", "PO cancel ho gaya"); }}>
+                      <Btn variant="ghost" disabled={r.busy} onClick={() => { if (confirm(`PO ${o.poNo} cancel do is?`)) void setStatus(o.id, "cancelled", "PO cancel is done"); }}>
                         <Ban className="h-3.5 w-3.5 text-os-danger" />
                       </Btn>
                     )}

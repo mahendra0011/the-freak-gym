@@ -34,7 +34,7 @@ const DEMO_DATA: HistoryData = {
 export default async function OwnerHistoryPage() {
   const user = await requireStaff();
   const perms = await currentPermissions(user);
-  // Payments aur audit sirf relevant permission wale staff ko dikhein.
+  // Payments aur audit only relevant permission wale staff ko dikhein.
   const canMoney =
     hasPermission({ role: user.role, perms }, "reports.revenue") ||
     hasPermission({ role: user.role, perms }, "billing.collect");

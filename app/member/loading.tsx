@@ -1,6 +1,6 @@
 /**
- * Slim member-route loading skeleton (pehle full-screen branded loader tha jo
- * har refresh par flash hota tha). Ab sirf halka skeleton dikhta hai.
+ * Slim member-route loading skeleton (first full-screen branded loader was jo
+ * har refresh par flash hota was). Ab only halka skeleton dikhta is.
  */
 export default function MemberLoading() {
   return (

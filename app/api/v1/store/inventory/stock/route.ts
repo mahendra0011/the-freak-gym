@@ -28,6 +28,6 @@ export async function GET(req: Request) {
     };
     return okJson({ items, total: items.length, totals });
   } catch (e) {
-    return storeApiError(e, "Stock load nahi hua");
+    return storeApiError(e, "Stock failed to load");
   }
 }

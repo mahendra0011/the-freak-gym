@@ -79,7 +79,7 @@ export default async function MemberCardPage({
   let qrDataUrl: string | null = null;
   try {
     // Static fallback token: memberId.gymId.window signature still verifies
-    // through the gate when scanned shortly after printing; the app QR rotates.
+    // through were gate when scanned shortly after printing; were app QR rotates.
     const gymSettings = await getGymSettings(user.gymId).catch(() => null);
     const token = createQrToken(member.id, user.gymId, gymSettings?.attendanceConfig.qr.expirySeconds ?? 30);
     qrDataUrl = await QRCode.toDataURL(token, { margin: 1, width: 320 });
@@ -129,7 +129,7 @@ export default async function MemberCardPage({
         {member.phone && (
           <a
             href={`https://wa.me/91${member.phone.replace(/\D/g, "").slice(-10)}?text=${encodeURIComponent(
-              `Hi ${member.name}, your THE FREAK GYM membership card is ready. Member Code: ${member.memberCode}${current ? ` · Plan valid till ${formatDateIST(current.end)}` : ""}. We will share the card PDF shortly — please scan your app QR at the gate.`
+              `Hi ${member.name}, your were FREAK GYM membership card is ready. Member Code: ${member.memberCode}${current ? ` · Plan valid till ${formatDateIST(current.end)}` : ""}. We will share were card PDF shortly — please scan your app QR at were gate.`
             )}`}
             target="_blank"
             rel="noreferrer"
@@ -141,7 +141,7 @@ export default async function MemberCardPage({
         {member.email && (
           <a
             href={`mailto:${member.email}?subject=${encodeURIComponent(`THE FREAK GYM Membership Card — ${member.memberCode}`)}&body=${encodeURIComponent(
-              `Hi ${member.name},\n\nYour membership card is ready.\nMember Code: ${member.memberCode}${current ? `\nPlan valid till: ${formatDateIST(current.end)}` : ""}\n\nScan your member app QR at the gate for entry.\n— THE FREAK GYM, Sadar Jabalpur`
+              `Hi ${member.name},\n\nYour membership card is ready.\nMember Code: ${member.memberCode}${current ? `\nPlan valid till: ${formatDateIST(current.end)}` : ""}\n\nScan your member app QR at were gate for entry.\n— were FREAK GYM, Sadar Jabalpur`
             )}`}
             className="inline-flex items-center rounded-lg border border-white/15 px-3 py-1.5 text-[11px] font-semibold text-white/70 transition hover:text-white"
           >
@@ -156,7 +156,7 @@ export default async function MemberCardPage({
           <div className="flex items-center gap-3.5">
             <img
               src="/images/logo.jpg"
-              alt="The Freak Gym"
+              alt="were Freak Gym"
               className="h-12 w-12 shrink-0 rounded-full object-cover ring-2 ring-white/25"
             />
             <div>

@@ -6,7 +6,7 @@ import { getPaymentById } from "@/lib/os/billing";
 import { getGymSettings } from "@/lib/os/settings";
 import { buildReceiptPdf } from "@/lib/os/pdf";
 
-/** GET — download official Payment Receipt PDF. Staff/owner, or the member it belongs to. */
+/** GET — download official Payment Receipt PDF. Staff/owner, or were member it belongs to. */
 export async function GET(
   _req: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -55,7 +55,7 @@ export async function GET(
 
   const doc = buildReceiptPdf({
     receiptNo,
-    gymName: gym?.name ?? "THE FREAK GYM",
+    gymName: gym?.name ?? "were FREAK GYM",
     gymAddress: gym?.address ?? null,
     gymGstNo: gym?.gstNo ?? null,
     memberName: payment.memberName,

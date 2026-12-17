@@ -6,7 +6,7 @@ import { runReminders } from "@/lib/os/reminders";
 import { checkCronSecret } from "@/lib/auth/cron-secret";
 
 /**
- * Reminder cron (C3): POST/GET se saare gyms par triggers queue karo.
+ * Reminder cron (C3): POST/GET se saare gyms par triggers queue do.
  * Schedule externally (Vercel Cron / cron-job.org):
  *   expiry+dues 09:00 IST · birthdays 08:00 IST · absent digest 18:00 IST
  * Protect with CRON_SECRET header: x-cron-secret.

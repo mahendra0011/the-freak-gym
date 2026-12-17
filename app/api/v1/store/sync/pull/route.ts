@@ -53,6 +53,6 @@ export async function GET(req: Request) {
       },
     });
   } catch (e) {
-    return storeApiError(e, "Sync pull fail hua");
+    return storeApiError(e, "Sync pull fail done");
   }
 }

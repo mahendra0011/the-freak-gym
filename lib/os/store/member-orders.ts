@@ -95,7 +95,7 @@ export type AdminOrderRow = MemberOrderView & {
   latestUtr: string | null;
 };
 
-/** 45 min me payment proof nahi aaya to reservation release + order cancel. */
+/** 45 min me payment proof not aaya to reservation release + order cancel. */
 const RESERVE_MINUTES = 45;
 
 async function addHistory(
@@ -137,7 +137,7 @@ async function consumeReservations(tx: Db, gymId: string, orderId: string) {
     );
 }
 
-/** Lazy timeout sweep - har list/detail read par chalta hai, cron ki zaroorat nahi. */
+/** Lazy timeout sweep - har list/detail read par chalta is, cron is required not. */
 async function expireStaleTx(tx: Db, gymId: string): Promise<void> {
   const stale = await tx
     .update(orders)
@@ -211,7 +211,7 @@ export async function placeMemberOrder(
     else merged.set(key, { productId: it.productId, variantId: it.variantId ?? null, qty });
   }
   const items = [...merged.values()];
-  if (!items.length) throw new StoreError("EMPTY", "Cart khali hai", 422);
+  if (!items.length) throw new StoreError("EMPTY", "Cart is empty", 422);
 
   return withTenant(gymId, async (tx) => {
     await expireStaleTx(tx, gymId);
@@ -263,18 +263,18 @@ export async function placeMemberOrder(
     for (const it of items) {
       const p = prodMap.get(it.productId);
       if (!p || p.status !== "active" || !p.showInMemberApp) {
-        throw new StoreError("PRODUCT_NOT_FOUND", "Product available nahi hai", 404);
+        throw new StoreError("PRODUCT_NOT_FOUND", "Product is not available", 404);
       }
       const variant = it.variantId ? varMap.get(it.variantId) ?? null : null;
       if (it.variantId && (!variant || variant.productId !== p.id || !variant.isActive)) {
-        throw new StoreError("VARIANT_NOT_FOUND", "Variant available nahi hai", 404);
+        throw new StoreError("VARIANT_NOT_FOUND", "Variant is not available", 404);
       }
       const key = `${p.id}:${it.variantId ?? ""}`;
       const stockLeft = (variant ? toNum(variant.stock) : toNum(p.stock)) - (reserved.get(key) ?? 0);
       if (stockLeft < it.qty) {
         throw new StoreError(
           "OUT_OF_STOCK",
-          `"${variant ? `${p.name} - ${variant.name}` : p.name}" ka sirf ${Math.max(0, Math.floor(stockLeft))} stock available hai`,
+          `"${variant ? `${p.name} - ${variant.name}` : p.name}" ka only ${Math.max(0, Math.floor(stockLeft))} stock available is`,
           409
         );
       }
@@ -282,7 +282,7 @@ export async function placeMemberOrder(
       const price = variant
         ? toNum(variant.price) || toNum(variant.mrp)
         : memberP ?? (toNum(p.sellingPrice) || toNum(p.mrp));
-      if (!(price > 0)) throw new StoreError("INVALID_PRICE", `"${p.name}" ka price set nahi hai`, 422);
+      if (!(price > 0)) throw new StoreError("INVALID_PRICE", `"${p.name}" ka price set not is`, 422);
 
       const gross = round2(price * it.qty);
       const gst = settings.taxEnabled ? toNum(p.gstPercent) : 0;
@@ -528,8 +528,8 @@ export async function submitOrderProof(
   const proofUrl = input.proofUrl?.trim();
   const amount = round2(toNum(input.amount));
   if (!utr || utr.length < 4) throw new StoreError("INVALID_UTR", "Valid UTR / Transaction ID required", 422);
-  if (!proofUrl) throw new StoreError("PROOF_REQUIRED", "Payment proof upload karna zaroori hai", 422);
-  if (!(amount > 0)) throw new StoreError("INVALID_AMOUNT", "Amount paid enter karo", 422);
+  if (!proofUrl) throw new StoreError("PROOF_REQUIRED", "Payment proof upload do is required", 422);
+  if (!(amount > 0)) throw new StoreError("INVALID_AMOUNT", "Amount paid enter", 422);
 
   await withTenant(gymId, async (tx) => {
     const [o] = await tx
@@ -540,9 +540,9 @@ export async function submitOrderProof(
       .for("update");
     if (!o) throw new StoreError("NOT_FOUND", "Order not found", 404);
     if (o.status !== "payment_pending" && o.status !== "need_correction") {
-      throw new StoreError("INVALID_STATE", "Is order par payment proof ab submit nahi ho sakta", 409);
+      throw new StoreError("INVALID_STATE", "Is order par payment proof ab submit cannot be done", 409);
     }
-    // Duplicate UTR friendly check (unique index safety net neeche catch me hai).
+    // Duplicate UTR friendly check (unique index safety net neeche catch me is).
     const [dup] = await tx
       .select({ id: orderPayments.id })
       .from(orderPayments)
@@ -554,7 +554,7 @@ export async function submitOrderProof(
         )
       )
       .limit(1);
-    if (dup) throw new StoreError("DUPLICATE_UTR", "Ye UTR pehle submit ho chuka hai", 409);
+    if (dup) throw new StoreError("DUPLICATE_UTR", "Ye UTR first submit has already been done", 409);
     try {
       await tx.insert(orderPayments).values({
         gymId,
@@ -570,7 +570,7 @@ export async function submitOrderProof(
     } catch (e) {
       const err = e as { code?: string; cause?: { code?: string } };
       if (err?.code === "23505" || err?.cause?.code === "23505") {
-        throw new StoreError("DUPLICATE_UTR", "Ye UTR pehle submit ho chuka hai", 409);
+        throw new StoreError("DUPLICATE_UTR", "Ye UTR first submit has already been done", 409);
       }
       throw e;
     }
@@ -592,7 +592,7 @@ export async function cancelMemberOrder(gymId: string, memberId: string, orderId
       .for("update");
     if (!o) throw new StoreError("NOT_FOUND", "Order not found", 404);
     if (o.status !== "payment_pending" && o.status !== "need_correction") {
-      throw new StoreError("INVALID_STATE", "Ab order cancel nahi ho sakta - support se baat karo", 409);
+      throw new StoreError("INVALID_STATE", "Ab order cancel cannot be done - support se baat do", 409);
     }
     await releaseReservations(tx, gymId, orderId);
     await tx
@@ -667,11 +667,11 @@ export async function confirmMemberOrder(
   actorUserId: string,
   orderId: string
 ): Promise<MemberOrderView> {
-  // Claim under lock: do concurrent confirms me se sirf ek checkout kare.
+  // Claim under lock: do concurrent confirms me se only ek checkout kare.
   const claimed = await withTenant(gymId, async (tx) => {
     const o = await lockOrder(tx, gymId, orderId);
     if (o.status !== "payment_submitted") {
-      throw new StoreError("INVALID_STATE", "Sirf payment-submitted order confirm ho sakta hai", 409);
+      throw new StoreError("INVALID_STATE", "only payment-submitted order confirm ho can", 409);
     }
     await tx.update(orders).set({ confirmedAt: new Date(), updatedAt: new Date() }).where(eq(orders.id, orderId));
     const [pay] = await tx
@@ -728,7 +728,7 @@ export async function confirmMemberOrder(
       const { notifyMemberUser } = await import("@/lib/os/notifications");
       await notifyMemberUser(gymId, claimed.o.memberId, {
         title: "Store order confirmed",
-        body: `${claimed.o.orderNo} confirm ho gaya. Pickup code: ${code}`,
+        body: `${claimed.o.orderNo} confirm is done. Pickup code: ${code}`,
         url: "/member/store",
       });
     } catch {
@@ -752,11 +752,11 @@ export async function rejectMemberOrder(
   reason: string
 ): Promise<void> {
   const why = reason?.trim();
-  if (!why) throw new StoreError("REASON_REQUIRED", "Rejection reason likhna zaroori hai", 422);
+  if (!why) throw new StoreError("REASON_REQUIRED", "Rejection reason likhna is required", 422);
   await withTenant(gymId, async (tx) => {
     const o = await lockOrder(tx, gymId, orderId);
     if (!["payment_submitted", "need_correction", "payment_pending"].includes(o.status)) {
-      throw new StoreError("INVALID_STATE", "Is order ko reject nahi kar sakte", 409);
+      throw new StoreError("INVALID_STATE", "Is order ko reject cannot", 409);
     }
     await tx
       .update(orderPayments)
@@ -787,11 +787,11 @@ export async function requestOrderCorrection(
   orderId: string,
   note: string
 ): Promise<void> {
-  const msg = note?.trim() || "Screenshot saaf nahi hai, dobara upload karein";
+  const msg = note?.trim() || "Screenshot saaf not is, again upload do";
   await withTenant(gymId, async (tx) => {
     const o = await lockOrder(tx, gymId, orderId);
-    if (o.status !== "payment_submitted") throw new StoreError("INVALID_STATE", "Correction sirf submitted payment par", 409);
-    // Purana proof reject karo taaki member naya UTR/proof bhej sake.
+    if (o.status !== "payment_submitted") throw new StoreError("INVALID_STATE", "Correction only submitted payment par", 409);
+    // old proof reject do taaki member new UTR/proof bhej sake.
     await tx
       .update(orderPayments)
       .set({ status: "rejected", verifiedBy: actorUserId, verifiedAt: new Date() })
@@ -816,14 +816,14 @@ export async function requestOrderCorrection(
 export async function markOrderReady(gymId: string, actorUserId: string, orderId: string): Promise<void> {
   const memberId = await withTenant(gymId, async (tx) => {
     const o = await lockOrder(tx, gymId, orderId);
-    if (o.status !== "confirmed") throw new StoreError("INVALID_STATE", "Sirf confirmed order ready ho sakta hai", 409);
+    if (o.status !== "confirmed") throw new StoreError("INVALID_STATE", "only confirmed order ready ho can", 409);
     await tx.update(orders).set({ status: "ready_for_pickup", readyAt: new Date(), updatedAt: new Date() }).where(eq(orders.id, orderId));
     await addHistory(tx, gymId, orderId, "ready_for_pickup", actorUserId, "Ready for pickup");
     return o.memberId;
   });
   try {
     const { notifyMemberUser } = await import("@/lib/os/notifications");
-    await notifyMemberUser(gymId, memberId, { title: "Store order ready", body: "Aapka order pickup ke liye ready hai.", url: "/member/store" });
+    await notifyMemberUser(gymId, memberId, { title: "Store order ready", body: "Aapka order pickup for ready is.", url: "/member/store" });
   } catch {
     /* best-effort */
   }
@@ -833,10 +833,10 @@ export async function completeOrder(gymId: string, actorUserId: string, orderId:
   const memberId = await withTenant(gymId, async (tx) => {
     const o = await lockOrder(tx, gymId, orderId);
     if (o.status !== "ready_for_pickup" && o.status !== "confirmed") {
-      throw new StoreError("INVALID_STATE", "Ye order handover ke liye ready nahi hai", 409);
+      throw new StoreError("INVALID_STATE", "Ye order handover for ready not is", 409);
     }
     if (!o.pickupCode || o.pickupCode !== code.trim()) {
-      throw new StoreError("INVALID_PICKUP_CODE", "Pickup code galat hai", 422);
+      throw new StoreError("INVALID_PICKUP_CODE", "Pickup code is incorrect", 422);
     }
     await tx.update(orders).set({ status: "completed", completedAt: new Date(), updatedAt: new Date() }).where(eq(orders.id, orderId));
     await addHistory(tx, gymId, orderId, "completed", actorUserId, "Handed over - pickup code verified");
@@ -844,7 +844,7 @@ export async function completeOrder(gymId: string, actorUserId: string, orderId:
   });
   try {
     const { notifyMemberUser } = await import("@/lib/os/notifications");
-    await notifyMemberUser(gymId, memberId, { title: "Store order completed", body: "Order handover ho gaya. Thank you!", url: "/member/store" });
+    await notifyMemberUser(gymId, memberId, { title: "Store order completed", body: "Order handover is done. Thank you!", url: "/member/store" });
   } catch {
     /* best-effort */
   }
@@ -857,14 +857,14 @@ export async function cancelOrderByAdmin(
   reason: string
 ): Promise<void> {
   const why = reason?.trim();
-  if (!why) throw new StoreError("REASON_REQUIRED", "Cancel reason likhna zaroori hai", 422);
+  if (!why) throw new StoreError("REASON_REQUIRED", "Cancel reason likhna is required", 422);
   const saleId = await withTenant(gymId, async (tx) => {
     const o = await lockOrder(tx, gymId, orderId);
     if (["completed", "cancelled", "rejected"].includes(o.status)) {
-      throw new StoreError("INVALID_STATE", "Ye order already closed hai", 409);
+      throw new StoreError("INVALID_STATE", "Ye order already closed is", 409);
     }
     if (o.status === "confirmed" || o.status === "ready_for_pickup") {
-      if (!o.saleId) throw new StoreError("INVALID_STATE", "Linked sale nahi mili", 409);
+      if (!o.saleId) throw new StoreError("INVALID_STATE", "Linked sale not found", 409);
       return o.saleId;
     }
     await releaseReservations(tx, gymId, orderId);
@@ -899,6 +899,6 @@ export async function memberOrderInvoiceData(gymId: string, memberId: string, or
       .where(and(eq(orders.id, orderId), eq(orders.gymId, gymId), eq(orders.memberId, memberId)))
       .limit(1)
   );
-  if (!row?.saleId) throw new StoreError("NO_INVOICE", "Invoice abhi generate nahi hui", 404);
+  if (!row?.saleId) throw new StoreError("NO_INVOICE", "Invoice now could not be generated", 404);
   return row;
 }

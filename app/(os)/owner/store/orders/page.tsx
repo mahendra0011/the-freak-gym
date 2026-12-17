@@ -61,7 +61,7 @@ export default async function StoreOrdersPage({
     return (
       <div className="mx-auto max-w-7xl space-y-5">
         <ModuleHeader title="Orders" desc="Gym aur store ke orders ek jagah." />
-        <Panel><Empty title="Orders available nahi hain" hint="Gym account + database configuration zaroori hai." /></Panel>
+        <Panel><Empty title="Orders available not are" hint="Gym account + database configuration is required." /></Panel>
       </div>
     );
   }
@@ -104,9 +104,9 @@ export default async function StoreOrdersPage({
 
         <Panel title={`Membership Requests (${joins.length})`}>
           {!canMembers ? (
-            <Empty title="Permission nahi hai" hint="Membership requests dekhne ke liye members permission chahiye." />
+            <Empty title="Permission not is" hint="Membership requests dekhne for members permission is required." />
           ) : joins.length === 0 ? (
-            <Empty title="Koi pending membership request nahi" hint="QR / gym-code se aayi applications yahan dikhengi." />
+            <Empty title="any pending membership request not" hint="QR / gym-code se aayi applications yahan dikhengi." />
           ) : (
             <div className="divide-y divide-os-line/70">
               {joins.map((j) => (
@@ -132,9 +132,9 @@ export default async function StoreOrdersPage({
 
         <Panel title="Recent Membership Invoices">
           {!canMoney ? (
-            <Empty title="Revenue hidden" hint="Invoices dekhne ke liye revenue/billing permission chahiye." />
+            <Empty title="Revenue hidden" hint="Invoices dekhne for revenue/billing permission is required." />
           ) : invoices.length === 0 ? (
-            <Empty title="Koi invoice nahi" hint="Membership invoices billing se generate hoti hain." />
+            <Empty title="any invoice not" hint="Membership invoices billing se generate hoti are." />
           ) : (
             <div className="divide-y divide-os-line/70">
               {invoices.slice(0, 10).map((inv) => (
@@ -165,7 +165,7 @@ export default async function StoreOrdersPage({
     <div className="mx-auto max-w-7xl space-y-5">
       <ModuleHeader
         title="Orders"
-        desc="Member app se aaye online orders - payment proof verify karke confirm, reject ya handover karo."
+        desc="Member app se aaye online orders - payment proof verify and confirm, reject ya handover do."
       />
       <MainTabSwitch active="product" />
       <StoreOrdersBoard orders={orders} tabs={STATUS_TABS} active={active} />

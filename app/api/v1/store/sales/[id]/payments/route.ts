@@ -32,6 +32,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const res = await collectPayment(ctx.gymId, actor, id, payments);
     return okJson(res);
   } catch (e) {
-    return storeApiError(e, "Payment collect nahi hua");
+    return storeApiError(e, "Payment collect not done");
   }
 }

@@ -37,24 +37,24 @@ export default function CatalogBoard({ categories, brands }: { categories: Categ
     if (!catName.trim()) return r.setError("Category name required");
     await r.run(
       () => createCategoryAction({ name: catName.trim(), parentId: catParent || null, sortOrder: num(catOrder, 0) }),
-      { success: "Category add ho gayi", refresh: false, onOk: () => { setCatName(""); setCatParent(""); setCatOrder("0"); r.setNote("Category add ho gayi — list refresh ke liye page reload ho raha hai"); } }
+      { success: "Category add is done", refresh: false, onOk: () => { setCatName(""); setCatParent(""); setCatOrder("0"); r.setNote("Category add is done — list refresh for page reload ho is"); } }
     );
     window.location.reload();
   }
 
   async function addBrand() {
     if (!brandName.trim()) return r.setError("Brand name required");
-    await r.run(() => createBrandAction({ name: brandName.trim(), logoUrl: brandLogo.trim() || null }), { success: "Brand add ho gaya", refresh: false });
+    await r.run(() => createBrandAction({ name: brandName.trim(), logoUrl: brandLogo.trim() || null }), { success: "Brand add is done", refresh: false });
     window.location.reload();
   }
 
   async function saveCat(id: string) {
-    await r.run(() => updateCategoryAction(id, { name: ecName.trim(), parentId: ecParent || null, sortOrder: num(ecOrder, 0) }), { success: "Category update ho gayi", refresh: false });
+    await r.run(() => updateCategoryAction(id, { name: ecName.trim(), parentId: ecParent || null, sortOrder: num(ecOrder, 0) }), { success: "Category update is done", refresh: false });
     window.location.reload();
   }
 
   async function saveBrand(id: string) {
-    await r.run(() => updateBrandAction(id, { name: ebName.trim(), logoUrl: ebLogo.trim() || null }), { success: "Brand update ho gaya", refresh: false });
+    await r.run(() => updateBrandAction(id, { name: ebName.trim(), logoUrl: ebLogo.trim() || null }), { success: "Brand update is done", refresh: false });
     window.location.reload();
   }
 
@@ -85,13 +85,13 @@ export default function CatalogBoard({ categories, brands }: { categories: Categ
   }
 
   async function removeCat(c: CategoryRow) {
-    if (!confirm(`Category "${c.name}" delete karni hai?`)) return;
+    if (!confirm(`Category "${c.name}" delete karni is?`)) return;
     await r.run(() => deleteCategoryAction(c.id), { refresh: false });
     window.location.reload();
   }
 
   async function removeBrand(b: BrandRow) {
-    if (!confirm(`Brand "${b.name}" delete karna hai?`)) return;
+    if (!confirm(`Brand "${b.name}" delete do is?`)) return;
     await r.run(() => deleteBrandAction(b.id), { refresh: false });
     window.location.reload();
   }
@@ -100,7 +100,7 @@ export default function CatalogBoard({ categories, brands }: { categories: Categ
     <div className="space-y-4">
       <Banner error={r.error} note={r.note} />
       <div className="grid gap-4 lg:grid-cols-2">
-        <SectionCard title="Categories" desc="Sub-categories ke liye parent select karo.">
+        <SectionCard title="Categories" desc="Sub-categories for parent select.">
           <div className="flex flex-wrap items-end gap-2 border-b border-os-line p-3">
             <input value={catName} onChange={(e) => setCatName(e.target.value)} placeholder="New category name" className={`${inputCls} min-w-[160px] flex-1`} />
             <select value={catParent} onChange={(e) => setCatParent(e.target.value)} className={`${selectCls} w-40`}>
@@ -115,7 +115,7 @@ export default function CatalogBoard({ categories, brands }: { categories: Categ
             </Btn>
           </div>
           {categories.length === 0 ? (
-            <p className="px-4 py-8 text-center text-[12px] text-os-muted">Koi category nahi — pehli category add karo (e.g. Supplements, Accessories).</p>
+            <p className="px-4 py-8 text-center text-[12px] text-os-muted">any category not — pehli category add (e.g. Supplements, Accessories).</p>
           ) : (
             <ul className="divide-y divide-os-line/70">
               {categories.map((c) => (
@@ -177,7 +177,7 @@ export default function CatalogBoard({ categories, brands }: { categories: Categ
             </Btn>
           </div>
           {brands.length === 0 ? (
-            <p className="px-4 py-8 text-center text-[12px] text-os-muted">Koi brand nahi — e.g. Optimum Nutrition, MuscleBlaze add karo.</p>
+            <p className="px-4 py-8 text-center text-[12px] text-os-muted">any brand not — e.g. Optimum Nutrition, MuscleBlaze add.</p>
           ) : (
             <ul className="divide-y divide-os-line/70">
               {brands.map((b) => (

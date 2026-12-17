@@ -22,7 +22,7 @@ export async function POST(req: Request) {
     );
     return okJson({ logoUrl: settings.logoUrl });
   } catch (e) {
-    return storeApiError(e, "Logo save nahi hua");
+    return storeApiError(e, "Logo could not be saved");
   }
 }
 
@@ -34,6 +34,6 @@ export async function GET() {
     const s = await getStoreSettings(ctx.gymId);
     return okJson({ logoUrl: s.logoUrl });
   } catch (e) {
-    return storeApiError(e, "Logo load nahi hua");
+    return storeApiError(e, "Logo failed to load");
   }
 }

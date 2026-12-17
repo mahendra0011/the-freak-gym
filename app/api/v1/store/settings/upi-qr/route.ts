@@ -22,7 +22,7 @@ export async function POST(req: Request) {
     );
     return okJson({ upiQrUrl: settings.upiQrUrl });
   } catch (e) {
-    return storeApiError(e, "UPI QR save nahi hua");
+    return storeApiError(e, "UPI QR could not be saved");
   }
 }
 
@@ -34,6 +34,6 @@ export async function GET() {
     const s = await getStoreSettings(ctx.gymId);
     return okJson({ upiId: s.upiId, upiQrUrl: s.upiQrUrl });
   } catch (e) {
-    return storeApiError(e, "UPI QR load nahi hua");
+    return storeApiError(e, "UPI QR failed to load");
   }
 }

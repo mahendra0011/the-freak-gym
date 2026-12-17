@@ -42,7 +42,7 @@ export async function GET(req: Request) {
     });
     return okJson({ items: data, total: data.length });
   } catch (e) {
-    return storeApiError(e, "Products load nahi hue");
+    return storeApiError(e, "Products failed to load");
   }
 }
 
@@ -63,6 +63,6 @@ export async function POST(req: Request) {
     const res = await createProduct(ctx.gymId, ctx.user.id, parsed.body);
     return okJson(res, 201);
   } catch (e) {
-    return storeApiError(e, "Product save nahi hua");
+    return storeApiError(e, "Product could not be saved");
   }
 }

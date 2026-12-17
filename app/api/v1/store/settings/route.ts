@@ -10,7 +10,7 @@ export async function GET() {
   try {
     return okJson(await getStoreSettings(ctx.gymId));
   } catch (e) {
-    return storeApiError(e, "Settings load nahi hui");
+    return storeApiError(e, "Settings failed to load");
   }
 }
 
@@ -26,11 +26,11 @@ export async function PATCH(req: Request) {
       return apiError(403, "FORBIDDEN", "Owner only");
     }
     if ((parsed.body.discountMaxByRole !== undefined || parsed.body.payModes !== undefined) && ctx.user.role !== "owner") {
-      return apiError(403, "OWNER_ONLY", "Sirf owner payment modes / discount rules change kar sakta hai");
+      return apiError(403, "OWNER_ONLY", "only owner payment modes / discount rules change kar can");
     }
     const res = await withTenant(ctx.gymId, (tx) => updateStoreSettings(tx, ctx.gymId, ctx.user.id, parsed.body));
     return okJson(res);
   } catch (e) {
-    return storeApiError(e, "Settings save nahi hui");
+    return storeApiError(e, "Settings could not be saved");
   }
 }

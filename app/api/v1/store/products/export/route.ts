@@ -61,6 +61,6 @@ export async function GET(req: Request) {
     }
     return csvResponse(toCsv([headers, ...data]), `store-products-${stamp}.csv`);
   } catch (e) {
-    return storeApiError(e, "Products export fail hua");
+    return storeApiError(e, "Products export fail done");
   }
 }

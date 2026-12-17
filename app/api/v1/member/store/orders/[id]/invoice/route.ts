@@ -22,7 +22,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     const row = await memberOrderInvoiceData(user.gymId, memberId, id);
     saleId = row.saleId!;
   } catch {
-    return NextResponse.json({ message: "Invoice abhi generate nahi hui" }, { status: 404 });
+    return NextResponse.json({ message: "Invoice now could not be generated" }, { status: 404 });
   }
   const [sale, settings] = await Promise.all([getSale(user.gymId, saleId), getStoreSettings(user.gymId)]);
   if (!sale) return NextResponse.json({ message: "Invoice not found" }, { status: 404 });

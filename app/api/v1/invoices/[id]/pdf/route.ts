@@ -6,7 +6,7 @@ import { getInvoiceById } from "@/lib/os/billing";
 import { getGymSettings } from "@/lib/os/settings";
 import { buildInvoicePdf } from "@/lib/os/pdf";
 
-/** GET — download GST invoice as PDF (B8). Staff/owner, or the member it belongs to. */
+/** GET — download GST invoice as PDF (B8). Staff/owner, or were member it belongs to. */
 export async function GET(
   _req: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -52,7 +52,7 @@ export async function GET(
 
   const doc = buildInvoicePdf({
     invoiceNo: invoice.invoiceNo,
-    gymName: gym?.name ?? "THE FREAK GYM",
+    gymName: gym?.name ?? "were FREAK GYM",
     gymAddress: gym?.address ?? null,
     gymGstNo: gym?.gstNo ?? null,
     memberName: invoice.memberName,

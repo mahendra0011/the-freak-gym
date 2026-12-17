@@ -17,7 +17,7 @@ export async function GET(_req: Request, { params }: Ctx) {
     const creditNotes = await listCreditNotes(ctx.gymId, { customerId: id });
     return okJson({ ...customer, creditNotes });
   } catch (e) {
-    return storeApiError(e, "Customer load nahi hua");
+    return storeApiError(e, "Customer failed to load");
   }
 }
 
@@ -33,6 +33,6 @@ export async function PATCH(req: Request, { params }: Ctx) {
     await updateCustomer(ctx.gymId, ctx.user.id, id, parsed.body);
     return okJson({ id });
   } catch (e) {
-    return storeApiError(e, "Customer update nahi hua");
+    return storeApiError(e, "Customer could not be updated");
   }
 }

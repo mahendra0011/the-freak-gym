@@ -12,6 +12,6 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
     await deleteHeldBill(ctx.gymId, ctx.user.id, id, ctx.user.role === "owner");
     return okJson({ id, deleted: true });
   } catch (e) {
-    return storeApiError(e, "Held bill delete nahi hua");
+    return storeApiError(e, "Held bill could not be deleted");
   }
 }

@@ -10,7 +10,7 @@ export async function GET() {
     const rows = await listStockCounts(ctx.gymId, 100);
     return okJson({ items: rows, total: rows.length });
   } catch (e) {
-    return storeApiError(e, "Stock counts load nahi hue");
+    return storeApiError(e, "Stock counts failed to load");
   }
 }
 
@@ -30,6 +30,6 @@ export async function POST(req: Request) {
     );
     return okJson(res, 201);
   } catch (e) {
-    return storeApiError(e, "Stock count save nahi hua");
+    return storeApiError(e, "Stock count could not be saved");
   }
 }

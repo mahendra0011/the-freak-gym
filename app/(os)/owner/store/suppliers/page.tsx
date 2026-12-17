@@ -15,7 +15,7 @@ export default async function StoreSuppliersPage() {
     return (
       <div className="mx-auto max-w-7xl space-y-5">
         <ModuleHeader title="Suppliers" desc="Vendors, payables aur payments." />
-        <Panel><Empty title="Suppliers available nahi hain" hint="Gym account + database configuration zaroori hai." /></Panel>
+        <Panel><Empty title="Suppliers available not are" hint="Gym account + database configuration is required." /></Panel>
       </div>
     );
   }
@@ -31,7 +31,7 @@ export default async function StoreSuppliersPage() {
     <div className="mx-auto max-w-7xl space-y-5">
       <ModuleHeader
         title="Suppliers & Payables"
-        desc="Vendors ki list, unka payable/advance aur payment records. Naya purchase entry Suppliers page se ya Purchases se karo."
+        desc="Vendors ki list, unka payable/advance aur payment records. new purchase entry Suppliers page se ya Purchases se do."
         action={
           <div className="flex flex-wrap gap-2">
             <Link href="/owner/store/purchases" className="os-btn os-btn-secondary os-btn-sm">Purchases</Link>

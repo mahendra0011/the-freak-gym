@@ -6,7 +6,7 @@ import { Download, QrCode } from "lucide-react";
 
 /**
  * Gym onboarding QR: /join URL ka QR + PNG download.
- * Entrance, reception, poster, Instagram bio par lagane ke liye.
+ * Entrance, reception, poster, Instagram bio par lagane for.
  */
 export default function GymQrCard() {
   const [url, setUrl] = useState("");
@@ -35,7 +35,7 @@ export default function GymQrCard() {
           <QrCode className="h-4 w-4 text-os-accent" /> Gym QR (join / enquiry)
         </h2>
         <p className="text-[11.5px] text-os-muted">
-          Entrance, reception, poster ya Instagram bio par lagao. Scan karne par public landing page khulta hai
+          Put it at the entrance, reception, on posters or in your Instagram bio. Scanning opens the public landing page
           (Join Membership / Enquiry).
         </p>
         <p className="truncate font-mono text-[11px] text-os-accent">{url || "/join"}</p>

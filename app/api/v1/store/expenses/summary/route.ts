@@ -15,6 +15,6 @@ export async function GET(req: Request) {
     const summary = await storeExpenseSummary(ctx.gymId, from, to);
     return okJson({ from, to, ...summary });
   } catch (e) {
-    return storeApiError(e, "Expense summary load nahi hua");
+    return storeApiError(e, "Expense summary failed to load");
   }
 }

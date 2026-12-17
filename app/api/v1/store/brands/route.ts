@@ -12,7 +12,7 @@ export async function GET(req: Request) {
     if (q) rows = rows.filter((b) => b.name.toLowerCase().includes(q));
     return okJson({ items: rows, total: rows.length });
   } catch (e) {
-    return storeApiError(e, "Brands load nahi hue");
+    return storeApiError(e, "Brands failed to load");
   }
 }
 
@@ -27,6 +27,6 @@ export async function POST(req: Request) {
     const res = await createBrand(ctx.gymId, ctx.user.id, { name: parsed.body.name, logoUrl: parsed.body.logoUrl ?? null });
     return okJson(res, 201);
   } catch (e) {
-    return storeApiError(e, "Brand save nahi hua");
+    return storeApiError(e, "Brand could not be saved");
   }
 }

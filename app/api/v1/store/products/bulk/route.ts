@@ -33,6 +33,6 @@ export async function POST(req: Request) {
     }
     return okJson({ results, updated: results.filter((r) => r.ok).length, failed: results.filter((r) => !r.ok).length });
   } catch (e) {
-    return storeApiError(e, "Bulk action fail hua");
+    return storeApiError(e, "Bulk action fail done");
   }
 }

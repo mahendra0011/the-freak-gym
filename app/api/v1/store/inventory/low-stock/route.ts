@@ -9,6 +9,6 @@ export async function GET() {
     const items = await getLowStock(ctx.gymId);
     return okJson({ items, total: items.length });
   } catch (e) {
-    return storeApiError(e, "Low stock load nahi hua");
+    return storeApiError(e, "Low stock failed to load");
   }
 }

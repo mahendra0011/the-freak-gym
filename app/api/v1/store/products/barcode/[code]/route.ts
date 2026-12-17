@@ -15,6 +15,6 @@ export async function GET(_req: Request, { params }: Ctx) {
     const { variants, ...rest } = res.product;
     return okJson({ variantId: res.variantId, product: { ...stripCost(rest), variants: variants.map((v) => stripCost(v)) } });
   } catch (e) {
-    return storeApiError(e, "Barcode lookup fail hua");
+    return storeApiError(e, "Barcode lookup fail done");
   }
 }

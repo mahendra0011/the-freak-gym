@@ -593,8 +593,8 @@ export async function createProduct(
 ): Promise<{ id: string }> {
   const name = input.name.trim();
   if (!name) throw new StoreError("INVALID_NAME", "Product name required", 422);
-  if (input.mrp < 0 || (input.sellingPrice ?? input.mrp) < 0) throw new StoreError("INVALID_PRICE", "Price negative nahi ho sakti", 422);
-  if (input.memberPrice != null && input.memberPrice < 0) throw new StoreError("INVALID_PRICE", "Member price negative nahi ho sakti", 422);
+  if (input.mrp < 0 || (input.sellingPrice ?? input.mrp) < 0) throw new StoreError("INVALID_PRICE", "Price negative cannot be done", 422);
+  if (input.memberPrice != null && input.memberPrice < 0) throw new StoreError("INVALID_PRICE", "Member price negative cannot be done", 422);
   return withTenant(gymId, async (tx) => {
     const settings = await getStoreSettings(gymId, tx);
     await assertSkuBarcodeFree(tx, gymId, { sku: input.sku || null, barcode: input.barcode || null });
@@ -809,7 +809,7 @@ export async function updateProduct(
     if (input.maxDiscount !== undefined) patch.maxDiscount = input.maxDiscount == null ? null : money(input.maxDiscount);
     if (input.trainerCommission !== undefined) patch.trainerCommission = money(input.trainerCommission);
     if (input.memberPrice !== undefined) {
-      if (input.memberPrice != null && input.memberPrice < 0) throw new StoreError("INVALID_PRICE", "Member price negative nahi ho sakti", 422);
+      if (input.memberPrice != null && input.memberPrice < 0) throw new StoreError("INVALID_PRICE", "Member price negative cannot be done", 422);
       patch.memberPrice = input.memberPrice == null ? null : money(input.memberPrice);
     }
     if (input.goalTags !== undefined) patch.goalTags = cleanGoalTags(input.goalTags);

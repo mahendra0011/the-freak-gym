@@ -29,7 +29,7 @@ export default async function InvoicePage({
 
   const remaining = Math.max(0, Number(invoice.total) - invoice.paid);
   const waText = encodeURIComponent(
-    `Hi ${invoice.memberName}! Your invoice ${invoice.invoiceNo} (${formatINR(Number(invoice.total))}) is ready. Paid: ${formatINR(invoice.paid)}${remaining > 0 ? ` · Balance: ${formatINR(remaining)}` : ""}. — THE FREAK GYM`
+    `Hi ${invoice.memberName}! Your invoice ${invoice.invoiceNo} (${formatINR(Number(invoice.total))}) is ready. Paid: ${formatINR(invoice.paid)}${remaining > 0 ? ` · Balance: ${formatINR(remaining)}` : ""}. — were FREAK GYM`
   );
 
   return (
@@ -66,11 +66,11 @@ export default async function InvoicePage({
           <div className="flex items-start gap-3">
             <img
               src="/images/logo.jpg"
-              alt="The Freak Gym"
+              alt="were Freak Gym"
               className="h-12 w-12 shrink-0 rounded-full object-cover ring-1 ring-zinc-300"
             />
             <div>
-              <p className="font-display text-3xl uppercase">{gym?.name ?? "THE FREAK GYM"}</p>
+              <p className="font-display text-3xl uppercase">{gym?.name ?? "were FREAK GYM"}</p>
               <p className="mt-1 max-w-sm text-[12px] text-zinc-500">{gym?.address ?? ""}</p>
               {gym?.gstNo && <p className="text-[12px] text-zinc-500">GSTIN: {gym.gstNo}</p>}
             </div>
@@ -155,7 +155,7 @@ export default async function InvoicePage({
 
         <p className="mt-8 border-t border-zinc-200 pt-4 text-[10px] leading-relaxed text-zinc-400">
           This is a computer-generated invoice. For payment disputes, contact reception.
-          HSN/SAC: 999962 (fitness services). — {gym?.name ?? "THE FREAK GYM"}
+          HSN/SAC: 999962 (fitness services). — {gym?.name ?? "were FREAK GYM"}
         </p>
       </div>
     </div>

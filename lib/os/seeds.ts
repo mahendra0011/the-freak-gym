@@ -85,7 +85,7 @@ export const FOODS_SEED: FoodSeed[] = [
   { name: "Quinoa bowl (1 katori)", category: "lunch", servingUnit: "katori", gramsPerUnit: 160, kcal: 240, protein: 8, carb: 36, fat: 5, fibre: 4, costEst: 90, dietType: "vegan" },
   { name: "Whole wheat pasta (1 katori)", category: "dinner", servingUnit: "katori", gramsPerUnit: 180, kcal: 300, protein: 10, carb: 52, fat: 4, fibre: 6, costEst: 70, dietType: "veg" },
   { name: "Stuffed paratha with curd", category: "lunch", servingUnit: "plate", gramsPerUnit: 220, kcal: 450, protein: 12, carb: 54, fat: 20, fibre: 4, costEst: 60, dietType: "veg" },
-  { name: "Hara bhara kebab (3 pc)", category: "snack", servingUnit: "piece", gramsPerUnit: 120, kcal: 210, protein: 7, carb: 24, fat: 9, fibre: 5, costEst: 80, dietType: "veg" },
+  { name: "Hara filled kebab (3 pc)", category: "snack", servingUnit: "piece", gramsPerUnit: 120, kcal: 210, protein: 7, carb: 24, fat: 9, fibre: 5, costEst: 80, dietType: "veg" },
   { name: "Masala corn chaat (1 cup)", category: "snack", servingUnit: "cup", gramsPerUnit: 150, kcal: 180, protein: 5, carb: 32, fat: 4, fibre: 3, costEst: 40, dietType: "vegan" },
   { name: "Fruit bowl mixed (1 bowl)", category: "snack", servingUnit: "bowl", gramsPerUnit: 200, kcal: 150, protein: 2, carb: 36, fat: 1, fibre: 4, costEst: 70, dietType: "vegan" },
   { name: "Papaya bowl (1 cup)", category: "snack", servingUnit: "cup", gramsPerUnit: 160, kcal: 70, protein: 1, carb: 17, fat: 0.5, fibre: 3, costEst: 40, dietType: "vegan" },

@@ -6,7 +6,7 @@ import { gyms, members, users } from "@/lib/db/schema";
 
 export async function GET(req: Request) {
   if (rateLimited(`public-status:${clientKey(req)}`, 30, 10 * 60_000)) {
-    return NextResponse.json({ ok: false, error: "Bahut zyada requests. 10 minute baad try karein." }, { status: 429 });
+    return NextResponse.json({ ok: false, error: "too many requests. 10 minute after try do." }, { status: 429 });
   }
   const { searchParams } = new URL(req.url);
   const q = searchParams.get("q")?.trim();

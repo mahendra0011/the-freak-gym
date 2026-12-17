@@ -20,7 +20,7 @@ export default async function StorePurchasesPage({
     return (
       <div className="mx-auto max-w-7xl space-y-5">
         <ModuleHeader title="Purchases" desc="Supplier bills aur stock inward." />
-        <Panel><Empty title="Purchases available nahi hain" hint="Gym account + database configuration zaroori hai." /></Panel>
+        <Panel><Empty title="Purchases available not are" hint="Gym account + database configuration is required." /></Panel>
       </div>
     );
   }
@@ -45,7 +45,7 @@ export default async function StorePurchasesPage({
     <div className="mx-auto max-w-7xl space-y-5">
       <ModuleHeader
         title="Purchases"
-        desc="Supplier se aaya hua stock — bills, batches, payments aur returns. Naya purchase entry karo ya PO se receive karo."
+        desc="Supplier se aaya done stock — bills, batches, payments aur returns. new purchase entry do ya PO se receive do."
         action={
           <div className="flex flex-wrap gap-2">
             <Link href="/owner/store/purchases/orders" className="os-btn os-btn-secondary os-btn-sm">Purchase orders ({openPo})</Link>
@@ -93,7 +93,7 @@ export default async function StorePurchasesPage({
         </form>
 
         {rows.length === 0 ? (
-          <Empty title="Koi purchase nahi mili" hint="New purchase se pehla supplier bill entry karo." />
+          <Empty title="any purchase not found" hint="New purchase se pehla supplier bill entry do." />
         ) : (
           <Table head={["Purchase no", "Supplier", "Supplier bill", "Date", "Items", "Total", "Paid", "Due", "Status", ""]}>
             {rows.map((p) => (

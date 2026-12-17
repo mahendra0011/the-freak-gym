@@ -12,6 +12,6 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     await decideStockAdjustment(ctx.gymId, { userId: ctx.user.id, isOwner: ctx.user.role === "owner", canApprove: true }, id, true);
     return okJson({ id, status: "approved" });
   } catch (e) {
-    return storeApiError(e, "Adjustment approve nahi hua");
+    return storeApiError(e, "Adjustment approve not done");
   }
 }

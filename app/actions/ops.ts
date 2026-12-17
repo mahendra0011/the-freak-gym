@@ -56,8 +56,8 @@ export async function memberSendChatAction(
   try {
     const threadId = await getOrCreateThread(user.gymId, memberId);
     await sendChatMessage(user.gymId, threadId, user.id, user.role, body);
-    // Gym team ko in-app alert - warna owner ko tab tak pata nahi chalta jab tak
-    // wo /owner/messages kholke poll na kare.
+    // Gym team ko in-app alert - otherwise owner ko tab tak pata not chalta when tak
+    // that /owner/messages kholke poll na kare.
     try {
       const { notifyGymTeam } = await import("@/lib/os/notifications");
       await notifyGymTeam(user.gymId, {

@@ -37,13 +37,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         await completeOrder(ctx.gymId, ctx.user.id, id, String(body.pickupCode ?? ""));
         return okJson({ ok: true });
       case "cancel":
-        if (!canDo(ctx, "store.sales.cancel")) return apiError(403, "FORBIDDEN", "Cancel permission nahi hai");
+        if (!canDo(ctx, "store.sales.cancel")) return apiError(403, "FORBIDDEN", "Cancel permission not is");
         await cancelOrderByAdmin(ctx.gymId, ctx.user.id, id, String(body.reason ?? ""));
         return okJson({ ok: true });
       default:
         return apiError(400, "INVALID_ACTION", "Invalid action");
     }
   } catch (e) {
-    return storeApiError(e, "Order update nahi hua");
+    return storeApiError(e, "Order could not be updated");
   }
 }

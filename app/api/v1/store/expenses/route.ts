@@ -19,7 +19,7 @@ export async function GET(req: Request) {
     });
     return okJson({ items: rows, total: rows.length, totalAmount: rows.reduce((s, r) => s + r.amount, 0) });
   } catch (e) {
-    return storeApiError(e, "Expenses load nahi hue");
+    return storeApiError(e, "Expenses failed to load");
   }
 }
 
@@ -44,6 +44,6 @@ export async function POST(req: Request) {
     });
     return okJson(res, 201);
   } catch (e) {
-    return storeApiError(e, "Expense save nahi hua");
+    return storeApiError(e, "Expense could not be saved");
   }
 }

@@ -26,14 +26,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ custome
     const rows = await getDuesReport(ctx.gymId);
     const row = rows.find((r) => r.customerId === customerId);
     if (!row) return apiError(404, "NOT_FOUND", "Customer due not found");
-    if (!row.phone) return apiError(422, "PHONE_REQUIRED", "Customer ka phone number saved nahi hai");
+    if (!row.phone) return apiError(422, "PHONE_REQUIRED", "Customer ka phone number saved not is");
     const [settings] = await Promise.all([getStoreSettings(ctx.gymId)]);
-    const message = `Namaste ${row.name}, ${settings.name || "Store"} mein aapka ${formatINR(row.due, { decimals: true })} outstanding hai${row.oldestDueDate ? ` (oldest bill: ${row.oldestDueDate})` : ""}. Kripya payment clear karein. Dhanyawad!`;
+    const message = `Namaste ${row.name}, ${settings.name || "Store"} in aapka ${formatINR(row.due, { decimals: true })} outstanding is${row.oldestDueDate ? ` (oldest bill: ${row.oldestDueDate})` : ""}. Kripya payment clear do. Dhanyawad!`;
     const encoded = encodeURIComponent(message);
     const link = channel === "whatsapp" ? `https://wa.me/${waPhone(row.phone)}?text=${encoded}` : `sms:${row.phone}?body=${encoded}`;
     await withTenant(ctx.gymId, (tx) => audit(tx, ctx.gymId, ctx.user.id, "store.dues.remind", "store_customers", customerId, null, { channel, due: row.due }));
     return okJson({ customerId, channel, phone: row.phone, due: row.due, message, link });
   } catch (e) {
-    return storeApiError(e, "Reminder ban nahi paya");
+    return storeApiError(e, "Reminder ban not paya");
   }
 }

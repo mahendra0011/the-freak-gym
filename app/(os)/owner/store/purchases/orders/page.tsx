@@ -14,8 +14,8 @@ export default async function StorePurchaseOrdersPage() {
   if (!user.gymId || !isDbConfigured()) {
     return (
       <div className="mx-auto max-w-6xl space-y-5">
-        <ModuleHeader title="Purchase Orders" desc="Supplier ko stock order karo, aane par receive karo." />
-        <Panel><Empty title="Available nahi hai" hint="Gym account + database configuration zaroori hai." /></Panel>
+        <ModuleHeader title="Purchase Orders" desc="Supplier ko stock order do, aane par receive do." />
+        <Panel><Empty title="is not available" hint="Gym account + database configuration is required." /></Panel>
       </div>
     );
   }
@@ -39,7 +39,7 @@ export default async function StorePurchaseOrdersPage() {
     <div className="mx-auto max-w-6xl space-y-5">
       <ModuleHeader
         title="Purchase Orders"
-        desc="Low stock products ke liye supplier ko PO bhejo. Jab maal aaye to 'Receive' se purchase bill banao — PO items pre-filled aayenge."
+        desc="Low stock products for supplier ko PO send. when maal aaye to 'Receive' se purchase bill banao — PO items pre-filled aayenge."
         action={
           <div className="flex flex-wrap gap-2">
             <Link href="/owner/store/purchases" className="os-btn os-btn-secondary os-btn-sm">Purchases</Link>

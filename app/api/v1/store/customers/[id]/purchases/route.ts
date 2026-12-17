@@ -13,6 +13,6 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     const items = await listSales(ctx.gymId, { customerId: id, limit });
     return okJson({ items, total: items.length });
   } catch (e) {
-    return storeApiError(e, "Customer purchases load nahi hue");
+    return storeApiError(e, "Customer purchases failed to load");
   }
 }

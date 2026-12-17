@@ -41,6 +41,6 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     });
     return okJson({ saleId: sale.id, invoiceNo: sale.invoiceNo, status: sale.status, paid: sale.paid, due: sale.due, items });
   } catch (e) {
-    return storeApiError(e, "Returnable items load nahi hue");
+    return storeApiError(e, "Returnable items failed to load");
   }
 }

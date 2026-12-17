@@ -1235,7 +1235,7 @@ export async function recordMetric(
 
 /**
  * Self-signup join (M16/U1): member ne gym code daala → user us gym se
- * link + member record ban jata hai (trial status, koi plan nahi).
+ * link + member record ban is (trial status, any plan not).
  */
 export async function joinGymForUser(
   userId: string,

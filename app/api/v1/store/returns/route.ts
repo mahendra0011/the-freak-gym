@@ -14,6 +14,6 @@ export async function GET(req: Request) {
     if (saleId) rows = rows.filter((r) => r.saleId === saleId);
     return okJson({ items: rows, total: rows.length });
   } catch (e) {
-    return storeApiError(e, "Returns load nahi hue");
+    return storeApiError(e, "Returns failed to load");
   }
 }

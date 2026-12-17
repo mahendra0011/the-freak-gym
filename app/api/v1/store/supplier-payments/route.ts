@@ -17,7 +17,7 @@ export async function GET(req: Request) {
     if (to) rows = rows.filter((r) => r.paidOn <= to);
     return okJson({ items: rows, total: rows.length });
   } catch (e) {
-    return storeApiError(e, "Supplier payments load nahi hue");
+    return storeApiError(e, "Supplier payments failed to load");
   }
 }
 
@@ -31,6 +31,6 @@ export async function POST(req: Request) {
     const res = await createSupplierPayment(ctx.gymId, ctx.user.id, parsed.body);
     return okJson(res, 201);
   } catch (e) {
-    return storeApiError(e, "Supplier payment save nahi hua");
+    return storeApiError(e, "Supplier payment could not be saved");
   }
 }

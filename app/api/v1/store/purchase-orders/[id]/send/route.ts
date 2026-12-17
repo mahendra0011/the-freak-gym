@@ -12,6 +12,6 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     await setPurchaseOrderStatus(ctx.gymId, ctx.user.id, id, "sent");
     return okJson({ id, status: "sent" });
   } catch (e) {
-    return storeApiError(e, "PO send nahi hua");
+    return storeApiError(e, "PO could not be sent");
   }
 }

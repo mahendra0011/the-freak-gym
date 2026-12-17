@@ -11,8 +11,8 @@ import { Banner, Btn, Field, Modal, money2, num, useRunner } from "./kit";
 export type OpenPurchase = { id: string; purchaseNo: string; purchaseDate: string; due: number };
 
 /**
- * Unallocated supplier payments ko kisi bhi outstanding purchase bill ke against allocate karo.
- * Pehle FIFO se amounts pre-fill hote hain, phir manually edit kar sakte ho.
+ * Unallocated supplier payments ko kisi also outstanding purchase bill ke against allocate do.
+ * first FIFO se amounts pre-fill hote are, phir manually edit kar can ho.
  */
 export default function SupplierAllocateClient({
   payments,
@@ -50,10 +50,10 @@ export default function SupplierAllocateClient({
     const allocations = Object.entries(rows)
       .map(([purchaseId, v]) => ({ purchaseId, amount: Math.round(num(v, 0) * 100) / 100 }))
       .filter((a) => a.amount > 0);
-    if (!allocations.length) return r.setError("Kam se kam ek allocation daalo");
-    if (allocated > forPay.unallocatedAmount + 0.01) return r.setError(`Allocated ${money2(allocated)} unallocated ${money2(forPay.unallocatedAmount)} se zyada hai`);
+    if (!allocations.length) return r.setError("Kam se kam ek allocation add");
+    if (allocated > forPay.unallocatedAmount + 0.01) return r.setError(`Allocated ${money2(allocated)} unallocated ${money2(forPay.unallocatedAmount)} se zyada is`);
     const res = await r.run(() => allocateSupplierPaymentAction(forPay.id, allocations), {
-      success: "Payment allocate ho gayi",
+      success: "Payment allocate is done",
       onOk: () => {
         setForPay(null);
         setRows({});
@@ -63,7 +63,7 @@ export default function SupplierAllocateClient({
   }
 
   if (payments.length === 0) {
-    return <p className="px-4 py-8 text-center text-[12px] text-os-muted">Koi supplier payment nahi.</p>;
+    return <p className="px-4 py-8 text-center text-[12px] text-os-muted">any supplier payment not.</p>;
   }
 
   return (
@@ -122,7 +122,7 @@ export default function SupplierAllocateClient({
         <div className="space-y-3">
           <Banner error={r.error} note={r.note} />
           {purchases.length === 0 ? (
-            <p className="py-4 text-center text-[12px] text-os-muted">Is supplier ka koi outstanding purchase bill nahi hai.</p>
+            <p className="py-4 text-center text-[12px] text-os-muted">Is supplier ka any outstanding purchase bill not is.</p>
           ) : (
             <>
               <p className="text-[11.5px] text-os-muted">
@@ -147,7 +147,7 @@ export default function SupplierAllocateClient({
               </ul>
               <Field label="Tip">
                 <p className="text-[11px] text-os-muted">
-                  Khali chhodo to amount us bill par nahi jayega. Purane bills pehle bharna hai to amounts manually idhar-udhar shift karo.
+                  Leave empty and the amount will not go to that bill. To pay older bills first, move the amounts manually.
                 </p>
               </Field>
             </>

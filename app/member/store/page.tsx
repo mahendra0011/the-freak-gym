@@ -197,7 +197,7 @@ export default function MemberStorePage() {
     if (brandId) sp.set("brandId", brandId);
     if (sort) sp.set("sort", sort);
     const res = await fetch(`/api/v1/member/store/catalog?${sp.toString()}`);
-    if (!res.ok) throw new Error("Catalog load nahi hua");
+    if (!res.ok) throw new Error("Catalog failed to load");
     const d = (await res.json()) as {
       items?: StoreProduct[];
       categories?: { id: string; name: string }[];
@@ -220,7 +220,7 @@ export default function MemberStorePage() {
   useEffect(() => {
     setLoading(true);
     loadCatalog()
-      .catch((e: unknown) => setError(e instanceof Error ? e.message : "Catalog load nahi hua"))
+      .catch((e: unknown) => setError(e instanceof Error ? e.message : "Catalog failed to load"))
       .finally(() => setLoading(false));
   }, [loadCatalog]);
 
@@ -234,7 +234,7 @@ export default function MemberStorePage() {
   function addToCart(p: StoreProduct, variant: Variant | null, count: number) {
     setError(null);
     const maxStock = variant ? variant.stock : p.stock;
-    if (maxStock <= 0) return setError("Ye item out of stock hai.");
+    if (maxStock <= 0) return setError("Ye item out of stock is.");
     const price = variant ? variant.price : p.memberPrice ?? p.sellingPrice;
     const key = `${p.id}:${variant?.id ?? ""}`;
     setCart((prev) => {
@@ -244,7 +244,7 @@ export default function MemberStorePage() {
       }
       return [...prev, { key, productId: p.id, variantId: variant?.id ?? null, name: p.name, variantName: variant?.name ?? null, price, qty: Math.min(maxStock, count), maxStock }];
     });
-    setNote(`${p.name}${variant ? ` - ${variant.name}` : ""} cart me add ho gaya`);
+    setNote(`${p.name}${variant ? ` - ${variant.name}` : ""} cart me add is done`);
     setViewProduct(null);
   }
 
@@ -267,7 +267,7 @@ export default function MemberStorePage() {
         }),
       });
       const d = (await res.json()) as { ok?: boolean; message?: string; order?: { id: string; orderNo: string; total: number } };
-      if (!res.ok || !d.order) throw new Error(d.message ?? "Order place nahi hua");
+      if (!res.ok || !d.order) throw new Error(d.message ?? "Order could not be placed");
       setCart([]);
       setCheckoutOpen(false);
       setOrderNote("");
@@ -275,7 +275,7 @@ export default function MemberStorePage() {
       setTab("orders");
       openPayment(d.order);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Order place nahi hua");
+      setError(e instanceof Error ? e.message : "Order could not be placed");
     } finally {
       setPlacing(false);
     }
@@ -296,7 +296,7 @@ export default function MemberStorePage() {
 
   async function handleProof(file: File) {
     setPayError(null);
-    if (file.size > 4 * 1024 * 1024) return setPayError("File 4 MB se choti honi chahiye.");
+    if (file.size > 4 * 1024 * 1024) return setPayError("File 4 MB se choti honi is required.");
     if (file.type === "application/pdf") {
       const reader = new FileReader();
       reader.onload = () => {
@@ -306,7 +306,7 @@ export default function MemberStorePage() {
       reader.readAsDataURL(file);
       return;
     }
-    if (!file.type.startsWith("image/")) return setPayError("Sirf image ya PDF upload karein.");
+    if (!file.type.startsWith("image/")) return setPayError("only image ya PDF upload do.");
     try {
       const bitmap = await createImageBitmap(file);
       const scale = Math.min(1, 1000 / Math.max(bitmap.width, bitmap.height));
@@ -319,14 +319,14 @@ export default function MemberStorePage() {
       setProofDataUrl(canvas.toDataURL("image/jpeg", 0.8));
       setProofIsPdf(false);
     } catch {
-      setPayError("Screenshot read nahi hua - JPG/PNG/PDF upload karo.");
+      setPayError("Screenshot read not done - JPG/PNG/PDF upload.");
     }
   }
 
   async function submitProof() {
     if (!payOrder) return;
-    if (!proofDataUrl) return setPayError("Payment screenshot / PDF upload karo.");
-    if (!utr.trim()) return setPayError("UTR / Transaction ID enter karo.");
+    if (!proofDataUrl) return setPayError("Payment screenshot / PDF upload.");
+    if (!utr.trim()) return setPayError("UTR / Transaction ID enter.");
     setPayBusy(true);
     setPayError(null);
     try {
@@ -342,23 +342,23 @@ export default function MemberStorePage() {
         }),
       });
       const d = (await res.json()) as { message?: string };
-      if (!res.ok) throw new Error(d.message ?? "Payment proof submit nahi hua");
+      if (!res.ok) throw new Error(d.message ?? "Payment proof could not be submitted");
       setPayOrder(null);
-      setNote("Payment proof submit ho gaya. Admin verify karke order confirm karega.");
+      setNote("Payment proof submit is done. Admin verify and order confirm karega.");
       await loadOrders();
     } catch (e) {
-      setPayError(e instanceof Error ? e.message : "Payment proof submit nahi hua");
+      setPayError(e instanceof Error ? e.message : "Payment proof could not be submitted");
     } finally {
       setPayBusy(false);
     }
   }
 
   async function cancelOrder(id: string) {
-    if (!window.confirm("Order cancel karna hai? Reserved stock release ho jayega.")) return;
+    if (!window.confirm("Order cancel do is? Reserved stock release ho jayega.")) return;
     const res = await fetch(`/api/v1/member/store/orders/${id}/cancel`, { method: "POST" });
     const d = (await res.json()) as { message?: string };
-    if (!res.ok) return setError(d.message ?? "Order cancel nahi hua");
-    setNote("Order cancel ho gaya.");
+    if (!res.ok) return setError(d.message ?? "Order could not be cancelled");
+    setNote("Order cancel is done.");
     await loadOrders();
   }
 
@@ -381,7 +381,7 @@ export default function MemberStorePage() {
         maxStock,
       });
     }
-    if (!lines.length) return setError("Ye items ab available nahi hain.");
+    if (!lines.length) return setError("Ye items ab available not are.");
     setCart(lines);
     setTab("cart");
   }
@@ -393,7 +393,7 @@ export default function MemberStorePage() {
       body: JSON.stringify({ productId: p.id }),
     });
     const d = (await res.json()) as { wished?: boolean; message?: string };
-    if (!res.ok) return setError(d.message ?? "Wishlist update nahi hui");
+    if (!res.ok) return setError(d.message ?? "Wishlist could not be updated");
     setItems((prev) => prev.map((x) => (x.id === p.id ? { ...x, wished: !!d.wished } : x)));
     setViewProduct((v) => (v && v.id === p.id ? { ...v, wished: !!d.wished } : v));
   }
@@ -405,10 +405,10 @@ export default function MemberStorePage() {
       body: JSON.stringify({ productId: p.id }),
     });
     const d = (await res.json()) as { notify?: boolean; message?: string };
-    if (!res.ok) return setError(d.message ?? "Notify request save nahi hui");
+    if (!res.ok) return setError(d.message ?? "Notify request could not be saved");
     setItems((prev) => prev.map((x) => (x.id === p.id ? { ...x, notifyRequested: !!d.notify } : x)));
     setViewProduct((v) => (v && v.id === p.id ? { ...v, notifyRequested: !!d.notify } : v));
-    setNote(d.notify ? "Stock aane par aapko notify karenge." : "Notify request hata di gayi.");
+    setNote(d.notify ? "Stock aane par aapko notify karenge." : "Notify request hata di done.");
   }
 
   async function loadReviews(productId: string) {
@@ -433,13 +433,13 @@ export default function MemberStorePage() {
         }),
       });
       const d = (await res.json()) as { message?: string };
-      if (!res.ok) throw new Error(d.message ?? "Review save nahi hua");
-      setNote("Review submit ho gaya. Thank you!");
+      if (!res.ok) throw new Error(d.message ?? "Review could not be saved");
+      setNote("Review submit is done. Thank you!");
       setReviewTarget(null);
       setReviewText("");
       setReviewStars(5);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Review save nahi hua");
+      setError(e instanceof Error ? e.message : "Review could not be saved");
     } finally {
       setReviewBusy(false);
     }
@@ -457,7 +457,7 @@ export default function MemberStorePage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-os-text">Gym Store</h1>
-          <p className="text-xs text-os-muted">Supplements, shakers &amp; gear - order karo, UPI se pay karo, gym se pickup karo.</p>
+          <p className="text-xs text-os-muted">Supplements, shakers &amp; gear - order do, UPI se pay do, gym se pickup do.</p>
         </div>
         <input
           value={q}
@@ -584,7 +584,7 @@ export default function MemberStorePage() {
       {tab === "cart" && (
         <div className="rounded-2xl border border-os-line bg-os-surface p-4">
           {cart.length === 0 ? (
-            <p className="p-6 text-center text-xs text-os-muted">Cart khali hai - Products tab se items add karo.</p>
+            <p className="p-6 text-center text-xs text-os-muted">Cart is empty - Products tab se items add.</p>
           ) : (
             <>
               <div className="divide-y divide-os-line/70">
@@ -605,7 +605,7 @@ export default function MemberStorePage() {
               </div>
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-os-line pt-3">
                 <div>
-                  <p className="text-xs text-os-muted">Items total (GST invoice par add hoga)</p>
+                  <p className="text-xs text-os-muted">Items total (GST invoice par add will be)</p>
                   <p className="text-lg font-bold text-os-text">₹{cartTotal}</p>
                 </div>
                 <button type="button" onClick={() => setCheckoutOpen(true)} className="rounded-xl bg-os-accent px-4 py-2.5 text-xs font-bold text-white hover:bg-os-accent-strong">
@@ -621,7 +621,7 @@ export default function MemberStorePage() {
       {tab === "orders" && (
         <div className="space-y-3">
           {orders.length === 0 ? (
-            <div className="rounded-2xl border border-os-line bg-os-surface p-8 text-center text-xs text-os-muted">Abhi koi order nahi hai.</div>
+            <div className="rounded-2xl border border-os-line bg-os-surface p-8 text-center text-xs text-os-muted">now any order not is.</div>
           ) : (
             orders.map((o) => {
               const meta = statusMeta(o.status);
@@ -775,7 +775,7 @@ export default function MemberStorePage() {
               onClick={() => void toggleNotify(viewProduct)}
               className={`w-full rounded-xl py-2.5 text-xs font-bold disabled:hidden ${viewProduct.notifyRequested ? "border border-os-line text-os-muted" : "border border-os-accent/40 text-os-accent"}`}
             >
-              {viewProduct.notifyRequested ? "Notify request active ✓ (hatao)" : "Notify me when back in stock"}
+              {viewProduct.notifyRequested ? "Notify request active ✓ (remove)" : "Notify me when back in stock"}
             </button>
             <button
               type="button"
@@ -805,12 +805,12 @@ export default function MemberStorePage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4" onClick={() => setCheckoutOpen(false)}>
           <div className="w-full max-w-md space-y-3 rounded-2xl border border-os-line bg-os-surface p-5" onClick={(e) => e.stopPropagation()}>
             <h3 className="text-sm font-bold text-os-text">Checkout</h3>
-            <p className="text-[11px] text-os-muted">Pickup: Gym se collect karo · {cart.length} line(s) · ₹{cartTotal}</p>
+            <p className="text-[11px] text-os-muted">Pickup: Collect from the gym · {cart.length} line(s) · ₹{cartTotal}</p>
             <label className="block text-xs">
               <span className="text-os-muted">Order note (optional)</span>
               <input value={orderNote} onChange={(e) => setOrderNote(e.target.value)} placeholder="Pickup time, flavour…" className="mt-1 h-9 w-full rounded-lg border border-os-line bg-os-inset px-3 text-os-text" />
             </label>
-            <p className="rounded-lg bg-os-inset/60 px-3 py-2 text-[10.5px] text-os-muted">Order place hone par stock 45 min ke liye reserve hoga. Payment proof is time ke andar upload karo.</p>
+            <p className="rounded-lg bg-os-inset/60 px-3 py-2 text-[10.5px] text-os-muted">Order place hone par stock 45 min for reserve will be. Payment proof is time within upload.</p>
             <button type="button" disabled={placing} onClick={() => void placeOrder()} className="w-full rounded-xl bg-os-accent py-2.5 text-xs font-bold text-white disabled:opacity-50">
               {placing ? "Placing order…" : "Place Order"}
             </button>
@@ -835,7 +835,7 @@ export default function MemberStorePage() {
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={payment.upiQrUrl} alt="UPI QR" className="h-40 w-40 object-contain" />
               ) : (
-                <p className="py-6 text-[11px] text-black/60">UPI QR set nahi hai - reception par pay karo.</p>
+                <p className="py-6 text-[11px] text-black/60">UPI QR set not is - reception par pay do.</p>
               )}
               <div className="flex items-center gap-2 text-[11px] text-black/70">
                 <span className="font-mono">{payment.upiId || "UPI ID not set"}</span>
@@ -889,7 +889,7 @@ export default function MemberStorePage() {
             <button type="button" disabled={payBusy} onClick={() => void submitProof()} className="w-full rounded-xl bg-os-accent py-2.5 text-xs font-bold text-white disabled:opacity-50">
               {payBusy ? "Submitting…" : "Submit Payment Proof"}
             </button>
-            <p className="text-center text-[10px] text-os-muted">Admin verify karke order confirm karega. Confirm hone par pickup code milega.</p>
+            <p className="text-center text-[10px] text-os-muted">Admin verify and order confirm karega. Confirm hone par pickup code will get.</p>
           </div>
         </div>
       )}

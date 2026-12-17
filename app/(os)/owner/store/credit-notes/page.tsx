@@ -16,7 +16,7 @@ export default async function StoreCreditNotesPage() {
     return (
       <div className="mx-auto max-w-7xl space-y-5">
         <ModuleHeader title="Credit Notes" desc="Store credit, refunds aur goodwill notes." />
-        <Panel><Empty title="Credit notes available nahi hain" hint="Gym account + database configuration zaroori hai." /></Panel>
+        <Panel><Empty title="Credit notes available not are" hint="Gym account + database configuration is required." /></Panel>
       </div>
     );
   }
@@ -32,7 +32,7 @@ export default async function StoreCreditNotesPage() {
     <div className="mx-auto max-w-7xl space-y-5">
       <ModuleHeader
         title="Credit Notes"
-        desc="Refund aur goodwill se bane store credit notes. Active balance POS par customer ke bill mein redeem hota hai."
+        desc="Refund aur goodwill se bane store credit notes. Active balance POS par customer ke bill in redeem hota is."
         action={
           <Link href="/owner/store/sales/returns" className="os-btn os-btn-secondary os-btn-sm">
             Returns & refunds

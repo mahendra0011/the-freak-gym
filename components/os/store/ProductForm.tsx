@@ -185,11 +185,11 @@ export default function ProductForm({
     setVariants((p) => p.map((v) => (v._key === key ? { ...v, ...patch } : v)));
   }
 
-  /** Bulk add: flavours × sizes ke saare combinations ek click mein. */
+  /** Bulk add: flavours × sizes ke saare combinations ek click in. */
   function bulkAddVariants() {
     const fl = bulkFlavours.split(",").map((s) => s.trim()).filter(Boolean);
     const sz = bulkSizes.split(",").map((s) => s.trim()).filter(Boolean);
-    if (fl.length === 0 && sz.length === 0) return r.setError("Flavours ya sizes daalo (comma se separate)");
+    if (fl.length === 0 && sz.length === 0) return r.setError("Flavours ya sizes add (comma se separate)");
     const combos: { flavour: string; size: string }[] = [];
     if (fl.length && sz.length) {
       for (const a of fl) for (const b of sz) combos.push({ flavour: a, size: b });
@@ -227,10 +227,10 @@ export default function ProductForm({
   function addImageUrl() {
     const raw = imageUrl.trim();
     if (!raw) return;
-    if (!/^https?:\/\//i.test(raw) && !raw.startsWith("/")) return r.setError("Image URL https:// se shuru hona chahiye");
-    if (imageSlots.includes(raw)) return r.setError("Ye image already added hai");
+    if (!/^https?:\/\//i.test(raw) && !raw.startsWith("/")) return r.setError("Image URL https:// se shuru hona is required");
+    if (imageSlots.includes(raw)) return r.setError("Ye image already added is");
     const emptyIdx = imageSlots.findIndex((s) => !s.trim());
-    if (emptyIdx === -1) return r.setError("1 Main + 3 sub-images (4 total) ki limit poori ho gayi");
+    if (emptyIdx === -1) return r.setError("1 Main + 3 sub-images (4 total) ki limit poori is done");
     setImageSlots((p) => {
       const next = [...p] as [string, string, string, string];
       next[emptyIdx] = raw;
@@ -261,11 +261,11 @@ export default function ProductForm({
 
   async function uploadToSlot(file: File, targetIdx: number) {
     if (!/^image\/(png|jpeg|webp|avif)$/i.test(file.type)) {
-      r.setError("Sirf PNG, JPG, WEBP ya AVIF image upload karo");
+      r.setError("only PNG, JPG, WEBP ya AVIF image upload");
       return;
     }
     if (file.size > 4 * 1024 * 1024) {
-      r.setError("Image 4 MB se chhoti honi chahiye");
+      r.setError("Image 4 MB se chhoti honi is required");
       return;
     }
     setUploadingSlot(targetIdx);
@@ -274,7 +274,7 @@ export default function ProductForm({
       const dataUrl = await new Promise<string>((resolve, reject) => {
         const fr = new FileReader();
         fr.onload = () => resolve(String(fr.result ?? ""));
-        fr.onerror = () => reject(new Error("File read nahi hui"));
+        fr.onerror = () => reject(new Error("File read not done"));
         fr.readAsDataURL(file);
       });
       const res = await fetch("/api/v1/media/upload", {
@@ -315,7 +315,7 @@ export default function ProductForm({
     setGoalTags((p) => (p.includes(value) ? p.filter((x) => x !== value) : [...p, value]));
   }
 
-  /** Create mode: form ko agle product ke liye ready karo (category/GST defaults carry forward). */
+  /** Create mode: form ko agle product for ready do (category/GST defaults carry forward). */
   function resetForNext() {
     setF((p) => ({
       ...p,
@@ -348,20 +348,20 @@ export default function ProductForm({
     r.setError(null);
     // Mandatory fields
     if (!f.name.trim()) return r.setError("Product name required");
-    if (!f.categoryId) return r.setError("Category select karo");
-    if (!f.unit) return r.setError("Unit select karo");
+    if (!f.categoryId) return r.setError("Category select");
+    if (!f.unit) return r.setError("Unit select");
     const mrp = num(f.mrp, NaN);
-    if (f.mrp.trim() === "" || !Number.isFinite(mrp) || mrp < 0) return r.setError("MRP valid number hona chahiye");
+    if (f.mrp.trim() === "" || !Number.isFinite(mrp) || mrp < 0) return r.setError("MRP valid number hona is required");
     const selling = f.sellingPrice.trim() === "" ? mrp : num(f.sellingPrice, NaN);
-    if (!Number.isFinite(selling) || selling < 0) return r.setError("Selling price valid number hona chahiye");
+    if (!Number.isFinite(selling) || selling < 0) return r.setError("Selling price valid number hona is required");
     const gst = num(f.gstPercent, NaN);
-    if (!Number.isFinite(gst) || gst < 0 || gst > 100) return r.setError("GST % 0 se 100 ke beech hona chahiye");
+    if (!Number.isFinite(gst) || gst < 0 || gst > 100) return r.setError("GST % 0 se 100 ke beech hona is required");
 
     const cost = canCost ? Math.max(0, num(f.costPrice, 0)) : (product?.costPrice ?? 0);
     const memberPrice = f.memberPrice.trim() === "" ? null : num(f.memberPrice, NaN);
-    if (memberPrice != null && (!Number.isFinite(memberPrice) || memberPrice < 0)) return r.setError("Member price valid hona chahiye");
+    if (memberPrice != null && (!Number.isFinite(memberPrice) || memberPrice < 0)) return r.setError("Member price valid hona is required");
     const servings = f.servings.trim() === "" ? null : num(f.servings, NaN);
-    if (servings != null && (!Number.isFinite(servings) || servings <= 0)) return r.setError("Servings per container 0 se zyada hona chahiye");
+    if (servings != null && (!Number.isFinite(servings) || servings <= 0)) return r.setError("Servings per container 0 se zyada hona is required");
 
     // Variants (only when the toggle is ON)
     const cleanVariants = variantsOn
@@ -391,29 +391,29 @@ export default function ProductForm({
       : [];
     if (variantsOn) {
       const filledRows = variants.filter((v) => v.flavour.trim() || v.size.trim() || v.name.trim());
-      if (filledRows.length === 0) return r.setError("Kam se kam ek variant (flavour ya size) daalo, ya variants OFF kar do");
-      if (cleanVariants.length !== filledRows.length) return r.setError("Har variant ka flavour/size ya naam daalo");
-      if (cleanVariants.length !== variants.length) return r.setError("Khali variant rows hatao ya unme flavour/size bharo");
-      if (cleanVariants.some((v) => !Number.isFinite(v.price) || v.price < 0)) return r.setError("Har variant ka selling price valid hona chahiye");
+      if (filledRows.length === 0) return r.setError("Kam se kam ek variant (flavour ya size) add, ya variants OFF kar do");
+      if (cleanVariants.length !== filledRows.length) return r.setError("Har variant ka flavour/size ya naam add");
+      if (cleanVariants.length !== variants.length) return r.setError("Remove empty variant rows or fill flavour/size");
+      if (cleanVariants.some((v) => !Number.isFinite(v.price) || v.price < 0)) return r.setError("Har variant ka selling price valid hona is required");
     }
 
     // Opening stock (create only)
     let openingStock = 0;
     if (mode === "create" && !variantsOn && f.openingOn) {
       openingStock = num(f.stock, NaN);
-      if (!Number.isFinite(openingStock) || openingStock <= 0) return r.setError("Opening stock quantity 0 se zyada daalo");
+      if (!Number.isFinite(openingStock) || openingStock <= 0) return r.setError("Opening stock quantity 0 se zyada add");
     }
     const anyVariantStock = cleanVariants.some((v) => (v.stock ?? 0) > 0);
     const addingStock = openingStock > 0 || anyVariantStock;
 
     // Conditional mandatory: batch no. + expiry date when expiry tracking is ON and stock is being added
     if (mode === "create" && f.trackExpiry && addingStock) {
-      if (!f.batchNo.trim()) return r.setError("Batch no. required — Track expiry ON hai aur opening stock add ho raha hai");
-      if (!f.expiryDate) return r.setError("Expiry date required — Track expiry ON hai aur opening stock add ho raha hai");
+      if (!f.batchNo.trim()) return r.setError("Batch no. required — Track expiry ON is aur opening stock add ho is");
+      if (!f.expiryDate) return r.setError("Expiry date required — Track expiry ON is aur opening stock add ho is");
     }
     if (mode === "edit" && newVariantsStock() > 0 && f.trackExpiry) {
-      if (!f.batchNo.trim()) return r.setError("Batch no. required — naye variant ka opening stock add ho raha hai");
-      if (!f.expiryDate) return r.setError("Expiry date required — naye variant ka opening stock add ho raha hai");
+      if (!f.batchNo.trim()) return r.setError("Batch no. required — naye variant ka opening stock add ho is");
+      if (!f.expiryDate) return r.setError("Expiry date required — naye variant ka opening stock add ho is");
     }
 
     const payload: ProductInput = {
@@ -456,12 +456,12 @@ export default function ProductForm({
     };
     if (mode === "create") {
       await r.run(() => createProductAction(payload), {
-        success: "Product add ho gaya",
+        success: "Product add is done",
         refresh: false,
         onOk: () => {
           if (addAnotherRef.current) {
             resetForNext();
-            r.setNote("Product add ho gaya — agla product daalo");
+            r.setNote("Product add is done — agla product add");
           } else {
             router.push("/owner/store/products");
           }
@@ -469,7 +469,7 @@ export default function ProductForm({
       });
     } else if (product) {
       await r.run(() => updateProductAction(product.id, payload), {
-        success: "Product update ho gaya",
+        success: "Product update is done",
         refresh: false,
         onOk: () => router.push("/owner/store/products"),
       });
@@ -491,7 +491,7 @@ export default function ProductForm({
     </Field>
   );
   const categoryField = (
-    <Field label="Category *" hint={activeCategories.length === 0 ? "Pehle category banao" : "GST aur expiry default isse set hote hain"}>
+    <Field label="Category *" hint={activeCategories.length === 0 ? "first category banao" : "GST aur expiry default isse set hote are"}>
       <select value={f.categoryId} onChange={(e) => onCategoryChange(e.target.value)} className={selectCls}>
         <option value="">— Select category —</option>
         {activeCategories.map((c) => (
@@ -520,7 +520,7 @@ export default function ProductForm({
     </Field>
   );
   const sellingField = (
-    <Field label="Selling price (₹) *" hint="Khali chhodo to MRP use hoga">
+    <Field label="Selling price (₹) *" hint="Leave empty to use MRP">
       <input value={f.sellingPrice} onChange={(e) => set("sellingPrice", e.target.value)} inputMode="decimal" placeholder="2199" className={inputCls} />
     </Field>
   );
@@ -543,7 +543,7 @@ export default function ProductForm({
     </Field>
   );
   const costField = canCost ? (
-    <Field label="Purchase price / cost (₹)" hint="Optional — profit report ke liye">
+    <Field label="Purchase price / cost (₹)" hint="Optional — profit report for">
       <input value={f.costPrice} onChange={(e) => set("costPrice", e.target.value)} inputMode="decimal" placeholder="0" className={inputCls} />
     </Field>
   ) : null;
@@ -551,7 +551,7 @@ export default function ProductForm({
   const imagesSection = (
     <SectionCard
       title="Product images (1 Main + 3 Gallery)"
-      desc="Upar 1 Main image upload karo (POS & card cover), aur uske neeche 3 extra images (angle, nutrition label, scoop)."
+      desc="Upar 1 Main image upload (POS & card cover), aur uske neeche 3 extra images (angle, nutrition label, scoop)."
     >
       <div className="space-y-4 p-4">
         {/* Main Image (Slot 0) */}
@@ -699,7 +699,7 @@ export default function ProductForm({
 
         {/* Paste URL fallback */}
         <div className="flex flex-wrap items-end gap-2 border-t border-os-line pt-3">
-          <Field label="Ya Image URL paste karo (next empty slot me add hogi)" className="min-w-[240px] flex-1">
+          <Field label="Ya Image URL paste do (next empty slot me add will be)" className="min-w-[240px] flex-1">
             <input
               value={imageUrl}
               onChange={(e) => setImageUrl(e.target.value)}
@@ -728,7 +728,7 @@ export default function ProductForm({
         <Banner error={r.error} note={r.note} />
         <SectionCard
           title="Quick add"
-          desc="Sirf zaroori fields + Main & 3 gallery images — 10 second me product ready. Variants/batches Full details me add kar sakte ho."
+          desc="only zaroori fields + Main & 3 gallery images — 10 second me product ready. Variants/batches Full details me add kar can ho."
           action={
             <Btn variant="secondary" size="sm" onClick={() => setView("full")}>
               <ListPlus className="h-3.5 w-3.5" /> Full details
@@ -756,7 +756,7 @@ export default function ProductForm({
             </Btn>
             {activeCategories.length === 0 && (
               <Link href="/owner/store/catalog" className="text-[11.5px] font-semibold text-os-accent hover:underline">
-                Pehle category banao →
+                Create a category first →
               </Link>
             )}
             <span className="ml-auto text-[11px] text-os-muted">SKU auto-generate hoga · Status Active · Opening stock 0 · Reorder {defaults.reorderLevel}</span>
@@ -764,7 +764,7 @@ export default function ProductForm({
         </SectionCard>
         {imagesSection}
         <p className="text-center text-[11px] text-os-muted">
-          Edit mode me saari fields dikhti hain. Naya product create karte waqt Quick add default hai.
+          All fields are shown in edit mode. Quick add is the default when creating a new product.
         </p>
       </div>
     );
@@ -785,7 +785,7 @@ export default function ProductForm({
         </div>
       )}
 
-      <SectionCard title="Basic info" desc="* wale fields zaroori hain; baaki sab optional.">
+      <SectionCard title="Basic info" desc="* wale fields zaroori are; baaki sab optional.">
         <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3">
           {nameField}
           {categoryField}
@@ -800,10 +800,10 @@ export default function ProductForm({
               ))}
             </select>
           </Field>
-          <Field label="SKU" hint="Khali chhodo to auto-generate hoga">
+          <Field label="SKU" hint="Leave empty to auto-generate">
             <input value={f.sku} onChange={(e) => set("sku", e.target.value)} placeholder="Auto (e.g. WP-7K2QX)" className={inputCls} />
           </Field>
-          <Field label="Barcode (EAN/UPC)" hint="Scan karo, type karo ya auto-generate">
+          <Field label="Barcode (EAN/UPC)" hint="Scan do, type do ya auto-generate">
             <div className="flex items-center gap-1.5">
               <input value={f.barcode} onChange={(e) => set("barcode", e.target.value)} placeholder="Optional" className={inputCls} />
               <Btn variant="secondary" size="md" onClick={() => set("barcode", generateEan13())}>
@@ -835,7 +835,7 @@ export default function ProductForm({
           <Field label="Member price (₹)" hint="Optional — members ko ye price, walk-in ko selling price">
             <input value={f.memberPrice} onChange={(e) => set("memberPrice", e.target.value)} inputMode="decimal" placeholder="Optional" className={inputCls} />
           </Field>
-          <Field label="Max discount % (product cap)" hint="Khali = no cap">
+          <Field label="Max discount % (product cap)" hint="Empty = no cap">
             <input value={f.maxDiscount} onChange={(e) => set("maxDiscount", e.target.value)} inputMode="decimal" placeholder="Optional" className={inputCls} />
           </Field>
           <Field label="Trainer commission %">
@@ -852,7 +852,7 @@ export default function ProductForm({
         </div>
       </SectionCard>
 
-      <SectionCard title="Product card details" desc="Ye fields product card (POS + Products grid) par dikhte hain.">
+      <SectionCard title="Product card details" desc="Ye fields product card (POS + Products grid) par dikhte are.">
         <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Key info (one line)" className="sm:col-span-2">
             <input value={f.keyInfo} onChange={(e) => set("keyInfo", e.target.value)} placeholder="e.g. 24g protein per scoop" className={inputCls} />
@@ -866,7 +866,7 @@ export default function ProductForm({
               ))}
             </select>
           </Field>
-          <Field label="Servings per container" hint="Per-serving cost card par dikhega">
+          <Field label="Servings per container" hint="Per-serving cost card par will show">
             <input value={f.servings} onChange={(e) => set("servings", e.target.value)} inputMode="decimal" placeholder="e.g. 66" className={inputCls} />
           </Field>
           <div className="sm:col-span-2 lg:col-span-4">
@@ -899,7 +899,7 @@ export default function ProductForm({
           </div>
           <div className="flex flex-col justify-end gap-2 text-[12px] text-os-secondary">
             <Toggle label="Badge: Authentic" checked={f.isAuthentic} onChange={(v) => set("isAuthentic", v)} />
-            <Toggle label="Member app me dikhana hai" checked={f.showInMemberApp} onChange={(v) => set("showInMemberApp", v)} />
+            <Toggle label="Member app me dikhana is" checked={f.showInMemberApp} onChange={(v) => set("showInMemberApp", v)} />
           </div>
         </div>
       </SectionCard>
@@ -908,7 +908,7 @@ export default function ProductForm({
 
       <SectionCard
         title="Inventory"
-        desc={mode === "edit" ? "Stock change karne ke liye Inventory → Adjustments / Physical count use karo." : "Opening stock default 0 hai. Track expiry ON ho aur stock add kar rahe ho to batch no. aur expiry date zaroori hain."}
+        desc={mode === "edit" ? "Stock change to for Inventory → Adjustments / Physical count use do." : "Opening stock default 0 is. Track expiry ON ho aur stock add kar rahe ho to batch no. aur expiry date zaroori are."}
       >
         <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Reorder level (low stock alert)" hint={`Default store setting: ${defaults.reorderLevel}`}>
@@ -932,7 +932,7 @@ export default function ProductForm({
 
         {mode === "create" && !variantsOn && (
           <div className="space-y-3 border-t border-os-line px-4 py-3">
-            <Toggle label="Opening stock add karna hai" checked={f.openingOn} onChange={(v) => set("openingOn", v)} />
+            <Toggle label="Opening stock add do is" checked={f.openingOn} onChange={(v) => set("openingOn", v)} />
             {f.openingOn && (
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <Field label="Opening stock qty *">
@@ -946,16 +946,16 @@ export default function ProductForm({
                 </Field>
               </div>
             )}
-            {!f.openingOn && <p className="text-[11px] text-os-muted">Opening stock 0 rahega — baad me purchase ya adjustment se stock add karo.</p>}
+            {!f.openingOn && <p className="text-[11px] text-os-muted">Opening stock 0 rahega — after me purchase ya adjustment se stock add.</p>}
           </div>
         )}
 
         {mode === "create" && variantsOn && f.trackExpiry && (
           <div className="grid gap-3 border-t border-os-line px-4 py-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Field label="Opening batch no. *" hint="Variants ke opening stock par lagega (jab stock > 0 ho)">
+            <Field label="Opening batch no. *" hint="Variants ke opening stock par lagega (when stock > 0 ho)">
               <input value={f.batchNo} onChange={(e) => set("batchNo", e.target.value)} className={inputCls} />
             </Field>
-            <Field label="Opening expiry date *" hint="Variants ke opening stock par lagega (jab stock > 0 ho)">
+            <Field label="Opening expiry date *" hint="Variants ke opening stock par lagega (when stock > 0 ho)">
               <input type="date" value={f.expiryDate} onChange={(e) => set("expiryDate", e.target.value)} className={inputCls} />
             </Field>
           </div>
@@ -963,10 +963,10 @@ export default function ProductForm({
 
         {mode === "edit" && f.trackExpiry && (
           <div className="grid gap-3 border-t border-os-line px-4 py-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Field label="Batch no. (naye variant ke opening stock ke liye)">
+            <Field label="Batch no. (naye variant ke opening stock for)">
               <input value={f.batchNo} onChange={(e) => set("batchNo", e.target.value)} className={inputCls} />
             </Field>
-            <Field label="Expiry date (naye variant ke opening stock ke liye)">
+            <Field label="Expiry date (naye variant ke opening stock for)">
               <input type="date" value={f.expiryDate} onChange={(e) => set("expiryDate", e.target.value)} className={inputCls} />
             </Field>
           </div>
@@ -975,7 +975,7 @@ export default function ProductForm({
 
       <SectionCard
         title="Variants"
-        desc="Flavour / size options hone par ON karo. Variants hone par POS par flavour + size chips se variant choose hota hai."
+        desc="Flavour / size options hone par ON do. Variants hone par POS par flavour + size chips se variant choose hota is."
         action={
           <Toggle
             label={variantsOn ? "Variants ON" : "Variants OFF"}
@@ -986,9 +986,9 @@ export default function ProductForm({
       >
         {!variantsOn ? (
           <p className="px-4 py-5 text-[12px] text-os-muted">
-            Koi variant nahi — simple product ke roop mein bikega.
+            No variants - it will be sold as a simple product.
             {mode === "edit" && (product?.variants.length ?? 0) > 0 && (
-              <span className="mt-1 block font-semibold text-os-warning">Dhyan: OFF karke save karne par existing variants remove ho jayenge.</span>
+              <span className="mt-1 block font-semibold text-os-warning">attention: OFF and save to par existing variants remove ho jayenge.</span>
             )}
           </p>
         ) : (
@@ -1018,7 +1018,7 @@ export default function ProductForm({
                   <Field label="Size / pack">
                     <input value={v.size} onChange={(e) => updVariant(v._key, { size: e.target.value })} placeholder="e.g. 1 kg" className={inputCls} />
                   </Field>
-                  <Field label="Display name" hint="Khali chhodo to Flavour + Size se banega">
+                  <Field label="Display name" hint="Leave empty to build from Flavour + Size">
                     <input value={v.name} onChange={(e) => updVariant(v._key, { name: e.target.value })} placeholder={[v.flavour, v.size].filter(Boolean).join(" ") || "Chocolate 1 kg"} className={inputCls} />
                   </Field>
                   <Field label="SKU">
@@ -1039,8 +1039,8 @@ export default function ProductForm({
                     </Field>
                   )}
                   <Field
-                    label={mode === "create" ? "Opening stock" : "Opening stock (naya variant)"}
-                    hint={mode === "edit" && v.id ? "Purane variant ka stock Inventory se change hota hai" : undefined}
+                    label={mode === "create" ? "Opening stock" : "Opening stock (new variant)"}
+                    hint={mode === "edit" && v.id ? "Purane variant ka stock Inventory se change hota is" : undefined}
                   >
                     <input
                       value={v.stock}

@@ -65,7 +65,7 @@ export default function CustomersBoard({ customers }: { customers: CustomerRow[]
     };
     const res = await r.run(
       () => (editId ? updateCustomerAction(editId, payload) : createCustomerAction(payload)),
-      { success: editId ? "Customer update ho gaya" : "Customer add ho gaya", refresh: false }
+      { success: editId ? "Customer update is done" : "Customer add is done", refresh: false }
     );
     if (res !== null) {
       setOpen(false);
@@ -98,10 +98,10 @@ export default function CustomersBoard({ customers }: { customers: CustomerRow[]
         </Btn>
       </div>
 
-      <SectionCard title={`Store customers (${filtered.length})`} desc="Members bill ke waqt automatically store customer ban jaate hain. Walk-in customers yahan se add karo ya edit karo.">
+      <SectionCard title={`Store customers (${filtered.length})`} desc="Members bill ke waqt automatically store customer ban jaate are. Walk-in customers yahan se add ya edit do.">
         {filtered.length === 0 ? (
           <p className="px-4 py-10 text-center text-[12.5px] text-os-muted">
-            {customers.length === 0 ? "Abhi koi store customer nahi. POS par customer link karne par yahan dikhega." : "Koi customer match nahi hua."}
+            {customers.length === 0 ? "now any store customer not. POS par customer link to par yahan will show." : "any customer match not done."}
           </p>
         ) : (
           <div className="overflow-x-auto">
@@ -185,10 +185,10 @@ export default function CustomersBoard({ customers }: { customers: CustomerRow[]
             <Field label="Email">
               <input value={d.email} onChange={(e) => setD({ ...d, email: e.target.value })} inputMode="email" className={inputCls} />
             </Field>
-            <Field label="Credit limit (₹)" hint="0 = udhaar allowed nahi">
+            <Field label="Credit limit (₹)" hint="0 = udhaar allowed not">
               <input value={d.creditLimit} onChange={(e) => setD({ ...d, creditLimit: e.target.value })} inputMode="decimal" className={inputCls} />
             </Field>
-            <Field label="Credit days" hint="Bill date se kitne din mein payment">
+            <Field label="Credit days" hint="Bill date se kitne din in payment">
               <input value={d.creditDays} onChange={(e) => setD({ ...d, creditDays: e.target.value })} inputMode="numeric" className={inputCls} />
             </Field>
           </div>

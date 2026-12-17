@@ -41,7 +41,7 @@ export default function ProductsImportExport({ query }: { query: { q?: string; c
   }
 
   async function runImport(dryRun: boolean) {
-    if (!file) return r.setError("Pehle CSV/XLSX file choose karo");
+    if (!file) return r.setError("first CSV/XLSX file choose do");
     setBusy(true);
     r.setError(null);
     try {
@@ -49,7 +49,7 @@ export default function ProductsImportExport({ query }: { query: { q?: string; c
       fd.append("file", file);
       const resp = await fetch(`/api/v1/store/products/import${dryRun ? "?dryRun=1" : ""}`, { method: "POST", body: fd });
       const data = (await resp.json()) as ImportResult;
-      if (!resp.ok) throw new Error((data as { message?: string }).message || "Import fail hua");
+      if (!resp.ok) throw new Error((data as { message?: string }).message || "Import fail done");
       if (dryRun) {
         setPreview(data);
         setResult(null);
@@ -61,7 +61,7 @@ export default function ProductsImportExport({ query }: { query: { q?: string; c
         router.refresh();
       }
     } catch (e) {
-      r.setError(e instanceof Error ? e.message : "Import fail hua");
+      r.setError(e instanceof Error ? e.message : "Import fail done");
     } finally {
       setBusy(false);
     }
@@ -98,7 +98,7 @@ export default function ProductsImportExport({ query }: { query: { q?: string; c
                 <h3 className="text-[14px] font-semibold text-os-text">Import products (CSV / XLSX)</h3>
                 <p className="text-[11px] text-os-muted">
                   Columns: name*, sku, barcode, category, brand, unit, mrp*, selling_price, cost_price, gst_percent, hsn_code, opening_stock, reorder_level, status.
-                  SKU match hone par product update hoga, warna naya banega.
+                  The product is updated when the SKU matches, otherwise a new one is created.
                 </p>
               </div>
               <button type="button" onClick={close} className="rounded-lg p-1.5 text-os-muted hover:bg-os-raised" aria-label="Close">
@@ -135,7 +135,7 @@ export default function ProductsImportExport({ query }: { query: { q?: string; c
                   {preview.preview && preview.preview.length > 0 && (
                     <ul className="mt-1.5 space-y-0.5 text-[11px] text-os-secondary">
                       {preview.preview.map((p) => (
-                        <li key={p.row}>Row {p.row}: {p.name} {p.sku ? `(SKU ${p.sku})` : "(no SKU — naya product)"}</li>
+                        <li key={p.row}>Row {p.row}: {p.name} {p.sku ? `(SKU ${p.sku})` : "(no SKU — new product)"}</li>
                       ))}
                       {(preview.valid ?? 0) > preview.preview.length && <li>… aur {preview.valid! - preview.preview.length} rows</li>}
                     </ul>

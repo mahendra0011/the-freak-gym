@@ -127,10 +127,10 @@ export async function createProductAction(input: ProductInput): Promise<StoreAct
     bumpStore("/owner/store/catalog");
     return ok(res);
   } catch (e) {
-    if (e instanceof StoreError) return fail(e, "Product save nahi hua.");
+    if (e instanceof StoreError) return fail(e, "Product could not be saved.");
     const msg = e instanceof Error ? e.message : String(e);
     console.error("[createProductAction]", e);
-    return { ok: false, error: `Product save nahi hua: ${msg.slice(0, 140)}` };
+    return { ok: false, error: `Product could not be saved: ${msg.slice(0, 140)}` };
   }
 }
 
@@ -143,7 +143,7 @@ export async function updateProductAction(id: string, input: Partial<ProductInpu
     bumpStore(`/owner/store/products/${id}/edit`);
     return ok(null);
   } catch (e) {
-    return fail(e, "Product update nahi hua. Try again.");
+    return fail(e, "Product could not be updated. Try again.");
   }
 }
 
@@ -156,7 +156,7 @@ export async function deleteProductAction(id: string): Promise<StoreActionResult
     bumpStore();
     return ok(null);
   } catch (e) {
-    return fail(e, "Product delete nahi hua.");
+    return fail(e, "Product could not be deleted.");
   }
 }
 
@@ -169,7 +169,7 @@ export async function duplicateProductAction(id: string): Promise<StoreActionRes
     bumpStore("/owner/store/catalog");
     return ok(res);
   } catch (e) {
-    return fail(e, "Product duplicate nahi hua.");
+    return fail(e, "Product duplicate not done.");
   }
 }
 
@@ -181,7 +181,7 @@ export async function createCategoryAction(input: { name: string; parentId?: str
     bumpStore("/owner/store/catalog");
     return ok(res);
   } catch (e) {
-    return fail(e, "Category save nahi hui.");
+    return fail(e, "Category could not be saved.");
   }
 }
 
@@ -194,7 +194,7 @@ export async function updateCategoryAction(id: string, input: { name?: string; p
     bumpStore("/owner/store/catalog");
     return ok(null);
   } catch (e) {
-    return fail(e, "Category update nahi hui.");
+    return fail(e, "Category could not be updated.");
   }
 }
 
@@ -207,7 +207,7 @@ export async function deleteCategoryAction(id: string): Promise<StoreActionResul
     bumpStore("/owner/store/catalog");
     return ok(null);
   } catch (e) {
-    return fail(e, "Category delete nahi hui.");
+    return fail(e, "Category delete not done.");
   }
 }
 
@@ -219,7 +219,7 @@ export async function createBrandAction(input: { name: string; logoUrl?: string 
     bumpStore("/owner/store/catalog");
     return ok(res);
   } catch (e) {
-    return fail(e, "Brand save nahi hua.");
+    return fail(e, "Brand could not be saved.");
   }
 }
 
@@ -232,7 +232,7 @@ export async function updateBrandAction(id: string, input: { name?: string; logo
     bumpStore("/owner/store/catalog");
     return ok(null);
   } catch (e) {
-    return fail(e, "Brand update nahi hua.");
+    return fail(e, "Brand could not be updated.");
   }
 }
 
@@ -245,7 +245,7 @@ export async function deleteBrandAction(id: string): Promise<StoreActionResult> 
     bumpStore("/owner/store/catalog");
     return ok(null);
   } catch (e) {
-    return fail(e, "Brand delete nahi hua.");
+    return fail(e, "Brand could not be deleted.");
   }
 }
 
@@ -265,7 +265,7 @@ export async function createAdjustmentAction(input: {
     bumpStore();
     return ok(res);
   } catch (e) {
-    return fail(e, "Adjustment save nahi hua.");
+    return fail(e, "Adjustment could not be saved.");
   }
 }
 
@@ -278,7 +278,7 @@ export async function decideAdjustmentAction(id: string, approve: boolean): Prom
     bumpStore();
     return ok(null);
   } catch (e) {
-    return fail(e, "Adjustment decide nahi hua.");
+    return fail(e, "Adjustment decide not done.");
   }
 }
 
@@ -293,7 +293,7 @@ export async function createStockCountAction(input: {
     bumpStore();
     return ok(res);
   } catch (e) {
-    return fail(e, "Stock count save nahi hua.");
+    return fail(e, "Stock count could not be saved.");
   }
 }
 
@@ -306,7 +306,7 @@ export async function decideStockCountAction(id: string, approve: boolean): Prom
     bumpStore();
     return ok(res);
   } catch (e) {
-    return fail(e, "Stock count decide nahi hua.");
+    return fail(e, "Stock count decide not done.");
   }
 }
 
@@ -322,7 +322,7 @@ export async function checkoutAction(input: CheckoutInput): Promise<StoreActionR
     bumpStore("/owner/store/customers");
     return ok(sale);
   } catch (e) {
-    return fail(e, "Bill complete nahi hua. Try again.");
+    return fail(e, "Bill complete not done. Try again.");
   }
 }
 
@@ -333,7 +333,7 @@ export async function barcodeLookupAction(code: string): Promise<StoreActionResu
     const res = await findByBarcode(g.gymId, code);
     return ok(res);
   } catch (e) {
-    return fail(e, "Barcode lookup fail hua.");
+    return fail(e, "Barcode lookup fail done.");
   }
 }
 
@@ -347,7 +347,7 @@ export async function posCatalogSearchAction(q: string): Promise<StoreActionResu
     const rows = await posCatalog(g.gymId, q, { includeCost });
     return ok(rows);
   } catch (e) {
-    const f = fail(e, "Products load nahi hue.");
+    const f = fail(e, "Products failed to load.");
     return { ok: false as const, error: f.error };
   }
 }
@@ -358,7 +358,7 @@ export async function searchPosCustomersAction(q: string) {
   try {
     return ok(await searchPosCustomers(g.gymId, q));
   } catch (e) {
-    const f = fail(e, "Customers load nahi hue.");
+    const f = fail(e, "Customers failed to load.");
     return { ok: false as const, error: f.error, data: [] };
   }
 }
@@ -372,7 +372,7 @@ export async function cancelSaleAction(id: string, input: { reason: string; appr
     bumpStore("/owner/store/sales/pending", `/owner/store/sales/${id}`);
     return ok(null);
   } catch (e) {
-    return fail(e, "Sale cancel nahi hui.");
+    return fail(e, "Sale cancel not done.");
   }
 }
 
@@ -388,7 +388,7 @@ export async function collectPaymentAction(
     bumpStore("/owner/store/sales/pending", `/owner/store/sales/${saleId}`);
     return ok(res);
   } catch (e) {
-    return fail(e, "Payment collect nahi hua.");
+    return fail(e, "Payment collect not done.");
   }
 }
 
@@ -400,7 +400,7 @@ export async function createSaleReturnAction(input: ReturnInput): Promise<StoreA
     bumpStore("/owner/store/sales/returns", `/owner/store/sales/${input.saleId}`, "/owner/store/inventory");
     return ok(res);
   } catch (e) {
-    return fail(e, "Return process nahi hua.");
+    return fail(e, "Return process not done.");
   }
 }
 
@@ -415,7 +415,7 @@ export async function saveHeldBillAction(input: {
   try {
     return ok(await saveHeldBill(g.gymId, g.actor.userId, input));
   } catch (e) {
-    return fail(e, "Held bill save nahi hua.");
+    return fail(e, "Held bill could not be saved.");
   }
 }
 
@@ -425,7 +425,7 @@ export async function listHeldBillsAction() {
   try {
     return ok(await listHeldBills(g.gymId, g.actor.userId));
   } catch {
-    return { ok: false as const, error: "Held bills load nahi hue", data: [] };
+    return { ok: false as const, error: "Held bills failed to load", data: [] };
   }
 }
 
@@ -437,7 +437,7 @@ export async function deleteHeldBillAction(id: string): Promise<StoreActionResul
     await deleteHeldBill(g.gymId, g.actor.userId, id, g.actor.role === "owner");
     return ok(null);
   } catch (e) {
-    return fail(e, "Held bill delete nahi hua.");
+    return fail(e, "Held bill could not be deleted.");
   }
 }
 
@@ -447,7 +447,7 @@ export async function listCreditNotesAction(customerId?: string) {
   try {
     return ok(await listCreditNotes(g.gymId, { customerId, activeOnly: true }));
   } catch {
-    return { ok: false as const, error: "Credit notes load nahi hue", data: [] };
+    return { ok: false as const, error: "Credit notes failed to load", data: [] };
   }
 }
 
@@ -470,7 +470,7 @@ export async function createCustomerAction(input: {
     revalidatePath("/owner/store/customers");
     return ok(res);
   } catch (e) {
-    return fail(e, "Customer save nahi hua.");
+    return fail(e, "Customer could not be saved.");
   }
 }
 
@@ -486,7 +486,7 @@ export async function updateCustomerAction(
     revalidatePath("/owner/store/customers");
     return ok(null);
   } catch (e) {
-    return fail(e, "Customer update nahi hua.");
+    return fail(e, "Customer could not be updated.");
   }
 }
 
@@ -502,7 +502,7 @@ export async function createSupplierAction(input: SupplierInput): Promise<StoreA
     bumpStore("/owner/store/suppliers", "/owner/store/purchases/new");
     return ok(res);
   } catch (e) {
-    return fail(e, "Supplier save nahi hua.");
+    return fail(e, "Supplier could not be saved.");
   }
 }
 
@@ -515,7 +515,7 @@ export async function updateSupplierAction(id: string, input: Partial<SupplierIn
     bumpStore("/owner/store/suppliers");
     return ok(null);
   } catch (e) {
-    return fail(e, "Supplier update nahi hua.");
+    return fail(e, "Supplier could not be updated.");
   }
 }
 
@@ -528,7 +528,7 @@ export async function deleteSupplierAction(id: string): Promise<StoreActionResul
     bumpStore("/owner/store/suppliers");
     return ok(null);
   } catch (e) {
-    return fail(e, "Supplier delete nahi hua.");
+    return fail(e, "Supplier could not be deleted.");
   }
 }
 
@@ -548,7 +548,7 @@ export async function createSupplierPaymentAction(input: {
     bumpStore("/owner/store/suppliers", "/owner/store/purchases", "/owner/store/reports");
     return ok(res);
   } catch (e) {
-    return fail(e, "Supplier payment save nahi hua.");
+    return fail(e, "Supplier payment could not be saved.");
   }
 }
 
@@ -564,7 +564,7 @@ export async function allocateSupplierPaymentAction(
     bumpStore("/owner/store/suppliers", "/owner/store/purchases");
     return ok(null);
   } catch (e) {
-    return fail(e, "Payment allocate nahi hua.");
+    return fail(e, "Payment allocate not done.");
   }
 }
 
@@ -576,7 +576,7 @@ export async function createPurchaseAction(input: PurchaseInput): Promise<StoreA
     bumpStore("/owner/store/purchases", "/owner/store/purchases/orders", "/owner/store/inventory");
     return ok(res);
   } catch (e) {
-    return fail(e, "Purchase save nahi hua.");
+    return fail(e, "Purchase could not be saved.");
   }
 }
 
@@ -589,7 +589,7 @@ export async function cancelPurchaseAction(id: string, reason: string): Promise<
     bumpStore("/owner/store/purchases", "/owner/store/inventory");
     return ok(null);
   } catch (e) {
-    return fail(e, "Purchase cancel nahi hui.");
+    return fail(e, "Purchase cancel not done.");
   }
 }
 
@@ -607,7 +607,7 @@ export async function createPurchaseReturnAction(input: {
     bumpStore("/owner/store/purchases", "/owner/store/inventory");
     return ok(res);
   } catch (e) {
-    return fail(e, "Purchase return save nahi hua.");
+    return fail(e, "Purchase return could not be saved.");
   }
 }
 
@@ -625,7 +625,7 @@ export async function createPurchaseOrderAction(input: {
     bumpStore("/owner/store/purchases/orders");
     return ok(res);
   } catch (e) {
-    return fail(e, "Purchase order save nahi hua.");
+    return fail(e, "Purchase order could not be saved.");
   }
 }
 
@@ -638,7 +638,7 @@ export async function setPurchaseOrderStatusAction(id: string, status: "draft" |
     bumpStore("/owner/store/purchases/orders");
     return ok(null);
   } catch (e) {
-    return fail(e, "PO status update nahi hua.");
+    return fail(e, "PO status could not be updated.");
   }
 }
 
@@ -662,7 +662,7 @@ export async function createStoreExpenseAction(input: {
     bumpStore("/owner/store/expenses");
     return ok(res);
   } catch (e) {
-    return fail(e, "Expense save nahi hua.");
+    return fail(e, "Expense could not be saved.");
   }
 }
 
@@ -675,7 +675,7 @@ export async function deleteStoreExpenseAction(id: string): Promise<StoreActionR
     bumpStore("/owner/store/expenses");
     return ok(null);
   } catch (e) {
-    return fail(e, "Expense delete nahi hua.");
+    return fail(e, "Expense could not be deleted.");
   }
 }
 
@@ -691,7 +691,7 @@ export async function updateStoreExpenseAction(
     bumpStore("/owner/store/expenses", "/owner/store/reports");
     return ok(null);
   } catch (e) {
-    return fail(e, "Expense update nahi hua.");
+    return fail(e, "Expense could not be updated.");
   }
 }
 
@@ -704,13 +704,13 @@ export async function updateStoreSettingsAction(patch: Partial<Record<keyof Stor
   if ("error" in g) return { ok: false, error: g.error };
   try {
     if (patch.discountMaxByRole !== undefined || patch.payModes !== undefined) {
-      if (g.actor.role !== "owner") return { ok: false, error: "Sirf owner payment modes / discount rules change kar sakta hai" };
+      if (g.actor.role !== "owner") return { ok: false, error: "only owner payment modes / discount rules change kar can" };
     }
     const res = await withTenant(g.gymId, (tx) => updateStoreSettings(tx, g.gymId, g.actor.userId, patch));
     bumpStore("/owner/store/settings");
     return ok(res);
   } catch (e) {
-    return fail(e, "Settings save nahi hui.");
+    return fail(e, "Settings could not be saved.");
   }
 }
 
@@ -718,7 +718,7 @@ export async function setApprovalPinAction(pin: string): Promise<StoreActionResu
   const g = await guard("store.settings");
   if ("error" in g) return { ok: false, error: g.error };
   const p = String(pin ?? "").trim();
-  if (!/^\d{4,6}$/.test(p)) return { ok: false, error: "PIN 4 se 6 digits ka hona chahiye" };
+  if (!/^\d{4,6}$/.test(p)) return { ok: false, error: "PIN 4 se 6 digits ka hona is required" };
   try {
     const updated = await withTenant(g.gymId, async (tx) => {
       return tx
@@ -728,12 +728,12 @@ export async function setApprovalPinAction(pin: string): Promise<StoreActionResu
         .returning({ id: staff.id });
     });
     if (!updated.length) {
-      return { ok: false, error: "Sirf staff account ka approval PIN set ho sakta hai (owner ko PIN ki zaroorat nahi)" };
+      return { ok: false, error: "only staff account ka approval PIN set ho can (owner ko PIN is required not)" };
     }
     bumpStore("/owner/store/settings");
     return ok(null);
   } catch (e) {
-    return fail(e, "PIN save nahi hua.");
+    return fail(e, "PIN could not be saved.");
   }
 }
 
@@ -750,18 +750,18 @@ export async function clearApprovalPinAction(): Promise<StoreActionResult> {
     bumpStore("/owner/store/settings");
     return ok(null);
   } catch (e) {
-    return fail(e, "PIN clear nahi hua.");
+    return fail(e, "PIN clear not done.");
   }
 }
 
 export async function setStaffDiscountLimitAction(staffId: string, limit: number): Promise<StoreActionResult> {
   const user = await requirePermission("store.settings");
-  if (user.role !== "owner") return { ok: false, error: "Sirf owner staff discount limit set kar sakta hai" };
+  if (user.role !== "owner") return { ok: false, error: "only owner staff discount limit set kar can" };
   if (!user.gymId) return { ok: false, error: "No gym is assigned to this account" };
   if (!isDbConfigured()) return { ok: false, error: "Database is not configured yet." };
   if (!uuid.safeParse(staffId).success) return { ok: false, error: "Invalid staff id" };
   const lim = Number(limit);
-  if (!Number.isFinite(lim) || lim < 0 || lim > 100) return { ok: false, error: "Limit 0 se 100% ke beech honi chahiye" };
+  if (!Number.isFinite(lim) || lim < 0 || lim > 100) return { ok: false, error: "Limit 0 se 100% ke beech honi is required" };
   try {
     await withTenant(user.gymId, (tx) =>
       tx
@@ -772,7 +772,7 @@ export async function setStaffDiscountLimitAction(staffId: string, limit: number
     revalidatePath("/owner/store/settings");
     return ok(null);
   } catch (e) {
-    return fail(e, "Discount limit save nahi hui.");
+    return fail(e, "Discount limit could not be saved.");
   }
 }
 

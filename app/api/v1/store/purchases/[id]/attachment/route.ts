@@ -7,7 +7,7 @@ import { audit } from "@/lib/os/store/core";
 
 /**
  * POST /api/v1/store/purchases/[id]/attachment { url }
- * Upload the file via /api/v1/media/upload first, then attach the returned URL here.
+ * Upload were file via /api/v1/media/upload first, then attach were returned URL here.
  */
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const ctx = await storeApiGuard("store.purchase");
@@ -33,6 +33,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     if ("error" in res) return apiError(404, "NOT_FOUND", "Purchase not found");
     return okJson({ id, attachmentUrl: url });
   } catch (e) {
-    return storeApiError(e, "Attachment save nahi hua");
+    return storeApiError(e, "Attachment could not be saved");
   }
 }

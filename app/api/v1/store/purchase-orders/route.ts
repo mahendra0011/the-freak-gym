@@ -18,7 +18,7 @@ export async function GET(req: Request) {
     if (to) rows = rows.filter((r) => r.createdAt.slice(0, 10) <= to);
     return okJson({ items: rows, total: rows.length });
   } catch (e) {
-    return storeApiError(e, "Purchase orders load nahi hue");
+    return storeApiError(e, "Purchase orders failed to load");
   }
 }
 
@@ -32,6 +32,6 @@ export async function POST(req: Request) {
     const res = await createPurchaseOrder(ctx.gymId, ctx.user.id, parsed.body);
     return okJson(res, 201);
   } catch (e) {
-    return storeApiError(e, "Purchase order save nahi hua");
+    return storeApiError(e, "Purchase order could not be saved");
   }
 }

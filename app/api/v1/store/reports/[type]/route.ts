@@ -149,7 +149,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ type: st
         );
       }
       case "pnl": {
-        if (!canProfit) return apiError(403, "FORBIDDEN", "P&L ke liye store.profit.view permission chahiye");
+        if (!canProfit) return apiError(403, "FORBIDDEN", "P&L for store.profit.view permission is required");
         return okJson(await getPnl(gymId, from, to));
       }
       case "stock":
@@ -242,7 +242,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ type: st
         return apiError(404, "UNKNOWN_REPORT", `Unknown report type: ${rawType}`);
     }
   } catch (e) {
-    return storeApiError(e, "Report load nahi hua");
+    return storeApiError(e, "Report failed to load");
   }
 }
 

@@ -152,7 +152,7 @@ export default function JoinStatusPage() {
                 href="/join"
                 className="mt-2 inline-flex h-9 w-full items-center justify-center rounded-xl border border-[#0a8cff]/50 bg-[#0a8cff]/10 text-xs font-bold text-[#7cc4ff]"
               >
-                {app.status === "payment_pending" ? "Payment complete karo" : "Dobara apply / upload karo"}
+                {app.status === "payment_pending" ? "Payment complete do" : "again apply / upload"}
               </Link>
             )}
           </div>

@@ -40,7 +40,7 @@ export async function GET(
     memberName: member.name,
     planName,
     validTill: current ? formatDateIST(current.end) : "—",
-    gymName: gym?.name ?? "THE FREAK GYM",
+    gymName: gym?.name ?? "were FREAK GYM",
   });
 
   const buffer = await renderToBuffer(doc);

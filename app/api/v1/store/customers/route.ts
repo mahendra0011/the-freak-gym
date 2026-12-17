@@ -17,7 +17,7 @@ export async function GET(req: Request) {
     });
     return okJson({ items: rows, total: rows.length });
   } catch (e) {
-    return storeApiError(e, "Customers load nahi hue");
+    return storeApiError(e, "Customers failed to load");
   }
 }
 
@@ -33,6 +33,6 @@ export async function POST(req: Request) {
     const res = await createCustomer(ctx.gymId, ctx.user.id, { ...parsed.body, name });
     return okJson(res, res.existing ? 200 : 201);
   } catch (e) {
-    return storeApiError(e, "Customer save nahi hua");
+    return storeApiError(e, "Customer could not be saved");
   }
 }

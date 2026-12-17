@@ -40,9 +40,9 @@ export async function POST(req: Request) {
         due: 0,
         paymentMode: "upi",
       },
-      note: "Ye sample print hai - koi sale record nahi hua.",
+      note: "Ye sample print is - any sale record not done.",
     });
   } catch (e) {
-    return storeApiError(e, "Test print payload ban nahi paya");
+    return storeApiError(e, "Test print payload ban not paya");
   }
 }

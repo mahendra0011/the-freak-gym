@@ -17,7 +17,7 @@ export async function GET(_req: Request, { params }: Ctx) {
     const { variants, ...rest } = p;
     return okJson({ ...stripCost(rest), variants: variants.map((v) => stripCost(v)) });
   } catch (e) {
-    return storeApiError(e, "Product load nahi hua");
+    return storeApiError(e, "Product failed to load");
   }
 }
 
@@ -39,7 +39,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
     await updateProduct(ctx.gymId, ctx.user.id, id, body);
     return okJson({ id });
   } catch (e) {
-    return storeApiError(e, "Product update nahi hua");
+    return storeApiError(e, "Product could not be updated");
   }
 }
 
@@ -53,6 +53,6 @@ export async function DELETE(_req: Request, { params }: Ctx) {
     await deleteProduct(ctx.gymId, ctx.user.id, id);
     return okJson({ id, deleted: true });
   } catch (e) {
-    return storeApiError(e, "Product delete nahi hua");
+    return storeApiError(e, "Product could not be deleted");
   }
 }

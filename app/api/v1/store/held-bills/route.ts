@@ -10,7 +10,7 @@ export async function GET() {
     const items = await listHeldBills(ctx.gymId, ctx.user.id);
     return okJson({ items, total: items.length });
   } catch (e) {
-    return storeApiError(e, "Held bills load nahi hue");
+    return storeApiError(e, "Held bills failed to load");
   }
 }
 
@@ -30,6 +30,6 @@ export async function POST(req: Request) {
     });
     return okJson(res, 201);
   } catch (e) {
-    return storeApiError(e, "Held bill save nahi hua");
+    return storeApiError(e, "Held bill could not be saved");
   }
 }

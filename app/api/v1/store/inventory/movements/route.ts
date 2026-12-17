@@ -21,6 +21,6 @@ export async function GET(req: Request) {
     if (!canDo(ctx, "store.cost.view")) rows = rows.map((r) => ({ ...r, unitCost: null }));
     return okJson({ items: rows, total: rows.length });
   } catch (e) {
-    return storeApiError(e, "Movements load nahi hue");
+    return storeApiError(e, "Movements failed to load");
   }
 }

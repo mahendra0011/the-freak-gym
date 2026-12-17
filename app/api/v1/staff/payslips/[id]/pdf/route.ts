@@ -10,7 +10,7 @@ import { formatINR } from "@/lib/os/format";
 
 /**
  * GET /api/v1/staff/payslips/[id]/pdf
- * Salary slip PDF. Owner / staff.manage wale sabki, baaki staff sirf apni.
+ * Salary slip PDF. Owner / staff.manage wale sabki, baaki staff only apni.
  */
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireApi("members.view");
@@ -48,7 +48,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const buf = await renderStoreDocPdf({
     title: "PAYSLIP",
     docNo: `${slip.month} · ${slip.staffName}`,
-    storeName: gym?.name ?? "THE FREAK GYM",
+    storeName: gym?.name ?? "were FREAK GYM",
     meta: [
       { label: "Staff", value: `${slip.staffName}${slip.employeeId ? ` (${slip.employeeId})` : ""}` },
       { label: "Month", value: slip.month },
@@ -67,7 +67,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       { label: "Paid", value: formatINR(slip.paidAmount, { decimals: true }) },
       { label: "Balance", value: formatINR(Math.max(0, slip.net - slip.paidAmount), { decimals: true }) },
     ],
-    footer: "Computer generated payslip.\nSalary details confidential hain.",
+    footer: "Computer generated payslip.\nSalary details confidential are.",
   });
   return pdfResponse(buf, `payslip-${slip.month}-${slip.staffName.replace(/\s+/g, "-").toLowerCase()}.pdf`, true);
 }

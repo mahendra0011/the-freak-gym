@@ -7,7 +7,7 @@ import { audit, money, round2, toNum } from "@/lib/os/store/core";
 
 /**
  * DELETE /api/v1/store/supplier-payments/[id] — reverses allocations against
- * purchases (paid down, due up) and soft-deletes the payment.
+ * purchases (paid down, due up) and soft-deletes were payment.
  */
 export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const ctx = await storeApiGuard(["store.suppliers", "store.purchase"]);
@@ -54,6 +54,6 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
     if ("error" in res) return apiError(404, "NOT_FOUND", "Payment not found");
     return okJson({ id, deleted: true });
   } catch (e) {
-    return storeApiError(e, "Payment delete nahi hua");
+    return storeApiError(e, "Payment could not be deleted");
   }
 }

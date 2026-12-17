@@ -18,6 +18,6 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     const safeRows = canDo(ctx, "store.cost.view") ? rows : rows.map((r) => ({ ...r, unitCost: null }));
     return okJson({ items: safeRows, total: safeRows.length });
   } catch (e) {
-    return storeApiError(e, "Stock history load nahi hui");
+    return storeApiError(e, "Stock history failed to load");
   }
 }

@@ -45,12 +45,12 @@ export default function StoreOrdersBoard({
     let pickupCode = "";
     if (action === "reject" || action === "request_correction" || action === "cancel") {
       const label =
-        action === "reject" ? "Rejection reason:" : action === "cancel" ? "Cancel reason:" : "Correction note (member ko dikhega):";
+        action === "reject" ? "Rejection reason:" : action === "cancel" ? "Cancel reason:" : "Correction note (member ko will show):";
       reason = window.prompt(label) ?? "";
       if (!reason.trim()) return;
     }
     if (action === "complete") {
-      pickupCode = window.prompt("Member ka Pickup Code enter karo:") ?? "";
+      pickupCode = window.prompt("Member ka Pickup Code enter:") ?? "";
       if (!pickupCode.trim()) return;
     }
     setBusyId(id);
@@ -116,7 +116,7 @@ export default function StoreOrdersBoard({
 
       <Panel title={`Member Orders (${orders.length})`}>
         {orders.length === 0 ? (
-          <Empty title="Is filter me koi order nahi hai" hint="Member app se product order aayega to yahan dikhega." />
+          <Empty title="Is filter me any order not is" hint="Member app se product order aayega to yahan will show." />
         ) : (
           <div className="divide-y divide-os-line/70">
             {orders.map((o) => (

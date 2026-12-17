@@ -37,9 +37,9 @@ export default function PurchaseDetailClient({
   const retQty = returnable.reduce((s, i) => s + Math.max(0, num(lines[i.id] ?? "", 0)), 0);
 
   async function submitCancel() {
-    if (!cancelReason.trim()) return r.setError("Cancel reason likhna zaroori hai");
+    if (!cancelReason.trim()) return r.setError("Cancel reason likhna is required");
     await r.run(() => cancelPurchaseAction(purchase.id, cancelReason.trim()), {
-      success: "Purchase cancel ho gayi — stock reverse ho gaya",
+      success: "Purchase cancel is done — stock reverse is done",
       onOk: () => {
         setCancelOpen(false);
         setCancelReason("");
@@ -52,14 +52,14 @@ export default function PurchaseDetailClient({
     const items = returnable
       .map((i) => ({ purchaseItemId: i.id, qty: num(lines[i.id] ?? "", 0) }))
       .filter((x) => x.qty > 0);
-    if (items.length === 0) return r.setError("Kam se kam ek item ki qty daalo");
+    if (items.length === 0) return r.setError("Kam se kam ek item ki qty add");
     for (const it of items) {
       const src = returnable.find((i) => i.id === it.purchaseItemId)!;
       const left = src.qty - src.returnedQty;
-      if (it.qty > left + 0.0005) return r.setError(`"${src.productName}" mein sirf ${left} qty return ho sakti hai`);
+      if (it.qty > left + 0.0005) return r.setError(`"${src.productName}" in only ${left} qty return ho can`);
     }
     await r.run(() => createPurchaseReturnAction({ purchaseId: purchase.id, reason: retReason.trim() || null, settlement, items }), {
-      success: "Purchase return save ho gaya",
+      success: "Purchase return save is done",
       onOk: () => {
         setReturnOpen(false);
         setLines({});
@@ -71,8 +71,8 @@ export default function PurchaseDetailClient({
 
   async function submitPayment() {
     const amount = num(payAmount, 0);
-    if (!(amount > 0)) return r.setError("Amount 0 se zyada hona chahiye");
-    if (amount > purchase.due + 0.01) return r.setError(`Due ${money2(purchase.due)} se zyada amount nahi ho sakta`);
+    if (!(amount > 0)) return r.setError("Amount 0 se zyada hona is required");
+    if (amount > purchase.due + 0.01) return r.setError(`Due ${money2(purchase.due)} se zyada amount cannot be done`);
     const res = await r.run(
       () =>
         createSupplierPaymentAction({
@@ -84,7 +84,7 @@ export default function PurchaseDetailClient({
           allocations: [{ purchaseId: purchase.id, amount }],
         }),
       {
-        success: "Supplier payment record ho gaya",
+        success: "Supplier payment record is done",
         onOk: () => {
           setPayOpen(false);
           setPayAmount("");
@@ -102,7 +102,7 @@ export default function PurchaseDetailClient({
       const dataUrl = await new Promise<string>((resolve, reject) => {
         const fr = new FileReader();
         fr.onload = () => resolve(String(fr.result ?? ""));
-        fr.onerror = () => reject(new Error("File read nahi hui"));
+        fr.onerror = () => reject(new Error("File read not done"));
         fr.readAsDataURL(file);
       });
       const up = await fetch("/api/v1/media/upload", {
@@ -117,8 +117,8 @@ export default function PurchaseDetailClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url: upData.url }),
       });
-      if (!res.ok) throw new Error("Attachment save nahi hua");
-      r.setNote("Attachment save ho gaya");
+      if (!res.ok) throw new Error("Attachment could not be saved");
+      r.setNote("Attachment save is done");
       router.refresh();
     } catch (e) {
       r.setError(e instanceof Error ? e.message : "Attachment upload failed");
@@ -174,7 +174,7 @@ export default function PurchaseDetailClient({
 
       {purchase.status === "cancelled" && (
         <div className="rounded-xl border border-os-danger/30 bg-os-danger-soft px-3 py-2 text-[12px] font-medium text-os-danger">
-          Ye purchase cancel ho chuki hai{purchase.cancelReason ? ` — ${purchase.cancelReason}` : ""}. Stock aur supplier payable reverse kar diya gaya hai.
+          This purchase is cancelled{purchase.cancelReason ? ` — ${purchase.cancelReason}` : ""}. Stock and supplier payable have been reversed.
         </div>
       )}
 
@@ -288,7 +288,7 @@ export default function PurchaseDetailClient({
           <section className="rounded-2xl border border-os-line bg-os-surface p-4">
             <h3 className="mb-2 text-[12px] font-semibold tracking-wide text-os-muted uppercase">Payments</h3>
             {purchase.payments.length === 0 ? (
-              <p className="text-[11.5px] text-os-muted">Koi payment record nahi.</p>
+              <p className="text-[11.5px] text-os-muted">any payment record not.</p>
             ) : (
               <ul className="space-y-1.5 text-[12px]">
                 {purchase.payments.map((p) => (
@@ -328,10 +328,10 @@ export default function PurchaseDetailClient({
         <div className="space-y-3">
           <Banner error={r.error} note={r.note} />
           <p className="text-[11.5px] text-os-muted">
-            Cancel karne par is purchase se add hua stock (jo abhi tak bika nahi) reverse hoga aur supplier payable kam hoga. Agar stock already bik gaya hai to cancel fail hoga — us case mein purchase return use karo.
+            Cancelling reverses the stock added by this purchase (not yet sold) and reduces the supplier payable. If the stock is already sold, cancel will fail - use a purchase return in that case.
           </p>
           <Field label="Cancel reason *">
-            <input value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} placeholder="e.g. Galat supplier bill entry" className={inputCls} />
+            <input value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} placeholder="e.g. wrong supplier bill entry" className={inputCls} />
           </Field>
         </div>
       </Modal>
@@ -380,11 +380,11 @@ export default function PurchaseDetailClient({
               );
             })}
           </ul>
-          <p className="text-[11px] text-os-muted">Return stock FEFO batches se nikalti hai (kisi bhi batch ki available qty tak).</p>
+          <p className="text-[11px] text-os-muted">Return stock FEFO batches se nikalti is (kisi also batch ki available qty tak).</p>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Settlement">
               <select value={settlement} onChange={(e) => setSettlement(e.target.value as typeof settlement)} className={selectCls}>
-                <option value="adjust_payable">Adjust against payable (due kam hoga)</option>
+                <option value="adjust_payable">Adjust against payable (due kam will be)</option>
                 <option value="refund">Cash / bank refund from supplier</option>
                 <option value="credit_note">Supplier credit note</option>
               </select>
@@ -428,7 +428,7 @@ export default function PurchaseDetailClient({
               <input value={payRef} onChange={(e) => setPayRef(e.target.value)} className={inputCls} />
             </Field>
           </div>
-          <p className="text-[11px] text-os-muted">Amount seedha is purchase bill ke against allocate hoga.</p>
+          <p className="text-[11px] text-os-muted">Amount seedha is purchase bill ke against allocate will be.</p>
         </div>
       </Modal>
     </div>

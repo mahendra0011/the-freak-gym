@@ -13,6 +13,6 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     if (!sale) return apiError(404, "NOT_FOUND", "Sale not found");
     return okJson(canDo(ctx, "store.cost.view") ? sale : hideSaleCost(sale));
   } catch (e) {
-    return storeApiError(e, "Sale load nahi hui");
+    return storeApiError(e, "Sale failed to load");
   }
 }

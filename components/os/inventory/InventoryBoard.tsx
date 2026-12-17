@@ -351,9 +351,9 @@ export default function InventoryBoard({
 
         <TabsContent value="pos" className="mt-4">
           <div className="rounded-2xl border border-white/[0.08] bg-[#0a0e13] p-6 text-center">
-            <p className="text-sm font-semibold text-white">Store stock ab naye Store module me manage hota hai</p>
+            <p className="text-sm font-semibold text-white">Store stock ab naye Store module me manage hota is</p>
             <p className="mx-auto mt-1 max-w-xl text-[12px] text-white/50">
-              Products, batches, expiry, stock adjustments, physical counts aur POS billing ke liye Store Inventory / POS Billing use karo. Equipment aur lockers yahin manage hote rahenge.
+              Use Store Inventory / POS Billing for products, batches, expiry, stock adjustments, physical counts and POS billing. Equipment and lockers stay managed here.
             </p>
             <div className="mt-4 flex flex-wrap justify-center gap-2">
               <Link href="/owner/store/inventory" className="os-btn os-btn-primary os-btn-sm">Open Store Inventory</Link>

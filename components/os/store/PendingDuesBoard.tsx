@@ -60,10 +60,10 @@ export default function PendingDuesBoard({
     const payments = rows
       .filter((p) => num(p.amount, 0) > 0)
       .map((p) => ({ mode: p.mode, amount: num(p.amount, 0), reference: p.reference.trim() || null }));
-    if (payments.length === 0) return r.setError("Amount daalo");
+    if (payments.length === 0) return r.setError("Amount add");
     const total = Math.round(payments.reduce((s, p) => s + p.amount, 0) * 100) / 100;
-    if (total > paySale.due + 0.01) return r.setError(`Due (${money2(paySale.due)}) se zyada amount nahi le sakte`);
-    const res = await r.run(() => collectPaymentAction(paySale.id, payments), { success: "Payment collect ho gaya", refresh: false });
+    if (total > paySale.due + 0.01) return r.setError(`Due (${money2(paySale.due)}) se zyada amount not le can`);
+    const res = await r.run(() => collectPaymentAction(paySale.id, payments), { success: "Payment collect is done", refresh: false });
     if (res) {
       setPaySale(null);
       router.refresh();
@@ -91,9 +91,9 @@ export default function PendingDuesBoard({
         </span>
       </div>
 
-      <SectionCard title="Customer-wise ageing" desc="Kitna udhaar kitne din purana hai — recovery ke liye priority tay karo.">
+      <SectionCard title="Customer-wise ageing" desc="Kitna udhaar kitne din old is — recovery for priority tay do.">
         {customers.length === 0 ? (
-          <p className="px-4 py-8 text-center text-[12px] text-os-muted">Koi pending due nahi 🎉</p>
+          <p className="px-4 py-8 text-center text-[12px] text-os-muted">any pending due not 🎉</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[760px] text-left text-[12px]">
@@ -124,12 +124,12 @@ export default function PendingDuesBoard({
                     <td className="px-4 py-2.5 text-[11px] text-os-muted tabular-nums">{c.oldestDueDate ?? "—"}</td>
                     <td className="px-4 py-2.5">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <Link href={`/owner/store/pos?customerId=${c.customerId}`} className="os-btn os-btn-secondary os-btn-sm" title="Customer ke liye naya bill banao">
+                        <Link href={`/owner/store/pos?customerId=${c.customerId}`} className="os-btn os-btn-secondary os-btn-sm" title="Customer for new bill banao">
                           <ShoppingCart className="h-3.5 w-3.5" /> New bill
                         </Link>
                         {c.phone && (
                           <a
-                            href={`https://wa.me/${c.phone.replace(/\D/g, "").slice(-10)}?text=${encodeURIComponent(`Hi ${c.name}, ${formatINR(c.due)} ka store payment pending hai. Please clear kar dijiye. Dhanyavaad!`)}`}
+                            href={`https://wa.me/${c.phone.replace(/\D/g, "").slice(-10)}?text=${encodeURIComponent(`Hi ${c.name}, ${formatINR(c.due)} store payment is pending. Please clear it. Thank you!`)}`}
                             target="_blank"
                             rel="noreferrer"
                             className="os-btn os-btn-ghost os-btn-sm"
@@ -151,7 +151,7 @@ export default function PendingDuesBoard({
 
       <SectionCard title={`Pending bills (${money2(totalDue)})`}>
         {filtered.length === 0 ? (
-          <p className="px-4 py-8 text-center text-[12px] text-os-muted">Koi pending bill nahi.</p>
+          <p className="px-4 py-8 text-center text-[12px] text-os-muted">any pending bill not.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[720px] text-left text-[12px]">

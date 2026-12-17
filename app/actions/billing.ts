@@ -39,7 +39,7 @@ export async function collectPaymentAction(input: {
       const { notifyInvoiceMember } = await import("@/lib/os/notifications");
       await notifyInvoiceMember(user.gymId, parsed.data.invoiceId, {
         title: "Payment received",
-        body: `₹${parsed.data.amount} payment record hua (${parsed.data.mode}).`,
+        body: `₹${parsed.data.amount} payment record done (${parsed.data.mode}).`,
       });
     } catch {
       /* notification best-effort */

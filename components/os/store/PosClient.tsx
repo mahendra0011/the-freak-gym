@@ -488,7 +488,7 @@ export default function PosClient({
     } catch {
       /* ignore storage errors */
     }
-    r.setNote(`"${p.name}" stock aane par notify karna hai — request note ho gayi.`);
+    r.setNote(`"${p.name}" stock aane par notify do is — request note is done.`);
   }
 
   async function searchCustomers() {
@@ -515,7 +515,7 @@ export default function PosClient({
     setPayRows([{ mode, amount: String(totals.total), reference: "" }]);
   }
 
-  /** Cash change calculator: cashier jo cash diya wo type kare, applied amount auto-cap hota hai. */
+  /** Cash change calculator: cashier jo cash given wo type kare, applied amount auto-cap hota is. */
   function applyCashGiven(v: string) {
     setCashGiven(v);
     const given = num(v, 0);
@@ -569,8 +569,8 @@ export default function PosClient({
   }
 
   async function submitCheckout() {
-    if (lines.length === 0) return r.setError("Cart khali hai");
-    if (lines.some((l) => !(l.qty > 0))) return r.setError("Har item ki quantity 0 se zyada honi chahiye");
+    if (lines.length === 0) return r.setError("Cart is empty");
+    if (lines.some((l) => !(l.qty > 0))) return r.setError("Har item ki quantity 0 se zyada honi is required");
     r.setError(null);
     r.setNote(null);
     const res = await checkoutAction(buildPayload());
@@ -616,12 +616,12 @@ export default function PosClient({
         body: JSON.stringify({ channel }),
       });
       const payload = (await res.json()) as { data?: { link?: string }; message?: string };
-      if (!res.ok || !payload.data?.link) throw new Error(payload.message || "Share link ban nahi paya");
+      if (!res.ok || !payload.data?.link) throw new Error(payload.message || "Share link ban not paya");
       if (w) w.location.href = payload.data.link;
       else window.open(payload.data.link, "_blank");
     } catch (e) {
       w?.close();
-      r.setError(e instanceof Error ? e.message : "Share nahi hua");
+      r.setError(e instanceof Error ? e.message : "Share not done");
     }
   }
 
@@ -629,14 +629,14 @@ export default function PosClient({
     if (!linkInvoiceId) return;
     const inv = pendingInvoices.find((x) => x.invoiceId === linkInvoiceId);
     const amount = num(linkPayAmount, 0);
-    if (!(amount > 0)) return r.setError("Membership payment amount daalo");
-    if (inv && amount > inv.remaining + 0.01) return r.setError(`Remaining ${money2(inv.remaining)} se zyada nahi`);
+    if (!(amount > 0)) return r.setError("Membership payment amount add");
+    if (inv && amount > inv.remaining + 0.01) return r.setError(`Remaining ${money2(inv.remaining)} se zyada not`);
     setLinkPayBusy(true);
     r.setError(null);
     try {
       const res = await collectPaymentAction({ invoiceId: linkInvoiceId, amount, mode: linkPayMode });
-      if (!res.ok) throw new Error(res.error || "Membership payment collect nahi hua");
-      r.setNote(`Membership payment collect ho gaya${res.invoiceNo ? ` (${res.invoiceNo})` : ""}`);
+      if (!res.ok) throw new Error(res.error || "Membership payment collect not done");
+      r.setNote(`Membership payment collect is done${res.invoiceNo ? ` (${res.invoiceNo})` : ""}`);
       setLinkPayAmount("");
       if (customer?.id) {
         const resp = await fetch(`/api/v1/store/customers/${customer.id}/pending-invoices`);
@@ -646,14 +646,14 @@ export default function PosClient({
         }
       }
     } catch (e) {
-      r.setError(e instanceof Error ? e.message : "Membership payment collect nahi hua");
+      r.setError(e instanceof Error ? e.message : "Membership payment collect not done");
     } finally {
       setLinkPayBusy(false);
     }
   }
 
   async function holdBill() {
-    if (lines.length === 0) return r.setError("Cart khali hai");
+    if (lines.length === 0) return r.setError("Cart is empty");
     const cart: HeldCart = {
       lines,
       customer,
@@ -670,9 +670,9 @@ export default function PosClient({
           customerId: customer?.id ?? null,
           cartJson: cart,
         }),
-      { success: "Bill hold ho gaya", refresh: false, onOk: () => setHoldLabel("") }
+      { success: "Bill hold is done", refresh: false, onOk: () => setHoldLabel("") }
     );
-    // Hold fail hua (DB/offline) to cart mat udaao.
+    // Hold fail done (DB/offline) to cart mat udaao.
     if (saved === null) return;
     const res = await listHeldBillsAction();
     if (res.ok) setHeld(res.data);
@@ -694,7 +694,7 @@ export default function PosClient({
     setBillDiscValue(c.billDiscValue ?? "");
     setNotes(c.notes ?? "");
     setHeldOpen(false);
-    // Resume = consume: held bill delete karo warna wahi bill dobara bill ho sakti hai.
+    // Resume = consume: held bill delete otherwise wahi bill again bill ho can.
     void (async () => {
       const res = await deleteHeldBillAction(h.id);
       if (res.ok) setHeld((prev) => prev.filter((x) => x.id !== h.id));
@@ -731,7 +731,7 @@ export default function PosClient({
                   void handleScan();
                 }
               }}
-              placeholder="Product search ya barcode scan karke Enter dabao… (F2)"
+              placeholder="Product search ya barcode scan and Enter dabao… (F2)"
               className="os-input w-full pl-9"
               autoFocus
             />
@@ -743,7 +743,7 @@ export default function PosClient({
             className={`inline-flex items-center gap-1.5 self-center rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
               online ? "border-os-success/30 bg-os-success-soft text-os-success" : "border-os-danger/30 bg-os-danger-soft text-os-danger"
             }`}
-            title={online ? "Internet connected" : "Offline — billing save nahi hogi"}
+            title={online ? "Internet connected" : "Offline — billing save not will be"}
           >
             <span className={`h-1.5 w-1.5 rounded-full ${online ? "bg-os-success" : "bg-os-danger"}`} /> {online ? "Online" : "Offline"}
           </span>
@@ -753,7 +753,7 @@ export default function PosClient({
         {needPin || (overLimit && discountActive) ? (
           <div className="flex flex-wrap items-center gap-2 rounded-xl border border-os-warning/30 bg-os-warning-soft px-3 py-2 text-[12px] text-os-warning">
             <span>
-              Discount {totals.effectiveDiscPct.toFixed(1)}% aapki limit {actor.discountLimit}% se zyada hai — Manager PIN daalo:
+              Discount {totals.effectiveDiscPct.toFixed(1)}% your limit {actor.discountLimit}% is over — enter Manager PIN:
             </span>
             <input
               value={pin}
@@ -765,14 +765,14 @@ export default function PosClient({
           </div>
         ) : discountActive && canDiscount && actor.role !== "owner" ? (
           <p className="text-[11px] text-os-muted">
-            Aapki discount limit {actor.discountLimit}% hai · abhi diya gaya discount {totals.effectiveDiscPct.toFixed(1)}%
+            Your discount limit is {actor.discountLimit}% · current discount {totals.effectiveDiscPct.toFixed(1)}%
           </p>
         ) : null}
 
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
           {catalog.length === 0 ? (
             <div className="col-span-full rounded-2xl border border-dashed border-os-line px-4 py-10 text-center text-[12.5px] text-os-muted">
-              Koi active product nahi mila. {q.trim() ? "Search term badal ke dekho." : "Pehle Products se product add karo."}
+              No active product found. {q.trim() ? "Try a different search term." : "add a product from Products first."}
             </div>
           ) : (
             catalog.map((p) => (
@@ -893,7 +893,7 @@ export default function PosClient({
                       custTab === "all" ? true : custTab === "member" ? c.type === "member" : c.type === "walk_in"
                     );
                     if (filtered.length === 0) {
-                      return <p className="text-[11px] text-os-muted">Koi {custTab === "member" ? "member" : custTab === "walk_in" ? "walk-in" : "customer"} nahi mila — naam/phone se walk-in bill bana sakte ho.</p>;
+                      return <p className="text-[11px] text-os-muted">Koi {custTab === "member" ? "member" : custTab === "walk_in" ? "walk-in" : "customer"} found - you can create a walk-in bill by name/phone.</p>;
                     }
                     return (
                       <div className="max-h-44 space-y-1 overflow-y-auto rounded-xl border border-os-line p-1">
@@ -934,7 +934,7 @@ export default function PosClient({
               return (
                 <div className="rounded-xl border border-os-line bg-os-raised/40 px-3 py-2">
                   <label className="block text-[10.5px] font-semibold tracking-wide text-os-muted uppercase">
-                    Membership invoice link karo (combined bill reference)
+                    Link a membership invoice (combined bill reference)
                   </label>
                   <select
                     value={linkInvoiceId}
@@ -945,7 +945,7 @@ export default function PosClient({
                     }}
                     className="os-select mt-1 w-full"
                   >
-                    <option value="">— Link nahi karna —</option>
+                    <option value="">— Link not do —</option>
                     {pendingInvoices.map((inv) => (
                       <option key={inv.invoiceId} value={inv.invoiceId}>
                         {inv.invoiceNo} — pending {money2(inv.remaining)}
@@ -955,7 +955,7 @@ export default function PosClient({
                   {sel && (
                     <div className="mt-2 space-y-2">
                       <p className="text-[10.5px] text-os-muted">
-                        Store bill {sel.invoiceNo} ({money2(sel.remaining)} membership due) ke saath link hoga. Membership payment yahin se collect kar sakte ho.
+                        Store bill {sel.invoiceNo} ({money2(sel.remaining)} membership due) will be linked. You can collect the membership payment here.
                       </p>
                       <div className="flex items-center gap-1.5">
                         <input
@@ -995,7 +995,7 @@ export default function PosClient({
             {lines.length === 0 ? (
               <div className="px-4 py-8 text-center">
                 <ShoppingCart className="mx-auto h-6 w-6 text-os-muted" />
-                <p className="mt-2 text-[12px] text-os-muted">Cart khali hai — left se product click karo ya barcode scan karo.</p>
+                <p className="mt-2 text-[12px] text-os-muted">Cart is empty — left se product click do ya barcode scan do.</p>
               </div>
             ) : (
               <ul className="divide-y divide-os-line/70">
@@ -1081,9 +1081,9 @@ export default function PosClient({
 
               {/* credit notes */}
               {customer && creditNotes.length > 0 && (
-                <Field label="Credit note use karo">
+                <Field label="Credit note use do">
                   <select value={creditNoteId} onChange={(e) => setCreditNoteId(e.target.value)} className={selectCls}>
-                    <option value="">Koi nahi</option>
+                    <option value="">any not</option>
                     {creditNotes.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.creditNoteNo} · balance {money2(c.balance)}
@@ -1126,7 +1126,7 @@ export default function PosClient({
                       placeholder="Ref (optional)"
                       className="os-input w-28"
                     />
-                    <button type="button" onClick={() => fillRemaining(i)} title="Remaining amount bharo" className="os-btn os-btn-secondary os-btn-sm">
+                    <button type="button" onClick={() => fillRemaining(i)} title="Remaining amount fill" className="os-btn os-btn-secondary os-btn-sm">
                       =
                     </button>
                     {payRows.length > 1 && (
@@ -1166,8 +1166,8 @@ export default function PosClient({
                       />
                     </label>
                     <div className="text-[10.5px] leading-relaxed text-os-muted">
-                      <p>Cash chahiye: <span className="font-semibold text-os-text tabular-nums">{money2(cashNeeded)}</span></p>
-                      <p>Change wapas: <span className={`font-semibold tabular-nums ${change > 0 ? "text-os-success" : "text-os-muted"}`}>{money2(change)}</span></p>
+                      <p>Cash is required: <span className="font-semibold text-os-text tabular-nums">{money2(cashNeeded)}</span></p>
+                      <p>Change back: <span className={`font-semibold tabular-nums ${change > 0 ? "text-os-success" : "text-os-muted"}`}>{money2(change)}</span></p>
                     </div>
                   </div>
                 );
@@ -1204,11 +1204,11 @@ export default function PosClient({
                       <span className="text-[10.5px] text-os-muted">Due date</span>
                       <input type="date" value={dueDate} min={todayInput()} onChange={(e) => setDueDate(e.target.value)} className="os-input w-40" />
                       <span className="text-[10.5px] text-os-muted">
-                        {customer.creditLimit > 0 ? `Limit ${money2(customer.creditLimit)}` : "Credit limit set nahi hai — save nahi hoga"}
+                        {customer.creditLimit > 0 ? `Limit ${money2(customer.creditLimit)}` : "Credit limit set not is — save not will be"}
                       </span>
                     </div>
                   ) : (
-                    <p className="mt-1 text-[10.5px] text-os-muted">Udhaar ke liye upar se customer/member select karo.</p>
+                    <p className="mt-1 text-[10.5px] text-os-muted">Udhaar for upar se customer/member select.</p>
                   )}
                 </div>
               )}
@@ -1243,7 +1243,7 @@ export default function PosClient({
       {/* held bills */}
       <Modal open={heldOpen} title="Held bills" onClose={() => setHeldOpen(false)} wide>
         {held.length === 0 ? (
-          <p className="py-6 text-center text-[12.5px] text-os-muted">Koi held bill nahi hai.</p>
+          <p className="py-6 text-center text-[12.5px] text-os-muted">any held bill not is.</p>
         ) : (
           <ul className="space-y-2">
             {held.map((h) => {
@@ -1319,7 +1319,7 @@ function VariantPickerModal({
     }`;
 
   return (
-    <Modal open title={`Variant choose karo — ${product.name}`} onClose={onClose}>
+    <Modal open title={`Variant choose do — ${product.name}`} onClose={onClose}>
       <div className="space-y-3">
         {product.brandName && <p className="text-[10.5px] font-semibold tracking-wide text-os-muted uppercase">{product.brandName}</p>}
         {flavours.length > 0 && (
@@ -1362,11 +1362,11 @@ function VariantPickerModal({
           </div>
         ) : (
           <p className="rounded-xl border border-dashed border-os-line px-3 py-3 text-center text-[12px] text-os-danger">
-            Ye flavour + size combination available nahi hai.
+            This flavour + size combination is not available.
           </p>
         )}
         <Btn variant="primary" size="md" className="w-full justify-center" disabled={!v || v.stock <= 0} onClick={() => v && onAdd(v)}>
-          {v ? (v.stock <= 0 ? "Out of stock" : `Add to bill — ${formatINR(v.price)}`) : "Variant choose karo"}
+          {v ? (v.stock <= 0 ? "Out of stock" : `Add to bill — ${formatINR(v.price)}`) : "Variant choose do"}
         </Btn>
       </div>
     </Modal>

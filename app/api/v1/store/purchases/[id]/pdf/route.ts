@@ -53,6 +53,6 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     });
     return pdfResponse(buf, `${purchase.purchaseNo}.pdf`, true);
   } catch (e) {
-    return storeApiError(e, "Purchase PDF ban nahi paya");
+    return storeApiError(e, "Purchase PDF ban not paya");
   }
 }

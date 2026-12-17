@@ -23,6 +23,6 @@ export async function GET(req: Request) {
     }
     return okJson({ items, total: items.length });
   } catch (e) {
-    return storeApiError(e, "Barcode lookup fail hua");
+    return storeApiError(e, "Barcode lookup fail done");
   }
 }

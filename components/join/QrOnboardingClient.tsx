@@ -203,7 +203,7 @@ export default function QrOnboardingClient({
       return;
     }
     if (!file.type.startsWith("image/") && file.type !== "application/pdf") {
-      setJoinError("Sirf image (JPG/PNG) ya PDF upload karein.");
+      setJoinError("only image (JPG/PNG) ya PDF upload do.");
       return;
     }
     setJoinError(null);
@@ -338,7 +338,7 @@ export default function QrOnboardingClient({
                 <CheckCircle2 className="mx-auto h-12 w-12 text-[#00e676]" />
                 <h2 className="mt-3 text-xl font-bold text-white">Enquiry Submitted!</h2>
                 <p className="mt-1.5 text-sm text-white/60">
-                  Hamari team jald hi aapse contact karegi. Ya aap seedha Join Membership bhi kar sakte hain!
+                  Our team will contact you shortly. You can also join directly with Join Membership!
                 </p>
                 <div className="mt-5 flex justify-center gap-3">
                   <button
@@ -702,7 +702,7 @@ export default function QrOnboardingClient({
                   Application ID: <strong className="font-mono text-[#7cc4ff]">{appNo}</strong>
                 </p>
                 <p className="mx-auto max-w-md text-xs text-white/55">
-                  Aapki application aur payment proof submit ho gayi hai. Admin verification &amp; approval ke baad aapko email par aapke 6-character login details mil jayenge.
+                  Your application and payment proof have been submitted. After admin verification &amp; approval, your 6-character login details will be emailed to you.
                 </p>
                 <div className="pt-3 flex flex-wrap justify-center gap-3">
                   <Link

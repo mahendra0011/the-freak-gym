@@ -18,6 +18,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     await cancelSale(ctx.gymId, actor, id, { reason, approval: parsed.body.approval ?? null });
     return okJson({ id, status: "cancelled" });
   } catch (e) {
-    return storeApiError(e, "Sale cancel nahi hui");
+    return storeApiError(e, "Sale cancel not done");
   }
 }

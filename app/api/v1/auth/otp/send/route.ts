@@ -33,7 +33,7 @@ export async function POST(req: Request) {
   if (!isDbConfigured()) {
     return apiError(503, "DB_NOT_CONFIGURED", "Database is not configured");
   }
-  // SMS cost abuse se bachao: per-IP limit (per-phone 60s cooldown issueOtp me hai).
+  // SMS cost abuse se bachao: per-IP limit (per-phone 60s cooldown issueOtp me is).
   if (rateLimited(`otp-send:${clientKey(req)}`, 8, 15 * 60 * 1000)) {
     return apiError(429, "RATE_LIMITED", "Too many OTP requests. Please wait a few minutes and try again.");
   }

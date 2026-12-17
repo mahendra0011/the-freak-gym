@@ -1889,7 +1889,7 @@ export async function decideLeave(
       .where(and(eq(staff.userId, input.approverUserId), eq(staff.gymId, gymId)))
       .limit(1);
     if (approverStaff?.id === row.staffId) {
-      throw new StaffHrError("Apni leave khud approve ya reject nahi kar sakte");
+      throw new StaffHrError("Apni leave khud approve ya reject cannot");
     }
 
     await tx
@@ -2586,9 +2586,9 @@ export async function recordSalaryPayment(
       .where(eq(payslips.id, slip.id));
 
     // Recover advances from this payout (oldest open advances first).
-    // Prorate: sirf is payment ke hisse jitni recovery, aur payslip par
-    // remaining kam karo - warna partial payments par wahi advance baar-baar
-    // recover ho jaata hai.
+    // Prorate: only is payment ke hisse jitni recovery, aur payslip par
+    // remaining kam do - otherwise partial payments par wahi advance baar-baar
+    // recover ho is.
     const recoveryPlanned = toNum(slip.advanceRecovery);
     const recoveryNow = round2(recoveryPlanned * (amount / due));
     let left = recoveryNow;

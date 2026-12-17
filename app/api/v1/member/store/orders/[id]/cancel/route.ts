@@ -19,6 +19,6 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
   } catch (e) {
     if (e instanceof StoreError) return NextResponse.json({ message: e.message, code: e.code }, { status: e.status });
     console.error("[member/store/orders cancel]", e);
-    return NextResponse.json({ message: "Order cancel nahi hua" }, { status: 500 });
+    return NextResponse.json({ message: "Order could not be cancelled" }, { status: 500 });
   }
 }

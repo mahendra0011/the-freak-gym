@@ -32,7 +32,7 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
     <div className="mx-auto max-w-5xl space-y-5">
       <ModuleHeader
         title={`Edit — ${product.name}`}
-        desc="Pricing, tax, variants aur status update karo. Stock Inventory → Adjustments se change hota hai."
+        desc="Pricing, tax, variants aur status update do. Stock Inventory → Adjustments se change hota is."
         action={<Link href="/owner/store/products" className="os-btn os-btn-secondary os-btn-sm">Back to products</Link>}
       />
       <ProductForm
@@ -53,7 +53,7 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
         action={<Link href="/owner/store/inventory" className="text-[11px] font-semibold text-os-accent hover:underline">Full ledger →</Link>}
       >
         {movements.length === 0 ? (
-          <p className="px-4 py-6 text-center text-[12px] text-os-muted">Is product ka koi stock movement nahi.</p>
+          <p className="px-4 py-6 text-center text-[12px] text-os-muted">Is product ka any stock movement not.</p>
         ) : (
           <Table head={["When", "Type", "In", "Out", "Balance", "Ref / note"]}>
             {movements.map((m) => (

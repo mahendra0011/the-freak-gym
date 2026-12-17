@@ -17,7 +17,7 @@ export async function GET(req: Request) {
     const items = await listCreditNotes(ctx.gymId, { customerId: customerId || undefined, activeOnly: sp.get("active") === "1" });
     return okJson({ items, total: items.length });
   } catch (e) {
-    return storeApiError(e, "Credit notes load nahi hue");
+    return storeApiError(e, "Credit notes failed to load");
   }
 }
 
@@ -59,7 +59,7 @@ export async function POST(req: Request) {
     if ("error" in res) return apiError(404, "NOT_FOUND", "Customer not found");
     return okJson(res.row, 201);
   } catch (e) {
-    return storeApiError(e, "Credit note issue nahi hua");
+    return storeApiError(e, "Credit note issue not done");
   }
 }
 

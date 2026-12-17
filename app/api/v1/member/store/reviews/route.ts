@@ -36,6 +36,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true });
   } catch (e) {
     if (e instanceof StoreError) return NextResponse.json({ message: e.message }, { status: e.status });
-    return NextResponse.json({ message: "Review save nahi hua" }, { status: 500 });
+    return NextResponse.json({ message: "Review could not be saved" }, { status: 500 });
   }
 }

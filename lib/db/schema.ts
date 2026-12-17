@@ -628,7 +628,7 @@ export const payments = pgTable(
   (t) => [
     index("payments_member_idx").on(t.memberId),
     index("payments_paid_at_idx").on(t.paidAt),
-    // invoice-wise balance/paid queries (billing, razorpay, reports) isi par filter karti hain.
+    // invoice-wise balance/paid queries (billing, razorpay, reports) isi par filter karti are.
     index("payments_invoice_idx").on(t.invoiceId),
   ]
 );

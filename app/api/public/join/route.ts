@@ -47,7 +47,7 @@ async function uploadToCloudinaryIfConfigured(dataUrl: string): Promise<string |
 export async function POST(req: Request) {
   try {
     if (rateLimited(`public-join:${clientKey(req)}`, 15, 10 * 60_000)) {
-      return NextResponse.json({ ok: false, error: "Bahut zyada requests. 10 minute baad try karein." }, { status: 429 });
+      return NextResponse.json({ ok: false, error: "too many requests. 10 minute after try do." }, { status: 429 });
     }
     const body = await req.json();
     const parsed = joinSchema.safeParse(body);
@@ -78,8 +78,8 @@ export async function POST(req: Request) {
     const d = parsed.data;
     const normEmail = d.email.trim().toLowerCase();
 
-    // Real plan id bheja hai to plan exist + active hona chahiye (retired plan
-    // par payment lena band). Static fallback ids ("monthly" etc.) allowed hain.
+    // Real plan id bheja is to plan exist + active hona is required (retired plan
+    // par payment lena band). Static fallback ids ("monthly" etc.) allowed are.
     if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(d.planId)) {
       const [planOk] = await db
         .select({ id: membershipPlans.id })
@@ -159,10 +159,10 @@ export async function POST(req: Request) {
 
     let proofUrl: string | null = null;
     if (d.proofDataUrl) {
-      // UI "attached ✓" dikha sakta hai, isliye silently drop mat karo.
+      // UI "attached ✓" dikha can, isliye silently drop mat do.
       if (!/^data:(image\/(png|jpeg|webp|avif)|application\/pdf);base64,/i.test(d.proofDataUrl)) {
         return NextResponse.json(
-          { ok: false, error: "Payment proof image (PNG/JPEG/WebP) ya PDF hona chahiye. Kripya dobara upload karein." },
+          { ok: false, error: "Payment proof image (PNG/JPEG/WebP) ya PDF hona is required. Kripya again upload do." },
           { status: 400 }
         );
       }
@@ -180,7 +180,7 @@ export async function POST(req: Request) {
         await tx
           .update(members)
           .set({
-            // Rejected application "blocked" hoti hai - resubmission pending queue me wapas aani chahiye.
+            // Rejected application "blocked" hoti is - resubmission pending queue me back aani is required.
             status: "trial",
             emergencyContactJson: {
               name: d.emergencyName.trim(),
@@ -216,7 +216,7 @@ export async function POST(req: Request) {
       });
       try {
         const { notifyGymTeam } = await import("@/lib/os/notifications");
-        await notifyGymTeam(gym.id, { title: "Membership application resubmitted", body: `${d.name.trim()} · correction ke baad review ke liye` });
+        await notifyGymTeam(gym.id, { title: "Membership application resubmitted", body: `${d.name.trim()} · correction after review for` });
       } catch {
         /* notification best-effort */
       }

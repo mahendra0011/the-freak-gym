@@ -193,12 +193,12 @@ export async function GET(req: Request) {
         payment: { storeName: settings.name, upiId: settings.upiId, upiQrUrl: settings.upiQrUrl },
       };
     });
-    // Stock wapas aaya to "notify me" walon ko alert (best-effort).
-    // Await zaroori: response ke baad pending promise cancel ho sakti hai.
+    // Stock back aaya to "notify me" walon ko alert (best-effort).
+    // Await zaroori: response after pending promise cancel ho can.
     await notifyBackInStock(gymId, data.items.filter((i) => i.stock > 0).map((i) => i.id));
     return NextResponse.json({ ...data, total: data.items.length });
   } catch (e) {
     console.error("[member/store/catalog]", e);
-    return NextResponse.json({ code: "ERROR", message: "Catalog load nahi hua" }, { status: 500 });
+    return NextResponse.json({ code: "ERROR", message: "Catalog failed to load" }, { status: 500 });
   }
 }

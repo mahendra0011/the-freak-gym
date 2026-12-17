@@ -150,7 +150,7 @@ export async function emailSignup(input: {
   if (emailConfigured()) {
     const sent = await sendOtpEmail(email, otp.code);
     if (!sent.sent) {
-      // Email nahi gaya to adhoora account na chhodo - retry par "already registered" aata tha.
+      // Email not done to adhoora account na chhodo - retry on "already registered" aata was.
       await db.delete(users).where(eq(users.id, created.id));
       return {
         ok: false,
@@ -263,8 +263,8 @@ export async function sendPhoneOtp(input: {
 
   if (!getDb()) return NO_DB;
 
-  // SMS cost abuse: per-IP limit (per-phone 60s cooldown issueOtp me hai) -
-  // warna numbers rotate karke unlimited SMS bheje ja sakte hain.
+  // SMS cost abuse: per-IP limit (per-phone 60s cooldown issueOtp me is) -
+  // otherwise numbers rotate and unlimited SMS bheje ja can.
   {
     const { headers } = await import("next/headers");
     const h = await headers();
@@ -457,9 +457,9 @@ export async function verifyEmailOtp(input: {
   if (!db) return NO_DB;
 
   let user = await findUserByEmail(email);
-  // Account-squatting guard: agar is email par pehle se unverified password
-  // account pada hai (planted before or after OTP issue), inbox owner jo abhi
-  // control prove kar chuka hai account adopt kare aur planted password wipe ho.
+  // Account-squatting guard: if is email par first se unverified password
+  // account pada is (planted before or after OTP issue), inbox owner jo now
+  // control prove kar chuka is account adopt kare aur planted password wipe ho.
   if (user && user.passwordHash && (!user.emailVerifiedAt || user.createdAt > checked.issuedAt)) {
     await db
       .update(users)

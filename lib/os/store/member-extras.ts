@@ -66,8 +66,8 @@ export async function listNotifyProductIds(gymId: string, memberId: string): Pro
 }
 
 /**
- * Jab catalog khulta hai: jin products ka stock wapas aaya hai unke pending
- * "notify me" members ko in-app alert bhejo (best-effort, ek hi baar).
+ * when catalog khulta is: jin products ka stock back aaya is unke pending
+ * "notify me" members ko in-app alert send (best-effort, ek hi baar).
  */
 export async function notifyBackInStock(gymId: string, productIds: string[]): Promise<void> {
   if (!productIds.length) return;
@@ -93,7 +93,7 @@ export async function notifyBackInStock(gymId: string, productIds: string[]): Pr
       try {
         await notifyMemberUser(gymId, p.memberId, {
           title: "Back in stock",
-          body: `${p.productName} ab available hai - order kar lo!`,
+          body: `${p.productName} ab available is - order kar lo!`,
           url: "/member/store",
         });
       } catch {
@@ -159,10 +159,10 @@ export async function addProductReview(
         .where(and(eq(orders.id, input.orderId), eq(orders.gymId, gymId)))
         .limit(1);
       if (!o || o.memberId !== memberId) throw new StoreError("NOT_FOUND", "Order not found", 404);
-      if (o.status !== "completed") throw new StoreError("ORDER_NOT_COMPLETED", "Completed order hi rate ho sakta hai", 409);
+      if (o.status !== "completed") throw new StoreError("ORDER_NOT_COMPLETED", "Completed order hi rate ho can", 409);
     }
     // Ek member ek product ko ek hi baar rate kare (order_id NULL par DB unique
-    // constraint enforce nahi hoti, isliye explicit check).
+    // constraint enforce not hoti, isliye explicit check).
     const [dup] = await tx
       .select({ id: productReviews.id })
       .from(productReviews)
@@ -175,7 +175,7 @@ export async function addProductReview(
         )
       )
       .limit(1);
-    if (dup) throw new StoreError("ALREADY_REVIEWED", "Ye product pehle review ho chuka hai", 409);
+    if (dup) throw new StoreError("ALREADY_REVIEWED", "Ye product first review has already been done", 409);
     try {
       await tx.insert(productReviews).values({
         gymId,
@@ -188,7 +188,7 @@ export async function addProductReview(
     } catch (e) {
       const err = e as { code?: string; cause?: { code?: string } };
       if (err?.code === "23505" || err?.cause?.code === "23505") {
-        throw new StoreError("ALREADY_REVIEWED", "Ye product pehle review ho chuka hai", 409);
+        throw new StoreError("ALREADY_REVIEWED", "Ye product first review has already been done", 409);
       }
       throw e;
     }

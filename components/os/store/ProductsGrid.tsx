@@ -157,7 +157,7 @@ export default function ProductsGrid({
         <ProductsTable items={items} canCost={canCost} />
       ) : cards.length === 0 ? (
         <p className="px-4 py-10 text-center text-[12px] text-os-muted">
-          {items.length === 0 ? "Koi product nahi mila — naya product add karo ya filter reset karo." : "Is goal/food filter me koi product nahi hai."}
+          {items.length === 0 ? "any product not found — new product add ya filter reset do." : "Is goal/food filter me any product not is."}
         </p>
       ) : (
         <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-3 xl:grid-cols-4">

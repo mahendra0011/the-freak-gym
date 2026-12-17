@@ -21,7 +21,7 @@ export async function GET(req: Request) {
     if (to) rows = rows.filter((r) => r.createdAt.slice(0, 10) <= to);
     return okJson({ items: rows, total: rows.length });
   } catch (e) {
-    return storeApiError(e, "Adjustments load nahi hue");
+    return storeApiError(e, "Adjustments failed to load");
   }
 }
 
@@ -54,6 +54,6 @@ export async function POST(req: Request) {
     );
     return okJson(res, 201);
   } catch (e) {
-    return storeApiError(e, "Adjustment save nahi hua");
+    return storeApiError(e, "Adjustment could not be saved");
   }
 }

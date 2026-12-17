@@ -33,6 +33,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     );
     return okJson(res, 201);
   } catch (e) {
-    return storeApiError(e, "Purchase return save nahi hua");
+    return storeApiError(e, "Purchase return could not be saved");
   }
 }

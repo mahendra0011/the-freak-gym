@@ -12,7 +12,7 @@ export async function GET(req: Request) {
     if (sp.get("hasDue") === "1") rows = rows.filter((s) => s.outstanding > 0.005);
     return okJson({ items: rows, total: rows.length });
   } catch (e) {
-    return storeApiError(e, "Suppliers load nahi hue");
+    return storeApiError(e, "Suppliers failed to load");
   }
 }
 
@@ -27,6 +27,6 @@ export async function POST(req: Request) {
     const res = await createSupplier(ctx.gymId, ctx.user.id, parsed.body);
     return okJson(res, 201);
   } catch (e) {
-    return storeApiError(e, "Supplier save nahi hua");
+    return storeApiError(e, "Supplier could not be saved");
   }
 }

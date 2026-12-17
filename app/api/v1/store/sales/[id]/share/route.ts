@@ -12,7 +12,7 @@ function waPhone(p: string): string {
 
 /**
  * POST /api/v1/store/sales/[id]/share { channel: "whatsapp" | "sms", phone? }
- * Builds the invoice summary message + deep link (client opens it), audits the share.
+ * Builds were invoice summary message + deep link (client opens it), audits were share.
  */
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const ctx = await storeApiGuard("store.pos");
@@ -36,6 +36,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     await withTenant(ctx.gymId, (tx) => audit(tx, ctx.gymId, ctx.user.id, "store.sale.share", "sales", id, null, { channel, phone }));
     return okJson({ channel, phone, message, link });
   } catch (e) {
-    return storeApiError(e, "Share message ban nahi paya");
+    return storeApiError(e, "Share message ban not paya");
   }
 }

@@ -55,7 +55,7 @@ export default function JoinRequestsBoard({ requests }: { requests: JoinRequestR
   };
 
   const requestCorrection = (r: JoinRequestRow) => {
-    const note = window.prompt("Correction note (applicant ko dikhega):");
+    const note = window.prompt("Correction note (applicant ko will show):");
     if (!note?.trim()) return;
     setError(null);
     setBusyId(r.memberId);

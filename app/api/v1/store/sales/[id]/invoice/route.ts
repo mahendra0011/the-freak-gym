@@ -95,6 +95,6 @@ ${autoPrint ? "<script>window.addEventListener('load',function(){window.print();
 </body></html>`;
     return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
   } catch (e) {
-    return storeApiError(e, "Invoice load nahi hua");
+    return storeApiError(e, "Invoice failed to load");
   }
 }

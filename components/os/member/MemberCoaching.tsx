@@ -85,7 +85,7 @@ export default function MemberCoaching({
     startTransition(async () => {
       const res = await fn();
       if (res.ok) {
-        setNotice(res.isPr ? `Naya PR! ${msg}` : msg);
+        setNotice(res.isPr ? `new PR! ${msg}` : msg);
         router.refresh();
       } else setError(res.error ?? "Failed. Please try again");
     });

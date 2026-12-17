@@ -57,7 +57,7 @@ export async function createCategory(
   input: { name: string; parentId?: string | null; sortOrder?: number }
 ): Promise<{ id: string }> {
   const name = input.name.trim();
-  if (!name || name.length > 80) throw new StoreError("INVALID_NAME", "Category name 1–80 characters ka hona chahiye", 422);
+  if (!name || name.length > 80) throw new StoreError("INVALID_NAME", "Category name 1–80 characters ka hona is required", 422);
   return withTenant(gymId, async (tx) => {
     if (input.parentId) {
       const [p] = await tx
@@ -79,7 +79,7 @@ export async function createCategory(
         )
       )
       .limit(1);
-    if (dup.length) throw new StoreError("CATEGORY_EXISTS", "Is naam ki category pehle se hai", 409);
+    if (dup.length) throw new StoreError("CATEGORY_EXISTS", "Is naam ki category first se is", 409);
     const [row] = await tx
       .insert(storeCategories)
       .values({ gymId, name, parentId: input.parentId || null, sortOrder: input.sortOrder ?? 0 })
@@ -102,7 +102,7 @@ export async function updateCategory(
       .where(and(eq(storeCategories.id, id), eq(storeCategories.gymId, gymId), isNull(storeCategories.deletedAt)))
       .limit(1);
     if (!existing) throw new StoreError("NOT_FOUND", "Category not found", 404);
-    if (input.parentId === id) throw new StoreError("INVALID_PARENT", "Category khud ka parent nahi ho sakti", 422);
+    if (input.parentId === id) throw new StoreError("INVALID_PARENT", "Category khud ka parent cannot be done", 422);
     const patch: Partial<typeof storeCategories.$inferInsert> = { updatedAt: new Date() };
     if (input.name !== undefined) {
       const name = input.name.trim();
@@ -124,13 +124,13 @@ export async function deleteCategory(gymId: string, actorId: string, id: string)
       .from(storeCategories)
       .where(and(eq(storeCategories.gymId, gymId), eq(storeCategories.parentId, id), isNull(storeCategories.deletedAt)))
       .limit(1);
-    if (children.length) throw new StoreError("HAS_CHILDREN", "Pehle sub-categories delete karo", 409);
+    if (children.length) throw new StoreError("HAS_CHILDREN", "first sub-categories delete", 409);
     const live = await tx
       .select({ id: products.id })
       .from(products)
       .where(and(eq(products.gymId, gymId), eq(products.categoryId, id), isNull(products.deletedAt)))
       .limit(1);
-    if (live.length) throw new StoreError("IN_USE", "Is category mein products hain — pehle unhe hatao", 409);
+    if (live.length) throw new StoreError("IN_USE", "Is category in products are — first unhe remove", 409);
     await tx
       .update(storeCategories)
       .set({ deletedAt: new Date(), isActive: false, updatedAt: new Date() })
@@ -171,7 +171,7 @@ export async function createBrand(
   input: { name: string; logoUrl?: string | null }
 ): Promise<{ id: string }> {
   const name = input.name.trim();
-  if (!name || name.length > 80) throw new StoreError("INVALID_NAME", "Brand name 1–80 characters ka hona chahiye", 422);
+  if (!name || name.length > 80) throw new StoreError("INVALID_NAME", "Brand name 1–80 characters ka hona is required", 422);
   return withTenant(gymId, async (tx) => {
     const dup = await tx
       .select({ id: storeBrands.id })
@@ -184,7 +184,7 @@ export async function createBrand(
         )
       )
       .limit(1);
-    if (dup.length) throw new StoreError("BRAND_EXISTS", "Is naam ka brand pehle se hai", 409);
+    if (dup.length) throw new StoreError("BRAND_EXISTS", "Is naam ka brand first se is", 409);
     const [row] = await tx
       .insert(storeBrands)
       .values({ gymId, name, logoUrl: input.logoUrl || null })
@@ -223,7 +223,7 @@ export async function updateBrand(
           )
         )
         .limit(1);
-      if (dup.length) throw new StoreError("BRAND_EXISTS", "Is naam ka brand pehle se hai", 409);
+      if (dup.length) throw new StoreError("BRAND_EXISTS", "Is naam ka brand first se is", 409);
       patch.name = name;
     }
     if (input.logoUrl !== undefined) patch.logoUrl = input.logoUrl || null;
@@ -240,7 +240,7 @@ export async function deleteBrand(gymId: string, actorId: string, id: string): P
       .from(products)
       .where(and(eq(products.gymId, gymId), eq(products.brandId, id), isNull(products.deletedAt)))
       .limit(1);
-    if (live.length) throw new StoreError("IN_USE", "Is brand mein products hain — pehle unhe hatao", 409);
+    if (live.length) throw new StoreError("IN_USE", "Is brand in products are — first unhe remove", 409);
     await tx
       .update(storeBrands)
       .set({ deletedAt: new Date(), isActive: false, updatedAt: new Date() })

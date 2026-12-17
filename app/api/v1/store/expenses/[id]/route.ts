@@ -46,7 +46,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
     }
     return okJson({ id });
   } catch (e) {
-    return storeApiError(e, "Expense update nahi hua");
+    return storeApiError(e, "Expense could not be updated");
   }
 }
 
@@ -60,6 +60,6 @@ export async function DELETE(_req: Request, { params }: Ctx) {
     await deleteStoreExpense(ctx.gymId, ctx.user.id, id);
     return okJson({ id, deleted: true });
   } catch (e) {
-    return storeApiError(e, "Expense delete nahi hua");
+    return storeApiError(e, "Expense could not be deleted");
   }
 }

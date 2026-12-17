@@ -374,7 +374,7 @@ export default function ProductCard({
                 })}
               </div>
             )}
-            {!variant && <p className="text-[10.5px] font-semibold text-os-danger">Ye combination available nahi hai</p>}
+            {!variant && <p className="text-[10.5px] font-semibold text-os-danger">Ye combination is not available</p>}
           </div>
         )}
 
@@ -408,7 +408,7 @@ export default function ProductCard({
                 Expiry {formatExpiry(product.expiryDate)}
                 {expDays != null && expDays >= 0 && expState !== "ok" ? ` (${expDays}d)` : ""}
               </span>
-              {expState === "near" && <span className="font-semibold">· Near expiry — discount suggest karo</span>}
+              {expState === "near" && <span className="font-semibold">· Near expiry — discount suggest do</span>}
             </p>
           )}
           {product.servingsPerContainer != null && product.servingsPerContainer > 0 && (

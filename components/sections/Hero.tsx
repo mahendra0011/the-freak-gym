@@ -49,7 +49,7 @@ export default function Hero({ onOpenTrial }: { onOpenTrial: () => void }) {
             trigger: heroRef.current,
             start: "top top",
             end: "bottom top",
-            scrub: 0.5, // 1:1 scrub micro-jank dikhata hai; 0.5 se smooth hota hai
+            scrub: 0.5, // 1:1 scrub shows micro-jank; 0.5 is smoother
           },
         });
       }

@@ -26,6 +26,6 @@ export async function GET(req: Request) {
       },
     });
   } catch (e) {
-    return storeApiError(e, "Dues load nahi hue");
+    return storeApiError(e, "Dues failed to load");
   }
 }

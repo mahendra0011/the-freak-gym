@@ -28,6 +28,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, ...(await toggleWishlist(user.gymId, memberId, parsed.data.productId)) });
   } catch (e) {
     if (e instanceof StoreError) return NextResponse.json({ message: e.message }, { status: e.status });
-    return NextResponse.json({ message: "Wishlist update nahi hui" }, { status: 500 });
+    return NextResponse.json({ message: "Wishlist could not be updated" }, { status: 500 });
   }
 }

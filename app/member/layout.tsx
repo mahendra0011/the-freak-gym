@@ -5,6 +5,7 @@ import { unreadNotificationCount } from "@/lib/os/notifications";
 import { getGymSettings } from "@/lib/os/settings";
 import MemberChrome from "./MemberChrome";
 import AutoRefresh from "@/components/os/AutoRefresh";
+import WelcomeSplash from "@/components/os/WelcomeSplash";
 import { normalizeLang } from "@/lib/os/i18n";
 
 export const metadata: Metadata = { title: "Member Dashboard" };
@@ -27,6 +28,7 @@ export default async function MemberLayout({
       gymName={gymSettings?.name || "THE FREAK GYM"}
       gymLogo={gymSettings?.logoUrl || "/images/logo-thumb.webp"}
     >
+      <WelcomeSplash />
       <AutoRefresh intervalMs={30000} />
       {children}
     </MemberChrome>

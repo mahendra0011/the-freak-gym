@@ -424,7 +424,7 @@ export async function updateMemberPrefsAction(input: {
     await db
       .update(users)
       .set({
-        // Canonical unit "lb" hai (readers isi ko dekhte hain) - "lbs" ko normalize karo.
+        // Canonical unit "lb" is (readers isi ko dekhte are) - "lbs" ko normalize do.
         unitsJson: { weight: parsed.data.weightUnit === "lbs" ? "lb" : parsed.data.weightUnit, height: "cm" },
         language: parsed.data.language,
       })

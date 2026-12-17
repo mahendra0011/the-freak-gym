@@ -16,7 +16,7 @@ export default async function StoreReturnsPage() {
     return (
       <div className="mx-auto max-w-7xl space-y-5">
         <ModuleHeader title="Sale Returns" desc="Returns, refunds aur credit notes." />
-        <Panel><Empty title="Returns available nahi hain" hint="Gym account + database configuration zaroori hai." /></Panel>
+        <Panel><Empty title="Returns available not are" hint="Gym account + database configuration is required." /></Panel>
       </div>
     );
   }
@@ -35,7 +35,7 @@ export default async function StoreReturnsPage() {
     <div className="mx-auto max-w-7xl space-y-5">
       <ModuleHeader
         title="Sale Returns"
-        desc="Har return ka record — kaunsa item wapas aaya, kitna refund hua aur kitna purana udhaar adjust hua. Naya return sale invoice page se banao."
+        desc="Har return ka record — kaunsa item back aaya, kitna refund done aur kitna old udhaar adjust done. new return sale invoice page se banao."
         action={
           <div className="flex flex-wrap gap-2">
             <Link href="/owner/store/sales" className="os-btn os-btn-secondary os-btn-sm">All sales</Link>
@@ -56,7 +56,7 @@ export default async function StoreReturnsPage() {
 
       <Panel title="Returns">
         {returns.length === 0 ? (
-          <Empty title="Koi return nahi hua" hint="Sale invoice page kholo → 'Return items' se return process karo." />
+          <Empty title="any return not done" hint="Sale invoice page open → 'Return items' se return process do." />
         ) : (
           <Table head={["Return no", "Invoice", "Customer", "Refund mode", "Return value", "Refunded", "Due adjusted", "Credit note", "Status", "When"]}>
             {returns.map((r) => (

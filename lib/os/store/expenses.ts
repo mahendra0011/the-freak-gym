@@ -65,7 +65,7 @@ export async function createStoreExpense(
   input: { category: string; amount: number; date?: string; mode: StoreExpenseMode; vendor?: string | null; receiptUrl?: string | null; notes?: string | null }
 ): Promise<{ id: string }> {
   const amount = Number(input.amount);
-  if (!(amount > 0)) throw new StoreError("INVALID_AMOUNT", "Amount 0 se zyada hona chahiye", 422);
+  if (!(amount > 0)) throw new StoreError("INVALID_AMOUNT", "Amount 0 se zyada hona is required", 422);
   const category = input.category.trim().toLowerCase() || "other";
   return withTenant(gymId, async (tx) => {
     const [row] = await tx
@@ -131,7 +131,7 @@ export async function updateStoreExpense(
     const next: Partial<typeof expenses.$inferInsert> = {};
     if (patch.category !== undefined) next.category = patch.category.trim().toLowerCase() || "other";
     if (patch.amount !== undefined) {
-      if (!(Number(patch.amount) > 0)) throw new StoreError("INVALID_AMOUNT", "Amount 0 se zyada hona chahiye", 422);
+      if (!(Number(patch.amount) > 0)) throw new StoreError("INVALID_AMOUNT", "Amount 0 se zyada hona is required", 422);
       next.amount = Number(patch.amount).toFixed(2);
     }
     if (patch.date !== undefined) next.date = patch.date;

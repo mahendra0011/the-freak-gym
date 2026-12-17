@@ -25,6 +25,6 @@ export async function GET(req: Request) {
       },
     });
   } catch (e) {
-    return storeApiError(e, "Expiry report load nahi hua");
+    return storeApiError(e, "Expiry report failed to load");
   }
 }

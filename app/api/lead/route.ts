@@ -5,7 +5,7 @@ import { leadSchema } from "@/lib/schema";
 export async function POST(req: Request) {
   try {
     if (rateLimited(`public-lead:${clientKey(req)}`, 15, 10 * 60_000)) {
-      return NextResponse.json({ ok: false, error: "Bahut zyada requests. 10 minute baad try karein." }, { status: 429 });
+      return NextResponse.json({ ok: false, error: "too many requests. 10 minute after try do." }, { status: 429 });
     }
     const body = await req.json();
     const parsed = leadSchema.safeParse(body);
@@ -52,7 +52,7 @@ export async function POST(req: Request) {
 
             if (existingLead) {
               const stamped = `[Re-enquired] ${parsed.data.goal}${extraNotes ? ` — ${extraNotes}` : ""}`;
-              // A closed lead must re-enter the pipeline, warna enquiry "gayab" lagti hai.
+              // A closed lead must re-enter the pipeline, otherwise enquiry "gayab" lagti is.
               const reopen = existingLead.stage === "joined" || existingLead.stage === "lost";
               await tx
                 .update(leads)

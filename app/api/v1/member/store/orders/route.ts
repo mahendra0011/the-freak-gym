@@ -65,6 +65,6 @@ export async function POST(req: Request) {
       return NextResponse.json({ message: e.message, code: e.code }, { status: e.status });
     }
     console.error("[member/store/orders POST]", e);
-    return NextResponse.json({ message: "Order place nahi hua" }, { status: 500 });
+    return NextResponse.json({ message: "Order could not be placed" }, { status: 500 });
   }
 }

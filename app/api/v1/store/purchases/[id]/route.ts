@@ -19,7 +19,7 @@ export async function GET(_req: Request, { params }: Ctx) {
     if (!p) return apiError(404, "NOT_FOUND", "Purchase not found");
     return okJson(p);
   } catch (e) {
-    return storeApiError(e, "Purchase load nahi hui");
+    return storeApiError(e, "Purchase failed to load");
   }
 }
 
@@ -51,10 +51,10 @@ export async function PATCH(req: Request, { params }: Ctx) {
       return { ok: true as const };
     });
     if ("error" in res) {
-      return res.error === 404 ? apiError(404, "NOT_FOUND", "Purchase not found") : apiError(409, "PURCHASE_CANCELLED", "Cancelled purchase edit nahi ho sakti");
+      return res.error === 404 ? apiError(404, "NOT_FOUND", "Purchase not found") : apiError(409, "PURCHASE_CANCELLED", "Cancelled purchase edit cannot be done");
     }
     return okJson({ id });
   } catch (e) {
-    return storeApiError(e, "Purchase update nahi hui");
+    return storeApiError(e, "Purchase could not be updated");
   }
 }

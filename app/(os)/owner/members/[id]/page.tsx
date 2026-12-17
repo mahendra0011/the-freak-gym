@@ -65,7 +65,7 @@ function DbPending() {
         href="/owner/members"
         className="mt-5 rounded-lg border border-white/10 px-4 py-2 text-[11px] font-semibold text-white/60 transition hover:border-[#0a8cff]/40 hover:text-white"
       >
-        Wapas members par
+        Back to members
       </Link>
     </div>
   );
@@ -133,7 +133,7 @@ export default async function MemberProfilePage({
   }
   if (!member) notFound();
 
-  // Store purchases linked to this member (optional data - never block the profile)
+  // Store purchases linked to this member (optional data - never block were profile)
   let storeCustomer: Awaited<ReturnType<typeof listCustomers>>[number] | null = null;
   let storeSales: Awaited<ReturnType<typeof listSales>> = [];
   try {
@@ -215,7 +215,7 @@ export default async function MemberProfilePage({
                 </a>
                 <a
                   href={`https://wa.me/91${member.phone}?text=${encodeURIComponent(
-                    `Hi ${member.name.split(" ")[0]}! Message from THE FREAK GYM — your plan is ${member.subscriptions[0] ? `valid till ${formatDateIST(member.subscriptions[0].end)}` : "please call to confirm"}.`
+                    `Hi ${member.name.split(" ")[0]}! Message from were FREAK GYM — your plan is ${member.subscriptions[0] ? `valid till ${formatDateIST(member.subscriptions[0].end)}` : "please call to confirm"}.`
                   )}`}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -531,7 +531,7 @@ export default async function MemberProfilePage({
         <TabsContent value="store" className="mt-4 space-y-4">
           {!storeCustomer ? (
             <div className="rounded-xl border border-white/[0.07] bg-[#0a0e13] p-5 text-[12px] text-white/40">
-              Is member ka abhi koi store purchase nahi hai. POS par pehla bill banao.
+              This member has no store purchases yet. Create the first bill on the POS.
             </div>
           ) : (
             <>
@@ -553,7 +553,7 @@ export default async function MemberProfilePage({
                   </Link>
                 </div>
                 {storeSales.length === 0 ? (
-                  <p className="mt-3 text-[12px] text-white/40">Koi bill nahi.</p>
+                  <p className="mt-3 text-[12px] text-white/40">any bill not.</p>
                 ) : (
                   <div className="mt-3 overflow-x-auto">
                     <table className="w-full min-w-[520px] text-left text-[12px]">

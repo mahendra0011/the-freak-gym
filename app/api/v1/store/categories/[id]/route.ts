@@ -22,7 +22,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
     });
     return okJson({ id });
   } catch (e) {
-    return storeApiError(e, "Category update nahi hui");
+    return storeApiError(e, "Category could not be updated");
   }
 }
 
@@ -36,6 +36,6 @@ export async function DELETE(_req: Request, { params }: Ctx) {
     await deleteCategory(ctx.gymId, ctx.user.id, id);
     return okJson({ id, deleted: true });
   } catch (e) {
-    return storeApiError(e, "Category delete nahi hui");
+    return storeApiError(e, "Category delete not done");
   }
 }

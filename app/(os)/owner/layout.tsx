@@ -10,6 +10,7 @@ import { getAttentionItems } from "@/lib/os/attention";
 import { listNotifications, unreadNotificationCount, type NotificationRow } from "@/lib/os/notifications";
 import OwnerShell from "@/components/os/owner/OwnerShell";
 import AutoRefresh from "@/components/os/AutoRefresh";
+import WelcomeSplash from "@/components/os/WelcomeSplash";
 
 export const metadata: Metadata = {
   title: { default: "Owner Panel", template: "%s · FREAK OS" },
@@ -68,6 +69,7 @@ export default async function OwnerLayout({
       notifications={notifs}
       unreadNotifCount={unreadNotifCount}
     >
+      <WelcomeSplash />
       <AutoRefresh intervalMs={120000} />
       {children}
     </OwnerShell>

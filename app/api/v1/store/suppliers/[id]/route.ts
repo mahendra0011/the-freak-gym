@@ -15,7 +15,7 @@ export async function GET(_req: Request, { params }: Ctx) {
     if (!row) return apiError(404, "NOT_FOUND", "Supplier not found");
     return okJson(row);
   } catch (e) {
-    return storeApiError(e, "Supplier load nahi hua");
+    return storeApiError(e, "Supplier failed to load");
   }
 }
 
@@ -31,7 +31,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
     await updateSupplier(ctx.gymId, ctx.user.id, id, parsed.body);
     return okJson({ id });
   } catch (e) {
-    return storeApiError(e, "Supplier update nahi hua");
+    return storeApiError(e, "Supplier could not be updated");
   }
 }
 
@@ -45,6 +45,6 @@ export async function DELETE(_req: Request, { params }: Ctx) {
     await deleteSupplier(ctx.gymId, ctx.user.id, id);
     return okJson({ id, deleted: true });
   } catch (e) {
-    return storeApiError(e, "Supplier delete nahi hua");
+    return storeApiError(e, "Supplier could not be deleted");
   }
 }

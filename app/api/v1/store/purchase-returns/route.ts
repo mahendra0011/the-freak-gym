@@ -19,6 +19,6 @@ export async function GET(req: Request) {
     }
     return okJson({ items: rows, total: rows.length });
   } catch (e) {
-    return storeApiError(e, "Purchase returns load nahi hue");
+    return storeApiError(e, "Purchase returns failed to load");
   }
 }

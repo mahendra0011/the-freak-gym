@@ -21,7 +21,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
         .for("update");
       if (!note) return { error: 404 as const };
       if (note.cancelledAt) return { error: 409 as const, message: "Credit note already cancelled" };
-      if (toNum(note.usedAmount) > 0.005) return { error: 409 as const, message: "Partially used credit note cancel nahi ho sakta" };
+      if (toNum(note.usedAmount) > 0.005) return { error: 409 as const, message: "Partially used credit note cancel cannot be done" };
       await tx
         .update(storeCreditNotes)
         .set({ cancelledAt: new Date(), cancelledBy: ctx.user.id })
@@ -34,6 +34,6 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     }
     return okJson({ id, cancelled: true });
   } catch (e) {
-    return storeApiError(e, "Credit note cancel nahi hua");
+    return storeApiError(e, "Credit note could not be cancelled");
   }
 }

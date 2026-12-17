@@ -51,7 +51,7 @@ export type AccessLevel = "full" | "add_only" | "edit_only" | "no_delete";
 
 export const PERMISSION_LABELS: Record<Permission, string> = {
   "members.view": "Members dekhna",
-  "members.create": "Naya member add",
+  "members.create": "new member add",
   "members.edit": "Member edit",
   "members.delete": "Member delete",
   "plans.manage": "Plans & pricing",
@@ -72,7 +72,7 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   "store.products": "Store products & stock",
   "store.cost.view": "Purchase cost dekhna",
   "store.discount": "Store discount dena",
-  "store.stock.adjust": "Stock adjust karna",
+  "store.stock.adjust": "Stock adjust do",
   "store.stock.count": "Physical stock count",
   "store.purchase": "Purchase entry / PO",
   "store.sales.cancel": "Store invoice cancel",

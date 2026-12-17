@@ -676,8 +676,8 @@ export async function approveJoinRequest(
       .limit(1)
       .for("update");
     if (!row) throw new MemberError("Application not found");
-    // Double-approval guard: stale tab / dusra staff member dobara approve na kar sake
-    // (warna duplicate subscription + invoice + payment ban jaate hain).
+    // Double-approval guard: stale tab / dusra staff member again approve na kar sake
+    // (otherwise duplicate subscription + invoice + payment ban jaate are).
     if (row.status !== "trial") {
       throw new MemberError("This application is already approved or rejected");
     }

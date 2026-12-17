@@ -36,6 +36,6 @@ export async function POST(req: Request) {
     }
     return okJson({ results });
   } catch (e) {
-    return storeApiError(e, "Sync push fail hua");
+    return storeApiError(e, "Sync push fail done");
   }
 }

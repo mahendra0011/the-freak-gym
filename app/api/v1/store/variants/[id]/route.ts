@@ -57,7 +57,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
     if (e instanceof Error && !(e as { code?: string }).code && /required|not found/i.test(e.message)) {
       return apiError(e.message === "Variant not found" ? 404 : 422, "VALIDATION_ERROR", e.message);
     }
-    return storeApiError(e, "Variant update nahi hua");
+    return storeApiError(e, "Variant could not be updated");
   }
 }
 
@@ -80,6 +80,6 @@ export async function DELETE(_req: Request, { params }: Ctx) {
     return okJson({ id, deleted: true });
   } catch (e) {
     if (e instanceof Error && e.message === "Variant not found") return apiError(404, "NOT_FOUND", "Variant not found");
-    return storeApiError(e, "Variant delete nahi hua");
+    return storeApiError(e, "Variant could not be deleted");
   }
 }

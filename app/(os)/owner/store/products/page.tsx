@@ -24,7 +24,7 @@ export default async function StoreProductsPage({
     return (
       <div className="mx-auto max-w-7xl space-y-5">
         <ModuleHeader title="Products" desc="Store product catalog." />
-        <Panel><Empty title="Products available nahi hain" hint="Gym account + database configuration zaroori hai." /></Panel>
+        <Panel><Empty title="Products available not are" hint="Gym account + database configuration is required." /></Panel>
       </div>
     );
   }
@@ -51,7 +51,7 @@ export default async function StoreProductsPage({
     <div className="mx-auto max-w-7xl space-y-5">
       <ModuleHeader
         title="Products"
-        desc="Store catalog — supplements, accessories, wear. MRP, selling price, GST, variants aur stock yahan se manage karo."
+        desc="Store catalog — supplements, accessories, wear. MRP, selling price, GST, variants aur stock yahan se manage do."
         action={
           <div className="flex flex-wrap gap-2">
             <ProductsImportExport query={{ q: sp.q, categoryId: sp.categoryId, status: sp.status }} />

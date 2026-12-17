@@ -18,7 +18,7 @@ export default async function SupplierDetailPage({ params }: { params: Promise<{
     return (
       <div className="mx-auto max-w-7xl space-y-5">
         <ModuleHeader title="Supplier" desc="Ledger, payments aur purchase history." />
-        <Panel><Empty title="Supplier available nahi hai" hint="Gym account + database configuration zaroori hai." /></Panel>
+        <Panel><Empty title="Supplier is not available" hint="Gym account + database configuration is required." /></Panel>
       </div>
     );
   }
@@ -105,7 +105,7 @@ export default async function SupplierDetailPage({ params }: { params: Promise<{
 
       <Panel title="Running ledger" action={<span className="text-[11px] text-os-muted">Opening {formatINR(supplier.openingBalance)} → Closing {formatINR(closing)}</span>}>
         {ledger.length === 0 ? (
-          <Empty title="Koi ledger entry nahi" hint="Purchases, payments ya returns hone par yahan entries aayengi." />
+          <Empty title="any ledger entry not" hint="Purchases, payments ya returns hone par yahan entries aayengi." />
         ) : (
           <Table head={["Date", "Type", "Ref", "Note", "Amount", "Balance"]}>
             {supplier.openingBalance !== 0 && (
@@ -138,7 +138,7 @@ export default async function SupplierDetailPage({ params }: { params: Promise<{
 
       <Panel title="Outstanding purchase bills" action={<span className="text-[11px] text-os-muted">{openPurchases.length} open</span>}>
         {openPurchases.length === 0 ? (
-          <Empty title="Sab bills clear hain" hint="Koi outstanding purchase bill nahi hai." />
+          <Empty title="Sab bills clear are" hint="any outstanding purchase bill not is." />
         ) : (
           <Table head={["Purchase no", "Date", "Due", ""]}>
             {openPurchases.map((p) => (
@@ -155,13 +155,13 @@ export default async function SupplierDetailPage({ params }: { params: Promise<{
         )}
       </Panel>
 
-      <Panel title="Supplier payments" action={<span className="text-[11px] text-os-muted">Unallocated amount kisi bhi open bill par allocate karo</span>}>
+      <Panel title="Supplier payments" action={<span className="text-[11px] text-os-muted">Unallocated amount kisi also open bill par allocate do</span>}>
         <SupplierAllocateClient payments={payments} purchases={openPurchases} />
       </Panel>
 
       <Panel title="Purchase returns">
         {supplierReturns.length === 0 ? (
-          <Empty title="Koi purchase return nahi" hint="Supplier ko maal wapas karne par yahan dikhega." />
+          <Empty title="any purchase return not" hint="Supplier ko maal back to par yahan will show." />
         ) : (
           <Table head={["Return no", "Date", "Purchase", "Reason", "Total"]}>
             {supplierReturns.map((ret) => (

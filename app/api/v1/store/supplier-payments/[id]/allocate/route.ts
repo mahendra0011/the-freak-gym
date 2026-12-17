@@ -16,6 +16,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     await allocateSupplierPayment(ctx.gymId, ctx.user.id, id, allocations.map((a) => ({ purchaseId: a.purchaseId, amount: Number(a.amount) })));
     return okJson({ id, allocated: true });
   } catch (e) {
-    return storeApiError(e, "Payment allocate nahi hua");
+    return storeApiError(e, "Payment allocate not done");
   }
 }

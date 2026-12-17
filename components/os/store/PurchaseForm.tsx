@@ -174,7 +174,7 @@ export default function PurchaseForm({
   }, [rows, discount, otherCharges, taxEnabled]);
 
   async function submit() {
-    if (!supplierId) return r.setError("Supplier select karo");
+    if (!supplierId) return r.setError("Supplier select");
     const items = rows
       .filter((x) => x.productId && num(x.qty, 0) > 0)
       .map((x) => ({
@@ -190,16 +190,16 @@ export default function PurchaseForm({
         batchNo: x.batchNo.trim() || null,
         expiryDate: x.expiryDate || null,
       }));
-    if (items.length === 0) return r.setError("Kam se kam ek product + qty daalo");
+    if (items.length === 0) return r.setError("Kam se kam ek product + qty add");
     for (const it of items) {
       const p = prodMap.get(it.productId);
-      if (p?.hasVariants && !it.variantId) return r.setError(`"${p.name}" ke liye variant select karo`);
+      if (p?.hasVariants && !it.variantId) return r.setError(`"${p.name}" for variant select`);
     }
     const payments = payRows
       .filter((p) => num(p.amount, 0) > 0)
       .map((p) => ({ mode: p.mode, amount: num(p.amount, 0), reference: p.reference.trim() || null }));
     const paid = payments.reduce((s, p) => s + p.amount, 0);
-    if (paid > totals.total + 0.01) return r.setError("Payment total bill se zyada hai");
+    if (paid > totals.total + 0.01) return r.setError("Payment total bill se zyada is");
     const payload: PurchaseInput = {
       supplierId,
       supplierInvoiceNo: invoiceNo.trim() || null,
@@ -213,7 +213,7 @@ export default function PurchaseForm({
       notes: notes.trim() || null,
     };
     await r.run(() => createPurchaseAction(payload), {
-      success: "Purchase save ho gaya — stock aur batches add ho gaye",
+      success: "Purchase save is done — stock aur batches add ho gaye",
       refresh: false,
       onOk: (d) => router.push(`/owner/store/purchases/${d.id}`),
     });
@@ -259,7 +259,7 @@ export default function PurchaseForm({
         </div>
         {supplier && (
           <p className="px-4 pb-3 text-[11px] text-os-muted">
-            {supplier.gstin ? `GSTIN ${supplier.gstin}` : "GSTIN nahi hai"} · payment terms {supplier.paymentTermsDays} days
+            {supplier.gstin ? `GSTIN ${supplier.gstin}` : "GSTIN not is"} · payment terms {supplier.paymentTermsDays} days
             {interState ? " · Inter-state supply (IGST)" : " · Intra-state (CGST+SGST)"}
           </p>
         )}
@@ -367,9 +367,9 @@ export default function PurchaseForm({
       </SectionCard>
 
       <div className="grid gap-4 lg:grid-cols-[1fr_380px]">
-        <SectionCard title="Payments (optional)" desc="Abhi kitna pay kar rahe ho — baaki supplier payable ban jayega. Baad mein Suppliers page se pay kar sakte ho.">
+        <SectionCard title="Payments (optional)" desc="now kitna pay kar rahe ho — baaki supplier payable ban jayega. after in Suppliers page se pay kar can ho.">
           <div className="space-y-2 p-4">
-            {payRows.length === 0 && <p className="text-[11.5px] text-os-muted">Koi payment nahi — poora bill supplier payable (udhaar) hai.</p>}
+            {payRows.length === 0 && <p className="text-[11.5px] text-os-muted">any payment not — poora bill supplier payable (udhaar) is.</p>}
             {payRows.map((p, i) => (
               <div key={i} className="flex items-center gap-1.5">
                 <select value={p.mode} onChange={(e) => setPayRows((prev) => prev.map((x, idx) => (idx === i ? { ...x, mode: e.target.value as PayMode } : x)))} className="os-select w-28">

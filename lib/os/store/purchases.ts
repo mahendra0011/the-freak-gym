@@ -138,7 +138,7 @@ function cleanSupplier(input: Partial<SupplierInput>) {
   if (input.email !== undefined) out.email = input.email?.trim() || null;
   if (input.gstin !== undefined) {
     const g = input.gstin?.trim().toUpperCase() || null;
-    if (g && !GSTIN_RE.test(g)) throw new StoreError("INVALID_GSTIN", "GSTIN format galat hai (e.g. 27ABCDE1234F1Z5)", 422);
+    if (g && !GSTIN_RE.test(g)) throw new StoreError("INVALID_GSTIN", "GSTIN format is incorrect (e.g. 27ABCDE1234F1Z5)", 422);
     out.gstin = g;
   }
   if (input.stateCode !== undefined) out.stateCode = input.stateCode?.trim() || null;
@@ -189,7 +189,7 @@ export async function deleteSupplier(gymId: string, actorId: string, id: string)
       .select({ due: sql<string>`coalesce(sum(${purchases.due}), 0)` })
       .from(purchases)
       .where(and(eq(purchases.gymId, gymId), eq(purchases.supplierId, id), isNull(purchases.deletedAt), sql`${purchases.status}::text <> 'cancelled'`));
-    if (toNum(agg?.due) > 0.01) throw new StoreError("HAS_DUE", "Pehle supplier ka payable clear karo", 409);
+    if (toNum(agg?.due) > 0.01) throw new StoreError("HAS_DUE", "first supplier ka payable clear do", 409);
     await tx
       .update(suppliers)
       .set({ deletedAt: new Date(), isActive: false, updatedAt: new Date() })
@@ -255,7 +255,7 @@ export async function createSupplierPayment(
   }
 ): Promise<{ id: string; paymentNo: string; unallocated: number }> {
   const amount = round2(input.amount);
-  if (!(amount > 0)) throw new StoreError("INVALID_AMOUNT", "Payment amount 0 se zyada honi chahiye", 422);
+  if (!(amount > 0)) throw new StoreError("INVALID_AMOUNT", "Payment amount 0 se zyada honi is required", 422);
   return withTenant(gymId, async (tx) => {
     const [sup] = await tx
       .select()
@@ -307,10 +307,10 @@ async function allocateToPurchase(tx: Db, gymId: string, paymentId: string, supp
     .limit(1)
     .for("update");
   if (!p) throw new StoreError("PURCHASE_NOT_FOUND", "Purchase not found", 404);
-  if (p.supplierId !== supplierId) throw new StoreError("SUPPLIER_MISMATCH", "Purchase is supplier ki nahi hai", 422);
+  if (p.supplierId !== supplierId) throw new StoreError("SUPPLIER_MISMATCH", "Purchase is supplier ki not is", 422);
   const due = toNum(p.due);
-  if (amount > due + 0.01) throw new StoreError("ALLOCATION_EXCEEDS_DUE", `Purchase ${p.purchaseNo} ka due sirf ₹${due} hai`, 422);
-  if (amount <= 0) throw new StoreError("INVALID_AMOUNT", "Allocation amount positive hona chahiye", 422);
+  if (amount > due + 0.01) throw new StoreError("ALLOCATION_EXCEEDS_DUE", `Purchase ${p.purchaseNo} ka due only ₹${due} is`, 422);
+  if (amount <= 0) throw new StoreError("INVALID_AMOUNT", "Allocation amount positive hona is required", 422);
   await tx.insert(supplierPaymentAllocations).values({ gymId, paymentId, purchaseId, amount: money(amount) });
   const newDue = round2(Math.max(0, due - amount));
   await tx
@@ -379,7 +379,7 @@ export async function createPurchase(
   actorId: string,
   input: PurchaseInput
 ): Promise<{ id: string; purchaseNo: string; total: number; paid: number; due: number }> {
-  if (!input.items?.length) throw new StoreError("EMPTY", "Purchase mein kam se kam ek item chahiye", 422);
+  if (!input.items?.length) throw new StoreError("EMPTY", "Purchase in kam se kam ek item is required", 422);
   return withTenant(gymId, async (tx) => {
     const [sup] = await tx
       .select()
@@ -432,10 +432,10 @@ export async function createPurchase(
       const variant = it.variantId ? varMap.get(it.variantId) : null;
       if (it.variantId && (!variant || variant.productId !== p.id)) throw new StoreError("VARIANT_NOT_FOUND", "Variant not found", 404);
       const qty = toNum(it.qty);
-      if (!(qty > 0)) throw new StoreError("INVALID_QTY", "Purchase qty 0 se zyada honi chahiye", 422);
+      if (!(qty > 0)) throw new StoreError("INVALID_QTY", "Purchase qty 0 se zyada honi is required", 422);
       const freeQty = Math.max(0, toNum(it.freeQty));
       const rate = toNum(it.rate);
-      if (rate < 0) throw new StoreError("INVALID_RATE", "Rate negative nahi ho sakta", 422);
+      if (rate < 0) throw new StoreError("INVALID_RATE", "Rate negative cannot be done", 422);
       const disc = Math.max(0, toNum(it.discountAmount));
       const gross = round2(qty * rate - disc);
       const gstPercent = settings.taxEnabled ? toNum(it.gstPercent ?? p.gstPercent) : 0;
@@ -582,8 +582,8 @@ export async function createPurchase(
         await tx.update(productVariants).set(patchV).where(eq(productVariants.id, l.variantId));
       }
       const fresh = (await tx.select().from(products).where(eq(products.id, l.productId)).limit(1))[0] ?? p;
-      // applyStockChange ke baad fresh.stock me totalUnits already jud chuka hai -
-      // weighted average ke liye receipt se pehle wala stock chahiye.
+      // applyStockChange after fresh.stock me totalUnits already jud chuka is -
+      // weighted average for receipt se first wala stock is required.
       const oldStock = Math.max(0, toNum(fresh.stock) - totalUnits);
       const oldAvg = toNum(fresh.avgCost) || toNum(fresh.costPrice);
       const newAvg = oldStock + totalUnits > 0 ? (oldStock * oldAvg + totalUnits * l.landed) / (oldStock + totalUnits) : l.landed;
@@ -879,8 +879,8 @@ export async function cancelPurchase(gymId: string, actorId: string, id: string,
       .limit(1)
       .for("update");
     if (!p) throw new StoreError("NOT_FOUND", "Purchase not found", 404);
-    if (p.status === "cancelled") throw new StoreError("ALREADY_CANCELLED", "Purchase already cancelled hai", 409);
-    if (toNum(p.paid) > 0.01) throw new StoreError("HAS_PAYMENTS", "Paid purchase cancel nahi ho sakti — pehle payment reverse karo", 409);
+    if (p.status === "cancelled") throw new StoreError("ALREADY_CANCELLED", "Purchase already cancelled is", 409);
+    if (toNum(p.paid) > 0.01) throw new StoreError("HAS_PAYMENTS", "Paid purchase cancel cannot be done — first payment reverse do", 409);
     const batches = await tx
       .select()
       .from(stockBatches)
@@ -892,7 +892,7 @@ export async function cancelPurchase(gymId: string, actorId: string, id: string,
       );
     for (const b of batches) {
       if (Math.abs(toNum(b.qtyAvailable) - toNum(b.qtyIn)) > 0.0005) {
-        throw new StoreError("STOCK_CONSUMED", "Is purchase ka stock already use/return ho chuka hai — cancel nahi ho sakta", 409);
+        throw new StoreError("STOCK_CONSUMED", "Is purchase ka stock already use/return has already been done — cancel cannot be done", 409);
       }
     }
     const items = await tx.select().from(purchaseItems).where(eq(purchaseItems.purchaseId, id));
@@ -939,7 +939,7 @@ export async function createPurchaseReturn(
     items: { purchaseItemId: string; batchId?: string | null; qty: number; rate?: number }[];
   }
 ): Promise<{ id: string; returnNo: string; total: number }> {
-  if (!input.items?.length) throw new StoreError("EMPTY", "Return ke liye items chahiye", 422);
+  if (!input.items?.length) throw new StoreError("EMPTY", "Return for items is required", 422);
   return withTenant(gymId, async (tx) => {
     const [p] = await tx
       .select()
@@ -948,7 +948,7 @@ export async function createPurchaseReturn(
       .limit(1)
       .for("update");
     if (!p) throw new StoreError("NOT_FOUND", "Purchase not found", 404);
-    if (p.status === "cancelled") throw new StoreError("PURCHASE_CANCELLED", "Cancelled purchase ka return nahi ho sakta", 409);
+    if (p.status === "cancelled") throw new StoreError("PURCHASE_CANCELLED", "Cancelled purchase ka return cannot be done", 409);
     const settings = await getStoreSettings(gymId, tx);
     const items = await tx.select().from(purchaseItems).where(eq(purchaseItems.purchaseId, p.id));
     const itemMap = new Map(items.map((i) => [i.id, i]));
@@ -969,7 +969,7 @@ export async function createPurchaseReturn(
       })
       .returning({ id: purchaseReturns.id });
 
-    // Pehle se return hui qty - is request ke saath mila ke purchased qty se zyada na ho.
+    // first se return done qty - is request ke saath found ke purchased qty se zyada na ho.
     const returnItemIds = [...new Set(input.items.map((r) => r.purchaseItemId))];
     const prevReturned = returnItemIds.length
       ? await tx
@@ -994,10 +994,10 @@ export async function createPurchaseReturn(
       const it = itemMap.get(r.purchaseItemId);
       if (!it) throw new StoreError("ITEM_NOT_FOUND", "Purchase item not found", 404);
       const qty = toNum(r.qty);
-      if (!(qty > 0)) throw new StoreError("INVALID_QTY", "Return qty positive honi chahiye", 422);
+      if (!(qty > 0)) throw new StoreError("INVALID_QTY", "Return qty positive honi is required", 422);
       const alreadyReturned = (prevReturnedMap.get(it.id) ?? 0) + (requestedSoFar.get(it.id) ?? 0);
       if (qty > toNum(it.qty) - alreadyReturned + 0.0005) {
-        throw new StoreError("RETURN_QTY_EXCEEDED", "Return qty purchased qty se zyada hai", 422);
+        throw new StoreError("RETURN_QTY_EXCEEDED", "Return qty purchased qty se zyada is", 422);
       }
       requestedSoFar.set(it.id, (requestedSoFar.get(it.id) ?? 0) + qty);
       const rate = r.rate != null ? toNum(r.rate) : toNum(it.rate);
@@ -1049,7 +1049,7 @@ export async function createPurchaseReturn(
         });
         remaining -= take;
       }
-      if (remaining > 0.0005) throw new StoreError("INSUFFICIENT_BATCH_STOCK", "Itna stock return ke liye available nahi hai", 409);
+      if (remaining > 0.0005) throw new StoreError("INSUFFICIENT_BATCH_STOCK", "Itna stock return for is not available", 409);
     }
     const total = round2(subtotal + tax);
     await tx
@@ -1170,7 +1170,7 @@ export async function createPurchaseOrder(
     items: { productId: string; variantId?: string | null; qty: number; rate: number; gstPercent?: number }[];
   }
 ): Promise<{ id: string; poNo: string; total: number }> {
-  if (!input.items?.length) throw new StoreError("EMPTY", "PO mein kam se kam ek item chahiye", 422);
+  if (!input.items?.length) throw new StoreError("EMPTY", "PO in kam se kam ek item is required", 422);
   return withTenant(gymId, async (tx) => {
     const [sup] = await tx
       .select({ id: suppliers.id })
@@ -1189,7 +1189,7 @@ export async function createPurchaseOrder(
       const p = pm.get(i.productId);
       if (!p) throw new StoreError("PRODUCT_NOT_FOUND", "Product not found", 404, { productId: i.productId });
       const qty = toNum(i.qty);
-      if (!(qty > 0)) throw new StoreError("INVALID_QTY", "Qty positive honi chahiye", 422);
+      if (!(qty > 0)) throw new StoreError("INVALID_QTY", "Qty positive honi is required", 422);
       const rate = Math.max(0, toNum(i.rate));
       const gst = settings.taxEnabled ? toNum(i.gstPercent ?? p.gstPercent) : 0;
       const lineTotal = round2(qty * rate * (1 + gst / 100));

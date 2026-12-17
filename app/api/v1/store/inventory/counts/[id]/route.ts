@@ -20,7 +20,7 @@ export async function GET(_req: Request, { params }: Ctx) {
     if (!found) return apiError(404, "NOT_FOUND", "Stock count not found");
     return okJson(found);
   } catch (e) {
-    return storeApiError(e, "Stock count load nahi hua");
+    return storeApiError(e, "Stock count failed to load");
   }
 }
 
@@ -53,12 +53,12 @@ export async function PATCH(req: Request, { params }: Ctx) {
       return { rows: rows.length };
     });
     if ("error" in updated) {
-      return updated.error === 404 ? apiError(404, "NOT_FOUND", "Stock count not found") : apiError(409, "ALREADY_DECIDED", "Ye count already decide ho chuka hai");
+      return updated.error === 404 ? apiError(404, "NOT_FOUND", "Stock count not found") : apiError(409, "ALREADY_DECIDED", "Ye count already decide has already been done");
     }
     void inArray;
     const rows = await listStockCounts(ctx.gymId, 200);
     return okJson(rows.find((r) => r.id === id) ?? { id });
   } catch (e) {
-    return storeApiError(e, "Count update nahi hua");
+    return storeApiError(e, "Count could not be updated");
   }
 }

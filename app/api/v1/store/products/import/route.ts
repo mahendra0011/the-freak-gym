@@ -48,8 +48,8 @@ export async function POST(req: Request) {
       const form = await req.formData();
       const file = form.get("file");
       if (!file || typeof file === "string") return apiError(422, "FILE_REQUIRED", "CSV/XLSX file required");
-      // Parse se pehle size cap - huge file memory me poora na aaye.
-      if (file.size > 5 * 1024 * 1024) return apiError(413, "FILE_TOO_LARGE", "File 5 MB se badi hai");
+      // Parse se first size cap - huge file memory me poora na aaye.
+      if (file.size > 5 * 1024 * 1024) return apiError(413, "FILE_TOO_LARGE", "File 5 MB se badi is");
       dryRun = dryRun || str(form.get("dryRun")) === "1" || str(form.get("dryRun")) === "true";
       const buf = Buffer.from(await file.arrayBuffer());
       const wb = XLSX.read(buf, { type: "buffer" });
@@ -61,8 +61,8 @@ export async function POST(req: Request) {
       rows = Array.isArray(body.rows) ? (body.rows as Row[]) : [];
       dryRun = dryRun || Boolean(body.dryRun);
     }
-    if (!rows.length) return apiError(422, "EMPTY", "Koi row nahi mili");
-    if (rows.length > 1000) return apiError(422, "TOO_MANY_ROWS", "Ek baar mein max 1000 rows import ho sakti hain");
+    if (!rows.length) return apiError(422, "EMPTY", "any row not found");
+    if (rows.length > 1000) return apiError(422, "TOO_MANY_ROWS", "Ek baar in max 1000 rows import ho can are");
 
     const [cats, brands, existing] = await Promise.all([
       listCategories(ctx.gymId),
@@ -170,6 +170,6 @@ export async function POST(req: Request) {
     }
     return okJson({ dryRun: false, total: rows.length, created, updated, valid: valid.length, errors });
   } catch (e) {
-    return storeApiError(e, "Import fail hua");
+    return storeApiError(e, "Import fail done");
   }
 }

@@ -21,6 +21,6 @@ export async function GET(req: Request) {
     const items = canCost ? rows : rows.map((r) => ({ ...r, costPrice: 0 }));
     return okJson({ items, total: items.length });
   } catch (e) {
-    return storeApiError(e, "Batches load nahi hue");
+    return storeApiError(e, "Batches failed to load");
   }
 }

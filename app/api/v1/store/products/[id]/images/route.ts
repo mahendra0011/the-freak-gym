@@ -25,6 +25,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     await updateProduct(ctx.gymId, ctx.user.id, id, { images: merged });
     return okJson({ images: merged.map((url, i) => ({ url, sortOrder: i })) }, 201);
   } catch (e) {
-    return storeApiError(e, "Image attach nahi hui");
+    return storeApiError(e, "Image attach not done");
   }
 }

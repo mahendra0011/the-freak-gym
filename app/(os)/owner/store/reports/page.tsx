@@ -68,7 +68,7 @@ export default async function StoreReportsPage({
     return (
       <div className="mx-auto max-w-7xl space-y-5">
         <ModuleHeader title="Store Reports" desc="Sales, GST, P&L, stock aur dues reports." />
-        <Panel><Empty title="Reports available nahi hain" hint="Gym account + database configuration zaroori hai." /></Panel>
+        <Panel><Empty title="Reports available not are" hint="Gym account + database configuration is required." /></Panel>
       </div>
     );
   }
@@ -98,7 +98,7 @@ export default async function StoreReportsPage({
     <div className="mx-auto max-w-7xl space-y-5">
       <ModuleHeader
         title="Store Reports"
-        desc="Store ka poora hisaab — profitability, GST, product performance, udhaar, payables aur stock. Har report CSV/Excel mein export ho sakti hai."
+        desc="Store ka poora hisaab — profitability, GST, product performance, udhaar, payables aur stock. Har report CSV/Excel in export ho can."
         action={
           <div className="flex flex-wrap gap-2">
             <a href={exportHref(tab === "stock" ? "stock-valuation" : tab)} className="os-btn os-btn-primary os-btn-sm">
@@ -178,7 +178,7 @@ async function PnlTab({ gymId, from, to, canProfit }: { gymId: string; from: str
   if (!canProfit) {
     return (
       <Panel title="Profit & Loss">
-        <Empty title="Profit & Loss report ke liye permission nahi hai" hint="Owner se store.profit.view permission maango." />
+        <Empty title="Profit & Loss report for permission not is" hint="Owner se store.profit.view permission maango." />
       </Panel>
     );
   }
@@ -212,7 +212,7 @@ async function PnlTab({ gymId, from, to, canProfit }: { gymId: string; from: str
         </Panel>
         <Panel title="Expenses by category">
           {p.expenseByCategory.length === 0 ? (
-            <Empty title="Is period mein koi store expense nahi" hint="Expenses page se add karo." />
+            <Empty title="Is period in any store expense not" hint="Expenses page se add." />
           ) : (
             <ul className="divide-y divide-os-line/70">
               {p.expenseByCategory.map((e) => (
@@ -230,7 +230,7 @@ async function PnlTab({ gymId, from, to, canProfit }: { gymId: string; from: str
         </Panel>
       </div>
       <p className="text-[11px] text-os-muted">
-        Note: COGS sale ke waqt ke cost price par calculate hota hai (weighted average). Return hue items ka cost wapas add hota hai. GST collected liability hai, P&L ka part nahi.
+        Note: COGS is calculated at the cost price at the time of sale (weighted average). Cost of returned items is added back. GST collected is a liability, not part of P&L.
       </p>
     </>
   );
@@ -253,7 +253,7 @@ async function SalesTab({ gymId, from, to }: { gymId: string; from: string; to: 
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel title="Day-wise sales">
           {s.byDay.length === 0 ? (
-            <Empty title="Is period mein koi sale nahi" />
+            <Empty title="Is period in any sale not" />
           ) : (
             <Table head={["Date", "Bills", "Discount", "GST", "Net sales"]}>
               {s.byDay.map((d) => (
@@ -271,7 +271,7 @@ async function SalesTab({ gymId, from, to }: { gymId: string; from: string; to: 
         <div className="space-y-4">
           <Panel title="Payment mode split">
             {s.byMode.length === 0 ? (
-              <Empty title="Koi payment nahi" />
+              <Empty title="any payment not" />
             ) : (
               <ul className="divide-y divide-os-line/70">
                 {s.byMode.map((m) => (
@@ -285,7 +285,7 @@ async function SalesTab({ gymId, from, to }: { gymId: string; from: string; to: 
           </Panel>
           <Panel title="Staff-wise sales">
             {s.byStaff.length === 0 ? (
-              <Empty title="Koi data nahi" />
+              <Empty title="any data not" />
             ) : (
               <Table head={["Staff", "Bills", "Net", "Discount", "Commission"]}>
                 {s.byStaff.map((st) => (
@@ -314,7 +314,7 @@ async function ProductsTab({ gymId, from, to, canProfit }: { gymId: string; from
   return (
     <Panel title={`Product-wise sales (${rows.length})`}>
       {rows.length === 0 ? (
-        <Empty title="Is period mein koi product nahi bika" />
+        <Empty title="Is period in any product not bika" />
       ) : (
         <Table head={["Product", "Qty sold", "Returns", "Revenue", "Taxable", ...(canProfit ? ["COGS", "Profit", "Margin"] : [])]}>
           {rows.map((r) => (
@@ -373,7 +373,7 @@ async function GstTab({ gymId, month }: { gymId: string; month: string }) {
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel title="Sales GST by rate (B2C summary)">
           {g.b2c.length === 0 ? (
-            <Empty title="Is month mein koi sale nahi" />
+            <Empty title="Is month in any sale not" />
           ) : (
             <Table head={["GST %", "Taxable", "CGST", "SGST", "IGST", "Invoice value"]}>
               {g.b2c.map((r) => (
@@ -391,7 +391,7 @@ async function GstTab({ gymId, month }: { gymId: string; month: string }) {
         </Panel>
         <Panel title="Purchase GST by rate (input credit)">
           {g.purchases.length === 0 ? (
-            <Empty title="Is month mein koi purchase nahi" />
+            <Empty title="Is month in any purchase not" />
           ) : (
             <Table head={["GST %", "Taxable", "CGST", "SGST", "IGST", "Bill value"]}>
               {g.purchases.map((r) => (
@@ -410,7 +410,7 @@ async function GstTab({ gymId, month }: { gymId: string; month: string }) {
       </div>
       <Panel title="HSN-wise summary">
         {g.hsn.length === 0 ? (
-          <Empty title="Koi HSN data nahi" hint="Products par HSN code set karo taaki GSTR-1 HSN summary ready rahe." />
+          <Empty title="any HSN data not" hint="Products par HSN code set do taaki GSTR-1 HSN summary ready rahe." />
         ) : (
           <Table head={["HSN", "GST %", "Qty", "Taxable", "CGST", "SGST", "IGST"]}>
             {g.hsn.map((r) => (
@@ -427,7 +427,7 @@ async function GstTab({ gymId, month }: { gymId: string; month: string }) {
           </Table>
         )}
         <p className="px-4 py-3 text-[11px] text-os-muted">
-          Ye summary GST return filing ke liye reference hai — apne CA se confirm karo. Composition scheme dealer ke liye invoice par composition note settings se add karo.
+          This summary is a reference for GST return filing — confirm with your CA. For composition scheme dealers, add the composition note from invoice settings.
         </p>
       </Panel>
     </>
@@ -441,7 +441,7 @@ async function DuesTab({ gymId }: { gymId: string }) {
   return (
     <Panel title="Customer dues with ageing" action={<Link href="/owner/store/sales/pending" className="text-[11px] font-semibold text-os-accent hover:underline">Collect payments →</Link>}>
       {rows.length === 0 ? (
-        <Empty title="Koi pending due nahi 🎉" />
+        <Empty title="any pending due not 🎉" />
       ) : (
         <Table head={["Customer", "Phone", "Bills", "Due", "Current", "1–30d", "31–60d", "60d+", "Oldest due", "Limit"]}>
           {rows.map((r) => (
@@ -471,7 +471,7 @@ async function PayablesTab({ gymId }: { gymId: string }) {
   return (
     <Panel title="Supplier payables" action={<Link href="/owner/store/suppliers" className="text-[11px] font-semibold text-os-accent hover:underline">Record payments →</Link>}>
       {rows.length === 0 ? (
-        <Empty title="Koi supplier payable nahi" />
+        <Empty title="any supplier payable not" />
       ) : (
         <Table head={["Supplier", "Phone", "Bills", "Due", "Advance", "Outstanding", "Oldest bill"]}>
           {rows.map((r) => (
@@ -498,7 +498,7 @@ async function ReturnsTab({ gymId, from, to }: { gymId: string; from: string; to
   return (
     <Panel title="Returns by refund mode" action={<Link href="/owner/store/sales/returns" className="text-[11px] font-semibold text-os-accent hover:underline">All returns →</Link>}>
       {rows.length === 0 ? (
-        <Empty title="Is period mein koi return nahi" />
+        <Empty title="Is period in any return not" />
       ) : (
         <Table head={["Refund mode", "Returns", "Return value", "Refunded", "Adjusted vs due"]}>
           {rows.map((r) => (
@@ -522,9 +522,9 @@ async function DiscountsTab({ gymId, from, to }: { gymId: string; from: string; 
   const rows = await getDiscountReport(gymId, from, to);
   return (
     <Panel title="Discounts by staff">
-      <p className="border-b border-os-line px-4 py-2.5 text-[11.5px] text-os-muted">Discount leakage kaunse staff se ho raha hai aur kitne bills par manager approval laga.</p>
+      <p className="border-b border-os-line px-4 py-2.5 text-[11.5px] text-os-muted">Discount leakage kaunse staff se ho is aur kitne bills par manager approval laga.</p>
       {rows.length === 0 ? (
-        <Empty title="Is period mein koi sale nahi" />
+        <Empty title="Is period in any sale not" />
       ) : (
         <Table head={["Staff", "Bills", "Total discount", "Discount %", "Net sales", "Manager approvals"]}>
           {rows.map((r) => (
@@ -550,7 +550,7 @@ async function StaffTab({ gymId, from, to }: { gymId: string; from: string; to: 
   return (
     <Panel title="Staff performance">
       {rows.length === 0 ? (
-        <Empty title="Is period mein koi sale nahi" />
+        <Empty title="Is period in any sale not" />
       ) : (
         <Table head={["Staff", "Bills", "Sales", "Discount given", "Commission earned"]}>
           {rows.map((r) => (
@@ -579,12 +579,12 @@ async function StockTab({ gymId, canCost }: { gymId: string; canCost: boolean })
           { label: "Products with stock", value: v.items.filter((i) => i.stock > 0).length, hint: `${v.items.length} total SKUs` },
           { label: "Selling value", value: formatINR(v.totalSellingValue), hint: "Stock × selling price" },
           ...(canCost ? [{ label: "Cost value", value: formatINR(v.totalCostValue ?? 0), hint: "Stock × cost" }] : []),
-          { label: "Potential margin", value: canCost ? formatINR(v.totalSellingValue - (v.totalCostValue ?? 0)) : "—", hint: canCost ? "Selling − cost" : "Cost permission nahi hai" },
+          { label: "Potential margin", value: canCost ? formatINR(v.totalSellingValue - (v.totalCostValue ?? 0)) : "—", hint: canCost ? "Selling − cost" : "Cost permission not is" },
         ]}
       />
       <Panel title="Stock valuation">
         {v.items.length === 0 ? (
-          <Empty title="Koi product nahi" />
+          <Empty title="any product not" />
         ) : (
           <Table head={["Product", "Category", "Stock", "Reorder", ...(canCost ? ["Cost", "Cost value"] : []), "Selling value", "Status"]}>
             {v.items.map((i) => (
@@ -618,7 +618,7 @@ async function LowStockTab({ gymId }: { gymId: string }) {
   return (
     <Panel title="Low stock / reorder list" action={<Link href="/owner/store/purchases/orders" className="text-[11px] font-semibold text-os-accent hover:underline">Create purchase order →</Link>}>
       {rows.length === 0 ? (
-        <Empty title="Sab stock reorder level se upar hai 👍" />
+        <Empty title="Sab stock reorder level se upar is 👍" />
       ) : (
         <Table head={["Product", "SKU", "Stock", "Reorder level", "Shortage"]}>
           {rows.map((r) => (
@@ -640,9 +640,9 @@ async function DeadStockTab({ gymId, canCost }: { gymId: string; canCost: boolea
   const rows = await getDeadStock(gymId, 60);
   return (
     <Panel title="Dead stock (no sale in 60+ days)">
-      <p className="border-b border-os-line px-4 py-2.5 text-[11.5px] text-os-muted">Ye stock paisa fasa ke rakha hai — discount sale ya bundle offer se clear karo.</p>
+      <p className="border-b border-os-line px-4 py-2.5 text-[11.5px] text-os-muted">Ye stock paisa fasa ke kept is — discount sale ya bundle offer se clear do.</p>
       {rows.length === 0 ? (
-        <Empty title="Koi dead stock nahi 👍" />
+        <Empty title="any dead stock not 👍" />
       ) : (
         <Table head={["Product", "Stock", ...(canCost ? ["Cost / unit", "Blocked value"] : [])]}>
           {rows.map((r) => (
@@ -677,7 +677,7 @@ async function ExpiryTab({ gymId, canCost }: { gymId: string; canCost: boolean }
       }
     >
       {rows.length === 0 ? (
-        <Empty title="Agle 90 din mein koi batch expire nahi ho raha 👍" />
+        <Empty title="Agle 90 din in any batch expire not ho raha 👍" />
       ) : (
         <Table head={["Product", "Batch", "Expiry", "Qty", ...(canCost ? ["Value"] : []), "Status"]}>
           {rows.map((r) => (
@@ -723,7 +723,7 @@ async function ExpensesTab({ gymId, from, to }: { gymId: string; from: string; t
         </div>
       )}
       {rows.length === 0 ? (
-        <Empty title="Is period mein koi store expense nahi" hint="Expenses page se rent, salary, packaging etc. record karo." />
+        <Empty title="Is period in any store expense not" hint="Expenses page se rent, salary, packaging etc. record do." />
       ) : (
         <Table head={["Date", "Category", "Vendor", "Mode", "Notes", "Amount"]}>
           {rows.map((e) => (
@@ -757,7 +757,7 @@ async function PurchasesTab({ gymId, from, to }: { gymId: string; from: string; 
         <span>Due <span className="font-semibold text-os-warning">{formatINR(due)}</span></span>
       </div>
       {rows.length === 0 ? (
-        <Empty title="Is period mein koi purchase nahi" hint="Purchases page se supplier bill entry karo." />
+        <Empty title="Is period in any purchase not" hint="Purchases page se supplier bill entry do." />
       ) : (
         <Table head={["Purchase no", "Supplier", "Date", "Status", "Items", "Total", "Due"]}>
           {rows.map((p) => (

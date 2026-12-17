@@ -46,5 +46,5 @@ export function passwordScore(password: string) {
   ].filter(Boolean).length;
 }
 
-/** Demo OTP — backend lagne se pehle sirf UI test ke liye. */
+/** Demo OTP — backend lagne se first only UI test for. */
 export const DEMO_OTP = "123456";

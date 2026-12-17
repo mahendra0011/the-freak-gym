@@ -21,7 +21,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
     });
     return okJson({ id });
   } catch (e) {
-    return storeApiError(e, "Brand update nahi hua");
+    return storeApiError(e, "Brand could not be updated");
   }
 }
 
@@ -35,6 +35,6 @@ export async function DELETE(_req: Request, { params }: Ctx) {
     await deleteBrand(ctx.gymId, ctx.user.id, id);
     return okJson({ id, deleted: true });
   } catch (e) {
-    return storeApiError(e, "Brand delete nahi hua");
+    return storeApiError(e, "Brand could not be deleted");
   }
 }

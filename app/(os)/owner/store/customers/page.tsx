@@ -15,7 +15,7 @@ export default async function StoreCustomersPage() {
     return (
       <div className="mx-auto max-w-7xl space-y-5">
         <ModuleHeader title="Customers" desc="Store customers, credit limits aur outstanding." />
-        <Panel><Empty title="Customers available nahi hain" hint="Gym account + database configuration zaroori hai." /></Panel>
+        <Panel><Empty title="Customers available not are" hint="Gym account + database configuration is required." /></Panel>
       </div>
     );
   }

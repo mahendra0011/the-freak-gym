@@ -38,7 +38,7 @@ export default function ProductsTable({ items, canCost }: { items: ProductListRo
     const list = Array.from(selected);
     if (!list.length) return;
     const label = action === "activate" ? "activate" : action === "deactivate" ? "deactivate" : "delete";
-    if (action === "delete" && !confirm(`${list.length} product(s) delete karna hai? Purane bills safe rahenge.`)) return;
+    if (action === "delete" && !confirm(`${list.length} product(s) delete do is? Purane bills safe rahenge.`)) return;
     setBusy(true);
     setError(null);
     setNote(null);
@@ -54,7 +54,7 @@ export default function ProductsTable({ items, canCost }: { items: ProductListRo
         results?: { id: string; ok: boolean; message?: string }[];
         message?: string;
       };
-      if (!resp.ok) throw new Error(data.message || "Bulk action fail hua");
+      if (!resp.ok) throw new Error(data.message || "Bulk action fail done");
       const failed = data.failed ?? 0;
       if (failed > 0) {
         setError(`${failed} product(s) fail hue: ${data.results?.filter((x) => !x.ok).map((x) => x.message).filter(Boolean).slice(0, 3).join("; ")}`);
@@ -64,7 +64,7 @@ export default function ProductsTable({ items, canCost }: { items: ProductListRo
       setSelected(new Set());
       router.refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Bulk action fail hua");
+      setError(e instanceof Error ? e.message : "Bulk action fail done");
     } finally {
       setBusy(false);
     }
@@ -92,7 +92,7 @@ export default function ProductsTable({ items, canCost }: { items: ProductListRo
       )}
       {items.length === 0 ? (
         <p className="px-4 py-10 text-center text-[12px] text-os-muted">
-          Koi product nahi mila — naya product add karo ya filter reset karo.
+          No product found - add a new product or reset the filters.
         </p>
       ) : (
         <div className="overflow-x-auto">

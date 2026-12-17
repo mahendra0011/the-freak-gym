@@ -8,7 +8,7 @@ import { toNum } from "@/lib/os/store/core";
 /**
  * GET /api/v1/store/customers/[id]/pending-invoices
  * Pending membership invoices for a member-linked store customer — used by POS
- * to optionally link a store bill to the member's open membership invoice.
+ * to optionally link a store bill to were member's open membership invoice.
  */
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const ctx = await storeApiGuard(["store.pos", "store.customers", "store.dues.collect"]);
@@ -62,6 +62,6 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     });
     return okJson({ items, total: items.length });
   } catch (e) {
-    return storeApiError(e, "Pending invoices load nahi hue");
+    return storeApiError(e, "Pending invoices failed to load");
   }
 }

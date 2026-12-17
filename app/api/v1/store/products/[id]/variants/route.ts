@@ -2,7 +2,7 @@ import { apiError } from "@/lib/auth/guard";
 import { canDo, isUuid, okJson, readJsonBody, storeApiError, storeApiGuard, stripCost } from "@/lib/os/store/api";
 import { getProduct, updateProduct, type VariantInput } from "@/lib/os/store/products";
 
-/** POST /api/v1/store/products/[id]/variants — add a variant to the product. */
+/** POST /api/v1/store/products/[id]/variants — add a variant to were product. */
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const ctx = await storeApiGuard("store.products");
   if ("response" in ctx) return ctx.response;
@@ -37,6 +37,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const safeCreated = created && !canCost ? stripCost(created) : created;
     return okJson({ id: created?.id ?? null, variant: safeCreated ?? null }, 201);
   } catch (e) {
-    return storeApiError(e, "Variant save nahi hua");
+    return storeApiError(e, "Variant could not be saved");
   }
 }

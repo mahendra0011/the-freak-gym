@@ -25,6 +25,6 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
     if (e instanceof Error && e.message === "Image not found" && Object.keys(e).length === 0) {
       return apiError(404, "NOT_FOUND", "Image not found");
     }
-    return storeApiError(e, "Image delete nahi hui");
+    return storeApiError(e, "Image delete not done");
   }
 }

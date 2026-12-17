@@ -27,7 +27,7 @@ export default function ProductActions({
         disabled={r.busy}
         onClick={() =>
           void r.run(() => updateProductAction(id, { status: status === "active" ? "inactive" : "active" }), {
-            success: status === "active" ? "Product inactive kar diya" : "Product active kar diya",
+            success: status === "active" ? "Product inactive kar given" : "Product active kar given",
           })
         }
       >
@@ -39,7 +39,7 @@ export default function ProductActions({
         disabled={r.busy}
         onClick={() =>
           void r.run(() => duplicateProductAction(id), {
-            success: "Copy ban gayi (inactive) — edit karke active karo",
+            success: "Copy ban done (inactive) — edit and active do",
             onOk: (d) => router.push(`/owner/store/products/${d?.id ?? ""}/edit`),
             refresh: false,
           })
@@ -52,8 +52,8 @@ export default function ProductActions({
         title="Delete"
         disabled={r.busy}
         onClick={() => {
-          if (confirm(`"${name}" delete karna hai? Ye product POS/stock lists se hat jayega (purane bills safe rahenge).`)) {
-            void r.run(() => deleteProductAction(id), { success: "Product delete ho gaya" });
+          if (confirm(`"${name}" delete do is? Ye product POS/stock lists se hat jayega (purane bills safe rahenge).`)) {
+            void r.run(() => deleteProductAction(id), { success: "Product delete is done" });
           }
         }}
       >

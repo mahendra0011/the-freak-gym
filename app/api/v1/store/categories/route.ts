@@ -27,7 +27,7 @@ export async function GET(req: Request) {
     const data = sp.get("tree") === "1" ? buildTree(rows) : rows;
     return okJson({ items: data, total: rows.length });
   } catch (e) {
-    return storeApiError(e, "Categories load nahi hui");
+    return storeApiError(e, "Categories failed to load");
   }
 }
 
@@ -46,6 +46,6 @@ export async function POST(req: Request) {
     });
     return okJson(res, 201);
   } catch (e) {
-    return storeApiError(e, "Category save nahi hui");
+    return storeApiError(e, "Category could not be saved");
   }
 }

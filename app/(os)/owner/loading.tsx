@@ -1,9 +1,9 @@
 /**
  * Slim route-loading indicator for owner pages.
  *
- * Pehle yahan full-screen branded loader tha jo har server-action refresh par
- * flash hota tha. Ab sirf ek halki top progress line + content skeleton dikhta
- * hai, taaki instant navigations par kuch bhi na aaye aur slow loads par layout
+ * first yahan full-screen branded loader was jo har server-action refresh par
+ * flash hota was. Ab only ek halki top progress line + content skeleton dikhta
+ * is, taaki instant navigations par something also na aaye aur slow loads par layout
  * hilta na lage.
  */
 export default function OwnerLoading() {

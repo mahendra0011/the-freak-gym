@@ -23,7 +23,7 @@ export default async function StoreInventoryPage() {
     return (
       <div className="mx-auto max-w-7xl space-y-5">
         <ModuleHeader title="Stock & Inventory" desc="Batches, expiry, adjustments aur stock ledger." />
-        <Panel><Empty title="Inventory available nahi hai" hint="Gym account + database configuration zaroori hai." /></Panel>
+        <Panel><Empty title="Inventory is not available" hint="Gym account + database configuration is required." /></Panel>
       </div>
     );
   }
@@ -116,7 +116,7 @@ export default async function StoreInventoryPage() {
       {drift.length > 0 && (
         <Panel
           title={`Stock vs batch mismatch (${drift.length})`}
-          action={<span className="text-[11px] text-os-muted">Audit view — product stock ledger aur live batches match nahi kar rahe</span>}
+          action={<span className="text-[11px] text-os-muted">Audit view — product stock ledger aur live batches match not kar rahe</span>}
         >
           <Table head={["Product", "SKU", "Product stock", "Batch qty", "Drift"]}>
             {drift.slice(0, 20).map((d) => (

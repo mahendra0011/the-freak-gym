@@ -37,6 +37,6 @@ export async function GET() {
     });
     return okJson(data);
   } catch (e) {
-    return storeApiError(e, "Reconciliation load nahi hua");
+    return storeApiError(e, "Reconciliation failed to load");
   }
 }

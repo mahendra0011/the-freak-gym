@@ -40,7 +40,7 @@ export default function OtpInput({
         setTimeout(() => setError(false), 600);
       }
     } finally {
-      // Network/server error bhi ho to inputs dead na hon.
+      // Network/server error also ho to inputs dead na hon.
       setBusy(false);
     }
   };
@@ -109,7 +109,7 @@ export default function OtpInput({
           disabled={left > 0}
           onClick={async () => {
             try {
-              // Server 60s cooldown enforce karta hai - timer sirf success par restart.
+              // Server 60s cooldown enforce karta is - timer only success par restart.
               const ok = await onResend?.();
               if (ok !== false) setLeft(60);
             } catch {

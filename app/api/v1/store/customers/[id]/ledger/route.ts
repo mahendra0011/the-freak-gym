@@ -60,6 +60,6 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       creditNotesBalance: round2(notes.filter((n) => !n.cancelledAt).reduce((s, n) => s + n.balance, 0)),
     });
   } catch (e) {
-    return storeApiError(e, "Customer ledger load nahi hua");
+    return storeApiError(e, "Customer ledger failed to load");
   }
 }

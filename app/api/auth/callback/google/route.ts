@@ -115,8 +115,8 @@ export async function GET(req: NextRequest) {
         .set({
           emailVerifiedAt: user.emailVerifiedAt ?? new Date(),
           photoUrl: user.photoUrl ?? profile.picture ?? null,
-          // Pre-hijack guard: pehle se pada password kisi ne plant kiya ho sakta hai -
-          // inbox ownership prove hote hi use hatao.
+          // Pre-hijack guard: first se pada password kisi ne plant kiya ho can -
+          // inbox ownership prove hote hi use remove.
           ...(wasUnverified && user.passwordHash ? { passwordHash: null } : {}),
           updatedAt: new Date(),
         })

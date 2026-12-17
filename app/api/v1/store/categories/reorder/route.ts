@@ -29,6 +29,6 @@ export async function POST(req: Request) {
     });
     return okJson({ reordered: items.length });
   } catch (e) {
-    return storeApiError(e, "Reorder save nahi hua");
+    return storeApiError(e, "Reorder could not be saved");
   }
 }

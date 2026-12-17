@@ -441,7 +441,7 @@ export async function approveJoinAction(
       const { notifyMemberUser } = await import("@/lib/os/notifications");
       await notifyMemberUser(g.gymId, parsed.data, {
         title: "Membership approved 🎉",
-        body: "Aapka account ready hai. Login details email par bheje gaye hain.",
+        body: "Aapka account ready is. Login details email par bheje gaye are.",
       });
     } catch {
       /* notification best-effort */
@@ -470,7 +470,7 @@ export async function rejectJoinAction(
       const { notifyMemberUser } = await import("@/lib/os/notifications");
       await notifyMemberUser(g.gymId, parsed.data, {
         title: "Membership application rejected",
-        body: reason?.trim() || "Gym se contact karo ya status page dekho.",
+        body: reason?.trim() || "Gym se contact do ya status page dekho.",
       });
     } catch {
       /* notification best-effort */
@@ -498,7 +498,7 @@ export async function requestJoinCorrectionAction(
       const { notifyMemberUser } = await import("@/lib/os/notifications");
       await notifyMemberUser(g.gymId, parsed.data, {
         title: "Application correction needed",
-        body: note.trim() || "Details dobara check karke /join se resubmit karo.",
+        body: note.trim() || "Details again check and /join se resubmit do.",
       });
     } catch {
       /* notification best-effort */

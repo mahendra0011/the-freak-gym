@@ -55,7 +55,7 @@ export async function GET(req: Request) {
   try {
     switch (kind) {
       case "pnl": {
-        if (!canProfit) return apiError(403, "FORBIDDEN", "P&L export ke liye store.profit.view permission chahiye");
+        if (!canProfit) return apiError(403, "FORBIDDEN", "P&L export for store.profit.view permission is required");
         const p = await getPnl(gymId, from, to);
         const rows: Cell[][] = [
           ["Gross sales (taxable)", p.grossSales],
@@ -208,6 +208,6 @@ export async function GET(req: Request) {
         return apiError(400, "UNKNOWN_KIND", `Unknown export kind: ${kind}`);
     }
   } catch (e) {
-    return storeApiError(e, "Export fail hua");
+    return storeApiError(e, "Export fail done");
   }
 }

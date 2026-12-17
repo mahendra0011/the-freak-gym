@@ -61,6 +61,6 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     });
     return pdfResponse(buf, `${po.poNo}.pdf`, true);
   } catch (e) {
-    return storeApiError(e, "PO PDF ban nahi paya");
+    return storeApiError(e, "PO PDF ban not paya");
   }
 }

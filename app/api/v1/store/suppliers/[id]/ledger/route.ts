@@ -62,6 +62,6 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       advance: closing < 0 ? round2(-closing) : 0,
     });
   } catch (e) {
-    return storeApiError(e, "Supplier ledger load nahi hua");
+    return storeApiError(e, "Supplier ledger failed to load");
   }
 }

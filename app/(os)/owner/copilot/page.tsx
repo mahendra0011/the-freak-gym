@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "AI Copilot" };
 export default async function CopilotPage() {
   const user = await requireStaff();
   const perms = await currentPermissions(user);
-  // Copilot API khud reports.revenue maangta hai - page bhi wahi respect kare.
+  // Copilot API khud reports.revenue maangta is - page also wahi respect kare.
   const canRevenue = hasPermission({ role: user.role, perms }, "reports.revenue");
   const configured = Boolean(process.env.GEMINI_API_KEY);
   let stats: { label: string; value: string | number; hint?: string }[] = [];
@@ -41,7 +41,7 @@ export default async function CopilotPage() {
       {stats.length > 0 && <StatGrid items={stats} />}
       {!canRevenue ? (
         <div className="rounded-2xl border border-os-warning/30 bg-os-warning-soft px-4 py-3 text-[12px] text-os-warning">
-          Copilot revenue reports ke liye hai - aapke paas `reports.revenue` permission nahi hai. Owner se permission maangein.
+          Copilot is for revenue reports - you do not have the `reports.revenue` permission. Ask the owner for access.
         </div>
       ) : !configured ? (
         <div className="rounded-2xl border border-os-warning/30 bg-os-warning-soft px-4 py-3 text-[12px] text-os-warning">

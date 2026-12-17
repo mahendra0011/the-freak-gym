@@ -11,6 +11,6 @@ export async function GET(req: Request) {
     const items = await searchPosCustomers(ctx.gymId, sp.get("q") ?? "", limit);
     return okJson({ items, total: items.length });
   } catch (e) {
-    return storeApiError(e, "Customer search fail hua");
+    return storeApiError(e, "Customer search fail done");
   }
 }

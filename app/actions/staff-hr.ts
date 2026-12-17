@@ -225,7 +225,7 @@ const docSchema = z.object({
   docType: z.enum(["aadhaar", "pan", "dl", "certificate", "offer_letter", "other"]),
   number: z.string().max(40).optional(),
   fileName: z.string().max(160).optional(),
-  // Sirf http(s) links - javascript:/data: URLs "View" par execute/Phish kar sakte hain.
+  // only http(s) links - javascript:/data: URLs "View" par execute/Phish kar can.
   fileUrl: z
     .string()
     .max(1000)
@@ -404,7 +404,7 @@ export async function decideLeaveAction(input: {
       const { notifyStaffUser } = await import("@/lib/os/notifications");
       await notifyStaffUser(g.gymId, decided.staffId, {
         title: `Leave request ${parsed.data.decision}`,
-        body: parsed.data.decision === "approved" ? "Aapki leave approve ho gayi hai." : "Aapki leave request reject ho gayi hai.",
+        body: parsed.data.decision === "approved" ? "Aapki leave approve is done is." : "Aapki leave request reject is done is.",
       });
     } catch {
       /* notification best-effort */
@@ -584,7 +584,7 @@ export async function recordSalaryPaymentAction(
       const { notifyStaffUser } = await import("@/lib/os/notifications");
       await notifyStaffUser(g.gymId, paid.staffId, {
         title: "Salary payment received",
-        body: `₹${paid.amount} aapke account mein record hua (${parsed.data.mode}).`,
+        body: `₹${paid.amount} aapke account in record done (${parsed.data.mode}).`,
       });
     } catch {
       /* notification best-effort */

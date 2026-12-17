@@ -104,11 +104,11 @@ export default function SaleDetailClient({
     const payments = payRows
       .filter((p) => num(p.amount, 0) > 0)
       .map((p) => ({ mode: p.mode, amount: num(p.amount, 0), reference: p.reference.trim() || null }));
-    if (payments.length === 0) return r.setError("Kam se kam ek payment row mein amount daalo");
+    if (payments.length === 0) return r.setError("Kam se kam ek payment row in amount add");
     const total = Math.round(payments.reduce((s, p) => s + p.amount, 0) * 100) / 100;
-    if (total > sale.due + 0.01) return r.setError(`Payment due (${money2(sale.due)}) se zyada hai`);
+    if (total > sale.due + 0.01) return r.setError(`Payment due (${money2(sale.due)}) se zyada is`);
     await r.run(() => collectPaymentAction(sale.id, payments), {
-      success: "Payment collect ho gaya",
+      success: "Payment collect is done",
       onOk: () => {
         setPayOpen(false);
         setPayRows([{ mode: "cash", amount: "", reference: "" }]);
@@ -118,11 +118,11 @@ export default function SaleDetailClient({
   }
 
   async function submitCancel() {
-    if (!cancelReason.trim()) return r.setError("Cancel reason likhna zaroori hai");
+    if (!cancelReason.trim()) return r.setError("Cancel reason likhna is required");
     await r.run(
       () => cancelSaleAction(sale.id, { reason: cancelReason.trim(), approval: cancelPin.trim() ? { pin: cancelPin.trim() } : null }),
       {
-        success: "Sale cancel ho gayi — stock wapas add ho gaya",
+        success: "Sale cancel is done — stock back add is done",
         onOk: () => {
           setCancelOpen(false);
           setCancelReason("");
@@ -146,11 +146,11 @@ export default function SaleDetailClient({
         };
       })
       .filter((x) => x.qty > 0);
-    if (items.length === 0) return r.setError("Return ke liye kam se kam ek item ki qty daalo");
+    if (items.length === 0) return r.setError("Return for kam se kam ek item ki qty add");
     await r.run(
       () => createSaleReturnAction({ saleId: sale.id, items, refundMode, reason: retNote.trim() || null }),
       {
-        success: "Return process ho gaya",
+        success: "Return process is done",
         onOk: () => {
           setReturnOpen(false);
           setRetLines({});
@@ -162,7 +162,7 @@ export default function SaleDetailClient({
   }
 
   async function share(channel: "whatsapp" | "sms") {
-    // Popup blocker se bachne ke liye window pehle kholo (user gesture ke andar).
+    // Popup blocker se bachne for window first open (user gesture within).
     const w = window.open("", "_blank");
     setSharing(channel);
     r.setError(null);
@@ -173,13 +173,13 @@ export default function SaleDetailClient({
         body: JSON.stringify({ channel, phone: sharePhone.trim() || null }),
       });
       const payload = (await res.json()) as { data?: { link?: string }; message?: string };
-      if (!res.ok || !payload.data?.link) throw new Error(payload.message || "Share link ban nahi paya");
+      if (!res.ok || !payload.data?.link) throw new Error(payload.message || "Share link ban not paya");
       if (w) w.location.href = payload.data.link;
       else window.open(payload.data.link, "_blank");
       setShareOpen(false);
     } catch (e) {
       w?.close();
-      r.setError(e instanceof Error ? e.message : "Share nahi hua");
+      r.setError(e instanceof Error ? e.message : "Share not done");
     } finally {
       setSharing(null);
     }
@@ -246,7 +246,7 @@ export default function SaleDetailClient({
 
       {sale.status === "cancelled" && (
         <div className="no-print rounded-xl border border-os-danger/30 bg-os-danger-soft px-3 py-2 text-[12px] font-medium text-os-danger">
-          Ye sale {sale.cancelledAt ? formatDateTimeIST(sale.cancelledAt) : ""} par cancel ho chuki hai
+          This sale was cancelled: {sale.cancelledAt ? formatDateTimeIST(sale.cancelledAt) : ""}
           {sale.cancelReason ? ` — ${sale.cancelReason}` : ""}.
         </div>
       )}
@@ -496,12 +496,12 @@ export default function SaleDetailClient({
         <div className="space-y-3">
           <Banner error={r.error} note={r.note} />
           <p className="text-[11.5px] text-os-muted">
-            Cancel karne par stock wapas add ho jayega aur payments reverse mark honge. Ye action audit log mein record hoga.
+            Cancelling restores stock and marks payments as reversed. This action is recorded in the audit log.
           </p>
           <Field label="Cancel reason *">
-            <input value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} placeholder="e.g. Customer ne galat item liya" className={inputCls} />
+            <input value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} placeholder="e.g. Customer ne wrong item taken" className={inputCls} />
           </Field>
-          <Field label="Manager PIN (agar aapki cancel permission limited hai)">
+          <Field label="Manager PIN (if aapki cancel permission limited is)">
             <input
               value={cancelPin}
               onChange={(e) => setCancelPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
@@ -584,7 +584,7 @@ export default function SaleDetailClient({
             })}
           </ul>
           <p className="text-[11px] text-os-muted">
-            Restock qty = wapas stock mein add hogi (damaged/expired items ke liye 0 rakho). Refund pehle outstanding due adjust karega, bacha amount refund mode se diya jayega.
+            Restock qty = quantity added back to stock (keep 0 for damaged/expired items). The refund first adjusts outstanding dues, and the remaining amount is paid via the refund mode.
           </p>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Refund mode">
@@ -610,7 +610,7 @@ export default function SaleDetailClient({
       >
         <div className="space-y-3">
           <Banner error={r.error} note={r.note} />
-          <Field label="Customer phone" hint="Khali chhodo to sale par saved phone use hoga">
+          <Field label="Customer phone" hint="Leave empty to use the phone saved on the sale">
             <input value={sharePhone} onChange={(e) => setSharePhone(e.target.value)} inputMode="tel" placeholder="10-digit mobile" className={inputCls} />
           </Field>
           <div className="flex flex-wrap gap-2">
@@ -622,7 +622,7 @@ export default function SaleDetailClient({
             </Btn>
           </div>
           <p className="text-[11px] text-os-muted">
-            Invoice summary message banega aur WhatsApp / SMS app mein pre-filled khulega. Share audit log mein record hota hai.
+            An invoice summary message is created and opens pre-filled in WhatsApp / SMS. Shares are recorded in the audit log.
           </p>
         </div>
       </Modal>

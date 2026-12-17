@@ -16,6 +16,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const res = await createSaleReturn(ctx.gymId, actor, { ...parsed.body, saleId: id });
     return okJson(res, 201);
   } catch (e) {
-    return storeApiError(e, "Return process nahi hua");
+    return storeApiError(e, "Return process not done");
   }
 }

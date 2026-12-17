@@ -10,6 +10,6 @@ export async function GET(req: Request) {
     const data = await getStoreDashboard(ctx.gymId, range, canDo(ctx, "store.profit.view"));
     return okJson(data);
   } catch (e) {
-    return storeApiError(e, "Dashboard load nahi hua");
+    return storeApiError(e, "Dashboard failed to load");
   }
 }

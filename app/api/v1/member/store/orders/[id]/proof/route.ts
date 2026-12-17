@@ -28,7 +28,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     }
     const d = parsed.data;
     if (!/^data:(image\/(png|jpeg|webp|avif)|application\/pdf);base64,/i.test(d.proofDataUrl)) {
-      return NextResponse.json({ message: "Proof image (PNG/JPEG/WebP) ya PDF hona chahiye" }, { status: 400 });
+      return NextResponse.json({ message: "Proof image (PNG/JPEG/WebP) ya PDF hona is required" }, { status: 400 });
     }
     const memberId = await getMemberIdByUserId(user.gymId, user.id);
     if (!memberId) return NextResponse.json({ message: "Member profile not found" }, { status: 404 });
@@ -46,7 +46,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       const { notifyGymTeam } = await import("@/lib/os/notifications");
       await notifyGymTeam(user.gymId, {
         title: "Store order payment submitted",
-        body: `UTR ${d.utr} · ₹${d.amount} - verify karke order confirm karo`,
+        body: `UTR ${d.utr} · ₹${d.amount} - verify and order confirm do`,
         url: "/owner/store/orders",
       });
     } catch {
@@ -56,6 +56,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   } catch (e) {
     if (e instanceof StoreError) return NextResponse.json({ message: e.message, code: e.code }, { status: e.status });
     console.error("[member/store/orders proof]", e);
-    return NextResponse.json({ message: "Payment proof submit nahi hua" }, { status: 500 });
+    return NextResponse.json({ message: "Payment proof could not be submitted" }, { status: 500 });
   }
 }

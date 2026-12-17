@@ -283,7 +283,7 @@ export async function verifyApprovalPin(
       })
       .where(eq(staff.userId, c.userId));
   }
-  throw new StoreError("APPROVAL_INVALID", "Manager PIN galat hai ya lock ho gaya hai", 422);
+  throw new StoreError("APPROVAL_INVALID", "Manager PIN is incorrect ya lock is done is", 422);
 }
 
 /** Header label used by list/report helpers. */

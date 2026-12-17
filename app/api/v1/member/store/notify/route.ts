@@ -19,6 +19,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, ...(await toggleNotifyRequest(user.gymId, memberId, parsed.data.productId)) });
   } catch (e) {
     if (e instanceof StoreError) return NextResponse.json({ message: e.message }, { status: e.status });
-    return NextResponse.json({ message: "Notify request save nahi hui" }, { status: 500 });
+    return NextResponse.json({ message: "Notify request could not be saved" }, { status: 500 });
   }
 }

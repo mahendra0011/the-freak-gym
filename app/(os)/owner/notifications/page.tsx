@@ -44,7 +44,7 @@ export default async function OwnerNotificationsPage() {
       <div className="rounded-2xl border border-os-line bg-os-surface p-4">
         <p className="text-[12px] font-semibold text-os-text">Push notifications</p>
         <p className="mt-0.5 text-[11.5px] text-os-muted">
-          Android / browser par alerts paane ke liye ON karo — join requests, enquiries, leave, salary aur payments.
+          Turn this ON to get Android / browser alerts — join requests, enquiries, leave, salary and payments.
         </p>
         <div className="mt-2">
           <PushToggle />

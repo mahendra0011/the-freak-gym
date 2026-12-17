@@ -25,7 +25,7 @@ export default async function StoreSalesPage({
     return (
       <div className="mx-auto max-w-7xl space-y-5">
         <ModuleHeader title="Sales" desc="Store bills aur invoices." />
-        <Panel><Empty title="Sales available nahi hain" hint="Gym account + database configuration zaroori hai." /></Panel>
+        <Panel><Empty title="Sales available not are" hint="Gym account + database configuration is required." /></Panel>
       </div>
     );
   }
@@ -62,7 +62,7 @@ export default async function StoreSalesPage({
     <div className="mx-auto max-w-7xl space-y-5">
       <ModuleHeader
         title="Sales"
-        desc="Store ke saare bills — paid, partial, udhaar aur cancelled. Invoice kholne ke liye bill number par click karo."
+        desc="Store ke saare bills — paid, partial, udhaar aur cancelled. Invoice kholne for bill number par click do."
         action={
           <div className="flex flex-wrap gap-2">
             <Link href="/owner/store/sales/pending" className="os-btn os-btn-secondary os-btn-sm">Pending dues</Link>
@@ -126,7 +126,7 @@ export default async function StoreSalesPage({
         </form>
 
         {rows.length === 0 ? (
-          <Empty title="Koi bill nahi mila" hint="Filter badlo ya POS se pehla bill banao." />
+          <Empty title="any bill not found" hint="Filter badlo ya POS se pehla bill banao." />
         ) : (
           <Table head={["Invoice", "Customer", "Items", "Total", "Paid", "Due", "Mode", "Status", "Cashier", "When"]}>
             {rows.map((s) => (
