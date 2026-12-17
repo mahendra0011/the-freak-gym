@@ -1,9 +1,23 @@
 import { NextResponse } from "next/server";
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { requireApi } from "@/lib/auth/guard";
+import { apiError, requireApi } from "@/lib/auth/guard";
+import { hasPermission, type Permission } from "@/lib/auth/permissions";
 import { isDbConfigured } from "@/lib/db/client";
 import { saveMediaAsset } from "@/lib/os/mongo";
+
+const UPLOAD_PERMS: readonly Permission[] = [
+  "members.create",
+  "members.edit",
+  "store.products",
+  "store.purchase",
+  "store.expenses",
+  "store.settings",
+  "inventory.manage",
+  "staff.manage",
+  "settings.manage",
+  "crm.manage",
+];
 
 export const runtime = "nodejs";
 
@@ -53,9 +67,15 @@ function cloudinaryConfig() {
 }
 
 export async function POST(req: Request) {
-  const auth = await requireApi("members.create");
+  const auth = await requireApi();
   if ("response" in auth) return auth.response;
-  const user = auth.user;
+  const { user, perms } = auth;
+  const allowed =
+    user.role === "owner" ||
+    UPLOAD_PERMS.some((p) => hasPermission({ role: user.role, perms }, p));
+  if (!allowed) {
+    return apiError(403, "FORBIDDEN", "Permission required to upload media");
+  }
   if (!user.gymId || !isDbConfigured()) {
     return NextResponse.json(
       { code: "DB_NOT_CONFIGURED", message: "Database is not configured yet" },

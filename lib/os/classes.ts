@@ -231,7 +231,7 @@ export async function createPtPack(
       .limit(1);
     if (!member) throw new ClassError("Member not found in this gym");
     // Validate trainer belongs to this gym when provided.
-    let trainerId: string | null = input.trainerId || null;
+    const trainerId: string | null = input.trainerId || null;
     if (trainerId) {
       const [t] = await tx
         .select({ id: staff.id })

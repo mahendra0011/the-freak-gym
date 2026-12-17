@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
-import { requireStaff } from "@/lib/auth/session";
+import { currentPermissions, requireStaff } from "@/lib/auth/session";
 import { isDbConfigured } from "@/lib/db/client";
 import { listAuditLogs, listStaff, type AuditRow, type StaffRow } from "@/lib/os/staff";
+import { getStaffDashboard, currentMonthIST, listStaffActivity, type StaffDashboard } from "@/lib/os/staff-hr";
 import {
   getTodayChecklist,
   listTasks,
@@ -12,8 +13,38 @@ import {
 import type { StaffAttendanceRow, TaskRow } from "@/lib/os/ops-types";
 import StaffBoard from "@/components/os/staff/StaffBoard";
 import StaffOps from "@/components/os/staff/StaffOps";
+import StaffHR from "@/components/os/staff/StaffHR";
 
 export const metadata: Metadata = { title: "Staff" };
+
+function emptyDashboard(month: string): StaffDashboard {
+  return {
+    month,
+    stats: {
+      total: 0,
+      active: 0,
+      presentToday: 0,
+      absentToday: 0,
+      onLeaveToday: 0,
+      activeTrainers: 0,
+      monthlyPayroll: 0,
+      pendingSalary: 0,
+    },
+    alerts: [],
+    rows: [],
+    leaves: [],
+    payslips: [],
+    advances: [],
+    documents: [],
+    certifications: [],
+    roster: [],
+    shifts: [],
+    leaveTypes: [],
+    commissions: [],
+    birthdays: [],
+    weekStart: new Date().toISOString().slice(0, 10),
+  };
+}
 
 const DEMO_STAFF: StaffRow[] = [
   {
@@ -78,8 +109,18 @@ const DEMO_CHECKLIST: Record<string, boolean> = Object.fromEntries(
   CHECKLIST_ITEMS.map((i) => [i.key, false])
 );
 
-export default async function StaffPage() {
+export default async function StaffPage({
+  searchParams,
+}: {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const user = await requireStaff();
+  const perms = await currentPermissions(user);
+  const isOwner = user.role === "owner";
+  const canManage = isOwner || perms.includes("staff.manage");
+  const sp = (await searchParams) ?? {};
+  const monthParam = typeof sp.month === "string" ? sp.month : "";
+  const month = /^\d{4}-\d{2}$/.test(monthParam) ? monthParam : currentMonthIST();
 
   let staffRows = DEMO_STAFF;
   let audit = DEMO_AUDIT;
@@ -94,6 +135,7 @@ export default async function StaffPage() {
     { id: "demo-task-1", title: "Book treadmill #3 service", assigneeName: "Ramesh Lodhi (Reception)", dueDate: "2026-12-15", status: "open" },
   ];
   let myStaffId: string | null = null;
+  let dashboard = emptyDashboard(month);
   let demo = true;
 
   if (user.gymId && isDbConfigured()) {
@@ -105,20 +147,29 @@ export default async function StaffPage() {
     tasks = [];
     myStaffId = null;
     try {
-      const [s, a, att, cl, tk, myId] = await Promise.all([
+      myStaffId = await staffIdForUser(user.gymId, user.id);
+      const scopeId = canManage ? undefined : myStaffId ?? undefined;
+      const [s, a, att, cl, tk, hr] = await Promise.all([
         listStaff(user.gymId),
         listAuditLogs(user.gymId),
         listTodayStaffAttendance(user.gymId),
         getTodayChecklist(user.gymId),
         listTasks(user.gymId),
-        staffIdForUser(user.gymId, user.id),
+        canManage || myStaffId
+          ? getStaffDashboard(user.gymId, month, scopeId)
+          : Promise.resolve(emptyDashboard(month)),
       ]);
-      staffRows = s;
-      audit = a;
-      attendance = att;
+      myStaffId = myStaffId ?? null;
+      staffRows = canManage ? s : s.filter((x) => x.id === myStaffId);
+      audit = canManage
+        ? a
+        : myStaffId
+          ? await listStaffActivity(user.gymId, { staffId: myStaffId, limit: 20 }).catch(() => [])
+          : [];
+      attendance = canManage ? att : att.filter((x) => x.staffId === myStaffId);
       checklist = cl;
       tasks = tk;
-      myStaffId = myId;
+      dashboard = hr;
     } catch {
       // keep the live empty state; a DB error must never show demo rows
     }
@@ -126,7 +177,7 @@ export default async function StaffPage() {
 
   return (
     <div className="mx-auto max-w-7xl">
-      <StaffBoard staffRows={staffRows} audit={audit} demo={demo} />
+      <StaffBoard staffRows={staffRows} audit={audit} demo={demo} canManage={canManage} />
       <StaffOps
         attendance={attendance}
         checklist={checklist}
@@ -134,6 +185,9 @@ export default async function StaffPage() {
         staffOptions={staffRows.map((s) => ({ id: s.id, name: s.name }))}
         myStaffId={myStaffId}
       />
+      {!demo && (
+        <StaffHR dashboard={dashboard} myStaffId={myStaffId} canManage={canManage} isOwner={isOwner} />
+      )}
       {demo && (
         <p className="mt-3 text-[10px] text-white/30">
           Demo ops data · connect DATABASE_URL to see real attendance/checklist/tasks.

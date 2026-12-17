@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { hasPermission } from "@/lib/auth/permissions";
 import { currentPermissions, requirePermission } from "@/lib/auth/session";
 import { isDbConfigured } from "@/lib/db/client";
@@ -13,7 +14,7 @@ export const metadata: Metadata = { title: "Store POS" };
 export default async function StorePosPage({
   searchParams,
 }: {
-  searchParams: Promise<{ customerId?: string }>;
+  searchParams: Promise<{ customerId?: string; productId?: string }>;
 }) {
   const user = await requirePermission("store.pos");
   const sp = await searchParams;
@@ -44,8 +45,8 @@ export default async function StorePosPage({
         desc="Product search / barcode scan → cart → split payment, udhaar ya credit note ke saath bill complete karo."
         action={
           <div className="flex flex-wrap gap-2">
-            <a href="/owner/store/sales" className="os-btn os-btn-secondary os-btn-sm">Sales</a>
-            <a href="/owner/store/sales/pending" className="os-btn os-btn-secondary os-btn-sm">Pending dues</a>
+            <Link href="/owner/store/sales" className="os-btn os-btn-secondary os-btn-sm">Sales</Link>
+            <Link href="/owner/store/sales/pending" className="os-btn os-btn-secondary os-btn-sm">Pending dues</Link>
           </div>
         }
       />
@@ -63,6 +64,7 @@ export default async function StorePosPage({
         }}
         actor={{ role: actor.role, discountLimit: actor.discountLimit }}
         customerId={sp.customerId ?? null}
+        productId={sp.productId ?? null}
         canDiscount={canDiscount}
         canCost={canCost}
         canEdit={canEdit}

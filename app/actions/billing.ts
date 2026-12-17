@@ -35,6 +35,15 @@ export async function collectPaymentAction(input: {
       amount: parsed.data.amount,
       mode: parsed.data.mode as PaymentMode,
     });
+    try {
+      const { notifyInvoiceMember } = await import("@/lib/os/notifications");
+      await notifyInvoiceMember(user.gymId, parsed.data.invoiceId, {
+        title: "Payment received",
+        body: `₹${parsed.data.amount} payment record hua (${parsed.data.mode}).`,
+      });
+    } catch {
+      /* notification best-effort */
+    }
     revalidatePath("/owner/billing");
     return { ok: true, invoiceNo: result.invoiceNo };
   } catch (error) {

@@ -63,7 +63,7 @@
 - [~] A7 Attendance history + calendar (35-day calendar + list + streak done)
 - [x] A6 Live crowd meter (inside count on gate/attendance)
 - [x] A9 Peak-hour heatmap (reports)
-- [~] A11 Staff attendance (self check-in/out + team list done; shifts/payroll pending)
+- [x] A11 Staff attendance (self check-in/out + team list + shifts/roster + late/overtime + payroll) — see docs/STAFF-MODULE-STATUS.md
 - [x] A8 Absent list (7+ days, WhatsApp follow-up)
 
 ### CRM & Comms
@@ -142,7 +142,8 @@
 - [ ] B6, B13 AutoPay, smart renewal
 - [ ] A3, A10, A12 Biometric, equipment queue, geo-fence
 - [ ] K4-K5 Calendar sync, trainer commission
-- [~] S3 Staff attendance done (shifts/payroll pending); S5 Daily checklist done; S6 Tasks done
+- [x] S3 Staff attendance done (shifts, roster, late/overtime, payroll, payslips, advances); S5 Daily checklist done; S6 Tasks done
+- [x] S7 Staff HR module (profile page, documents/certs, leave, permissions matrix, warnings/ratings/notes, commissions, trainer reassignment) — docs/STAFF-MODULE-STATUS.md
 - [ ] G1 Multi-branch
 - [ ] Expo member + owner apps
 

@@ -131,7 +131,15 @@ export async function applyStockChange(
       const [b] = await tx
         .select()
         .from(stockBatches)
-        .where(and(eq(stockBatches.id, batchId), eq(stockBatches.gymId, gymId)))
+        .where(
+          and(
+            eq(stockBatches.id, batchId),
+            eq(stockBatches.gymId, gymId),
+            // Batch isi product/variant ka hona chahiye - warna stock reconcile hi nahi hoga.
+            eq(stockBatches.productId, product.id),
+            variantId ? eq(stockBatches.variantId, variantId) : isNull(stockBatches.variantId)
+          )
+        )
         .limit(1)
         .for("update");
       if (!b) throw new StoreError("BATCH_NOT_FOUND", "Stock batch not found", 404);
@@ -195,6 +203,10 @@ export async function applyStockChange(
 
   // Stock out: FEFO (earliest expiry first, no-expiry last), or a single given lot.
   const today = todayIST();
+  // Expired lots sirf FEFO sale/count-out me skip karo. Explicit batch (purchase
+  // return/cancel) aur adjustment (expiry write-off) ko expired stock bhi chhune do,
+  // warna expired maal system se kabhi nikal hi nahi sakta.
+  const skipExpired = !change.batchId && change.type !== "adjustment" && change.type !== "purchase_return";
   const lots = await tx
     .select()
     .from(stockBatches)
@@ -213,7 +225,7 @@ export async function applyStockChange(
   let sellable = 0;
   for (const l of lots) {
     const exp = l.expiryDate;
-    if (exp && exp < today) continue;
+    if (skipExpired && exp && exp < today) continue;
     sellable += toNum(l.qtyAvailable);
   }
 
@@ -261,7 +273,7 @@ export async function applyStockChange(
   for (const lot of lots) {
     if (remaining <= 0) break;
     const exp = lot.expiryDate;
-    if (exp && exp < today) continue;
+    if (skipExpired && exp && exp < today) continue;
     const avail = toNum(lot.qtyAvailable);
     if (avail <= 0) continue;
     const take = Math.min(avail, remaining);
@@ -548,6 +560,10 @@ export async function decideStockAdjustment(
       .for("update");
     if (!adj) throw new StoreError("NOT_FOUND", "Adjustment not found", 404);
     if (adj.status !== "pending") throw new StoreError("ALREADY_DECIDED", "Ye adjustment already decide ho chuka hai", 409);
+    // Maker-checker: jisne adjustment banayi wo khud approve na kar sake (owner exempt).
+    if (!actor.isOwner && adj.createdBy === actor.userId) {
+      throw new StoreError("SELF_APPROVAL", "Apni banayi adjustment khud approve nahi kar sakte - owner se approve karwao", 403);
+    }
     if (!approve) {
       await tx
         .update(stockAdjustments)
@@ -706,6 +722,10 @@ export async function decideStockCount(
     if (!count) throw new StoreError("NOT_FOUND", "Stock count not found", 404);
     if (count.status !== "review" && count.status !== "counting") {
       throw new StoreError("ALREADY_DECIDED", "Ye count already decide ho chuka hai", 409);
+    }
+    // Maker-checker: jisne count start kiya wo khud approve na kar sake (owner exempt).
+    if (!actor.isOwner && count.startedBy === actor.userId) {
+      throw new StoreError("SELF_APPROVAL", "Apna start kiya count khud approve nahi kar sakte - owner se karwao", 403);
     }
     if (!approve) {
       await tx.update(stockCounts).set({ status: "cancelled", updatedAt: new Date() }).where(eq(stockCounts.id, id));

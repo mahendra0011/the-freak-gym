@@ -28,6 +28,11 @@ export type GymSettings = {
   customDefs: string[];
   autoBlockExpired: boolean;
   currency: string;
+  upiId: string;
+  logoUrl: string;
+  phone: string;
+  email: string;
+  tagline: string;
   /** Gym premises location for the attendance geo-fence (null = not set). */
   geoLat: number | null;
   geoLng: number | null;
@@ -68,6 +73,11 @@ export async function getGymSettings(gymId: string): Promise<GymSettings | null>
         : [],
       autoBlockExpired: branding.autoBlockExpired === true,
       currency: typeof branding.currency === "string" && branding.currency.trim() ? branding.currency.trim().toUpperCase() : "INR",
+      upiId: typeof branding.upiId === "string" ? branding.upiId : "",
+      logoUrl: typeof branding.logoUrl === "string" ? branding.logoUrl : "",
+      phone: typeof branding.phone === "string" ? branding.phone : "",
+      email: typeof branding.email === "string" ? branding.email : "",
+      tagline: typeof branding.tagline === "string" ? branding.tagline : "",
       geoLat:
         typeof branding.geoLat === "number" && Number.isFinite(branding.geoLat) && Math.abs(branding.geoLat) <= 90
           ? branding.geoLat
@@ -88,7 +98,7 @@ export async function getGymSettings(gymId: string): Promise<GymSettings | null>
 
 export async function updateGymSettings(
   gymId: string,
-  input: { name: string; gstNo?: string; address?: string; holidays?: string; rules?: string; customFields?: string; autoBlockExpired?: boolean; currency?: string; geoLat?: number | null; geoLng?: number | null; geoRadiusM?: number; attendance?: AttendanceMethods; attendanceConfig?: AttendanceConfig }
+  input: { name: string; gstNo?: string; address?: string; upiId?: string; logoUrl?: string; phone?: string; email?: string; tagline?: string; holidays?: string; rules?: string; customFields?: string; autoBlockExpired?: boolean; currency?: string; geoLat?: number | null; geoLng?: number | null; geoRadiusM?: number; attendance?: AttendanceMethods; attendanceConfig?: AttendanceConfig }
 ): Promise<void> {
   await withTenant(gymId, async (tx) => {
     const [existing] = await tx
@@ -106,6 +116,11 @@ export async function updateGymSettings(
         .filter(Boolean),
       autoBlockExpired: input.autoBlockExpired === true,
       currency: (input.currency?.trim().toUpperCase() || "INR").slice(0, 3),
+      upiId: input.upiId?.trim() ?? (typeof ((existing?.brandingJson ?? {}) as Record<string, unknown>).upiId === "string" ? (((existing?.brandingJson ?? {}) as Record<string, unknown>).upiId as string) : ""),
+      logoUrl: input.logoUrl?.trim() ?? (typeof ((existing?.brandingJson ?? {}) as Record<string, unknown>).logoUrl === "string" ? (((existing?.brandingJson ?? {}) as Record<string, unknown>).logoUrl as string) : ""),
+      phone: input.phone?.trim() ?? (typeof ((existing?.brandingJson ?? {}) as Record<string, unknown>).phone === "string" ? (((existing?.brandingJson ?? {}) as Record<string, unknown>).phone as string) : ""),
+      email: input.email?.trim() ?? (typeof ((existing?.brandingJson ?? {}) as Record<string, unknown>).email === "string" ? (((existing?.brandingJson ?? {}) as Record<string, unknown>).email as string) : ""),
+      tagline: input.tagline?.trim() ?? (typeof ((existing?.brandingJson ?? {}) as Record<string, unknown>).tagline === "string" ? (((existing?.brandingJson ?? {}) as Record<string, unknown>).tagline as string) : ""),
       geoLat:
         typeof input.geoLat === "number" && Number.isFinite(input.geoLat) && Math.abs(input.geoLat) <= 90
           ? input.geoLat

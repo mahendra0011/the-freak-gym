@@ -81,9 +81,9 @@ export default async function ProfilePage() {
           </div>
           <Link
             href="/member/membership"
-            className="ml-auto py-2 px-4 rounded-lg border border-[#0a8cff]/30 bg-[#0a8cff]/10 text-[#0a8cff] text-[11px] font-semibold transition hover:bg-[#0a8cff]/20"
+            className="ml-auto inline-flex items-center gap-1.5 py-2 px-4 rounded-lg border border-[#0a8cff]/30 bg-[#0a8cff]/10 text-[#0a8cff] text-[11px] font-semibold transition hover:bg-[#0a8cff]/20"
           >
-            <Edit className="h-3 w-3 mr-1" /> View Membership
+            <Edit className="h-3 w-3" /> View Membership
           </Link>
         </div>
 

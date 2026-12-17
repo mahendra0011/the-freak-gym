@@ -34,7 +34,7 @@ const Field = forwardRef<HTMLInputElement, Props>(
             ref={ref}
             aria-invalid={!!error}
             aria-describedby={error ? `${fid}-e` : undefined}
-            className={`${prefix ? "pl-12" : ""} ${error ? "border-[#ff4d4d]/60 focus:border-[#ff4d4d]" : ""} ${className}`}
+            className={`${prefix ? "!pl-12" : ""} ${error ? "border-[#ff4d4d]/60 focus:border-[#ff4d4d]" : ""} ${className}`}
             {...rest}
           />
         </div>

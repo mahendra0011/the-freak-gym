@@ -137,7 +137,7 @@ export async function updateProductAction(id: string, input: Partial<ProductInpu
   if (!uuid.safeParse(id).success) return { ok: false, error: "Invalid product id" };
   try {
     await updateProduct(g.gymId, g.actor.userId, id, input);
-    bumpStore();
+    bumpStore(`/owner/store/products/${id}/edit`);
     return ok(null);
   } catch (e) {
     return fail(e, "Product update nahi hua. Try again.");

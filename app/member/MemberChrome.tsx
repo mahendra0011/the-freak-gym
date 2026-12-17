@@ -18,6 +18,7 @@ import {
   MessageSquare,
   QrCode,
   ScanLine,
+  ShoppingBag,
   Sparkles,
   TrendingUp,
   Trophy,
@@ -41,6 +42,7 @@ const NAV = [
   { href: "/member/ai-coach", labelKey: "aiCoach", icon: Sparkles },
   { href: "/member/onboarding", labelKey: "onboarding", icon: User },
   { href: "/member/membership", labelKey: "membership", icon: IndianRupee },
+  { href: "/member/store", labelKey: "store", icon: ShoppingBag },
   { href: "/member/qr", labelKey: "checkinQr", icon: QrCode },
 { href: "/member/scan", labelKey: "scanGate", icon: ScanLine },
   { href: "/member/attendance", labelKey: "attendance", icon: CalendarClock },
@@ -53,11 +55,15 @@ export default function MemberChrome({
   userName,
   unread = 0,
   lang = "en",
+  gymName = "THE FREAK GYM",
+  gymLogo = "/images/logo-thumb.webp",
   children,
 }: {
   userName: string;
   unread?: number;
   lang?: MemberLang;
+  gymName?: string;
+  gymLogo?: string;
   children: React.ReactNode;
 }) {
   const L = normalizeLang(lang);
@@ -93,13 +99,13 @@ export default function MemberChrome({
       {/* Brand */}
       <div className="flex items-center gap-2.5 border-b border-os-line px-4 py-4">
         <img
-          src="/images/logo-thumb.webp"
-          alt="The Freak Gym"
+          src={gymLogo}
+          alt={gymName}
           className="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-os-line"
         />
         <span className="min-w-0">
           <span className="block truncate text-[14px] font-semibold tracking-[-0.02em] text-os-text">
-            FREAK <span className="text-os-accent">GYM</span>
+            {gymName}
           </span>
           <span className="block text-[9px] font-semibold tracking-[0.18em] text-os-muted uppercase">
             {t(L, "memberApp")}

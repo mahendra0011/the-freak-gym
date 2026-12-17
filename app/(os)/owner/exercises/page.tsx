@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { requirePermission } from "@/lib/auth/session";
 import { isDbConfigured } from "@/lib/db/client";
 import { listExercises } from "@/lib/os/coaching";
@@ -25,17 +26,17 @@ export default async function ExercisesPage({
         desc={`${all.length} movements with muscle group and equipment. The workout generator builds splits from these.`}
       />
       <div className="flex flex-wrap gap-2">
-        <a href="/owner/exercises" className={`rounded-full border px-3 py-1 text-[11px] font-semibold ${!muscle ? "border-os-accent bg-os-accent-soft text-os-accent" : "border-os-line bg-os-surface text-os-secondary"}`}>
+        <Link href="/owner/exercises" className={`rounded-full border px-3 py-1 text-[11px] font-semibold ${!muscle ? "border-os-accent bg-os-accent-soft text-os-accent" : "border-os-line bg-os-surface text-os-secondary"}`}>
           All ({all.length})
-        </a>
+        </Link>
         {muscles.map((m) => (
-          <a
+          <Link
             key={m}
             href={`/owner/exercises?muscle=${encodeURIComponent(m)}`}
             className={`rounded-full border px-3 py-1 text-[11px] font-semibold capitalize ${muscle === m ? "border-os-accent bg-os-accent-soft text-os-accent" : "border-os-line bg-os-surface text-os-secondary"}`}
           >
             {m}
-          </a>
+          </Link>
         ))}
       </div>
       <Panel title={muscle ? `${muscle} exercises (${rows.length})` : `All exercises (${rows.length})`}>

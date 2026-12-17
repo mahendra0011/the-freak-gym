@@ -17,6 +17,11 @@ export async function updateSettingsAction(input: {
   name: string;
   gstNo?: string;
   address?: string;
+  upiId?: string;
+  logoUrl?: string;
+  phone?: string;
+  email?: string;
+  tagline?: string;
   holidays?: string;
   rules?: string;
   customFields?: string;
@@ -37,6 +42,11 @@ export async function updateSettingsAction(input: {
       name: z.string().min(2, "Enter the gym name"),
       gstNo: z.string().optional(),
       address: z.string().optional(),
+      upiId: z.string().max(120).optional(),
+      logoUrl: z.string().max(500).optional(),
+      phone: z.string().max(30).optional(),
+      email: z.string().max(120).optional(),
+      tagline: z.string().max(160).optional(),
       holidays: z.string().optional(),
       rules: z.string().optional(),
       customFields: z.string().optional(),

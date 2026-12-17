@@ -113,6 +113,20 @@
       "when": 1797600000000,
       "tag": "0015_staff_hr",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797686400000,
+      "tag": "0016_payments_invoice_idx",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797772800000,
+      "tag": "0017_member_orders",
+      "breakpoints": true
     }
   ]
 }

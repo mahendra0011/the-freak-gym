@@ -628,6 +628,8 @@ export const payments = pgTable(
   (t) => [
     index("payments_member_idx").on(t.memberId),
     index("payments_paid_at_idx").on(t.paidAt),
+    // invoice-wise balance/paid queries (billing, razorpay, reports) isi par filter karti hain.
+    index("payments_invoice_idx").on(t.invoiceId),
   ]
 );
 
@@ -2141,6 +2143,139 @@ export const storeDocumentSequences = pgTable(
     lastNo: integer("last_no").notNull().default(0),
   },
   (t) => [primaryKey({ columns: [t.gymId, t.docType, t.fy] })]
+);
+
+/* ----------------------- member store online orders ----------------------- */
+
+export const orders = pgTable(
+  "orders",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    orderNo: text("order_no").notNull(),
+    memberId: uuid("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    status: text("status").notNull().default("payment_pending"),
+    paymentStatus: text("payment_status").notNull().default("pending"),
+    fulfillmentType: text("fulfillment_type").notNull().default("pickup"),
+    subtotal: numeric("subtotal", { precision: 12, scale: 2 }).notNull().default("0"),
+    discount: numeric("discount", { precision: 12, scale: 2 }).notNull().default("0"),
+    tax: numeric("tax", { precision: 12, scale: 2 }).notNull().default("0"),
+    total: numeric("total", { precision: 12, scale: 2 }).notNull().default("0"),
+    amountPaid: numeric("amount_paid", { precision: 12, scale: 2 }).notNull().default("0"),
+    pickupCode: text("pickup_code"),
+    note: text("note"),
+    adminNote: text("admin_note"),
+    rejectionReason: text("rejection_reason"),
+    reservedUntil: timestamp("reserved_until", { withTimezone: true }),
+    confirmedBy: uuid("confirmed_by").references(() => users.id, { onDelete: "set null" }),
+    confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
+    readyAt: timestamp("ready_at", { withTimezone: true }),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    saleId: uuid("sale_id").references(() => sales.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex("orders_gym_no_uq").on(t.gymId, t.orderNo),
+    index("orders_gym_member_idx").on(t.gymId, t.memberId, t.createdAt),
+    index("orders_gym_status_idx").on(t.gymId, t.status, t.createdAt),
+  ]
+);
+
+export const orderItems = pgTable(
+  "order_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "restrict" }),
+    variantId: uuid("variant_id").references(() => productVariants.id, { onDelete: "set null" }),
+    nameSnapshot: text("name_snapshot").notNull(),
+    variantName: text("variant_name"),
+    qty: numeric("qty", { precision: 12, scale: 3 }).notNull(),
+    price: numeric("price", { precision: 12, scale: 2 }).notNull(),
+    discount: numeric("discount", { precision: 12, scale: 2 }).notNull().default("0"),
+    tax: numeric("tax", { precision: 12, scale: 2 }).notNull().default("0"),
+    lineTotal: numeric("line_total", { precision: 12, scale: 2 }).notNull(),
+    costPriceSnapshot: numeric("cost_price_snapshot", { precision: 12, scale: 2 }).notNull().default("0"),
+  },
+  (t) => [index("order_items_order_idx").on(t.orderId)]
+);
+
+export const orderPayments = pgTable(
+  "order_payments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+    utr: text("utr"),
+    paidAt: timestamp("paid_at", { withTimezone: true }),
+    proofUrl: text("proof_url"),
+    proofType: text("proof_type").notNull().default("image"),
+    status: text("status").notNull().default("submitted"),
+    note: text("note"),
+    verifiedBy: uuid("verified_by").references(() => users.id, { onDelete: "set null" }),
+    verifiedAt: timestamp("verified_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("order_payments_order_idx").on(t.orderId)]
+);
+
+export const orderStatusHistory = pgTable(
+  "order_status_history",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    status: text("status").notNull(),
+    changedBy: uuid("changed_by").references(() => users.id, { onDelete: "set null" }),
+    note: text("note"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("order_status_history_order_idx").on(t.orderId, t.createdAt)]
+);
+
+export const stockReservations = pgTable(
+  "stock_reservations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    variantId: uuid("variant_id").references(() => productVariants.id, { onDelete: "cascade" }),
+    qty: numeric("qty", { precision: 12, scale: 3 }).notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    released: boolean("released").notNull().default(false),
+    consumed: boolean("consumed").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("stock_reservations_order_idx").on(t.orderId)]
 );
 
 export const planFreeProducts = pgTable(

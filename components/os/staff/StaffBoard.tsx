@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -93,7 +94,7 @@ const SECTION_ACCESS: Record<string, string[]> = {
     "Leads",
     "Classes",
     "Lockers",
-    "Messages",
+    "Messages & Campaigns",
   ],
   trainer: [
     "Members (assigned)",
@@ -118,10 +119,12 @@ export default function StaffBoard({
   staffRows,
   audit,
   demo = false,
+  canManage = true,
 }: {
   staffRows: StaffRow[];
   audit: AuditRow[];
   demo?: boolean;
+  canManage?: boolean;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -350,6 +353,8 @@ export default function StaffBoard({
                 resetExtraFields("receptionist");
                 setOpen(true);
               }}
+              disabled={!canManage}
+              className={cn(!canManage && "hidden")}
             >
               <Plus className="h-4 w-4" /> Add staff
             </Button>
@@ -491,13 +496,23 @@ export default function StaffBoard({
                     <span className="rounded-md border border-white/10 px-2 py-0.5 text-[10px] text-white/45 capitalize">
                       {(s.profile?.shift ?? "full_day").replace("_", " ")} · {(s.profile?.employmentType ?? "full_time").replace("_", " ")}
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => openEdit(s)}
-                      className="rounded-md border border-white/10 px-2.5 py-1 text-[11px] font-semibold text-white/70 transition hover:bg-white/[0.06] hover:text-white"
-                    >
-                      Edit
-                    </button>
+                    {canManage && (
+                      <button
+                        type="button"
+                        onClick={() => openEdit(s)}
+                        className="rounded-md border border-white/10 px-2.5 py-1 text-[11px] font-semibold text-white/70 transition hover:bg-white/[0.06] hover:text-white"
+                      >
+                        Edit
+                      </button>
+                    )}
+                    {!demo && (
+                      <Link
+                        href={`/owner/staff/${s.id}`}
+                        className="rounded-md border border-[#0a8cff]/25 px-2.5 py-1 text-[11px] font-semibold text-[#7cc4ff] transition hover:bg-[#0a8cff]/10"
+                      >
+                        View profile
+                      </Link>
+                    )}
                     {s.phone && (
                       <>
                         <a
@@ -516,19 +531,21 @@ export default function StaffBoard({
                         </a>
                       </>
                     )}
-                    <button
-                      type="button"
-                      disabled={busyId === s.id}
-                      onClick={() => toggleActive(s)}
-                      className={cn(
-                        "rounded-md border px-2.5 py-1 text-[11px] font-semibold transition disabled:opacity-50",
-                        s.isActive
-                          ? "border-[#ff4d4d]/30 text-[#ff8a8a] hover:bg-[#ff4d4d]/10"
-                          : "border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/10"
-                      )}
-                    >
-                      {busyId === s.id ? "Saving…" : s.isActive ? "Deactivate" : "Reactivate"}
-                    </button>
+                    {canManage && (
+                      <button
+                        type="button"
+                        disabled={busyId === s.id}
+                        onClick={() => toggleActive(s)}
+                        className={cn(
+                          "rounded-md border px-2.5 py-1 text-[11px] font-semibold transition disabled:opacity-50",
+                          s.isActive
+                            ? "border-[#ff4d4d]/30 text-[#ff8a8a] hover:bg-[#ff4d4d]/10"
+                            : "border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/10"
+                        )}
+                      >
+                        {busyId === s.id ? "Saving…" : s.isActive ? "Deactivate" : "Reactivate"}
+                      </button>
+                    )}
                   </div>
                 </li>
               ))}

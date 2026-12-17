@@ -2,7 +2,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { apiError } from "@/lib/auth/guard";
 import { withTenant } from "@/lib/db/client";
 import { productVariants } from "@/lib/db/schema";
-import { isUuid, okJson, readJsonBody, storeApiError, storeApiGuard } from "@/lib/os/store/api";
+import { canDo, isUuid, okJson, readJsonBody, storeApiError, storeApiGuard } from "@/lib/os/store/api";
 import { audit, money, qty3 } from "@/lib/os/store/core";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -43,7 +43,9 @@ export async function PATCH(req: Request, { params }: Ctx) {
       if (b.barcode !== undefined) patch.barcode = b.barcode?.trim() || null;
       if (b.mrp !== undefined && Number.isFinite(Number(b.mrp))) patch.mrp = money(Number(b.mrp));
       if (b.price !== undefined && Number.isFinite(Number(b.price))) patch.price = money(Number(b.price));
-      if (b.costPrice !== undefined && Number.isFinite(Number(b.costPrice))) patch.costPrice = money(Number(b.costPrice));
+      if (b.costPrice !== undefined && Number.isFinite(Number(b.costPrice)) && canDo(ctx, "store.cost.view")) {
+        patch.costPrice = money(Number(b.costPrice));
+      }
       if (b.reorderLevel !== undefined && Number.isFinite(Number(b.reorderLevel))) patch.reorderLevel = qty3(Number(b.reorderLevel));
       if (b.isActive !== undefined) patch.isActive = Boolean(b.isActive);
       if (b.attributesJson !== undefined) patch.attributesJson = b.attributesJson ?? {};

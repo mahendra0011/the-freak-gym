@@ -226,7 +226,7 @@ export default async function QrPage({
             <div className="flex items-center justify-between text-[12px]">
               <span className="text-white/50">Plan valid till</span>
               <span className={`tabular-nums ${daysLeft <= 7 ? "text-amber-400" : "text-white/70"}`}>
-                {formatDateIST(planEnd)} ({daysLeft} days left)
+                {formatDateIST(planEnd)} ({daysLeft >= 0 ? `${daysLeft} days left` : "Expired"})
               </span>
             </div>
           ) : (

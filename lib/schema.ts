@@ -11,7 +11,7 @@ export const leadSchema = z.object({
   heardFrom: z.string().max(60).optional(),
   qrSource: z.string().max(60).optional(),
   message: z.string().max(500, "Message must be under 500 characters").optional(),
-  website: z.string().max(0).optional(), // honeypot
+  website: z.string().optional(), // honeypot (route checks non-empty -> silent ok)
 });
 
 export type Lead = z.infer<typeof leadSchema>;

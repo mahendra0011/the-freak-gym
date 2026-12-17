@@ -131,6 +131,23 @@ export type SaleDetail = {
   updatedAt: string;
 };
 
+/**
+ * Cost/margin hatsao jab caller ke paas `store.cost.view` nahi hai.
+ * Fields ko 0 karte hain (shape preserve) taaki UI/type na toote - POS cashier
+ * ko purchase cost ya margin kabhi na dikhe.
+ */
+export function hideSaleCost(sale: SaleDetail): SaleDetail {
+  return {
+    ...sale,
+    items: sale.items.map((i) => ({
+      ...i,
+      costPrice: 0,
+      commissionAmount: 0,
+      batches: i.batches.map((b) => ({ ...b, unitCost: 0 })),
+    })),
+  };
+}
+
 /* --------------------------- customer helpers --------------------------- */
 
 export async function resolveCustomer(
@@ -343,8 +360,8 @@ export async function checkout(gymId: string, actor: StoreActor, input: Checkout
     }
 
     // 4. Bill-level discount, applied proportionally to lines
-    let lineDiscountTotal = lines.reduce((s, l) => s + l.discountAmount, 0);
-    let totalBeforeBillDisc = lines.reduce((s, l) => s + l.lineTotal, 0);
+    const lineDiscountTotal = lines.reduce((s, l) => s + l.discountAmount, 0);
+    const totalBeforeBillDisc = lines.reduce((s, l) => s + l.lineTotal, 0);
     let billDisc = 0;
     if (input.billDiscount && toNum(input.billDiscount.value) > 0) {
       billDisc =
@@ -405,7 +422,7 @@ export async function checkout(gymId: string, actor: StoreActor, input: Checkout
 
     // 6. Payments + credit note + udhaar
     const payRows = (input.payments ?? []).filter((p) => toNum(p.amount) > 0);
-    let tendered = round2(payRows.reduce((s, p) => s + toNum(p.amount), 0));
+    const tendered = round2(payRows.reduce((s, p) => s + toNum(p.amount), 0));
     if (tendered > total + 0.01) {
       throw new StoreError("PAYMENT_EXCEEDS_TOTAL", "Payment total bill se zyada hai", 422);
     }
@@ -963,16 +980,21 @@ export async function createSaleReturn(
       lineRefund: number;
     };
     const retLines: RetLine[] = [];
+    // Ek hi sale item multiple lines me aa sakta hai - cumulative track karo,
+    // warna stale returnedQty ke against over-return/refund ho jaata hai.
+    const seenReturnQty = new Map<string, number>();
     for (const r of input.items) {
       const it = itemMap.get(r.saleItemId);
       if (!it) throw new StoreError("ITEM_NOT_FOUND", "Sale item not found", 404);
       const qty = toNum(r.qty);
       const itemQty = toNum(it.qty);
-      const remaining = itemQty - toNum(it.returnedQty);
+      const alreadyRequested = seenReturnQty.get(it.id) ?? 0;
+      const remaining = itemQty - toNum(it.returnedQty) - alreadyRequested;
       if (!(qty > 0)) throw new StoreError("INVALID_QTY", "Return qty 0 se zyada honi chahiye", 422);
       if (qty > remaining + 0.0005) {
         throw new StoreError("RETURN_QTY_EXCEEDED", `"${it.productName}" mein sirf ${remaining} qty return ho sakti hai`, 422);
       }
+      seenReturnQty.set(it.id, alreadyRequested + qty);
       const restockQty = r.restockQty == null ? qty : clamp(toNum(r.restockQty), 0, qty);
       const ratio = qty / itemQty;
       retLines.push({
@@ -1021,7 +1043,8 @@ export async function createSaleReturn(
     for (const l of retLines) {
       await tx
         .update(saleItems)
-        .set({ returnedQty: qty3(toNum(l.item.returnedQty) + l.qty) })
+        // SQL increment: same item ki multiple return lines ek dusre ko overwrite na karein.
+        .set({ returnedQty: sql`${saleItems.returnedQty} + ${qty3(l.qty)}::numeric` })
         .where(eq(saleItems.id, l.item.id));
 
       const lots = sibRows
@@ -1532,6 +1555,7 @@ export type PosCatalogRow = {
   categoryName: string | null;
   brandName: string | null;
   imageUrl: string | null;
+  imageUrls: string[];
   keyInfo: string | null;
   foodType: string;
   goalTags: string[];
@@ -1578,6 +1602,7 @@ export async function posCatalog(gymId: string, q = "", opts: { includeCost?: bo
       categoryName: r.categoryName,
       brandName: r.brandName,
       imageUrl: r.imageUrl,
+      imageUrls: r.imageUrls,
       keyInfo: r.keyInfo,
       foodType: r.foodType,
       goalTags: r.goalTags,

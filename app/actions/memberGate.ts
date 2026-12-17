@@ -7,8 +7,9 @@ import { isDbConfigured } from "@/lib/db/client";
 import { getGymSettings } from "@/lib/os/settings";
 import { verifyGateQrToken } from "@/lib/os/gatePin";
 import { evaluateGeoFence } from "@/lib/os/geo";
-import { checkInMember, AttendanceError } from "@/lib/os/attendance";
+import { checkInMember, getGateMemberInfo, AttendanceError } from "@/lib/os/attendance";
 import { getMemberIdByUserId } from "@/lib/os/members";
+import { todayIST } from "@/lib/os/membership";
 
 type Result = { ok: boolean; error?: string };
 
@@ -75,6 +76,21 @@ export async function memberGateCheckInAction(input: {
 
   const memberId = await getMemberIdByUserId(user.gymId, user.id);
   if (!memberId) return { ok: false, error: "No member profile is linked to this account." };
+
+  // Staff gate ke same entry rules - self check-in se auto-block/expiry bypass na ho.
+  const info = await getGateMemberInfo(user.gymId, memberId);
+  if (!info) return { ok: false, error: "Member profile not found." };
+  if (info.status === "trial" && info.source === "self-signup") {
+    return { ok: false, error: "Membership awaiting owner approval - entry not allowed yet." };
+  }
+  if (info.status === "blocked") return { ok: false, error: "Member is blocked - entry not allowed." };
+  if (info.status === "cancelled") return { ok: false, error: "Membership is cancelled." };
+  if (info.status === "expired" || (info.planEnd && info.planEnd < todayIST())) {
+    return { ok: false, error: "Plan expired - please renew first." };
+  }
+  if (info.duesPending > 0 && settings.autoBlockExpired === true) {
+    return { ok: false, error: "Dues pending - auto-block is on, please pay at reception." };
+  }
 
   try {
     await checkInMember(user.gymId, memberId, null, "gateqr");

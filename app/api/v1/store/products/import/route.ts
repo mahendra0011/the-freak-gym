@@ -1,6 +1,6 @@
 import * as XLSX from "xlsx";
 import { apiError } from "@/lib/auth/guard";
-import { okJson, storeApiError, storeApiGuard } from "@/lib/os/store/api";
+import { canDo, okJson, storeApiError, storeApiGuard } from "@/lib/os/store/api";
 import { listBrands, listCategories } from "@/lib/os/store/catalog";
 import { StoreError } from "@/lib/os/store/core";
 import { createProduct, listProducts, updateProduct, type ProductInput, type ProductUnit } from "@/lib/os/store/products";
@@ -39,6 +39,7 @@ function numOrNull(v: unknown): number | null {
 export async function POST(req: Request) {
   const ctx = await storeApiGuard("store.products");
   if ("response" in ctx) return ctx.response;
+  const canCost = canDo(ctx, "store.cost.view");
   try {
     const ct = req.headers.get("content-type") ?? "";
     let rows: Row[] = [];
@@ -47,6 +48,8 @@ export async function POST(req: Request) {
       const form = await req.formData();
       const file = form.get("file");
       if (!file || typeof file === "string") return apiError(422, "FILE_REQUIRED", "CSV/XLSX file required");
+      // Parse se pehle size cap - huge file memory me poora na aaye.
+      if (file.size > 5 * 1024 * 1024) return apiError(413, "FILE_TOO_LARGE", "File 5 MB se badi hai");
       dryRun = dryRun || str(form.get("dryRun")) === "1" || str(form.get("dryRun")) === "true";
       const buf = Buffer.from(await file.arrayBuffer());
       const wb = XLSX.read(buf, { type: "buffer" });
@@ -133,7 +136,7 @@ export async function POST(req: Request) {
         unit,
         mrp,
         sellingPrice: selling,
-        costPrice: cost,
+        costPrice: canCost ? cost : undefined,
         gstPercent: gst,
         hsnCode: str(pick(raw, "hsn_code", "hsn")) || null,
         stock: Math.max(0, stock),

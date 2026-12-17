@@ -5,7 +5,7 @@ import { currentPermissions, requirePermission } from "@/lib/auth/session";
 import { isDbConfigured } from "@/lib/db/client";
 import { getStoreSettings } from "@/lib/os/store/core";
 import { resolveStoreActor } from "@/lib/os/store/actor";
-import { getSale } from "@/lib/os/store/pos";
+import { getSale, hideSaleCost } from "@/lib/os/store/pos";
 import { ModuleHeader } from "@/components/os/owner/OwnerModule";
 import SaleDetailClient from "@/components/os/store/SaleDetailClient";
 
@@ -31,6 +31,7 @@ export default async function SaleDetailPage({
   const canCancel = hasPermission({ role: user.role, perms }, "store.sales.cancel");
   const canRefund = hasPermission({ role: user.role, perms }, "store.sales.refund");
   const canCollect = hasPermission({ role: user.role, perms }, "store.dues.collect");
+  const canCost = hasPermission({ role: user.role, perms }, "store.cost.view");
 
   return (
     <div className="mx-auto max-w-5xl space-y-5">
@@ -39,7 +40,7 @@ export default async function SaleDetailPage({
         desc="Invoice preview, payment collection, returns aur cancellation — sab ek jagah."
       />
       <SaleDetailClient
-        sale={sale}
+        sale={canCost ? sale : hideSaleCost(sale)}
         actor={{ userId: actor.userId, role: actor.role }}
         canCancel={canCancel}
         canRefund={canRefund}

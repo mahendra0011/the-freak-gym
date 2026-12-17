@@ -12,11 +12,11 @@ export default function OtpInput({
   length?: number;
   onVerify: (code: string) => Promise<boolean>;
   onSuccess: () => void;
-  onResend?: () => void | Promise<void>;
+  onResend?: () => boolean | void | Promise<boolean | void>;
 }) {
   const [vals, setVals] = useState<string[]>(Array(length).fill(""));
   const [error, setError] = useState(false);
-  const [left, setLeft] = useState(30);
+  const [left, setLeft] = useState(60);
   const [busy, setBusy] = useState(false);
   const refs = useRef<(HTMLInputElement | null)[]>([]);
 
@@ -29,15 +29,19 @@ export default function OtpInput({
   const finish = async (arr: string[]) => {
     if (!arr.every(Boolean) || busy) return;
     setBusy(true);
-    const ok = await onVerify(arr.join(""));
-    setBusy(false);
-    if (ok) {
-      onSuccess();
-    } else {
-      setError(true);
-      setVals(Array(length).fill(""));
-      refs.current[0]?.focus();
-      setTimeout(() => setError(false), 600);
+    try {
+      const ok = await onVerify(arr.join(""));
+      if (ok) {
+        onSuccess();
+      } else {
+        setError(true);
+        setVals(Array(length).fill(""));
+        refs.current[0]?.focus();
+        setTimeout(() => setError(false), 600);
+      }
+    } finally {
+      // Network/server error bhi ho to inputs dead na hon.
+      setBusy(false);
     }
   };
 
@@ -103,9 +107,14 @@ export default function OtpInput({
         <button
           type="button"
           disabled={left > 0}
-          onClick={() => {
-            setLeft(30);
-            void onResend?.();
+          onClick={async () => {
+            try {
+              // Server 60s cooldown enforce karta hai - timer sirf success par restart.
+              const ok = await onResend?.();
+              if (ok !== false) setLeft(60);
+            } catch {
+              /* parent error dikha dega */
+            }
           }}
           className="font-semibold text-[#7cc4ff] transition hover:text-white disabled:opacity-30"
         >

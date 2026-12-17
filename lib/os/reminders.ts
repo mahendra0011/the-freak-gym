@@ -131,7 +131,7 @@ export async function runReminders(gymId: string): Promise<ReminderRun> {
     const absentRows = await tx
       .select({
         memberId: members.id,
-        lastCheckIn: sql<string | null>`(select max(a.check_in) from attendance a where a.member_id = ${members.id})`,
+        lastCheckIn: sql<string | null>`(select to_char(max(a.check_in) at time zone 'Asia/Kolkata', 'YYYY-MM-DD') from attendance a where a.member_id = ${members.id})`,
       })
       .from(members)
       .where(eq(members.status, "active"));

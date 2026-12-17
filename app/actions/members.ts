@@ -437,6 +437,15 @@ export async function approveJoinAction(
   try {
     const { approveJoinRequest } = await import("@/lib/os/members");
     const result = await approveJoinRequest(g.gymId, parsed.data);
+    try {
+      const { notifyMemberUser } = await import("@/lib/os/notifications");
+      await notifyMemberUser(g.gymId, parsed.data, {
+        title: "Membership approved 🎉",
+        body: "Aapka account ready hai. Login details email par bheje gaye hain.",
+      });
+    } catch {
+      /* notification best-effort */
+    }
     revalidatePath("/owner/approvals");
     revalidatePath("/owner/members");
     revalidatePath("/owner/billing");
@@ -457,6 +466,15 @@ export async function rejectJoinAction(
   try {
     const { rejectJoinRequest } = await import("@/lib/os/members");
     await rejectJoinRequest(g.gymId, parsed.data, reason);
+    try {
+      const { notifyMemberUser } = await import("@/lib/os/notifications");
+      await notifyMemberUser(g.gymId, parsed.data, {
+        title: "Membership application rejected",
+        body: reason?.trim() || "Gym se contact karo ya status page dekho.",
+      });
+    } catch {
+      /* notification best-effort */
+    }
     revalidatePath("/owner/approvals");
     revalidatePath("/owner/members");
     return { ok: true };
@@ -476,6 +494,15 @@ export async function requestJoinCorrectionAction(
   try {
     const { requestJoinCorrection } = await import("@/lib/os/members");
     await requestJoinCorrection(g.gymId, parsed.data, note);
+    try {
+      const { notifyMemberUser } = await import("@/lib/os/notifications");
+      await notifyMemberUser(g.gymId, parsed.data, {
+        title: "Application correction needed",
+        body: note.trim() || "Details dobara check karke /join se resubmit karo.",
+      });
+    } catch {
+      /* notification best-effort */
+    }
     revalidatePath("/owner/approvals");
     return { ok: true };
   } catch {

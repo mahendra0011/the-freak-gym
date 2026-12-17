@@ -332,6 +332,7 @@ export default async function OwnerDashboardPage() {
     monthCollection = 0;
     duesPending = 0;
     expensesMonth = 0;
+    expiring = expiring.map((e) => ({ ...e, dues: 0 }));
     trend = trend.map((t) => ({ ...t, amount: 0 }));
     byMode = byMode.map((m) => ({ ...m, amount: 0 }));
     attention = attention.map((a) => ({

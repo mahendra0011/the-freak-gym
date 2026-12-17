@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { BellRing, MessageSquare, Plus, Send } from "lucide-react";
+import { BellRing, MessageSquare, Pencil, Plus, Send, Trash2 } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogModalContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -15,7 +15,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { formatDateTimeIST } from "@/lib/os/format";
 import { renderTemplate, TRIGGERS, type LogRow, type TemplateRow, type WalletRow } from "@/lib/os/message-types";
-import { broadcastAction, createTemplateAction, runRemindersAction } from "@/app/actions/messages";
+import { broadcastAction, createTemplateAction, deleteTemplateAction, runRemindersAction, updateTemplateAction } from "@/app/actions/messages";
 import { ownerReplyChatAction, ownerThreadMessagesAction } from "@/app/actions/ops";
 import { cn } from "@/lib/utils";
 
@@ -62,6 +62,7 @@ export default function MessagesHub({
 }) {
   const router = useRouter();
   const [addOpen, setAddOpen] = useState(false);
+  const [editingTemplateId, setEditingTemplateId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -88,12 +89,36 @@ export default function MessagesHub({
 
   const submitTemplate = async (data: z.infer<typeof templateSchema>) => {
     setError(null);
-    const res = await createTemplateAction(data);
+    const res = editingTemplateId
+      ? await updateTemplateAction(editingTemplateId, data)
+      : await createTemplateAction(data);
     if (res.ok) {
       setAddOpen(false);
-      reset();
+      setEditingTemplateId(null);
+      reset({ channel: "whatsapp", name: "", body: "", approvalStatus: "draft" });
       router.refresh();
     } else setError(res.error ?? "Template could not be saved. Please try again");
+  };
+
+  const openEditTemplate = (t: TemplateRow) => {
+    setEditingTemplateId(t.id);
+    setError(null);
+    reset({
+      channel: (CHANNELS as readonly string[]).includes(t.channel) ? (t.channel as (typeof CHANNELS)[number]) : "whatsapp",
+      name: t.name,
+      body: t.body,
+      approvalStatus: t.approvalStatus === "approved" ? "approved" : "draft",
+    });
+    setAddOpen(true);
+  };
+
+  const removeTemplate = (id: string) => {
+    setError(null);
+    startTransition(async () => {
+      const res = await deleteTemplateAction(id);
+      if (res.ok) router.refresh();
+      else setError(res.error ?? "Template could not be deleted");
+    });
   };
 
   const sendBroadcast = () => {
@@ -203,6 +228,25 @@ export default function MessagesHub({
                     </span>
                   </div>
                   <p className="mt-2 line-clamp-3 text-[12px] leading-relaxed text-white/55">{t.body}</p>
+                  {!demo && (
+                    <div className="mt-3 flex items-center gap-2 border-t border-white/[0.06] pt-2.5">
+                      <button
+                        type="button"
+                        onClick={() => openEditTemplate(t)}
+                        className="inline-flex items-center gap-1 rounded-md border border-white/10 px-2.5 py-1 text-[11px] font-medium text-white/70 transition hover:bg-white/[0.06] hover:text-white"
+                      >
+                        <Pencil className="h-3 w-3" /> Edit
+                      </button>
+                      <button
+                        type="button"
+                        disabled={pending}
+                        onClick={() => removeTemplate(t.id)}
+                        className="inline-flex items-center gap-1 rounded-md border border-rose-500/25 bg-rose-500/10 px-2.5 py-1 text-[11px] font-medium text-rose-300 transition hover:bg-rose-500/20"
+                      >
+                        <Trash2 className="h-3 w-3" /> Delete
+                      </button>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

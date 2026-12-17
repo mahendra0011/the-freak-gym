@@ -131,14 +131,32 @@ export default function ProductsTable({ items, canCost }: { items: ProductListRo
                     />
                   </td>
                   <td className="px-4 py-2.5">
-                    <Link href={`/owner/store/products/${p.id}/edit`} className="font-semibold text-os-text hover:text-os-accent">
-                      {p.name}
-                    </Link>
-                    <p className="text-[10.5px] text-os-muted">
-                      {p.sku ?? "No SKU"}
-                      {p.barcode ? ` · ${p.barcode}` : ""}
-                      {p.hasVariants ? ` · ${p.variantCount} variants` : ""}
-                    </p>
+                    <div className="flex items-center gap-2.5">
+                      <Link
+                        href={`/owner/store/products/${p.id}/edit`}
+                        className="relative h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-os-line bg-white"
+                      >
+                        {p.imageUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={p.imageUrl} alt={p.name} loading="lazy" className="h-full w-full object-contain p-0.5" />
+                        ) : (
+                          <span className="flex h-full w-full items-center justify-center bg-os-raised text-[11px] font-bold text-os-muted">
+                            {p.name.slice(0, 2).toUpperCase()}
+                          </span>
+                        )}
+                      </Link>
+                      <div className="min-w-0">
+                        <Link href={`/owner/store/products/${p.id}/edit`} className="font-semibold text-os-text hover:text-os-accent">
+                          {p.name}
+                        </Link>
+                        <p className="text-[10.5px] text-os-muted">
+                          {p.sku ?? "No SKU"}
+                          {p.barcode ? ` · ${p.barcode}` : ""}
+                          {p.hasVariants ? ` · ${p.variantCount} variants` : ""}
+                          {p.imageUrls && p.imageUrls.length > 1 ? ` · ${p.imageUrls.length} photos` : ""}
+                        </p>
+                      </div>
+                    </div>
                   </td>
                   <td className="px-4 py-2.5 text-os-secondary">
                     {p.categoryName ?? "—"}

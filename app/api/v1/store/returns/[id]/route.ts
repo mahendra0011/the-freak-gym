@@ -1,6 +1,6 @@
 import { apiError } from "@/lib/auth/guard";
-import { isUuid, okJson, storeApiError, storeApiGuard } from "@/lib/os/store/api";
-import { getSale, listSaleReturns } from "@/lib/os/store/pos";
+import { canDo, isUuid, okJson, storeApiError, storeApiGuard } from "@/lib/os/store/api";
+import { getSale, hideSaleCost, listSaleReturns } from "@/lib/os/store/pos";
 
 /** GET /api/v1/store/returns/[id] — return header with the parent sale detail. */
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -13,7 +13,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     const ret = rows.find((r) => r.id === id);
     if (!ret) return apiError(404, "NOT_FOUND", "Return not found");
     const sale = await getSale(ctx.gymId, ret.saleId);
-    return okJson({ ...ret, sale });
+    return okJson({ ...ret, sale: sale && !canDo(ctx, "store.cost.view") ? hideSaleCost(sale) : sale });
   } catch (e) {
     return storeApiError(e, "Return load nahi hua");
   }

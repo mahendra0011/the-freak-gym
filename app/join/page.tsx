@@ -24,17 +24,19 @@ export default async function PublicJoinPage({
   const { plans } = await getPublicPlans();
 
   let gymName = "THE FREAK GYM";
+  let gymAddress = "3rd Floor above Woodland Showroom, Sadar, Jabalpur";
   let upiId = process.env.GYM_UPI_ID?.trim() || "9630947917@ybl";
   const db = getDb();
   if (db) {
     try {
       const [g] = await db
-        .select({ name: gyms.name, brandingJson: gyms.brandingJson })
+        .select({ name: gyms.name, address: gyms.address, brandingJson: gyms.brandingJson })
         .from(gyms)
         .orderBy(asc(gyms.createdAt))
         .limit(1);
       if (g) {
         gymName = g.name || gymName;
+        if (g.address?.trim()) gymAddress = g.address.trim();
         const bj = g.brandingJson as Record<string, unknown> | null;
         if (bj && typeof bj.upiId === "string" && bj.upiId.trim()) {
           upiId = bj.upiId.trim();
@@ -50,6 +52,7 @@ export default async function PublicJoinPage({
       initialMode={initialMode}
       qrSource={rawSrc || (rawBranch ? `qr-${rawBranch}` : "qr")}
       gymName={gymName}
+      gymAddress={gymAddress}
       upiId={upiId}
       plans={plans.map((p) => ({
         id: p.id,

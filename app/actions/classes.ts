@@ -110,6 +110,7 @@ export async function bookClassForSelfAction(
 
   try {
     const res = await bookClass(user.gymId, parsed.data.classId, memberId, parsed.data.date);
+    revalidatePath("/member/classes");
     return { ok: true, status: res.status };
   } catch (error) {
     return {
@@ -164,7 +165,7 @@ export async function cancelBookingForSelfAction(bookingId: string): Promise<Res
 
   try {
     await cancelBooking(user.gymId, parsed.data, memberId);
-    revalidatePath("/dashboard");
+    revalidatePath("/member/classes");
     revalidatePath("/owner/classes");
     return { ok: true };
   } catch (error) {

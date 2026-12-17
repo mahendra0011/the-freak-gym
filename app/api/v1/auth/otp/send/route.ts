@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { apiError } from "@/lib/auth/guard";
+import { apiError, checkJsonPost } from "@/lib/auth/guard";
 import { issueOtp } from "@/lib/auth/otp";
 import { isValidIndianPhone, normalizePhone } from "@/lib/auth/phone";
+import { clientKey, rateLimited } from "@/lib/auth/rate-limit";
 import { isDbConfigured } from "@/lib/db/client";
 
 const bodySchema = z.object({
@@ -10,6 +11,9 @@ const bodySchema = z.object({
 });
 
 export async function POST(req: Request) {
+  const csrfGuard = checkJsonPost(req);
+  if (csrfGuard) return csrfGuard;
+
   let json: unknown;
   try {
     json = await req.json();
@@ -28,6 +32,10 @@ export async function POST(req: Request) {
   }
   if (!isDbConfigured()) {
     return apiError(503, "DB_NOT_CONFIGURED", "Database is not configured");
+  }
+  // SMS cost abuse se bachao: per-IP limit (per-phone 60s cooldown issueOtp me hai).
+  if (rateLimited(`otp-send:${clientKey(req)}`, 8, 15 * 60 * 1000)) {
+    return apiError(429, "RATE_LIMITED", "Too many OTP requests. Please wait a few minutes and try again.");
   }
 
   const otp = await issueOtp(phone);

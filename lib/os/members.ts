@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import { and, asc, count, desc, eq, isNull, sql } from "drizzle-orm";
 import { withTenant } from "@/lib/db/client";
 import {
@@ -572,13 +573,21 @@ export type JoinRequestRow = {
   qrSource: string | null;
   goal: string | null;
   address: string | null;
+  bloodGroup: string | null;
+  timing: string | null;
+  startDate: string | null;
+  emergencyName: string | null;
+  emergencyPhone: string | null;
+  medicalNotes: string | null;
+  dob: string | null;
+  gender: string | null;
 };
 
 function generate6CharPassword(): string {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
   let out = "";
   for (let i = 0; i < 6; i++) {
-    out += chars[Math.floor(Math.random() * chars.length)];
+    out += chars[randomInt(chars.length)];
   }
   return out;
 }
@@ -595,6 +604,10 @@ export async function listJoinRequests(gymId: string): Promise<JoinRequestRow[]>
         memberCode: members.memberCode,
         joinedOn: members.joinedOn,
         customFieldsJson: members.customFieldsJson,
+        emergencyContactJson: members.emergencyContactJson,
+        medicalFlagsJson: members.medicalFlagsJson,
+        dob: users.dob,
+        gender: users.gender,
       })
       .from(members)
       .innerJoin(users, eq(users.id, members.userId))
@@ -622,6 +635,14 @@ export async function listJoinRequests(gymId: string): Promise<JoinRequestRow[]>
         qrSource: cf.qrSource || null,
         goal: cf.trainingType || null,
         address: cf.address || null,
+        bloodGroup: cf.bloodGroup || null,
+        timing: cf.timing || null,
+        startDate: cf.startDate || null,
+        emergencyName: (r.emergencyContactJson as Record<string, string> | null)?.name ?? null,
+        emergencyPhone: (r.emergencyContactJson as Record<string, string> | null)?.phone ?? null,
+        medicalNotes: (r.medicalFlagsJson as Record<string, string> | null)?.conditions ?? null,
+        dob: r.dob ? String(r.dob).slice(0, 10) : null,
+        gender: r.gender ?? null,
       };
     });
   });
@@ -643,6 +664,7 @@ export async function approveJoinRequest(
         userId: members.userId,
         memberCode: members.memberCode,
         joinedOn: members.joinedOn,
+        status: members.status,
         customFieldsJson: members.customFieldsJson,
         name: users.name,
         email: users.email,
@@ -651,8 +673,14 @@ export async function approveJoinRequest(
       .from(members)
       .innerJoin(users, eq(users.id, members.userId))
       .where(and(eq(members.id, memberId), eq(members.gymId, gymId)))
-      .limit(1);
+      .limit(1)
+      .for("update");
     if (!row) throw new MemberError("Application not found");
+    // Double-approval guard: stale tab / dusra staff member dobara approve na kar sake
+    // (warna duplicate subscription + invoice + payment ban jaate hain).
+    if (row.status !== "trial") {
+      throw new MemberError("This application is already approved or rejected");
+    }
 
     const cf = (row.customFieldsJson as Record<string, string> | null) ?? {};
     let nextCode = row.memberCode;
@@ -780,11 +808,14 @@ export async function approveJoinRequest(
 export async function rejectJoinRequest(gymId: string, memberId: string, reason?: string): Promise<void> {
   await withTenant(gymId, async (tx) => {
     const [row] = await tx
-      .select({ customFieldsJson: members.customFieldsJson })
+      .select({ status: members.status, customFieldsJson: members.customFieldsJson })
       .from(members)
       .where(and(eq(members.id, memberId), eq(members.gymId, gymId)))
-      .limit(1);
-    const cf = (row?.customFieldsJson as Record<string, string> | null) ?? {};
+      .limit(1)
+      .for("update");
+    if (!row) throw new MemberError("Application not found");
+    if (row.status !== "trial") throw new MemberError("This application is already decided");
+    const cf = (row.customFieldsJson as Record<string, string> | null) ?? {};
     await tx
       .update(members)
       .set({
@@ -792,6 +823,7 @@ export async function rejectJoinRequest(gymId: string, memberId: string, reason?
         customFieldsJson: {
           ...cf,
           applicationStatus: "rejected",
+          correctionNote: "",
           rejectionReason: reason?.trim() || "Rejected by admin",
         },
         updatedAt: new Date(),
@@ -807,11 +839,13 @@ export async function rejectJoinRequest(gymId: string, memberId: string, reason?
 export async function requestJoinCorrection(gymId: string, memberId: string, note: string): Promise<void> {
   await withTenant(gymId, async (tx) => {
     const [row] = await tx
-      .select({ customFieldsJson: members.customFieldsJson })
+      .select({ status: members.status, customFieldsJson: members.customFieldsJson })
       .from(members)
       .where(and(eq(members.id, memberId), eq(members.gymId, gymId)))
-      .limit(1);
+      .limit(1)
+      .for("update");
     if (!row) throw new MemberError("Application not found");
+    if (row.status !== "trial") throw new MemberError("This application is already decided");
     const cf = (row.customFieldsJson as Record<string, string> | null) ?? {};
     await tx
       .update(members)
@@ -819,6 +853,7 @@ export async function requestJoinCorrection(gymId: string, memberId: string, not
         customFieldsJson: {
           ...cf,
           applicationStatus: "need_correction",
+          rejectionReason: "",
           correctionNote: note.trim() || "Please re-check your details and payment proof.",
         },
         updatedAt: new Date(),
@@ -857,7 +892,7 @@ export async function renewSubscription(
     // staff renewal (explicit re-underwrite) may pass staffInitiated.
     if (
       !opts?.staffInitiated &&
-      (memberRow.status === "blocked" || memberRow.status === "cancelled")
+      (memberRow.status === "blocked" || memberRow.status === "cancelled" || memberRow.status === "trial")
     ) {
       throw new MemberError("Your membership is not active. Please contact the gym to renew.");
     }
@@ -1235,7 +1270,7 @@ export async function listUpcomingBirthdays(gymId: string, days = 14): Promise<B
       const [, bm, bd] = r.dob.split("-").map(Number);
       if (!bm || !bd) continue;
       // Birthday in the current year (handle Feb 29 gracefully).
-      let year = ty;
+      const year = ty;
       let next = Date.UTC(year, bm - 1, bd);
       if (Number.isNaN(next)) continue;
       if (next < todayUtc) next = Date.UTC(year + 1, bm - 1, bd);

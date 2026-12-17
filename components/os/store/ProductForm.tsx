@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Plus, Trash2, Upload, Zap, ListPlus } from "lucide-react";
+import { ArrowUpRight, ImagePlus, ListPlus, Plus, Star, Trash2, Upload, Zap } from "lucide-react";
 import { createProductAction, updateProductAction } from "@/app/actions/store";
 import type { CategoryRow, BrandRow } from "@/lib/os/store/catalog";
 import type { ProductDetail, ProductInput } from "@/lib/os/store/products";
@@ -116,10 +116,13 @@ export default function ProductForm({
     status: (product?.status ?? "active") as "active" | "inactive",
   });
   const [goalTags, setGoalTags] = useState<string[]>(product?.goalTags ?? []);
-  const [images, setImages] = useState<string[]>((product?.images ?? []).map((i) => i.url));
+  const [imageSlots, setImageSlots] = useState<[string, string, string, string]>(() => {
+    const existing = (product?.images ?? []).map((i) => i.url);
+    return [existing[0] ?? "", existing[1] ?? "", existing[2] ?? "", existing[3] ?? ""];
+  });
   const [imageUrl, setImageUrl] = useState("");
-  const [uploading, setUploading] = useState(false);
-  const imageFileRef = useRef<HTMLInputElement | null>(null);
+  const [uploadingSlot, setUploadingSlot] = useState<number | null>(null);
+  const slotInputRefs = useRef<(HTMLInputElement | null)[]>([null, null, null, null]);
   const [variantsOn, setVariantsOn] = useState((product?.variants ?? []).length > 0);
   const [bulkFlavours, setBulkFlavours] = useState("");
   const [bulkSizes, setBulkSizes] = useState("");
@@ -225,14 +228,47 @@ export default function ProductForm({
     const raw = imageUrl.trim();
     if (!raw) return;
     if (!/^https?:\/\//i.test(raw) && !raw.startsWith("/")) return r.setError("Image URL https:// se shuru hona chahiye");
-    if (images.includes(raw)) return r.setError("Ye image already added hai");
-    if (images.length >= 5) return r.setError("Max 5 images add ho sakti hain");
-    setImages((p) => [...p, raw]);
+    if (imageSlots.includes(raw)) return r.setError("Ye image already added hai");
+    const emptyIdx = imageSlots.findIndex((s) => !s.trim());
+    if (emptyIdx === -1) return r.setError("1 Main + 3 sub-images (4 total) ki limit poori ho gayi");
+    setImageSlots((p) => {
+      const next = [...p] as [string, string, string, string];
+      next[emptyIdx] = raw;
+      return next;
+    });
     setImageUrl("");
   }
 
-  async function uploadImage(file: File) {
-    setUploading(true);
+  function removeImageSlot(idx: number) {
+    setImageSlots((p) => {
+      const next = [...p] as [string, string, string, string];
+      next[idx] = "";
+      return next;
+    });
+  }
+
+  function makeMainImage(idx: number) {
+    if (idx === 0) return;
+    setImageSlots((p) => {
+      const url = p[idx];
+      if (!url) return p;
+      const next = [...p] as [string, string, string, string];
+      next[idx] = p[0];
+      next[0] = url;
+      return next;
+    });
+  }
+
+  async function uploadToSlot(file: File, targetIdx: number) {
+    if (!/^image\/(png|jpeg|webp|avif)$/i.test(file.type)) {
+      r.setError("Sirf PNG, JPG, WEBP ya AVIF image upload karo");
+      return;
+    }
+    if (file.size > 4 * 1024 * 1024) {
+      r.setError("Image 4 MB se chhoti honi chahiye");
+      return;
+    }
+    setUploadingSlot(targetIdx);
     r.setError(null);
     try {
       const dataUrl = await new Promise<string>((resolve, reject) => {
@@ -248,12 +284,30 @@ export default function ProductForm({
       });
       const payload = (await res.json()) as { url?: string; message?: string };
       if (!res.ok || !payload.url) throw new Error(payload.message || "Upload failed");
-      if (images.length >= 5) return r.setError("Max 5 images add ho sakti hain");
-      setImages((p) => [...p, payload.url as string]);
+      setImageSlots((p) => {
+        const next = [...p] as [string, string, string, string];
+        next[targetIdx] = payload.url as string;
+        return next;
+      });
     } catch (e) {
       r.setError(e instanceof Error ? e.message : "Image upload failed");
     } finally {
-      setUploading(false);
+      setUploadingSlot(null);
+    }
+  }
+
+  async function uploadMultipleFiles(files: FileList, startSlot: number) {
+    const list = Array.from(files);
+    if (!list.length) return;
+    if (list.length === 1) {
+      await uploadToSlot(list[0], startSlot);
+      return;
+    }
+    let idx = startSlot;
+    for (const file of list) {
+      if (idx > 3) break;
+      await uploadToSlot(file, idx);
+      idx += 1;
     }
   }
 
@@ -284,7 +338,7 @@ export default function ProductForm({
       verifyUrl: "",
     }));
     setGoalTags([]);
-    setImages([]);
+    setImageSlots(["", "", "", ""]);
     setVariantsOn(false);
     setVariants([]);
     setView("quick");
@@ -397,7 +451,7 @@ export default function ProductForm({
       showInMemberApp: f.showInMemberApp,
       isFreeWithPlan: f.isFreeWithPlan,
       status: f.status,
-      images,
+      images: imageSlots.map((u) => u.trim()).filter(Boolean),
       variants: mode === "edit" ? cleanVariants : variantsOn ? cleanVariants : undefined,
     };
     if (mode === "create") {
@@ -494,6 +548,179 @@ export default function ProductForm({
     </Field>
   ) : null;
 
+  const imagesSection = (
+    <SectionCard
+      title="Product images (1 Main + 3 Gallery)"
+      desc="Upar 1 Main image upload karo (POS & card cover), aur uske neeche 3 extra images (angle, nutrition label, scoop)."
+    >
+      <div className="space-y-4 p-4">
+        {/* Main Image (Slot 0) */}
+        <div>
+          <p className="mb-1.5 text-[11px] font-semibold tracking-wide text-os-muted uppercase">Main image (Cover)</p>
+          <div className="flex flex-col gap-3 rounded-xl border border-dashed border-os-line bg-os-surface-inset/40 p-3 sm:flex-row sm:items-center">
+            <div
+              onClick={() => uploadingSlot === null && slotInputRefs.current[0]?.click()}
+              className="group relative flex h-40 w-full shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-xl border border-os-line bg-white sm:w-44"
+            >
+              {imageSlots[0] ? (
+                <>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={imageSlots[0]} alt="Main product image" className="h-full w-full object-contain p-1.5" />
+                  <span className="absolute top-1.5 left-1.5 inline-flex items-center gap-1 rounded bg-black/75 px-1.5 py-0.5 text-[9.5px] font-semibold text-white uppercase">
+                    <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400" /> Main
+                  </span>
+                </>
+              ) : (
+                <div className="flex flex-col items-center gap-1.5 px-3 text-center text-neutral-500">
+                  <ImagePlus className="h-7 w-7 text-neutral-400" />
+                  <span className="text-[11px] font-semibold text-neutral-700">
+                    {uploadingSlot === 0 ? "Uploading…" : "Upload Main Photo"}
+                  </span>
+                </div>
+              )}
+            </div>
+            <div className="flex flex-1 flex-col gap-2">
+              <p className="text-[12px] text-os-secondary">
+                PNG, JPG ya WebP (max 4 MB). Ek saath multiple select karne par Main + neeche ke 3 slots me auto fill ho jayengi.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Btn variant="primary" size="sm" onClick={() => slotInputRefs.current[0]?.click()} disabled={uploadingSlot !== null}>
+                  <Upload className="h-3.5 w-3.5" /> {uploadingSlot === 0 ? "Uploading…" : imageSlots[0] ? "Change Main" : "Upload Main"}
+                </Btn>
+                {imageSlots[0] && (
+                  <Btn variant="danger" size="sm" onClick={() => removeImageSlot(0)}>
+                    <Trash2 className="h-3.5 w-3.5" /> Remove
+                  </Btn>
+                )}
+              </div>
+              <input
+                ref={(el) => {
+                  slotInputRefs.current[0] = el;
+                }}
+                type="file"
+                multiple
+                accept="image/png,image/jpeg,image/webp,image/avif"
+                className="hidden"
+                onChange={(e) => {
+                  if (e.target.files?.length) void uploadMultipleFiles(e.target.files, 0);
+                  e.target.value = "";
+                }}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* 3 Sub-images directly underneath Main Image (Slots 1, 2, 3) */}
+        <div>
+          <p className="mb-1.5 text-[11px] font-semibold tracking-wide text-os-muted uppercase">
+            3 More Images (Neeche gallery)
+          </p>
+          <div className="grid grid-cols-3 gap-3">
+            {[1, 2, 3].map((slotIdx) => {
+              const url = imageSlots[slotIdx];
+              const isUploading = uploadingSlot === slotIdx;
+              return (
+                <div
+                  key={slotIdx}
+                  className="flex flex-col overflow-hidden rounded-xl border border-os-line bg-os-surface-inset/30"
+                >
+                  <div
+                    onClick={() => uploadingSlot === null && slotInputRefs.current[slotIdx]?.click()}
+                    className="group relative flex h-28 cursor-pointer items-center justify-center bg-white"
+                  >
+                    {url ? (
+                      <>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={url} alt={`Product image ${slotIdx + 1}`} className="h-full w-full object-contain p-1.5" />
+                        <span className="absolute top-1 left-1 rounded bg-black/65 px-1.5 py-0.5 text-[9px] font-semibold text-white">
+                          #{slotIdx + 1}
+                        </span>
+                      </>
+                    ) : (
+                      <div className="flex flex-col items-center gap-1 text-center text-neutral-500">
+                        <Upload className="h-5 w-5 text-neutral-400" />
+                        <span className="text-[10.5px] font-medium text-neutral-600">
+                          {isUploading ? "Uploading…" : `Image ${slotIdx + 1}`}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex items-center justify-between gap-1 border-t border-os-line px-2 py-1.5">
+                    <button
+                      type="button"
+                      disabled={uploadingSlot !== null}
+                      onClick={() => slotInputRefs.current[slotIdx]?.click()}
+                      className="text-[10.5px] font-semibold text-os-accent hover:underline disabled:opacity-50"
+                    >
+                      {url ? "Replace" : "Upload"}
+                    </button>
+                    <div className="flex items-center gap-1.5">
+                      {url && (
+                        <button
+                          type="button"
+                          onClick={() => makeMainImage(slotIdx)}
+                          title="Make Main Image"
+                          className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-os-secondary hover:text-os-text"
+                        >
+                          <ArrowUpRight className="h-3 w-3" /> Main
+                        </button>
+                      )}
+                      {url && (
+                        <button
+                          type="button"
+                          onClick={() => removeImageSlot(slotIdx)}
+                          title="Remove image"
+                          aria-label={`Remove image ${slotIdx + 1}`}
+                          className="text-os-danger hover:opacity-80"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <input
+                    ref={(el) => {
+                      slotInputRefs.current[slotIdx] = el;
+                    }}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/avif"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) void uploadToSlot(file, slotIdx);
+                      e.target.value = "";
+                    }}
+                  />
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Paste URL fallback */}
+        <div className="flex flex-wrap items-end gap-2 border-t border-os-line pt-3">
+          <Field label="Ya Image URL paste karo (next empty slot me add hogi)" className="min-w-[240px] flex-1">
+            <input
+              value={imageUrl}
+              onChange={(e) => setImageUrl(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  addImageUrl();
+                }
+              }}
+              placeholder="https://.../whey-chocolate.jpg"
+              className={inputCls}
+            />
+          </Field>
+          <Btn variant="secondary" onClick={addImageUrl} disabled={imageSlots.every((s) => Boolean(s.trim()))}>
+            <Plus className="h-3.5 w-3.5" /> Add URL
+          </Btn>
+        </div>
+      </div>
+    </SectionCard>
+  );
+
   /* ---------------------------------- quick ---------------------------------- */
   if (isQuick) {
     return (
@@ -501,7 +728,7 @@ export default function ProductForm({
         <Banner error={r.error} note={r.note} />
         <SectionCard
           title="Quick add"
-          desc="Sirf zaroori fields — 10 second me product ready. Baaki details (variants, batches, badges, images) baad me Full details se add kar sakte ho."
+          desc="Sirf zaroori fields + Main & 3 gallery images — 10 second me product ready. Variants/batches Full details me add kar sakte ho."
           action={
             <Btn variant="secondary" size="sm" onClick={() => setView("full")}>
               <ListPlus className="h-3.5 w-3.5" /> Full details
@@ -535,6 +762,7 @@ export default function ProductForm({
             <span className="ml-auto text-[11px] text-os-muted">SKU auto-generate hoga · Status Active · Opening stock 0 · Reorder {defaults.reorderLevel}</span>
           </div>
         </SectionCard>
+        {imagesSection}
         <p className="text-center text-[11px] text-os-muted">
           Edit mode me saari fields dikhti hain. Naya product create karte waqt Quick add default hai.
         </p>
@@ -676,66 +904,7 @@ export default function ProductForm({
         </div>
       </SectionCard>
 
-      <SectionCard title="Product images" desc="Max 5 images (JPEG/PNG/WebP). Pehli image thumbnail banti hai. Supplements ke liye white background wali clean photo best lagti hai.">
-        <div className="space-y-3 p-4">
-          {images.length > 0 && (
-            <div className="flex flex-wrap gap-3">
-              {images.map((url, idx) => (
-                <div key={url} className="group relative h-24 w-24 overflow-hidden rounded-xl border border-os-line bg-white">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={url} alt={`Product image ${idx + 1}`} className="h-full w-full object-contain p-1" />
-                  {idx === 0 && (
-                    <span className="absolute top-1 left-1 rounded bg-black/70 px-1.5 py-0.5 text-[9px] font-semibold text-white uppercase">Main</span>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setImages((p) => p.filter((u) => u !== url))}
-                    className="absolute top-1 right-1 rounded-full bg-black/70 p-1 text-white opacity-0 transition group-hover:opacity-100"
-                    title="Remove image"
-                    aria-label="Remove image"
-                  >
-                    <Trash2 className="h-3 w-3" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-          <div className="flex flex-wrap items-end gap-2">
-            <Field label="Image URL" className="min-w-[260px] flex-1">
-              <input
-                value={imageUrl}
-                onChange={(e) => setImageUrl(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    addImageUrl();
-                  }
-                }}
-                placeholder="https://.../whey-chocolate.jpg"
-                className={inputCls}
-              />
-            </Field>
-            <Btn variant="secondary" onClick={addImageUrl} disabled={images.length >= 5}>
-              <Plus className="h-3.5 w-3.5" /> Add image
-            </Btn>
-            <Btn variant="secondary" onClick={() => imageFileRef.current?.click()} disabled={images.length >= 5 || uploading}>
-              <Upload className="h-3.5 w-3.5" /> {uploading ? "Uploading…" : "Upload"}
-            </Btn>
-            <input
-              ref={imageFileRef}
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) void uploadImage(file);
-                e.target.value = "";
-              }}
-            />
-          </div>
-          {images.length >= 5 && <p className="text-[11px] text-os-muted">5 images ki limit poori ho gayi.</p>}
-        </div>
-      </SectionCard>
+      {imagesSection}
 
       <SectionCard
         title="Inventory"

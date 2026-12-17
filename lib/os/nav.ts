@@ -124,6 +124,7 @@ export const OWNER_NAV: NavGroup[] = [
       { href: "/owner/store/catalog", label: "Categories & Brands", icon: Tags, perm: "store.products", keywords: ["category", "brand"] },
       { href: "/owner/store/inventory", label: "Stock & Inventory", icon: Boxes, perm: "store.products", keywords: ["stock", "batch", "expiry", "adjust"] },
       { href: "/owner/store/sales", label: "Store Sales", icon: Receipt, perm: "store.pos", keywords: ["invoices", "sales", "bill"] },
+      { href: "/owner/store/orders", label: "Member Orders", icon: ShoppingCart, perm: "store.pos", keywords: ["orders", "member", "approve"] },
       { href: "/owner/store/sales/pending", label: "Store Pending Payments", icon: Wallet, perm: "store.dues.collect", keywords: ["udhaar", "due", "pending"] },
       { href: "/owner/store/sales/returns", label: "Returns & Refunds", icon: RotateCcw, perm: "store.pos", keywords: ["return", "refund", "credit note"] },
       { href: "/owner/store/credit-notes", label: "Credit Notes", icon: Receipt, perm: "store.pos", keywords: ["store credit", "refund", "goodwill"] },

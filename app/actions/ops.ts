@@ -56,7 +56,20 @@ export async function memberSendChatAction(
   try {
     const threadId = await getOrCreateThread(user.gymId, memberId);
     await sendChatMessage(user.gymId, threadId, user.id, user.role, body);
-    revalidatePath("/dashboard");
+    // Gym team ko in-app alert - warna owner ko tab tak pata nahi chalta jab tak
+    // wo /owner/messages kholke poll na kare.
+    try {
+      const { notifyGymTeam } = await import("@/lib/os/notifications");
+      await notifyGymTeam(user.gymId, {
+        title: "New message from member",
+        body: body.slice(0, 120),
+        url: "/owner/messages",
+      });
+    } catch {
+      /* notification best-effort */
+    }
+    revalidatePath("/member/chat");
+    revalidatePath("/owner/messages");
     return { ok: true, threadId };
   } catch (error) {
     return fail(error, "Message could not be sent. Please try again");

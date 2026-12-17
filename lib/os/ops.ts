@@ -17,6 +17,8 @@ import {
   saleItems,
   salePayments,
   sales,
+  shiftRoster,
+  shifts,
   staff,
   staffAttendance,
   suppliers,
@@ -306,7 +308,32 @@ export async function staffCheckIn(gymId: string, staffId: string): Promise<void
       )
       .limit(1);
     if (open) throw new OpsError("Already checked in");
-    await tx.insert(staffAttendance).values({ staffId });
+
+    // Late calculation against today's rostered shift (if any).
+    const [ros] = await tx
+      .select({ start: shifts.startTime, grace: shifts.graceMinutes })
+      .from(shiftRoster)
+      .leftJoin(shifts, eq(shifts.id, shiftRoster.shiftId))
+      .where(and(eq(shiftRoster.staffId, staffId), eq(shiftRoster.workDate, today)))
+      .limit(1);
+
+    let lateMinutes = 0;
+    if (ros?.start) {
+      const nowIst = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
+      const [h, m] = ros.start.split(":").map(Number);
+      const shiftStart = new Date(nowIst);
+      shiftStart.setHours(h, m + (ros.grace ?? 0), 0, 0);
+      lateMinutes = Math.max(0, Math.round((nowIst.getTime() - shiftStart.getTime()) / 60_000));
+    }
+
+    await tx.insert(staffAttendance).values({
+      gymId,
+      staffId,
+      workDate: today,
+      status: lateMinutes > 0 ? "late" : "present",
+      lateMinutes,
+      method: "app",
+    });
   });
 }
 
@@ -314,7 +341,7 @@ export async function staffCheckOut(gymId: string, staffId: string): Promise<voi
   await withTenant(gymId, async (tx) => {
     const today = todayIST();
     const [open] = await tx
-      .select({ id: staffAttendance.id })
+      .select({ id: staffAttendance.id, inAt: staffAttendance.inAt })
       .from(staffAttendance)
       .where(
         and(
@@ -325,9 +352,27 @@ export async function staffCheckOut(gymId: string, staffId: string): Promise<voi
       )
       .limit(1);
     if (!open) throw new OpsError("No open check-in found");
+
+    const [ros] = await tx
+      .select({ end: shifts.endTime })
+      .from(shiftRoster)
+      .leftJoin(shifts, eq(shifts.id, shiftRoster.shiftId))
+      .where(and(eq(shiftRoster.staffId, staffId), eq(shiftRoster.workDate, today)))
+      .limit(1);
+
+    let overtimeMinutes = 0;
+    const outAt = new Date();
+    if (ros?.end) {
+      const nowIst = new Date(outAt.toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
+      const [h, m] = ros.end.split(":").map(Number);
+      const shiftEnd = new Date(nowIst);
+      shiftEnd.setHours(h, m, 0, 0);
+      overtimeMinutes = Math.max(0, Math.round((nowIst.getTime() - shiftEnd.getTime()) / 60_000));
+    }
+
     await tx
       .update(staffAttendance)
-      .set({ outAt: new Date() })
+      .set({ outAt, overtimeMinutes, updatedAt: new Date() })
       .where(eq(staffAttendance.id, open.id));
   });
 }

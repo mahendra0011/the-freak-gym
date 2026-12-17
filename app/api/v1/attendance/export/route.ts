@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSessionUser } from "@/lib/auth/session";
+import { requireApi } from "@/lib/auth/guard";
 import { isDbConfigured } from "@/lib/db/client";
 import { csvResponse, toCsv } from "@/lib/os/csv";
 import {
@@ -9,10 +9,11 @@ import {
 } from "@/lib/os/attendance";
 
 export async function GET(req: Request) {
-  const user = await getSessionUser();
-  if (!user || user.role === "member") {
-    return NextResponse.json({ code: "UNAUTHORIZED", message: "Login required" }, { status: 401 });
-  }
+  // Attendance export contains member PII (name, phone) - require the same
+  // permission as the attendance screens, not just any staff session.
+  const auth = await requireApi("attendance.manage");
+  if ("response" in auth) return auth.response;
+  const user = auth.user;
   if (!user.gymId || !isDbConfigured()) {
     return NextResponse.json({ code: "DB_NOT_CONFIGURED", message: "Database is not configured yet" }, { status: 503 });
   }

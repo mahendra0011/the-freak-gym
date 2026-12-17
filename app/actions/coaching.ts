@@ -409,7 +409,7 @@ export async function updateMemberPrefsAction(input: {
 
   const parsed = z
     .object({
-      weightUnit: z.enum(["kg", "lbs"]),
+      weightUnit: z.enum(["kg", "lbs", "lb"]),
       language: z.enum(["en", "hi", "hinglish"]),
     })
     .safeParse(input);
@@ -424,7 +424,8 @@ export async function updateMemberPrefsAction(input: {
     await db
       .update(users)
       .set({
-        unitsJson: { weight: parsed.data.weightUnit, height: "cm" },
+        // Canonical unit "lb" hai (readers isi ko dekhte hain) - "lbs" ko normalize karo.
+        unitsJson: { weight: parsed.data.weightUnit === "lbs" ? "lb" : parsed.data.weightUnit, height: "cm" },
         language: parsed.data.language,
       })
       .where(eq(users.id, user.id));

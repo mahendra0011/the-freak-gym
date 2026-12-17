@@ -109,14 +109,22 @@ export async function GET(req: NextRequest) {
         .returning();
       user = created ?? null;
     } else if (!user.emailVerifiedAt || (!user.photoUrl && profile.picture)) {
+      const wasUnverified = !user.emailVerifiedAt;
       await db
         .update(users)
         .set({
           emailVerifiedAt: user.emailVerifiedAt ?? new Date(),
           photoUrl: user.photoUrl ?? profile.picture ?? null,
+          // Pre-hijack guard: pehle se pada password kisi ne plant kiya ho sakta hai -
+          // inbox ownership prove hote hi use hatao.
+          ...(wasUnverified && user.passwordHash ? { passwordHash: null } : {}),
           updatedAt: new Date(),
         })
         .where(eq(users.id, user.id));
+      if (wasUnverified) {
+        const { revokeAllSessions } = await import("@/lib/auth/session");
+        await revokeAllSessions(user.id).catch(() => {});
+      }
     }
 
     if (!user) {

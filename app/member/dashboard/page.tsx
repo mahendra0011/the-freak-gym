@@ -185,7 +185,9 @@ export default async function MemberDashboardPage() {
             </p>
             <p className="mt-0.5 text-[12px] text-os-muted">
               {planEnd
-                ? `Valid till ${formatDateIST(planEnd)} · ${daysLeft} day${daysLeft === 1 ? "" : "s"} left`
+                ? daysLeft >= 0
+                  ? `Valid till ${formatDateIST(planEnd)} · ${daysLeft} day${daysLeft === 1 ? "" : "s"} left`
+                  : `Expired on ${formatDateIST(planEnd)}`
                 : "No active plan — visit reception to activate"}
             </p>
           </div>
@@ -280,7 +282,7 @@ export default async function MemberDashboardPage() {
               <p className="text-[9.5px] uppercase tracking-wider text-os-muted">Visits</p>
             </div>
             <div>
-              <p className="text-[20px] font-semibold tabular-nums text-os-text">{daysLeft}</p>
+              <p className="text-[20px] font-semibold tabular-nums text-os-text">{Math.max(0, daysLeft)}</p>
               <p className="text-[9.5px] uppercase tracking-wider text-os-muted">Days left</p>
             </div>
             <div>

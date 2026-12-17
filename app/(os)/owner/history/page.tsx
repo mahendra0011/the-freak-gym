@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import PageHeader from "@/components/os/PageHeader";
 import HistoryView, { type HistoryData } from "@/components/os/owner/HistoryView";
-import { requireStaff } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { currentPermissions, requireStaff } from "@/lib/auth/session";
 import { isDbConfigured } from "@/lib/db/client";
 import { listTodayAttendance } from "@/lib/os/attendance";
 import { listRecentPayments, listRecentPlanEvents } from "@/lib/os/billing";
@@ -32,6 +33,12 @@ const DEMO_DATA: HistoryData = {
 
 export default async function OwnerHistoryPage() {
   const user = await requireStaff();
+  const perms = await currentPermissions(user);
+  // Payments aur audit sirf relevant permission wale staff ko dikhein.
+  const canMoney =
+    hasPermission({ role: user.role, perms }, "reports.revenue") ||
+    hasPermission({ role: user.role, perms }, "billing.collect");
+  const canAudit = hasPermission({ role: user.role, perms }, "audit.view");
   let data: HistoryData = {
     checkins: [],
     payments: [],
@@ -60,25 +67,29 @@ export default async function OwnerHistoryPage() {
           }),
           method: a.method.toUpperCase(),
         })),
-        payments: payRows.map((p) => ({
-          id: p.id,
-          invoiceId: p.invoiceId,
-          receipt: p.invoiceNo ?? p.id.slice(0, 8).toUpperCase(),
-          member: p.memberName,
-          amount: formatINR(Number(p.amount)),
-          mode: p.mode.toUpperCase(),
-          date: formatDateIST(String(p.paidAt).slice(0, 10)),
-        })),
+        payments: canMoney
+          ? payRows.map((p) => ({
+              id: p.id,
+              invoiceId: p.invoiceId,
+              receipt: p.invoiceNo ?? p.id.slice(0, 8).toUpperCase(),
+              member: p.memberName,
+              amount: formatINR(Number(p.amount)),
+              mode: p.mode.toUpperCase(),
+              date: formatDateIST(String(p.paidAt).slice(0, 10)),
+            }))
+          : [],
         plans: planRows.map((pl) => ({
           member: pl.memberName,
           action: pl.action,
           date: formatDateIST(pl.date),
         })),
-        audit: auditRows.map((a) => ({
-          actor: a.actorName ?? "System",
-          action: `${a.action} · ${a.entity}`,
-          time: formatDateTimeIST(a.at),
-        })),
+        audit: canAudit
+          ? auditRows.map((a) => ({
+              actor: a.actorName ?? "System",
+              action: `${a.action} · ${a.entity}`,
+              time: formatDateTimeIST(a.at),
+            }))
+          : [],
       };
     } catch {
       // fallback to demo data

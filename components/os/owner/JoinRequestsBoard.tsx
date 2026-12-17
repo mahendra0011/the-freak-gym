@@ -158,8 +158,34 @@ export default function JoinRequestsBoard({ requests }: { requests: JoinRequestR
                   <p className="text-[11.5px] text-os-secondary">
                     {r.planName ? `Plan: ${r.planName}` : ""}
                     {r.paidAmount ? ` · Paid: ₹${r.paidAmount}` : ""}
+                    {r.totalAmount ? ` · Payable: ₹${r.totalAmount}` : ""}
                     {r.utr ? ` · UTR: ${r.utr}` : ""}
                     {r.paymentApp ? ` (${r.paymentApp})` : ""}
+                  </p>
+                )}
+                {(r.goal || r.startDate || r.bloodGroup || r.timing || r.dob || r.gender) && (
+                  <p className="text-[11px] text-os-muted">
+                    {[
+                      r.goal ? `Goal: ${r.goal}` : "",
+                      r.startDate ? `Start: ${formatDateIST(r.startDate)}` : "",
+                      r.bloodGroup ? `Blood: ${r.bloodGroup}` : "",
+                      r.timing ? `Timing: ${r.timing}` : "",
+                      r.dob ? `DOB: ${r.dob}` : "",
+                      r.gender ? `Gender: ${r.gender}` : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                )}
+                {(r.address || r.emergencyName || r.medicalNotes) && (
+                  <p className="text-[11px] text-os-muted">
+                    {[
+                      r.address ? `Addr: ${r.address}` : "",
+                      r.emergencyName ? `Emergency: ${r.emergencyName}${r.emergencyPhone ? ` (${r.emergencyPhone})` : ""}` : "",
+                      r.medicalNotes ? `Medical: ${r.medicalNotes}` : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </p>
                 )}
                 {amountMismatch && (
@@ -216,13 +242,23 @@ export default function JoinRequestsBoard({ requests }: { requests: JoinRequestR
         >
           <div className="max-h-[85vh] max-w-lg overflow-auto rounded-2xl border border-os-line bg-os-surface p-3" onClick={(e) => e.stopPropagation()}>
             <div className="mb-2 flex items-center justify-between">
-              <p className="text-xs font-semibold text-os-text">Payment Proof Screenshot</p>
+              <p className="text-xs font-semibold text-os-text">Payment Proof</p>
               <button type="button" onClick={() => setPreviewProof(null)} className="text-xs text-os-muted hover:text-os-text">
                 Close
               </button>
             </div>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={previewProof} alt="Payment receipt" className="max-h-[72vh] w-full rounded-lg object-contain" />
+            {(() => {
+              const isPdf =
+                previewProof.startsWith("data:application/pdf") ||
+                previewProof.includes("/raw/upload/") ||
+                /\.pdf(\?|$)/i.test(previewProof);
+              return isPdf ? (
+                <iframe src={previewProof} title="Payment receipt PDF" className="h-[72vh] w-full rounded-lg" />
+              ) : (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={previewProof} alt="Payment receipt" className="max-h-[72vh] w-full rounded-lg object-contain" />
+              );
+            })()}
           </div>
         </div>
       )}

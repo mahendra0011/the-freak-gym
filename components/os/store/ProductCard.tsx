@@ -32,6 +32,7 @@ export type ProductCardData = {
   brandName?: string | null;
   categoryName?: string | null;
   imageUrl?: string | null;
+  imageUrls?: string[];
   keyInfo?: string | null;
   price: number;
   mrp: number;
@@ -108,6 +109,14 @@ export default function ProductCard({
   const first = variants[0] ?? null;
   const [flavour, setFlavour] = useState<string | null>(first?.flavour ?? null);
   const [size, setSize] = useState<string | null>(first?.size ?? null);
+  const gallery = useMemo(() => {
+    const urls = (product.imageUrls ?? []).filter((u): u is string => Boolean(u && u.trim()));
+    if (urls.length > 0) return urls.slice(0, 4);
+    return product.imageUrl ? [product.imageUrl] : [];
+  }, [product.imageUrls, product.imageUrl]);
+  const [activeImgIdx, setActiveImgIdx] = useState(0);
+  const safeImgIdx = activeImgIdx < gallery.length ? activeImgIdx : 0;
+  const shownImg = gallery[safeImgIdx] ?? product.imageUrl ?? null;
 
   const variant = variants.length ? pickVariant(variants, flavour, size) : null;
   const effPrice = variant ? variant.price : product.price;
@@ -238,14 +247,39 @@ export default function ProductCard({
     <div className="flex flex-col overflow-hidden rounded-2xl border border-os-line bg-os-surface transition hover:border-os-accent/40">
       {/* image area */}
       <div className="relative h-40 w-full overflow-hidden bg-white">
-        {product.imageUrl ? (
+        {shownImg ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={product.imageUrl} alt={product.name} loading="lazy" className="h-full w-full object-contain p-2" />
+          <img
+            src={shownImg}
+            alt={product.name}
+            loading="lazy"
+            className={`h-full w-full object-contain p-2 ${gallery.length > 1 ? "pb-9" : ""}`}
+          />
         ) : (
           <div className="flex h-full w-full items-center justify-center bg-os-raised">
             <Package className="h-10 w-10 text-os-muted" />
           </div>
         )}
+        {gallery.length > 1 ? (
+          <div className="absolute bottom-1.5 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1 rounded-lg border border-black/10 bg-white/95 px-1.5 py-1 shadow-sm backdrop-blur">
+            {gallery.map((url, idx) => (
+              <button
+                key={`${url}-${idx}`}
+                type="button"
+                onClick={() => setActiveImgIdx(idx)}
+                aria-label={`View image ${idx + 1}`}
+                className={`h-6 w-6 overflow-hidden rounded border transition ${
+                  idx === safeImgIdx
+                    ? "border-os-accent ring-1 ring-os-accent"
+                    : "border-black/15 opacity-75 hover:opacity-100"
+                }`}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={url} alt="" className="h-full w-full bg-white object-contain p-0.5" />
+              </button>
+            ))}
+          </div>
+        ) : null}
         <div className="absolute top-2 left-2 flex max-w-[70%] flex-wrap gap-1">
           {leftBadges.map((b) => (
             <span key={b.text} className={`rounded-full px-2 py-0.5 text-[10px] font-bold tracking-wide uppercase shadow ${b.cls}`}>
@@ -428,7 +462,10 @@ export default function ProductCard({
               <RefreshCw className="h-3.5 w-3.5" /> Reorder
             </Link>
           ) : (
-            <Link href="/owner/store/pos" className="os-btn os-btn-primary os-btn-sm flex-1 justify-center">
+            <Link
+              href={`/owner/store/pos?productId=${encodeURIComponent(product.id)}`}
+              className="os-btn os-btn-primary os-btn-sm flex-1 justify-center"
+            >
               Add to bill
             </Link>
           )}

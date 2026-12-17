@@ -5,6 +5,10 @@ import PageHeader from "@/components/os/PageHeader";
 
 export const metadata: Metadata = { title: "Apps & Software" };
 
+const RELEASES =
+  process.env.NEXT_PUBLIC_RELEASES_URL ||
+  "https://github.com/mahendra0011/the-freak-gym/releases/latest/download";
+
 export default function AppsDownloadPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -61,7 +65,7 @@ export default function AppsDownloadPage() {
 
           <div className="mt-5 flex flex-wrap gap-2.5">
             <a
-              href="https://github.com/mahendra0011/the-freak-gym/releases/latest/download/app-release.apk"
+              href={`${RELEASES}/app-release.apk`}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex h-10 items-center gap-2 rounded-xl border border-os-line bg-os-raised px-4 text-xs font-semibold text-os-text transition hover:border-os-accent/40"

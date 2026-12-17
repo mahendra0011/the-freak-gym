@@ -9,7 +9,9 @@ import { and, asc, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-
 import { withTenant } from "@/lib/db/client";
 import {
   auditLogs,
+  batches,
   commissionEntries,
+  gymClasses,
   gyms,
   leaveBalances,
   leaveRequests,
@@ -146,6 +148,11 @@ export type StaffDetailRow = {
   weeklyOff: string[];
   shift: string;
   todayStatus: "present" | "late" | "absent" | "leave" | "weekly_off";
+  bloodGroup: string | null;
+  address: string | null;
+  emergencyName: string | null;
+  emergencyPhone: string | null;
+  emergencyRelation: string | null;
   monthlySalary: number;
   salaryType: string;
   bankOrUpiSet: boolean;
@@ -280,6 +287,11 @@ export type CommissionSummaryRow = {
   ptEarnings: number;
   manualCommission: number;
   total: number;
+  /** Average member rating (1-5) and how many ratings. */
+  ratingAvg: number;
+  ratingCount: number;
+  /** % of this month's PT sessions that were missed / cancelled. */
+  noShowPct: number;
 };
 
 export type BirthdayRow = {
@@ -455,7 +467,9 @@ function legacySalary(salaryJson: unknown): number {
 
 export async function getStaffDashboard(
   gymId: string,
-  month: string = currentMonthIST()
+  month: string = currentMonthIST(),
+  /** When set, only this staff member's data is returned (staff self-service). */
+  scopeStaffId?: string
 ): Promise<StaffDashboard> {
   if (!isValidMonth(month)) month = currentMonthIST();
   return withTenant(gymId, async (tx) => {
@@ -464,7 +478,7 @@ export async function getStaffDashboard(
     const end = monthEnd(month);
     const bounds = istMonthBounds(month);
 
-    const base: StaffBase[] = await tx
+    const baseAll: StaffBase[] = await tx
       .select({
         id: staff.id,
         userId: staff.userId,
@@ -490,6 +504,10 @@ export async function getStaffDashboard(
       .innerJoin(users, eq(users.id, staff.userId))
       .where(and(eq(staff.gymId, gymId), isNull(staff.deletedAt)))
       .orderBy(asc(users.name));
+
+    // Staff self-service: everything below is computed for this one person.
+    const base = scopeStaffId ? baseAll.filter((b) => b.id === scopeStaffId) : baseAll;
+    const inScope = (id: string | null | undefined) => !scopeStaffId || id === scopeStaffId;
 
     const payrollRows = await tx
       .select()
@@ -598,7 +616,7 @@ export async function getStaffDashboard(
     const storeCommRows = await tx
       .select({
         userId: sales.createdBy,
-        amount: sql<number>`coalesce(sum(${saleItems.commissionAmount}), 0)::float8`,
+        amount: sql<number>`coalesce(sum(${saleItems.commissionAmount} * greatest(0, 1 - (${saleItems.returnedQty} / nullif(${saleItems.qty}, 0)))), 0)::float8`,
       })
       .from(saleItems)
       .innerJoin(sales, eq(sales.id, saleItems.saleId))
@@ -629,6 +647,30 @@ export async function getStaffDashboard(
         )
       )
       .groupBy(ptPacks.trainerId);
+
+    const ratingRows = await tx
+      .select({
+        staffId: staffRatings.staffId,
+        avg: sql<string>`avg(${staffRatings.rating})`,
+        c: sql<string>`count(*)`,
+      })
+      .from(staffRatings)
+      .where(eq(staffRatings.gymId, gymId))
+      .groupBy(staffRatings.staffId);
+    const ratingByStaff = new Map(ratingRows.map((x) => [x.staffId, { avg: round2(toNum(x.avg)), count: Number(x.c) }]));
+
+    const ptStatusRows = await tx
+      .select({
+        trainerId: ptPacks.trainerId,
+        total: sql<string>`count(*)`,
+        missed: sql<string>`count(*) filter (where ${ptSessions.status} in ('missed', 'cancelled', 'no_show'))`,
+      })
+      .from(ptSessions)
+      .innerJoin(ptPacks, eq(ptPacks.id, ptSessions.ptPackId))
+      .innerJoin(members, eq(members.id, ptPacks.memberId))
+      .where(and(eq(members.gymId, gymId), gte(ptSessions.startAt, bounds.start), lte(ptSessions.startAt, bounds.end)))
+      .groupBy(ptPacks.trainerId);
+    const ptStatusByTrainer = new Map(ptStatusRows.map((x) => [x.trainerId, { total: Number(x.total), missed: Number(x.missed) }]));
 
     const ptMemberRows = await tx
       .select({
@@ -684,6 +726,7 @@ export async function getStaffDashboard(
     const pendingSalaryByStaff = new Map<string, number>();
     let pendingSalaryTotal = 0;
     for (const p of payslipRows) {
+      if (!inScope(p.staffId)) continue;
       if (p.status === "paid") continue;
       const due = Math.max(0, toNum(p.net) - toNum(p.paidAmount));
       if (due <= 0) continue;
@@ -763,6 +806,11 @@ export async function getStaffDashboard(
         weeklyOff: b.weeklyOff ?? [],
         shift: typeof profile.shift === "string" ? profile.shift : "full_day",
         todayStatus,
+        bloodGroup: typeof profile.bloodGroup === "string" ? profile.bloodGroup : null,
+        address: typeof profile.address === "string" ? profile.address : null,
+        emergencyName: typeof profile.emergencyName === "string" ? profile.emergencyName : null,
+        emergencyPhone: typeof profile.emergencyPhone === "string" ? profile.emergencyPhone : null,
+        emergencyRelation: typeof profile.emergencyRelation === "string" ? profile.emergencyRelation : null,
         monthlySalary,
         salaryType: pay?.salaryType ?? (typeof profile.salaryType === "string" ? profile.salaryType : "fixed"),
         bankOrUpiSet: Boolean(pay?.bankAccountEnc || pay?.upiId || profile.bankOrUpi),
@@ -828,6 +876,8 @@ export async function getStaffDashboard(
         const ptSessions = ptDoneByStaff.get(b.id) ?? 0;
         const ptEarnings = round2(ptSessions * toNum(payrollById.get(b.id)?.perSessionRate));
         const manualCommission = manualCommByStaff.get(b.id) ?? 0;
+        const rt = ratingByStaff.get(b.id);
+        const st = ptStatusByTrainer.get(b.id);
         return {
           staffId: b.id,
           staffName: b.name,
@@ -836,6 +886,9 @@ export async function getStaffDashboard(
           ptEarnings,
           manualCommission: round2(manualCommission),
           total: round2(storeCommission + ptEarnings + manualCommission),
+          ratingAvg: rt?.avg ?? 0,
+          ratingCount: rt?.count ?? 0,
+          noShowPct: st && st.total > 0 ? round2((st.missed / st.total) * 100) : 0,
         };
       })
       .filter((c) => c.total > 0 || c.ptSessions > 0);
@@ -926,6 +979,7 @@ export async function getStaffDashboard(
       }
     }
     for (const c of certRows) {
+      if (!inScope(c.staffId)) continue;
       const d = daysUntil(c.expiryDate);
       if (d != null && d <= 30) {
         pushAlert({
@@ -939,6 +993,7 @@ export async function getStaffDashboard(
       }
     }
     for (const d of docRows) {
+      if (!inScope(d.staffId)) continue;
       const days = daysUntil(d.expiryDate);
       if (days != null && days <= 30) {
         pushAlert({
@@ -955,14 +1010,18 @@ export async function getStaffDashboard(
     const severityRank = { red: 0, yellow: 1, green: 2 };
     alerts.sort((a, b) => severityRank[a.severity] - severityRank[b.severity]);
 
-    const leaves: LeaveRow[] = leaveRowsRaw.map((l) => ({
-      ...l,
-      staffName: nameById.get(l.staffId) ?? "Staff",
-      days: toNum(l.days),
-      createdAt: l.createdAt.toISOString(),
-    }));
+    const leaves: LeaveRow[] = leaveRowsRaw
+      .filter((l) => inScope(l.staffId))
+      .map((l) => ({
+        ...l,
+        staffName: nameById.get(l.staffId) ?? "Staff",
+        days: toNum(l.days),
+        createdAt: l.createdAt.toISOString(),
+      }));
 
-    const dashPayslips: PayslipRow[] = payslipRows.map((p) => ({
+    const dashPayslips: PayslipRow[] = payslipRows
+      .filter((p) => inScope(p.staffId))
+      .map((p) => ({
       id: p.id,
       staffId: p.staffId,
       staffName: nameById.get(p.staffId) ?? "Staff",
@@ -987,7 +1046,9 @@ export async function getStaffDashboard(
       paidAmount: toNum(p.paidAmount),
     }));
 
-    const advances: AdvanceRow[] = advanceRows.map((a) => ({
+    const advances: AdvanceRow[] = advanceRows
+      .filter((a) => inScope(a.staffId))
+      .map((a) => ({
       id: a.id,
       staffId: a.staffId,
       staffName: nameById.get(a.staffId) ?? "Staff",
@@ -1000,7 +1061,9 @@ export async function getStaffDashboard(
       notes: a.notes,
     }));
 
-    const documents: DocumentRow[] = docRows.map((d) => ({
+    const documents: DocumentRow[] = docRows
+      .filter((d) => inScope(d.staffId))
+      .map((d) => ({
       id: d.id,
       staffId: d.staffId,
       staffName: nameById.get(d.staffId) ?? "Staff",
@@ -1012,7 +1075,9 @@ export async function getStaffDashboard(
       uploadedAt: d.uploadedAt.toISOString(),
     }));
 
-    const certifications: CertificationRow[] = certRows.map((c) => ({
+    const certifications: CertificationRow[] = certRows
+      .filter((c) => inScope(c.staffId))
+      .map((c) => ({
       id: c.id,
       staffId: c.staffId,
       staffName: nameById.get(c.staffId) ?? "Staff",
@@ -1024,7 +1089,9 @@ export async function getStaffDashboard(
       fileUrl: c.fileUrl,
     }));
 
-    const roster: RosterRow[] = rosterRows.map((r) => ({
+    const roster: RosterRow[] = rosterRows
+      .filter((r) => inScope(r.staffId))
+      .map((r) => ({
       id: r.id,
       staffId: r.staffId,
       staffName: nameById.get(r.staffId) ?? "Staff",
@@ -1417,6 +1484,9 @@ export async function getStaffProfileDetail(
           ptEarnings: 0,
           manualCommission: 0,
           total: 0,
+          ratingAvg: 0,
+          ratingCount: 0,
+          noShowPct: 0,
         },
       ptMembers: ptRows.map((p) => ({
         memberName: p.memberName,
@@ -1481,7 +1551,7 @@ export async function savePayrollSettings(
   staffId: string,
   input: {
     salaryType: string;
-    monthlySalary: number;
+    monthlySalary?: number;
     perSessionRate: number;
     commissionPercent: number;
     productCommissionPercent: number;
@@ -1496,7 +1566,14 @@ export async function savePayrollSettings(
 ): Promise<void> {
   await withTenant(gymId, async (tx) => {
     const existing = await tx
-      .select({ staffId: staffPayrollSettings.staffId, bankAccountEnc: staffPayrollSettings.bankAccountEnc })
+      .select({
+        staffId: staffPayrollSettings.staffId,
+        bankAccountEnc: staffPayrollSettings.bankAccountEnc,
+        ifsc: staffPayrollSettings.ifsc,
+        upiId: staffPayrollSettings.upiId,
+        monthlySalary: staffPayrollSettings.monthlySalary,
+        paymentMode: staffPayrollSettings.paymentMode,
+      })
       .from(staffPayrollSettings)
       .where(eq(staffPayrollSettings.staffId, staffId))
       .limit(1);
@@ -1507,16 +1584,18 @@ export async function savePayrollSettings(
     const values = {
       gymId,
       salaryType: input.salaryType,
-      monthlySalary: String(input.monthlySalary),
+      monthlySalary:
+        input.monthlySalary != null ? String(input.monthlySalary) : existing[0]?.monthlySalary ?? "0",
       perSessionRate: String(input.perSessionRate),
       commissionPercent: String(input.commissionPercent),
       productCommissionPercent: String(input.productCommissionPercent),
       overtimeRate: String(input.overtimeRate),
       lateDeductionPerHour: String(input.lateDeductionPerHour),
-      paymentMode: input.paymentMode,
+      paymentMode: input.paymentMode || existing[0]?.paymentMode || "bank",
       bankAccountEnc,
-      ifsc: input.ifsc || null,
-      upiId: input.upiId || null,
+      // `undefined` keeps the stored value; an explicit string (even "") sets it.
+      ifsc: input.ifsc === undefined ? existing[0]?.ifsc ?? null : input.ifsc || null,
+      upiId: input.upiId === undefined ? existing[0]?.upiId ?? null : input.upiId || null,
       canViewRevenue: input.canViewRevenue,
       updatedAt: new Date(),
     };
@@ -1609,6 +1688,23 @@ export async function addStaffDocument(
 ): Promise<void> {
   await withTenant(gymId, async (tx) => {
     const clean = input.number?.replace(/\s+/g, "") ?? "";
+    // The add/edit staff drawer re-sends the same profile fields on every save;
+    // never stack duplicate documents for the same file/number.
+    const [dup] = await tx
+      .select({ id: staffDocuments.id })
+      .from(staffDocuments)
+      .where(
+        and(
+          eq(staffDocuments.staffId, input.staffId),
+          eq(staffDocuments.docType, input.docType),
+          isNull(staffDocuments.deletedAt),
+          input.fileUrl
+            ? eq(staffDocuments.fileUrl, input.fileUrl)
+            : sql`coalesce(${staffDocuments.numberMasked}, '') = ${clean ? maskSecret(clean) : ""}`
+        )
+      )
+      .limit(1);
+    if (dup) return;
     await tx.insert(staffDocuments).values({
       gymId,
       staffId: input.staffId,
@@ -1647,6 +1743,18 @@ export async function addCertification(
   }
 ): Promise<void> {
   await withTenant(gymId, async (tx) => {
+    const [dup] = await tx
+      .select({ id: staffCertifications.id })
+      .from(staffCertifications)
+      .where(
+        and(
+          eq(staffCertifications.staffId, input.staffId),
+          eq(staffCertifications.name, input.name),
+          isNull(staffCertifications.deletedAt)
+        )
+      )
+      .limit(1);
+    if (dup) return;
     await tx.insert(staffCertifications).values({
       gymId,
       staffId: input.staffId,
@@ -1765,8 +1873,8 @@ export async function decideLeave(
     approverUserId: string;
     replacementStaffId?: string;
   }
-): Promise<void> {
-  await withTenant(gymId, async (tx) => {
+): Promise<{ staffId: string }> {
+  return withTenant(gymId, async (tx) => {
     const [row] = await tx
       .select()
       .from(leaveRequests)
@@ -1774,6 +1882,15 @@ export async function decideLeave(
       .limit(1);
     if (!row) throw new StaffHrError("Leave request not found");
     if (row.status !== "pending") throw new StaffHrError("This leave request is already decided");
+    // Maker-checker: apni hi leave approve/reject na kar sake.
+    const [approverStaff] = await tx
+      .select({ id: staff.id })
+      .from(staff)
+      .where(and(eq(staff.userId, input.approverUserId), eq(staff.gymId, gymId)))
+      .limit(1);
+    if (approverStaff?.id === row.staffId) {
+      throw new StaffHrError("Apni leave khud approve ya reject nahi kar sakte");
+    }
 
     await tx
       .update(leaveRequests)
@@ -1816,6 +1933,7 @@ export async function decideLeave(
         });
       }
     }
+    return { staffId: row.staffId };
   });
 }
 
@@ -2071,6 +2189,47 @@ export async function addStaffRating(
   });
 }
 
+/** Reassign every PT member / class / batch from one trainer to another. */
+export async function reassignTrainer(
+  gymId: string,
+  fromStaffId: string,
+  toStaffId: string
+): Promise<number> {
+  if (fromStaffId === toStaffId) throw new StaffHrError("Choose a different trainer");
+  return withTenant(gymId, async (tx) => {
+    const both = await tx
+      .select({ id: staff.id })
+      .from(staff)
+      .where(and(eq(staff.gymId, gymId), inArray(staff.id, [fromStaffId, toStaffId])));
+    if (both.length !== 2) throw new StaffHrError("Staff member not found");
+
+    const packs = await tx
+      .select({ id: ptPacks.id })
+      .from(ptPacks)
+      .innerJoin(members, eq(members.id, ptPacks.memberId))
+      .where(and(eq(members.gymId, gymId), eq(ptPacks.trainerId, fromStaffId)));
+    if (packs.length) {
+      await tx
+        .update(ptPacks)
+        .set({ trainerId: toStaffId })
+        .where(inArray(ptPacks.id, packs.map((p) => p.id)));
+    }
+    await tx
+      .update(members)
+      .set({ trainerId: toStaffId })
+      .where(and(eq(members.gymId, gymId), eq(members.trainerId, fromStaffId)));
+    await tx
+      .update(batches)
+      .set({ trainerId: toStaffId })
+      .where(and(eq(batches.gymId, gymId), eq(batches.trainerId, fromStaffId)));
+    await tx
+      .update(gymClasses)
+      .set({ trainerId: toStaffId })
+      .where(and(eq(gymClasses.gymId, gymId), eq(gymClasses.trainerId, fromStaffId)));
+    return packs.length;
+  });
+}
+
 export async function addCommissionEntry(
   gymId: string,
   input: { staffId: string; source?: string; amount: number; month: string; notes?: string }
@@ -2185,7 +2344,7 @@ export async function runPayroll(
     const storeRows = await tx
       .select({
         userId: sales.createdBy,
-        amount: sql<number>`coalesce(sum(${saleItems.commissionAmount}), 0)::float8`,
+        amount: sql<number>`coalesce(sum(${saleItems.commissionAmount} * greatest(0, 1 - (${saleItems.returnedQty} / nullif(${saleItems.qty}, 0)))), 0)::float8`,
       })
       .from(saleItems)
       .innerJoin(sales, eq(sales.id, saleItems.saleId))
@@ -2391,9 +2550,9 @@ export async function recordSalaryPayment(
     paidOn: string;
     paidBy: string;
   }
-): Promise<void> {
+): Promise<{ staffId: string; amount: number }> {
   if (input.amount <= 0) throw new StaffHrError("Enter a payment amount");
-  await withTenant(gymId, async (tx) => {
+  return withTenant(gymId, async (tx) => {
     const [slip] = await tx
       .select()
       .from(payslips)
@@ -2427,7 +2586,12 @@ export async function recordSalaryPayment(
       .where(eq(payslips.id, slip.id));
 
     // Recover advances from this payout (oldest open advances first).
-    let left = toNum(slip.advanceRecovery);
+    // Prorate: sirf is payment ke hisse jitni recovery, aur payslip par
+    // remaining kam karo - warna partial payments par wahi advance baar-baar
+    // recover ho jaata hai.
+    const recoveryPlanned = toNum(slip.advanceRecovery);
+    const recoveryNow = round2(recoveryPlanned * (amount / due));
+    let left = recoveryNow;
     if (left > 0) {
       const open = await tx
         .select()
@@ -2449,7 +2613,15 @@ export async function recordSalaryPayment(
           .where(eq(staffAdvances.id, adv.id));
         left = round2(left - take);
       }
+      const recovered = round2(recoveryNow - left);
+      if (recovered > 0) {
+        await tx
+          .update(payslips)
+          .set({ advanceRecovery: String(round2(recoveryPlanned - recovered)), updatedAt: new Date() })
+          .where(eq(payslips.id, slip.id));
+      }
     }
+    return { staffId: slip.staffId, amount };
   });
 }
 
@@ -2460,6 +2632,89 @@ export type StaffActivityFilter = {
   to?: string;
   limit?: number;
 };
+
+export type PayslipPdfRecord = {
+  id: string;
+  userId: string;
+  staffName: string;
+  employeeId: string | null;
+  role: string;
+  month: string;
+  status: string;
+  baseSalary: number;
+  perDaySalary: number;
+  workingDays: number;
+  presentDays: number;
+  paidLeaveDays: number;
+  unpaidLeaveDays: number;
+  absentDays: number;
+  overtimeHours: number;
+  overtimePay: number;
+  ptEarnings: number;
+  commissionAmount: number;
+  bonus: number;
+  lateDeduction: number;
+  absentDeduction: number;
+  advanceRecovery: number;
+  otherDeduction: number;
+  gross: number;
+  deductions: number;
+  net: number;
+  paidAmount: number;
+};
+
+/** Payslip + employee identity for the PDF route (access checked by caller). */
+export async function getPayslipForPdf(
+  gymId: string,
+  payslipId: string
+): Promise<PayslipPdfRecord | null> {
+  return withTenant(gymId, async (tx) => {
+    const [row] = await tx
+      .select({
+        p: payslips,
+        staffName: users.name,
+        employeeId: staff.employeeId,
+        preset: staff.presetRole,
+        userId: users.id,
+      })
+      .from(payslips)
+      .innerJoin(staff, eq(staff.id, payslips.staffId))
+      .innerJoin(users, eq(users.id, staff.userId))
+      .where(and(eq(payslips.id, payslipId), eq(payslips.gymId, gymId)))
+      .limit(1);
+    if (!row) return null;
+    const p = row.p;
+    return {
+      id: p.id,
+      userId: row.userId,
+      staffName: row.staffName,
+      employeeId: row.employeeId,
+      role: row.preset,
+      month: p.month,
+      status: p.status,
+      baseSalary: toNum(p.baseSalary),
+      perDaySalary: toNum(p.perDaySalary),
+      workingDays: p.workingDays,
+      presentDays: toNum(p.presentDays),
+      paidLeaveDays: toNum(p.paidLeaveDays),
+      unpaidLeaveDays: toNum(p.unpaidLeaveDays),
+      absentDays: toNum(p.absentDays),
+      overtimeHours: toNum(p.overtimeHours),
+      overtimePay: toNum(p.overtimePay),
+      ptEarnings: toNum(p.ptEarnings),
+      commissionAmount: toNum(p.commissionAmount),
+      bonus: toNum(p.bonus),
+      lateDeduction: toNum(p.lateDeduction),
+      absentDeduction: toNum(p.absentDeduction),
+      advanceRecovery: toNum(p.advanceRecovery),
+      otherDeduction: toNum(p.otherDeduction),
+      gross: toNum(p.gross),
+      deductions: toNum(p.deductions),
+      net: toNum(p.net),
+      paidAmount: toNum(p.paidAmount),
+    };
+  });
+}
 
 export async function listStaffActivity(
   gymId: string,

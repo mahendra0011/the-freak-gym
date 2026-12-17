@@ -4,6 +4,7 @@ import { requireStaff } from "@/lib/auth/session";
 import { isDbConfigured } from "@/lib/db/client";
 import { listNotifications, type NotificationRow } from "@/lib/os/notifications";
 import NotificationsPanel from "@/components/os/member/NotificationsPanel";
+import PushToggle from "@/components/os/member/PushToggle";
 
 export const dynamic = "force-dynamic";
 
@@ -38,6 +39,16 @@ export default async function OwnerNotificationsPage() {
           <AlertTriangle className="h-3.5 w-3.5" />
           Needs Attention
         </Link>
+      </div>
+
+      <div className="rounded-2xl border border-os-line bg-os-surface p-4">
+        <p className="text-[12px] font-semibold text-os-text">Push notifications</p>
+        <p className="mt-0.5 text-[11.5px] text-os-muted">
+          Android / browser par alerts paane ke liye ON karo — join requests, enquiries, leave, salary aur payments.
+        </p>
+        <div className="mt-2">
+          <PushToggle />
+        </div>
       </div>
 
       <NotificationsPanel rows={rows} />

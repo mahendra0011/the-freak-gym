@@ -41,7 +41,11 @@ import ThemeToggle from "@/components/os/ThemeToggle";
 type SearchHit = { id: string; name: string; phone: string | null; memberCode: string };
 
 function isActive(pathname: string, href: string) {
-  return href === "/owner" ? pathname === "/owner" : pathname.startsWith(href);
+  if (href.includes("#")) return false;
+  const cleanHref = href.split("?")[0];
+  return cleanHref === "/owner" || cleanHref === "/owner/store"
+    ? pathname === cleanHref
+    : pathname.startsWith(cleanHref);
 }
 
 export default function OwnerShell({
@@ -65,7 +69,25 @@ export default function OwnerShell({
   const router = useRouter();
 
   const [collapsed, setCollapsed] = useState(false);
-  const [sidebarMode, setSidebarMode] = useState<"gym" | "store" | "staff">("gym");
+  const [sidebarMode, setSidebarMode] = useState<"gym" | "store" | "staff">(() => {
+    if (pathname.startsWith("/owner/store")) return "store";
+    if (pathname.startsWith("/owner/staff")) return "staff";
+    return "gym";
+  });
+
+  useEffect(() => {
+    if (pathname.startsWith("/owner/store")) {
+      setSidebarMode("store");
+    } else if (pathname.startsWith("/owner/staff")) {
+      setSidebarMode("staff");
+    } else if (
+      !pathname.startsWith("/owner/attendance") &&
+      !pathname.startsWith("/owner/pt") &&
+      !pathname.startsWith("/owner/audit")
+    ) {
+      setSidebarMode("gym");
+    }
+  }, [pathname]);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
   const [branchOpen, setBranchOpen] = useState(false);
@@ -334,7 +356,7 @@ export default function OwnerShell({
                     items: [
                       { href: "/owner/staff", label: "Staff Directory", icon: Users },
                       { href: "/owner/attendance?tab=staff", label: "Attendance & Shifts", icon: CalendarCheck },
-                      { href: "/owner/staff", label: "Payroll & Advances", icon: Wallet },
+                      { href: "/owner/staff#payroll", label: "Payroll & Advances", icon: Wallet },
                       { href: "/owner/pt", label: "Trainers & PT", icon: Dumbbell },
                       { href: "/owner/audit", label: "Staff Activity Log", icon: FileText },
                     ],
@@ -392,7 +414,7 @@ export default function OwnerShell({
                       )}
                     </Link>
                   );
-                  return <div key={href}>{row}</div>;
+                  return <div key={`${label}:${href}`}>{row}</div>;
                 })}
               </div>
             </div>

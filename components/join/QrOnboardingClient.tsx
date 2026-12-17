@@ -36,12 +36,14 @@ export default function QrOnboardingClient({
   initialMode = "landing",
   qrSource = "qr",
   gymName,
+  gymAddress,
   upiId,
   plans,
 }: {
   initialMode?: "landing" | "join" | "enquiry";
   qrSource?: string;
   gymName: string;
+  gymAddress: string;
   upiId: string;
   plans: JoinPlanOption[];
 }) {
@@ -179,9 +181,10 @@ export default function QrOnboardingClient({
           message: eqMsg.trim(),
         }),
       });
-      const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; errors?: Record<string, string[]> };
       if (!res.ok || !json.ok) {
-        setEqError(json.error ?? "Please check your name & 10-digit phone.");
+        const firstFieldError = json.errors ? Object.values(json.errors).flat()[0] : undefined;
+        setEqError(json.error ?? firstFieldError ?? "Please check your name & 10-digit phone.");
       } else {
         setEqDone(true);
       }
@@ -197,6 +200,11 @@ export default function QrOnboardingClient({
       setJoinError("File must be under 4 MB.");
       return;
     }
+    if (!file.type.startsWith("image/") && file.type !== "application/pdf") {
+      setJoinError("Sirf image (JPG/PNG) ya PDF upload karein.");
+      return;
+    }
+    setJoinError(null);
     const reader = new FileReader();
     reader.onload = () => setProofDataUrl(String(reader.result));
     reader.readAsDataURL(file);
@@ -267,19 +275,19 @@ export default function QrOnboardingClient({
             </span>
             <div>
               <h1 className="font-display text-lg tracking-wide text-white uppercase">{gymName}</h1>
-              <p className="text-[11px] text-white/45">3rd Floor above Woodland Showroom, Sadar, Jabalpur</p>
+              <p className="text-[11px] text-white/45">{gymAddress}</p>
             </div>
           </Link>
-          <div className="flex items-center gap-2">
+          <div className="flex w-full items-center gap-2 sm:w-auto">
             <Link
               href="/join/status"
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/12 bg-white/[0.04] px-3 text-xs font-medium text-white/80 hover:text-white"
+              className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl border border-white/12 bg-white/[0.04] px-3 text-xs font-medium text-white/80 hover:text-white sm:flex-none"
             >
               <Search className="h-3.5 w-3.5" /> Track Status
             </Link>
             <Link
               href="/auth"
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#0a8cff] px-3.5 text-xs font-semibold text-white hover:bg-[#0a8cff]/90"
+              className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0a8cff] px-3.5 text-xs font-semibold text-white hover:bg-[#0a8cff]/90 sm:flex-none"
             >
               <LogIn className="h-3.5 w-3.5" /> Login
             </Link>
@@ -287,7 +295,7 @@ export default function QrOnboardingClient({
         </header>
 
         {/* Mode Switcher */}
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <button
             type="button"
             onClick={() => setMode("join")}
@@ -360,7 +368,7 @@ export default function QrOnboardingClient({
                   </div>
                   <div>
                     <label className="mb-1 block text-xs text-white/70">Phone *</label>
-                    <input className={INPUT_CLASS} required maxLength={10} inputMode="numeric" placeholder="9876543210" value={eqPhone} onChange={(e) => setEqPhone(e.target.value)} />
+                    <input className={INPUT_CLASS} required maxLength={10} inputMode="numeric" pattern="[6-9][0-9]{9}" title="10-digit Indian mobile number (6-9 se shuru)" placeholder="9876543210" value={eqPhone} onChange={(e) => setEqPhone(e.target.value)} />
                   </div>
                   <div>
                     <label className="mb-1 block text-xs text-white/70">Email (optional)</label>
@@ -502,7 +510,7 @@ export default function QrOnboardingClient({
                 </div>
                 <label className="flex items-start gap-2.5 rounded-xl border border-white/10 bg-white/[0.02] p-3 text-xs text-white/65">
                   <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#0a8cff]" />
-                  <span>I declare I am physically fit to train and agree to THE FREAK GYM terms &amp; health disclaimer.</span>
+                  <span>I declare I am physically fit to train and agree to {gymName} terms &amp; health disclaimer.</span>
                 </label>
                 {joinError && <p className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">{joinError}</p>}
                 <button
@@ -610,7 +618,7 @@ export default function QrOnboardingClient({
                       {qrPngUrl && (
                         <a
                           href={qrPngUrl}
-                          download="the-freak-gym-upi-qr.png"
+                          download={`${gymName.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-upi-qr.png`}
                           className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-white/[0.06] px-3 py-1.5 text-xs font-semibold text-white"
                         >
                           <Download className="h-3.5 w-3.5" /> Download QR
@@ -653,10 +661,14 @@ export default function QrOnboardingClient({
                     <label className="mb-1 block text-xs text-white/70">Upload Receipt / Screenshot *</label>
                     <label className="flex h-10 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-[#0a8cff]/50 bg-[#0a8cff]/10 px-3 text-xs font-semibold text-[#7cc4ff]">
                       <Upload className="h-3.5 w-3.5" />
-                      {proofDataUrl ? "Screenshot attached ✓" : "Upload Screenshot (JPG/PNG)"}
+                      {proofDataUrl
+                        ? proofDataUrl.startsWith("data:application/pdf")
+                          ? "PDF attached ✓"
+                          : "Screenshot attached ✓"
+                        : "Upload Screenshot / PDF (JPG/PNG/PDF)"}
                       <input
                         type="file"
-                        accept="image/*"
+                        accept="image/*,application/pdf"
                         className="hidden"
                         onChange={(e) => {
                           const f = e.target.files?.[0];

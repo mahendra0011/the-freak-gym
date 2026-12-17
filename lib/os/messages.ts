@@ -54,6 +54,32 @@ export async function createTemplate(
   });
 }
 
+export async function updateTemplate(
+  gymId: string,
+  id: string,
+  input: { channel: Channel; name: string; body: string; approvalStatus: string }
+): Promise<void> {
+  await withTenant(gymId, async (tx) => {
+    await tx
+      .update(messageTemplates)
+      .set({
+        channel: input.channel,
+        name: input.name.trim(),
+        body: input.body.trim(),
+        approvalStatus: input.approvalStatus,
+      })
+      .where(and(eq(messageTemplates.id, id), eq(messageTemplates.gymId, gymId)));
+  });
+}
+
+export async function deleteTemplate(gymId: string, id: string): Promise<void> {
+  await withTenant(gymId, async (tx) => {
+    await tx
+      .delete(messageTemplates)
+      .where(and(eq(messageTemplates.id, id), eq(messageTemplates.gymId, gymId)));
+  });
+}
+
 export async function listMessageLogs(gymId: string): Promise<LogRow[]> {
   return withTenant(gymId, async (tx) => {
     const rows = await tx

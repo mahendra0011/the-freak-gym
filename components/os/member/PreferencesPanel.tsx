@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { Check, Loader2, Trash2 } from "lucide-react";
 import {
   requestAccountDeletionAction,
@@ -15,6 +16,7 @@ export default function PreferencesPanel({
   initialWeightUnit: "kg" | "lb";
   initialLanguage: "en" | "hi" | "hinglish" | "pa" | "mr" | "gu" | "ta";
 }) {
+  const router = useRouter();
   const [weightUnit, setWeightUnit] = useState<"kg" | "lb">(initialWeightUnit);
   const [language, setLanguage] = useState<"en" | "hi" | "hinglish" | "pa" | "mr" | "gu" | "ta">(initialLanguage);
   const [saved, setSaved] = useState(false);
@@ -27,8 +29,10 @@ export default function PreferencesPanel({
     setSaved(false);
     startTransition(async () => {
       const res = await updatePreferencesAction({ weightUnit, language });
-      if (res.ok) setSaved(true);
-      else setError(res.error ?? "Save failed");
+      if (res.ok) {
+        setSaved(true);
+        router.refresh();
+      } else setError(res.error ?? "Save failed");
     });
   };
 

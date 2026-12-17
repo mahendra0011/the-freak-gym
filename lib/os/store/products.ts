@@ -194,6 +194,8 @@ export type ProductListRow = {
   variantCount: number;
   /** Primary (first) product image URL, used by cards. */
   imageUrl: string | null;
+  /** Ordered image URLs (index 0 = Main image, index 1..3 = up to 3 sub-images). */
+  imageUrls: string[];
   /** Earliest expiry among in-stock batches (FEFO), ISO date or null. */
   earliestExpiry: string | null;
   earliestBatchNo: string | null;
@@ -297,6 +299,7 @@ function mapProduct(r: RawProductRow, hasVariants = false, variantCount = 0): Pr
     hasVariants,
     variantCount,
     imageUrl: null,
+    imageUrls: [],
     earliestExpiry: null,
     earliestBatchNo: null,
     cardVariants: [],
@@ -382,8 +385,12 @@ export async function listProducts(gymId: string, opts: ProductFilter = {}, tx?:
         ])
       : [[], [], [], []];
     const countMap = new Map(counts.map((c) => [c.productId, Number(c.c)]));
-    const imageMap = new Map<string, string>();
-    for (const img of images) if (!imageMap.has(img.productId)) imageMap.set(img.productId, img.url);
+    const imagesMap = new Map<string, string[]>();
+    for (const img of images) {
+      const list = imagesMap.get(img.productId) ?? [];
+      list.push(img.url);
+      imagesMap.set(img.productId, list);
+    }
     const expiryMap = new Map<string, { expiryDate: string; batchNo: string | null }>();
     for (const b of batches) {
       if (b.expiryDate && !expiryMap.has(b.productId)) expiryMap.set(b.productId, { expiryDate: b.expiryDate, batchNo: b.batchNo });
@@ -408,9 +415,11 @@ export async function listProducts(gymId: string, opts: ProductFilter = {}, tx?:
     return rows.map((r) => {
       const count = countMap.get(r.id) ?? 0;
       const expiry = expiryMap.get(r.id);
+      const imgs = imagesMap.get(r.id) ?? [];
       return {
         ...mapProduct(r as RawProductRow, count > 0, count),
-        imageUrl: imageMap.get(r.id) ?? null,
+        imageUrl: imgs[0] ?? null,
+        imageUrls: imgs,
         earliestExpiry: expiry?.expiryDate ?? null,
         earliestBatchNo: expiry?.batchNo ?? null,
         cardVariants: variantMap.get(r.id) ?? [],
@@ -489,6 +498,7 @@ export async function getProduct(gymId: string, id: string, tx?: Db): Promise<Pr
       images: images.map((i) => ({ id: i.id, url: i.url, sortOrder: i.sortOrder })),
       variants: vRows,
       imageUrl: images[0]?.url ?? null,
+      imageUrls: images.map((i) => i.url),
       earliestExpiry: expiryBatch[0]?.expiryDate ?? null,
       earliestBatchNo: expiryBatch[0]?.batchNo ?? null,
       cardVariants,
@@ -974,10 +984,31 @@ export async function duplicateProduct(gymId: string, actorId: string, id: strin
     allowNegativeStock: src.allowNegativeStock,
     maxDiscount: src.maxDiscount,
     trainerCommission: src.trainerCommission,
+    memberPrice: src.memberPrice,
+    goalTags: src.goalTags,
+    foodType: src.foodType,
+    servingsPerContainer: src.servingsPerContainer,
+    keyInfo: src.keyInfo,
+    isBestSeller: src.isBestSeller,
+    isAuthentic: src.isAuthentic,
+    isCombo: src.isCombo,
+    verifyUrl: src.verifyUrl,
     showInMemberApp: src.showInMemberApp,
     isFreeWithPlan: src.isFreeWithPlan,
     status: "inactive",
     images: src.images.map((i) => i.url),
+    variants: src.variants
+      .filter((v) => v.isActive)
+      .map((v) => ({
+        name: v.name,
+        attributesJson: v.attributesJson,
+        mrp: v.mrp,
+        price: v.price,
+        costPrice: v.costPrice,
+        stock: 0,
+        reorderLevel: v.reorderLevel,
+        isActive: true,
+      })),
   });
 }
 

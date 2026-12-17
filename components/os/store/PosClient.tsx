@@ -43,6 +43,7 @@ function toCatalogItem(p: ProductDetail, includeCost: boolean): PosCatalogItem {
     categoryName: p.categoryName,
     brandName: p.brandName,
     imageUrl: p.imageUrl,
+    imageUrls: p.imageUrls,
     keyInfo: p.keyInfo,
     foodType: p.foodType,
     goalTags: p.goalTags,
@@ -66,6 +67,7 @@ function toCardData(p: PosCatalogItem): ProductCardData {
     brandName: p.brandName,
     categoryName: p.categoryName,
     imageUrl: p.imageUrl,
+    imageUrls: p.imageUrls,
     keyInfo: p.keyInfo,
     price: p.price,
     mrp: p.mrp,
@@ -185,6 +187,7 @@ export default function PosClient({
   settings,
   actor,
   customerId: initialCustomerId,
+  productId: initialProductId,
   canDiscount,
   canCost = false,
   canEdit = false,
@@ -194,6 +197,7 @@ export default function PosClient({
   settings: Settings;
   actor: { role: "owner" | "staff"; discountLimit: number };
   customerId?: string | null;
+  productId?: string | null;
   canDiscount: boolean;
   canCost?: boolean;
   canEdit?: boolean;
@@ -285,6 +289,23 @@ export default function PosClient({
       cancel = true;
     };
   }, [initialCustomerId]);
+
+  // pre-add product from query param (e.g. from Products page "Add to bill")
+  const preaddedProductRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!initialProductId || preaddedProductRef.current === initialProductId) return;
+    const found = initialCatalog.find((p) => p.id === initialProductId);
+    if (!found) return;
+    preaddedProductRef.current = initialProductId;
+    if (found.variants.length > 1) {
+      setVariantPick(found);
+    } else if (found.variants.length === 1) {
+      addProduct(found, found.variants[0]);
+    } else {
+      addProduct(found);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialProductId, initialCatalog]);
 
   // credit notes for selected customer
   useEffect(() => {
@@ -586,6 +607,7 @@ export default function PosClient({
 
   async function shareSale(channel: "whatsapp" | "sms") {
     if (!lastSale) return;
+    const w = window.open("", "_blank");
     r.setError(null);
     try {
       const res = await fetch(`/api/v1/store/sales/${lastSale.id}/share`, {
@@ -595,8 +617,10 @@ export default function PosClient({
       });
       const payload = (await res.json()) as { data?: { link?: string }; message?: string };
       if (!res.ok || !payload.data?.link) throw new Error(payload.message || "Share link ban nahi paya");
-      window.open(payload.data.link, "_blank");
+      if (w) w.location.href = payload.data.link;
+      else window.open(payload.data.link, "_blank");
     } catch (e) {
+      w?.close();
       r.setError(e instanceof Error ? e.message : "Share nahi hua");
     }
   }
@@ -639,7 +663,7 @@ export default function PosClient({
       billDiscValue,
       notes,
     };
-    await r.run(
+    const saved = await r.run(
       () =>
         saveHeldBillAction({
           label: holdLabel.trim() || customer?.name || walkName.trim() || walkPhone.trim() || `Bill ${new Date().toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}`,
@@ -648,6 +672,8 @@ export default function PosClient({
         }),
       { success: "Bill hold ho gaya", refresh: false, onOk: () => setHoldLabel("") }
     );
+    // Hold fail hua (DB/offline) to cart mat udaao.
+    if (saved === null) return;
     const res = await listHeldBillsAction();
     if (res.ok) setHeld(res.data);
     setLines([]);
@@ -668,6 +694,11 @@ export default function PosClient({
     setBillDiscValue(c.billDiscValue ?? "");
     setNotes(c.notes ?? "");
     setHeldOpen(false);
+    // Resume = consume: held bill delete karo warna wahi bill dobara bill ho sakti hai.
+    void (async () => {
+      const res = await deleteHeldBillAction(h.id);
+      if (res.ok) setHeld((prev) => prev.filter((x) => x.id !== h.id));
+    })();
   }
 
   async function openHeld() {

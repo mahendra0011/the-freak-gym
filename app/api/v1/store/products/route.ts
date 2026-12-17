@@ -56,6 +56,10 @@ export async function POST(req: Request) {
     if (!parsed.body.name || typeof parsed.body.name !== "string") {
       return apiError(422, "VALIDATION_ERROR", "Product name required");
     }
+    if (!canDo(ctx, "store.cost.view")) {
+      delete (parsed.body as Record<string, unknown>).costPrice;
+      delete (parsed.body as Record<string, unknown>).avgCost;
+    }
     const res = await createProduct(ctx.gymId, ctx.user.id, parsed.body);
     return okJson(res, 201);
   } catch (e) {

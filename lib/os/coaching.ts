@@ -1152,15 +1152,13 @@ export async function logWorkoutSet(
     const seed = EXERCISES_SEED.find(
       (e) => e.name.toLowerCase() === input.exerciseName.trim().toLowerCase()
     );
-    let exerciseId: string | null = null;
-    if (seed) {
-      const [row] = await tx
-        .select({ id: exercises.id })
-        .from(exercises)
-        .where(eq(exercises.name, seed.name))
-        .limit(1);
-      exerciseId = row?.id ?? null;
-    }
+    const targetName = seed?.name ?? input.exerciseName.trim();
+    const [row] = await tx
+      .select({ id: exercises.id })
+      .from(exercises)
+      .where(ilike(exercises.name, targetName))
+      .limit(1);
+    const exerciseId: string | null = row?.id ?? null;
 
     const today = todayIST();
     let [session] = await tx

@@ -33,11 +33,11 @@ const joinSchema = z.object({
   paymentApp: z.string().optional(),
   proofDataUrl: z
     .string()
-    .max(5_500_000)
+    .max(6_000_000)
     .optional(),
   qrSource: z.string().max(60).optional(),
   consent: z.boolean().refine((v) => v, "Consent is required"),
-  website: z.string().max(0).optional(), // honeypot
+  website: z.string().optional(), // honeypot (filled = bot)
 });
 
 async function uploadToCloudinaryIfConfigured(dataUrl: string): Promise<string | null> {
@@ -57,7 +57,7 @@ async function uploadToCloudinaryIfConfigured(dataUrl: string): Promise<string |
     form.set("timestamp", String(timestamp));
     form.set("folder", folder);
     form.set("signature", signature);
-    const res = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, {
+    const res = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/${dataUrl.startsWith("data:application/pdf") ? "raw" : "image"}/upload`, {
       method: "POST",
       body: form,
       signal: AbortSignal.timeout(15000),
@@ -72,7 +72,7 @@ async function uploadToCloudinaryIfConfigured(dataUrl: string): Promise<string |
 
 export async function POST(req: Request) {
   try {
-    if (rateLimited(`public-join:${clientKey(req)}`, 5, 10 * 60_000)) {
+    if (rateLimited(`public-join:${clientKey(req)}`, 15, 10 * 60_000)) {
       return NextResponse.json({ ok: false, error: "Bahut zyada requests. 10 minute baad try karein." }, { status: 429 });
     }
     const body = await req.json();
@@ -104,6 +104,28 @@ export async function POST(req: Request) {
     const d = parsed.data;
     const normEmail = d.email.trim().toLowerCase();
 
+    // Real plan id bheja hai to plan exist + active hona chahiye (retired plan
+    // par payment lena band). Static fallback ids ("monthly" etc.) allowed hain.
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(d.planId)) {
+      const [planOk] = await db
+        .select({ id: membershipPlans.id })
+        .from(membershipPlans)
+        .where(
+          and(
+            eq(membershipPlans.id, d.planId),
+            eq(membershipPlans.gymId, gym.id),
+            eq(membershipPlans.active, true)
+          )
+        )
+        .limit(1);
+      if (!planOk) {
+        return NextResponse.json(
+          { ok: false, error: "Selected plan is no longer available. Please choose another plan." },
+          { status: 422 }
+        );
+      }
+    }
+
     // Duplicate phone: block normal users, but let an existing QR application that
     // needs correction (or is payment-pending) resubmit without creating a new one.
     const [existingUser] = await db.select({ id: users.id }).from(users).where(eq(users.phone, d.phone)).limit(1);
@@ -115,7 +137,12 @@ export async function POST(req: Request) {
         .where(and(eq(members.gymId, gym.id), eq(members.userId, existingUser.id)))
         .limit(1);
       const cf = (m?.customFieldsJson as Record<string, string> | null) ?? {};
-      if (m && (cf.applicationStatus === "need_correction" || cf.applicationStatus === "payment_pending")) {
+      if (
+        m &&
+        (cf.applicationStatus === "need_correction" ||
+          cf.applicationStatus === "payment_pending" ||
+          cf.applicationStatus === "rejected")
+      ) {
         resubmit = { memberId: m.id, userId: existingUser.id, appNo: cf.appNo || m.id.slice(0, 8), cf };
       } else {
         return NextResponse.json(
@@ -157,7 +184,14 @@ export async function POST(req: Request) {
     }
 
     let proofUrl: string | null = null;
-    if (d.proofDataUrl && /^data:image\/(png|jpeg|webp|avif);base64,/i.test(d.proofDataUrl)) {
+    if (d.proofDataUrl) {
+      // UI "attached ✓" dikha sakta hai, isliye silently drop mat karo.
+      if (!/^data:(image\/(png|jpeg|webp|avif)|application\/pdf);base64,/i.test(d.proofDataUrl)) {
+        return NextResponse.json(
+          { ok: false, error: "Payment proof image (PNG/JPEG/WebP) ya PDF hona chahiye. Kripya dobara upload karein." },
+          { status: 400 }
+        );
+      }
       proofUrl = (await uploadToCloudinaryIfConfigured(d.proofDataUrl)) ?? d.proofDataUrl;
     }
 
@@ -165,14 +199,30 @@ export async function POST(req: Request) {
     const rs = resubmit;
     if (rs) {
       await withTenant(gym.id, async (tx) => {
-        await tx.update(users).set({ name: d.name.trim(), email: normEmail }).where(eq(users.id, rs.userId));
+        await tx
+          .update(users)
+          .set({ name: d.name.trim(), email: normEmail, dob: d.dob, gender: d.gender })
+          .where(eq(users.id, rs.userId));
         await tx
           .update(members)
           .set({
+            // Rejected application "blocked" hoti hai - resubmission pending queue me wapas aani chahiye.
+            status: "trial",
+            emergencyContactJson: {
+              name: d.emergencyName.trim(),
+              phone: d.emergencyPhone,
+              relation: d.emergencyRelation?.trim() || "Family",
+            },
+            medicalFlagsJson: { conditions: d.medicalNotes?.trim() || "" },
             customFieldsJson: {
               ...rs.cf,
               applicationStatus: "pending_approval",
               correctionNote: "",
+              rejectionReason: "",
+              trainingType: d.goal,
+              address: d.address.trim(),
+              bloodGroup: d.bloodGroup ?? "",
+              timing: d.timing ?? "",
               joinPlanId: d.planId,
               joinPlanName: d.planName ?? rs.cf.joinPlanName ?? "Membership Plan",
               startDate: d.startDate || todayIST(),
@@ -190,6 +240,12 @@ export async function POST(req: Request) {
           })
           .where(eq(members.id, rs.memberId));
       });
+      try {
+        const { notifyGymTeam } = await import("@/lib/os/notifications");
+        await notifyGymTeam(gym.id, { title: "Membership application resubmitted", body: `${d.name.trim()} · correction ke baad review ke liye` });
+      } catch {
+        /* notification best-effort */
+      }
       return NextResponse.json({ ok: true, appNo: rs.appNo, resubmitted: true });
     }
 
@@ -274,6 +330,12 @@ export async function POST(req: Request) {
       return { memberId: createdMember.id, appNo };
     });
 
+    try {
+      const { notifyGymTeam } = await import("@/lib/os/notifications");
+      await notifyGymTeam(gym.id, { title: "New membership request", body: `${d.name.trim()} · ₹${d.paidAmount} paid · approval pending` });
+    } catch {
+      /* notification best-effort */
+    }
     return NextResponse.json({ ok: true, ...result });
   } catch (err) {
     console.error("[public/join] failed", err);

@@ -6,9 +6,11 @@ import { requirePermission, requireStaff } from "@/lib/auth/session";
 import { isDbConfigured } from "@/lib/db/client";
 import {
   createTemplate,
+  deleteTemplate,
   MessageError,
   queueBroadcast,
   topUpCredits,
+  updateTemplate,
   type Channel,
 } from "@/lib/os/messages";
 
@@ -52,6 +54,56 @@ export async function createTemplateAction(input: {
     return { ok: true };
   } catch {
     return { ok: false, error: "Template could not be saved. Please try again" };
+  }
+}
+
+export async function updateTemplateAction(
+  id: string,
+  input: { channel: string; name: string; body: string; approvalStatus?: string }
+): Promise<Result> {
+  const user = await requirePermission("crm.manage");
+  if (!user.gymId) return { ok: false, error: "No gym is assigned to this account" };
+  if (!isDbConfigured()) return { ok: false, error: "Database is not configured yet. Please try again later." };
+  if (!z.string().uuid().safeParse(id).success) return { ok: false, error: "Invalid template id" };
+
+  const parsed = z
+    .object({
+      channel: z.enum(CHANNELS),
+      name: z.string().min(2, "Enter the template name"),
+      body: z.string().min(5, "Enter the message body"),
+      approvalStatus: z.enum(["draft", "approved"]).default("draft"),
+    })
+    .safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Please check the form and try again" };
+  }
+
+  try {
+    await updateTemplate(user.gymId, id, {
+      channel: parsed.data.channel as Channel,
+      name: parsed.data.name,
+      body: parsed.data.body,
+      approvalStatus: user.role === "owner" ? parsed.data.approvalStatus : "draft",
+    });
+    revalidatePath("/owner/messages");
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "Template could not be updated. Please try again" };
+  }
+}
+
+export async function deleteTemplateAction(id: string): Promise<Result> {
+  const user = await requirePermission("crm.manage");
+  if (!user.gymId) return { ok: false, error: "No gym is assigned to this account" };
+  if (!isDbConfigured()) return { ok: false, error: "Database is not configured yet. Please try again later." };
+  if (!z.string().uuid().safeParse(id).success) return { ok: false, error: "Invalid template id" };
+
+  try {
+    await deleteTemplate(user.gymId, id);
+    revalidatePath("/owner/messages");
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "Template could not be deleted. Please try again" };
   }
 }
 

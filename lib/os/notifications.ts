@@ -1,6 +1,6 @@
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, or, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
-import { chatThreads, members, notifications } from "@/lib/db/schema";
+import { chatThreads, invoices, members, notifications, staff, users } from "@/lib/db/schema";
 
 export type NotificationRow = {
   id: string;
@@ -81,8 +81,76 @@ export async function createNotification(input: {
   }
 }
 
-/** Notify the member side of a chat thread that a gym reply arrived. */
-export async function notifyMemberOfReply(
+/** Notify every owner + manager user of a gym (in-app + best-effort push). */
+export async function notifyGymTeam(
+  gymId: string,
+  input: { title: string; body?: string | null; url?: string }
+): Promise<void> {
+  const db = getDb();
+  if (!db) return;
+  const rows = await db
+    .select({ id: users.id })
+    .from(users)
+    .leftJoin(staff, eq(staff.userId, users.id))
+    .where(and(eq(users.gymId, gymId), eq(users.isActive, true), or(eq(users.role, "owner"), eq(staff.presetRole, "manager"))));
+  const ids = [...new Set(rows.map((r) => r.id))];
+  for (const userId of ids) {
+    await createNotification({ gymId, userId, title: input.title, body: input.body ?? null, url: input.url ?? "/owner/notifications" });
+  }
+}
+
+/** Notify the user account behind a staff row (leave decision, salary paid...). */
+export async function notifyStaffUser(
+  gymId: string,
+  staffId: string,
+  input: { title: string; body?: string | null; url?: string }
+): Promise<void> {
+  const db = getDb();
+  if (!db) return;
+  const [row] = await db
+    .select({ userId: staff.userId })
+    .from(staff)
+    .where(and(eq(staff.id, staffId), eq(staff.gymId, gymId)))
+    .limit(1);
+  if (!row?.userId) return;
+  await createNotification({ gymId, userId: row.userId, title: input.title, body: input.body ?? null, url: input.url ?? "/owner/notifications" });
+}
+
+/** Notify the user account behind a member row (invoice paid, plan approved...). */
+export async function notifyMemberUser(
+  gymId: string,
+  memberId: string,
+  input: { title: string; body?: string | null; url?: string }
+): Promise<void> {
+  const db = getDb();
+  if (!db) return;
+  const [row] = await db
+    .select({ userId: members.userId })
+    .from(members)
+    .where(and(eq(members.id, memberId), eq(members.gymId, gymId), isNull(members.deletedAt)))
+    .limit(1);
+  if (!row?.userId) return;
+  await createNotification({ gymId, userId: row.userId, title: input.title, body: input.body ?? null, url: input.url ?? "/member/notifications" });
+}
+
+/** Notify the member behind a membership invoice (payment received, refund...). */
+export async function notifyInvoiceMember(
+  gymId: string,
+  invoiceId: string,
+  input: { title: string; body?: string | null; url?: string }
+): Promise<void> {
+  const db = getDb();
+  if (!db) return;
+  const [row] = await db
+    .select({ memberId: invoices.memberId })
+    .from(invoices)
+    .where(and(eq(invoices.id, invoiceId), eq(invoices.gymId, gymId)))
+    .limit(1);
+  if (!row?.memberId) return;
+  await notifyMemberUser(gymId, row.memberId, input);
+}
+
+/** Notify the member side of a chat thread that a gym reply arrived. */export async function notifyMemberOfReply(
   gymId: string,
   threadId: string,
   preview: string

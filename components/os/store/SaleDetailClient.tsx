@@ -162,6 +162,8 @@ export default function SaleDetailClient({
   }
 
   async function share(channel: "whatsapp" | "sms") {
+    // Popup blocker se bachne ke liye window pehle kholo (user gesture ke andar).
+    const w = window.open("", "_blank");
     setSharing(channel);
     r.setError(null);
     try {
@@ -172,9 +174,11 @@ export default function SaleDetailClient({
       });
       const payload = (await res.json()) as { data?: { link?: string }; message?: string };
       if (!res.ok || !payload.data?.link) throw new Error(payload.message || "Share link ban nahi paya");
-      window.open(payload.data.link, "_blank");
+      if (w) w.location.href = payload.data.link;
+      else window.open(payload.data.link, "_blank");
       setShareOpen(false);
     } catch (e) {
+      w?.close();
       r.setError(e instanceof Error ? e.message : "Share nahi hua");
     } finally {
       setSharing(null);

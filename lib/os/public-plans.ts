@@ -1,4 +1,4 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { gyms, membershipPlans } from "@/lib/db/schema";
 import { plans as staticPlans, type Plan } from "@/data/plans";
@@ -55,7 +55,7 @@ export async function getPublicPlans(): Promise<{
         sortOrder: membershipPlans.sortOrder,
       })
       .from(membershipPlans)
-      .where(eq(membershipPlans.gymId, gym.id))
+      .where(and(eq(membershipPlans.gymId, gym.id), eq(membershipPlans.active, true)))
       .orderBy(asc(membershipPlans.sortOrder));
 
     const usable = rows.filter(

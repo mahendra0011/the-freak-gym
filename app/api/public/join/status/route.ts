@@ -1,9 +1,13 @@
 import { NextResponse } from "next/server";
-import { asc, eq, or, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, or, sql } from "drizzle-orm";
+import { clientKey, rateLimited } from "@/lib/auth/rate-limit";
 import { getDb } from "@/lib/db/client";
 import { gyms, members, users } from "@/lib/db/schema";
 
 export async function GET(req: Request) {
+  if (rateLimited(`public-status:${clientKey(req)}`, 30, 10 * 60_000)) {
+    return NextResponse.json({ ok: false, error: "Bahut zyada requests. 10 minute baad try karein." }, { status: 429 });
+  }
   const { searchParams } = new URL(req.url);
   const q = searchParams.get("q")?.trim();
   if (!q || q.length < 4) {
@@ -32,10 +36,14 @@ export async function GET(req: Request) {
     .from(members)
     .innerJoin(users, eq(users.id, members.userId))
     .where(
-      or(
-        eq(users.phone, q.replace(/\D/g, "").slice(-10)),
-        sql`lower(${members.memberCode}) = lower(${q})`,
-        sql`lower(${members.customFieldsJson}->>'appNo') = lower(${q})`
+      and(
+        eq(members.gymId, gym.id),
+        isNull(members.deletedAt),
+        or(
+          eq(users.phone, q.replace(/\D/g, "").slice(-10)),
+          sql`lower(${members.memberCode}) = lower(${q})`,
+          sql`lower(${members.customFieldsJson}->>'appNo') = lower(${q})`
+        )
       )
     )
     .limit(1);

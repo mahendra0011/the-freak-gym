@@ -582,7 +582,9 @@ export async function createPurchase(
         await tx.update(productVariants).set(patchV).where(eq(productVariants.id, l.variantId));
       }
       const fresh = (await tx.select().from(products).where(eq(products.id, l.productId)).limit(1))[0] ?? p;
-      const oldStock = toNum(fresh.stock);
+      // applyStockChange ke baad fresh.stock me totalUnits already jud chuka hai -
+      // weighted average ke liye receipt se pehle wala stock chahiye.
+      const oldStock = Math.max(0, toNum(fresh.stock) - totalUnits);
       const oldAvg = toNum(fresh.avgCost) || toNum(fresh.costPrice);
       const newAvg = oldStock + totalUnits > 0 ? (oldStock * oldAvg + totalUnits * l.landed) / (oldStock + totalUnits) : l.landed;
       const patchP: Partial<typeof products.$inferInsert> = { avgCost: round2(newAvg).toFixed(4), updatedAt: new Date() };
@@ -967,6 +969,25 @@ export async function createPurchaseReturn(
       })
       .returning({ id: purchaseReturns.id });
 
+    // Pehle se return hui qty - is request ke saath mila ke purchased qty se zyada na ho.
+    const returnItemIds = [...new Set(input.items.map((r) => r.purchaseItemId))];
+    const prevReturned = returnItemIds.length
+      ? await tx
+          .select({ purchaseItemId: purchaseReturnItems.purchaseItemId, qty: sql<string>`sum(${purchaseReturnItems.qty})` })
+          .from(purchaseReturnItems)
+          .innerJoin(purchaseReturns, eq(purchaseReturns.id, purchaseReturnItems.purchaseReturnId))
+          .where(
+            and(
+              eq(purchaseReturnItems.gymId, gymId),
+              inArray(purchaseReturnItems.purchaseItemId, returnItemIds),
+              eq(purchaseReturns.status, "completed")
+            )
+          )
+          .groupBy(purchaseReturnItems.purchaseItemId)
+      : [];
+    const prevReturnedMap = new Map(prevReturned.map((r) => [r.purchaseItemId, toNum(r.qty)]));
+    const requestedSoFar = new Map<string, number>();
+
     let subtotal = 0;
     let tax = 0;
     for (const r of input.items) {
@@ -974,6 +995,11 @@ export async function createPurchaseReturn(
       if (!it) throw new StoreError("ITEM_NOT_FOUND", "Purchase item not found", 404);
       const qty = toNum(r.qty);
       if (!(qty > 0)) throw new StoreError("INVALID_QTY", "Return qty positive honi chahiye", 422);
+      const alreadyReturned = (prevReturnedMap.get(it.id) ?? 0) + (requestedSoFar.get(it.id) ?? 0);
+      if (qty > toNum(it.qty) - alreadyReturned + 0.0005) {
+        throw new StoreError("RETURN_QTY_EXCEEDED", "Return qty purchased qty se zyada hai", 422);
+      }
+      requestedSoFar.set(it.id, (requestedSoFar.get(it.id) ?? 0) + qty);
       const rate = r.rate != null ? toNum(r.rate) : toNum(it.rate);
       const lineTaxable = round2(qty * rate);
       const lineTax = round2(lineTaxable * (toNum(it.gstPercent) / 100));

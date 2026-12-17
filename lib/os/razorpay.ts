@@ -153,7 +153,8 @@ export async function verifyAndRecordPayment({
       .select()
       .from(invoices)
       .where(and(eq(invoices.id, invoiceId), eq(invoices.gymId, gymId)))
-      .limit(1);
+      .limit(1)
+      .for("update");
     if (!invoice) return { ok: false, error: "Invoice not found" };
     if (invoice.status !== "issued" && invoice.status !== "partially_paid") {
       return { ok: false, error: "Invoice is not payable" };
@@ -242,7 +243,8 @@ export async function recordWebhookPayment({
       .select()
       .from(invoices)
       .where(and(eq(invoices.id, invoiceId), eq(invoices.gymId, gymId)))
-      .limit(1);
+      .limit(1)
+      .for("update");
     if (!invoice) return { ok: false, error: "Invoice not found" };
     // Never resurrect a void/paid invoice from a late or retried webhook.
     if (invoice.status !== "issued" && invoice.status !== "partially_paid") {

@@ -40,6 +40,7 @@ export default function ProductsGrid({
         brandName: p.brandName,
         categoryName: p.categoryName,
         imageUrl: p.imageUrl,
+        imageUrls: p.imageUrls,
         keyInfo: p.keyInfo,
         price: p.sellingPrice || p.mrp,
         mrp: p.mrp,

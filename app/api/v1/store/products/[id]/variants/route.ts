@@ -1,5 +1,5 @@
 import { apiError } from "@/lib/auth/guard";
-import { isUuid, okJson, readJsonBody, storeApiError, storeApiGuard } from "@/lib/os/store/api";
+import { canDo, isUuid, okJson, readJsonBody, storeApiError, storeApiGuard, stripCost } from "@/lib/os/store/api";
 import { getProduct, updateProduct, type VariantInput } from "@/lib/os/store/products";
 
 /** POST /api/v1/store/products/[id]/variants — add a variant to the product. */
@@ -17,6 +17,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   try {
     const product = await getProduct(ctx.gymId, id);
     if (!product) return apiError(404, "NOT_FOUND", "Product not found");
+    const canCost = canDo(ctx, "store.cost.view");
     const existing: VariantInput[] = product.variants.map((x) => ({
       id: x.id,
       name: x.name,
@@ -29,10 +30,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       reorderLevel: x.reorderLevel,
       isActive: x.isActive,
     }));
-    await updateProduct(ctx.gymId, ctx.user.id, id, { variants: [...existing, { ...v, stock: 0 }] });
+    const toSave: VariantInput = canCost ? v : { ...v, costPrice: undefined };
+    await updateProduct(ctx.gymId, ctx.user.id, id, { variants: [...existing, { ...toSave, stock: 0 }] });
     const updated = await getProduct(ctx.gymId, id);
     const created = updated?.variants.find((x) => x.name === v.name.trim() && !existing.some((e) => e.id === x.id));
-    return okJson({ id: created?.id ?? null, variant: created ?? null }, 201);
+    const safeCreated = created && !canCost ? stripCost(created) : created;
+    return okJson({ id: created?.id ?? null, variant: safeCreated ?? null }, 201);
   } catch (e) {
     return storeApiError(e, "Variant save nahi hua");
   }

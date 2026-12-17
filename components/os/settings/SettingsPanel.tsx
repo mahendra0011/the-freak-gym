@@ -20,6 +20,11 @@ const gymSchema = z.object({
   name: z.string().min(2, "Enter the gym name"),
   gstNo: z.string().optional(),
   address: z.string().optional(),
+  upiId: z.string().max(120).optional(),
+  logoUrl: z.string().max(500).optional(),
+  phone: z.string().max(30).optional(),
+  email: z.string().max(120).optional(),
+  tagline: z.string().max(160).optional(),
   holidays: z.string().optional(),
   rules: z.string().optional(),
   customFields: z.string().optional(),
@@ -145,6 +150,11 @@ export default function SettingsPanel({
       name: gym.name,
       gstNo: gym.gstNo ?? "",
       address: gym.address ?? "",
+      upiId: gym.upiId ?? "",
+      logoUrl: gym.logoUrl ?? "",
+      phone: gym.phone ?? "",
+      email: gym.email ?? "",
+      tagline: gym.tagline ?? "",
       holidays: gym.holidays ?? "",
       rules: gym.rules ?? "",
       customFields: (gym.customDefs ?? []).join(", "),
@@ -293,6 +303,28 @@ export default function SettingsPanel({
             <div>
               <Label htmlFor="set-address">Address</Label>
               <Textarea id="set-address" rows={3} placeholder="3rd Floor, above Woodland Showroom, Sadar Main Road…" {...register("address")} />
+            </div>
+            <div>
+              <Label htmlFor="set-upi">Gym UPI ID (for QR Join &amp; Payments)</Label>
+              <Input id="set-upi" placeholder="yourgym@upi" {...register("upiId")} />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <Label htmlFor="set-phone">Gym Contact Phone</Label>
+                <Input id="set-phone" placeholder="+91 98765 43210" {...register("phone")} />
+              </div>
+              <div>
+                <Label htmlFor="set-email">Gym Contact Email</Label>
+                <Input id="set-email" placeholder="hello@yourgym.in" {...register("email")} />
+              </div>
+            </div>
+            <div>
+              <Label htmlFor="set-tagline">Gym Tagline</Label>
+              <Input id="set-tagline" placeholder="Strength · Conditioning · Nutrition" {...register("tagline")} />
+            </div>
+            <div>
+              <Label htmlFor="set-logo">Gym Logo URL (used in Member App &amp; PDFs)</Label>
+              <Input id="set-logo" placeholder="https://... or /images/logo-thumb.webp" {...register("logoUrl")} />
             </div>
             <div>
               <Label htmlFor="set-holidays">Holidays (comma-separated dates)</Label>

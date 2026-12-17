@@ -150,6 +150,8 @@ export async function emailSignup(input: {
   if (emailConfigured()) {
     const sent = await sendOtpEmail(email, otp.code);
     if (!sent.sent) {
+      // Email nahi gaya to adhoora account na chhodo - retry par "already registered" aata tha.
+      await db.delete(users).where(eq(users.id, created.id));
       return {
         ok: false,
         needsVerification: true,
@@ -159,7 +161,7 @@ export async function emailSignup(input: {
     return { ok: true, needsVerification: true };
   }
 
-  console.log(`[FREAK EMAIL VERIFY] ${email} → ${otp.code}`);
+  if (process.env.NODE_ENV !== "production") console.log(`[FREAK EMAIL VERIFY] ${email} → ${otp.code}`);
   if (process.env.NODE_ENV === "production") {
     return {
       ok: false,
@@ -200,7 +202,7 @@ export async function sendEmailVerificationOtp(input: {
     return { ok: true };
   }
 
-  console.log(`[FREAK EMAIL VERIFY] ${email} → ${otp.code}`);
+  if (process.env.NODE_ENV !== "production") console.log(`[FREAK EMAIL VERIFY] ${email} → ${otp.code}`);
   if (process.env.NODE_ENV === "production") {
     return { ok: false, error: "Email verification is not available right now." };
   }
@@ -261,6 +263,18 @@ export async function sendPhoneOtp(input: {
 
   if (!getDb()) return NO_DB;
 
+  // SMS cost abuse: per-IP limit (per-phone 60s cooldown issueOtp me hai) -
+  // warna numbers rotate karke unlimited SMS bheje ja sakte hain.
+  {
+    const { headers } = await import("next/headers");
+    const h = await headers();
+    const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || "unknown";
+    const { rateLimited } = await import("@/lib/auth/rate-limit");
+    if (rateLimited(`otp-send:${ip}`, 8, 15 * 60 * 1000)) {
+      return { ok: false, error: "Too many OTP requests. Please wait a few minutes and try again." };
+    }
+  }
+
   const existing = await findUserByPhone(phone);
   if (input.mode === "login" && !existing) {
     return { ok: false, error: "No account found for this number. Please sign up first" };
@@ -281,7 +295,7 @@ export async function sendPhoneOtp(input: {
     return { ok: true };
   }
 
-  console.log(`[FREAK OTP] +91 ${phone} → ${otp.code}`);
+  if (process.env.NODE_ENV !== "production") console.log(`[FREAK OTP] +91 ${phone} → ${otp.code}`);
   if (process.env.NODE_ENV === "production") {
     return { ok: false, error: "SMS service is not configured yet" };
   }
@@ -411,7 +425,7 @@ export async function sendEmailOtp(input: {
     return { ok: true };
   }
 
-  console.log(`[FREAK EMAIL OTP] ${email} → ${otp.code}`);
+  if (process.env.NODE_ENV !== "production") console.log(`[FREAK EMAIL OTP] ${email} → ${otp.code}`);
   if (process.env.NODE_ENV === "production") {
     return { ok: false, error: "Email service is not configured yet" };
   }
@@ -443,14 +457,15 @@ export async function verifyEmailOtp(input: {
   if (!db) return NO_DB;
 
   let user = await findUserByEmail(email);
-  // Account-squatting guard: if an unverified password account for this email
-  // was planted AFTER this OTP was issued, the inbox owner (who just proved
-  // control) adopts the account and the planted password is wiped.
-  if (user && user.passwordHash && user.createdAt > checked.issuedAt) {
+  // Account-squatting guard: agar is email par pehle se unverified password
+  // account pada hai (planted before or after OTP issue), inbox owner jo abhi
+  // control prove kar chuka hai account adopt kare aur planted password wipe ho.
+  if (user && user.passwordHash && (!user.emailVerifiedAt || user.createdAt > checked.issuedAt)) {
     await db
       .update(users)
       .set({ passwordHash: null })
       .where(eq(users.id, user.id));
+    await revokeAllSessions(user.id).catch(() => {});
     user = { ...user, passwordHash: null };
   }
   if (!user) {
@@ -511,7 +526,7 @@ export async function requestPasswordReset(input: { email: string }): Promise<Re
     return { ok: true };
   }
 
-  console.log(`[FREAK PW RESET] ${email} → ${otp.code}`);
+  if (process.env.NODE_ENV !== "production") console.log(`[FREAK PW RESET] ${email} → ${otp.code}`);
   if (process.env.NODE_ENV === "production") {
     return { ok: false, error: "Email service is not configured yet" };
   }

@@ -9,6 +9,12 @@ export function rateLimited(key: string, limit: number, windowMs: number): boole
   const now = Date.now();
   const entry = buckets.get(key);
   if (!entry || now > entry.resetAt) {
+    // Attacker unique keys spray kar sakta hai - map ko bounded rakho.
+    if (buckets.size > 5000) {
+      for (const [k, v] of buckets) {
+        if (now > v.resetAt) buckets.delete(k);
+      }
+    }
     buckets.set(key, { count: 1, resetAt: now + windowMs });
     return false;
   }

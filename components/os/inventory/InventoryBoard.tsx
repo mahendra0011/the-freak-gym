@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -355,9 +356,9 @@ export default function InventoryBoard({
               Products, batches, expiry, stock adjustments, physical counts aur POS billing ke liye Store Inventory / POS Billing use karo. Equipment aur lockers yahin manage hote rahenge.
             </p>
             <div className="mt-4 flex flex-wrap justify-center gap-2">
-              <a href="/owner/store/inventory" className="os-btn os-btn-primary os-btn-sm">Open Store Inventory</a>
-              <a href="/owner/store/products" className="os-btn os-btn-secondary os-btn-sm">Store Products</a>
-              <a href="/owner/store/pos" className="os-btn os-btn-secondary os-btn-sm">POS Billing</a>
+              <Link href="/owner/store/inventory" className="os-btn os-btn-primary os-btn-sm">Open Store Inventory</Link>
+              <Link href="/owner/store/products" className="os-btn os-btn-secondary os-btn-sm">Store Products</Link>
+              <Link href="/owner/store/pos" className="os-btn os-btn-secondary os-btn-sm">POS Billing</Link>
             </div>
           </div>
         </TabsContent>

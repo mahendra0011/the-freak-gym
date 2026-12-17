@@ -1,6 +1,6 @@
 import { apiError } from "@/lib/auth/guard";
-import { isUuid, okJson, storeApiError, storeApiGuard } from "@/lib/os/store/api";
-import { getSale } from "@/lib/os/store/pos";
+import { canDo, isUuid, okJson, storeApiError, storeApiGuard } from "@/lib/os/store/api";
+import { getSale, hideSaleCost } from "@/lib/os/store/pos";
 
 /** GET /api/v1/store/sales/[id] */
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -11,7 +11,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   try {
     const sale = await getSale(ctx.gymId, id);
     if (!sale) return apiError(404, "NOT_FOUND", "Sale not found");
-    return okJson(sale);
+    return okJson(canDo(ctx, "store.cost.view") ? sale : hideSaleCost(sale));
   } catch (e) {
     return storeApiError(e, "Sale load nahi hui");
   }

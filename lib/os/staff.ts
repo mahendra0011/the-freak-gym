@@ -142,7 +142,7 @@ const SECTION_TO_PERMS: Record<string, Permission[]> = {
   Challenges: ["crm.manage"],
   Staff: ["staff.manage"],
   Settings: ["settings.manage", "store.settings"],
-  "Store POS": ["store.pos", "store.dues.collect", "store.customers"],
+  "Store POS": ["store.dashboard", "store.pos", "store.dues.collect", "store.customers"],
   Audit: ["reports.view"],
 };
 
@@ -153,7 +153,8 @@ function computeStaffOverrides(
   selectedSections?: string[]
 ): Permission[] | null {
   let perms: Permission[];
-  if (selectedSections && selectedSections.length > 0) {
+  if (selectedSections) {
+    // Explicit [] = owner ne sab sections hata diye -> kuch bhi mat do (fail-closed).
     const set = new Set<Permission>();
     for (const sec of selectedSections) {
       for (const p of SECTION_TO_PERMS[sec] ?? []) set.add(p);

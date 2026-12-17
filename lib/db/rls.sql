@@ -330,6 +330,13 @@ create policy notifications_tenant on notifications
   using (exists (select 1 from users u where u.id = notifications.user_id and u.gym_id = app_gym_id()))
   with check (exists (select 1 from users u where u.id = notifications.user_id and u.gym_id = app_gym_id()));
 
+-- Push subscriptions are per user/device, same tenant rule as notifications.
+alter table push_subscriptions enable row level security;
+drop policy if exists push_subscriptions_tenant on push_subscriptions;
+create policy push_subscriptions_tenant on push_subscriptions
+  using (exists (select 1 from users u where u.id = push_subscriptions.user_id and u.gym_id = app_gym_id()))
+  with check (exists (select 1 from users u where u.id = push_subscriptions.user_id and u.gym_id = app_gym_id()));
+
 
 -- =====================================================================
 -- STORE MODULE RLS (migration 0013_store_module)

@@ -60,7 +60,12 @@ export default function PhoneForm({
 
   const resendOtp = async () => {
     const res = await sendPhoneOtp({ phone, mode, name });
-    if (res.ok) setDevCode(res.devCode);
+    if (res.ok) {
+      setDevCode(res.devCode);
+      return true;
+    }
+    setServerError(res.error ?? "Could not resend the OTP. Please try again");
+    return false;
   };
 
   return (
