@@ -255,3 +255,53 @@ export async function sendJoinWelcomeEmail(input: {
     return { sent: false, configured: true, error: "Email provider unreachable" };
   }
 }
+
+/** Generic transactional email (in-app notification mirror). Same providers as OTP mail. */
+export async function sendEmail(input: {
+  to: string;
+  subject: string;
+  html: string;
+  text?: string;
+}): Promise<EmailSendResult> {
+  const brevoKey = process.env.BREVO_API_KEY?.trim();
+  const resendKey = process.env.RESEND_API_KEY?.trim();
+  if (!brevoKey && !resendKey) return { sent: false, configured: false };
+
+  if (brevoKey) {
+    const sender = parseSender(process.env.EMAIL_FROM);
+    try {
+      const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+        method: "POST",
+        headers: { "api-key": brevoKey, "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({
+          sender,
+          to: [{ email: input.to }],
+          subject: input.subject,
+          htmlContent: input.html,
+          textContent: input.text ?? input.subject,
+        }),
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!res.ok) return { sent: false, configured: true, error: `Brevo error (${res.status})` };
+      return { sent: true, provider: "brevo" };
+    } catch (error) {
+      console.error("[email] Brevo unreachable", (error as Error)?.message);
+      return { sent: false, configured: true, error: "Brevo provider unreachable" };
+    }
+  }
+
+  const from = process.env.EMAIL_FROM?.trim() || "THE FREAK GYM <onboarding@resend.dev>";
+  try {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ from, to: [input.to], subject: input.subject, html: input.html, text: input.text }),
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!res.ok) return { sent: false, configured: true, error: "Email provider error" };
+    return { sent: true, provider: "resend" };
+  } catch (error) {
+    console.error("[email] Resend unreachable", (error as Error)?.message);
+    return { sent: false, configured: true, error: "Email provider unreachable" };
+  }
+}

@@ -125,12 +125,30 @@ export async function notifyMemberUser(
   const db = getDb();
   if (!db) return;
   const [row] = await db
-    .select({ userId: members.userId })
+    .select({ userId: members.userId, email: users.email })
     .from(members)
+    .innerJoin(users, eq(users.id, members.userId))
     .where(and(eq(members.id, memberId), eq(members.gymId, gymId), isNull(members.deletedAt)))
     .limit(1);
   if (!row?.userId) return;
   await createNotification({ gymId, userId: row.userId, title: input.title, body: input.body ?? null, url: input.url ?? "/member/notifications" });
+  // Email channel mirror (best-effort, only when a provider is configured).
+  try {
+    if (row.email) {
+      const { emailConfigured, sendEmail } = await import("@/lib/auth/email");
+      if (emailConfigured()) {
+        const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c);
+        await sendEmail({
+          to: row.email,
+          subject: input.title,
+          text: input.body ?? input.title,
+          html: `<p>${esc(input.body ?? input.title)}</p><p style="color:#666;font-size:12px">THE FREAK GYM · member app</p>`,
+        });
+      }
+    }
+  } catch {
+    /* email best-effort */
+  }
 }
 
 /** Notify the member behind a membership invoice (payment received, refund...). */
