@@ -464,3 +464,21 @@ export async function rejectJoinAction(
     return { ok: false, error: "Could not reject this join. Please try again." };
   }
 }
+
+export async function requestJoinCorrectionAction(
+  memberId: string,
+  note: string
+): Promise<{ ok: boolean; error?: string }> {
+  const g = await memberGuard();
+  if ("error" in g) return { ok: false, error: g.error };
+  const parsed = z.string().uuid().safeParse(memberId);
+  if (!parsed.success) return { ok: false, error: "Invalid member" };
+  try {
+    const { requestJoinCorrection } = await import("@/lib/os/members");
+    await requestJoinCorrection(g.gymId, parsed.data, note);
+    revalidatePath("/owner/approvals");
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "Could not request correction. Please try again." };
+  }
+}

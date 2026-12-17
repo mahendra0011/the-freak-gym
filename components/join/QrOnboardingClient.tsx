@@ -82,6 +82,7 @@ export default function QrOnboardingClient({
   const [utr, setUtr] = useState("");
   const [paymentApp, setPaymentApp] = useState("GPay");
   const [paidAmount, setPaidAmount] = useState("");
+  const [paidAt, setPaidAt] = useState(() => new Date().toISOString().slice(0, 10));
   const [proofDataUrl, setProofDataUrl] = useState("");
   const [qrPngUrl, setQrPngUrl] = useState("");
 
@@ -108,6 +109,56 @@ export default function QrOnboardingClient({
       .then(setQrPngUrl)
       .catch(() => {});
   }, [joinStep, upiUri]);
+
+  // Draft autosave: refresh / tab band hone par form data safe rahe.
+  const DRAFT_KEY = "freak-gym-join-draft-v1";
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(DRAFT_KEY);
+      if (!raw) return;
+      const d = JSON.parse(raw) as Record<string, string>;
+      if (typeof d.name === "string") setName(d.name);
+      if (typeof d.phone === "string") setPhone(d.phone);
+      if (typeof d.email === "string") setEmail(d.email);
+      if (typeof d.dob === "string") setDob(d.dob);
+      if (d.gender === "male" || d.gender === "female" || d.gender === "other") setGender(d.gender);
+      if (typeof d.address === "string") setAddress(d.address);
+      if (typeof d.emergencyName === "string") setEmergencyName(d.emergencyName);
+      if (typeof d.emergencyPhone === "string") setEmergencyPhone(d.emergencyPhone);
+      if (typeof d.emergencyRelation === "string") setEmergencyRelation(d.emergencyRelation);
+      if (typeof d.bloodGroup === "string") setBloodGroup(d.bloodGroup);
+      if (typeof d.goal === "string") setGoal(d.goal);
+      if (typeof d.medicalNotes === "string") setMedicalNotes(d.medicalNotes);
+      if (typeof d.timing === "string") setTiming(d.timing);
+      if (typeof d.selectedPlanId === "string" && d.selectedPlanId) setSelectedPlanId(d.selectedPlanId);
+      if (typeof d.startDate === "string" && d.startDate) setStartDate(d.startDate);
+      if (typeof d.utr === "string") setUtr(d.utr);
+      if (typeof d.paymentApp === "string") setPaymentApp(d.paymentApp);
+      if (typeof d.paidAmount === "string") setPaidAmount(d.paidAmount);
+      if (typeof d.paidAt === "string") setPaidAt(d.paidAt);
+    } catch {
+      /* ignore corrupt draft */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      try {
+        localStorage.setItem(
+          DRAFT_KEY,
+          JSON.stringify({
+            name, phone, email, dob, gender, address, emergencyName, emergencyPhone, emergencyRelation, bloodGroup,
+            goal, medicalNotes, timing, selectedPlanId, startDate, utr, paymentApp, paidAmount, paidAt,
+          })
+        );
+      } catch {
+        /* storage full / disabled */
+      }
+    }, 400);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [name, phone, email, dob, gender, address, emergencyName, emergencyPhone, emergencyRelation, bloodGroup, goal, medicalNotes, timing, selectedPlanId, startDate, utr, paymentApp, paidAmount, paidAt]);
 
   const submitEnquiry = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -178,6 +229,7 @@ export default function QrOnboardingClient({
           startDate,
           totalAmount: totalPayable,
           paidAmount: Number(paidAmount || totalPayable),
+          paidAt,
           utr,
           paymentApp,
           proofDataUrl: proofDataUrl || undefined,
@@ -189,6 +241,11 @@ export default function QrOnboardingClient({
       if (!res.ok || !json.ok) {
         setJoinError(json.error ?? "Submission failed. Please check all fields.");
       } else {
+        try {
+          localStorage.removeItem("freak-gym-join-draft-v1");
+        } catch {
+          /* ignore */
+        }
         setAppNo(json.appNo ?? "APP-SUBMITTED");
         setJoinStep(4);
       }
@@ -578,6 +635,10 @@ export default function QrOnboardingClient({
                   <div>
                     <label className="mb-1 block text-xs text-white/70">Amount paid (₹) *</label>
                     <input className={INPUT_CLASS} type="number" required value={paidAmount} onChange={(e) => setPaidAmount(e.target.value)} />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs text-white/70">Payment date *</label>
+                    <input className={INPUT_CLASS} type="date" required value={paidAt} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setPaidAt(e.target.value)} />
                   </div>
                   <div>
                     <label className="mb-1 block text-xs text-white/70">Payment App</label>

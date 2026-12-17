@@ -388,6 +388,39 @@ export default function SaleDetailClient({
         )}
       </div>
 
+      {/* ------------------------------ history ------------------------------ */}
+      <div className="no-print rounded-2xl border border-os-line bg-os-surface p-4">
+        <h3 className="text-[11px] font-semibold tracking-[0.14em] text-os-muted uppercase">History</h3>
+        <ul className="mt-2 space-y-1.5 text-[11.5px] text-os-secondary">
+          <li>
+            <span className="font-semibold text-os-text">Bill created</span> — {formatDateTimeIST(sale.createdAt)}
+            {sale.createdByName ? ` · ${sale.createdByName}` : ""}
+          </li>
+          {sale.payments
+            .filter((p) => !p.reversedAt)
+            .map((p) => (
+              <li key={p.id}>
+                <span className="font-semibold text-os-text">Payment {money2(p.amount)}</span> ({p.mode.replace(/_/g, " ")}) — {formatDateTimeIST(p.paidAt)}
+                {p.receivedBy ? ` · ${p.receivedBy}` : ""}
+              </li>
+            ))}
+          {sale.payments
+            .filter((p) => p.reversedAt)
+            .map((p) => (
+              <li key={p.id} className="text-os-muted">
+                Payment reversed {money2(p.amount)} ({p.mode.replace(/_/g, " ")})
+              </li>
+            ))}
+          {sale.dueDate && sale.due > 0 && <li>Due date {sale.dueDate}</li>}
+          {sale.cancelledAt && (
+            <li className="text-os-danger">
+              Sale cancelled — {formatDateTimeIST(sale.cancelledAt)}
+              {sale.cancelReason ? ` · ${sale.cancelReason}` : ""}
+            </li>
+          )}
+        </ul>
+      </div>
+
       {/* ------------------------------ collect payment ------------------------------ */}
       <Modal
         open={payOpen}

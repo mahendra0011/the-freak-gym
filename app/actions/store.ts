@@ -649,6 +649,7 @@ export async function createStoreExpenseAction(input: {
   date?: string;
   mode: StoreExpenseMode;
   vendor?: string | null;
+  receiptUrl?: string | null;
   notes?: string | null;
 }): Promise<StoreActionResult<{ id: string }>> {
   const g = await guard("store.expenses");
@@ -677,7 +678,7 @@ export async function deleteStoreExpenseAction(id: string): Promise<StoreActionR
 
 export async function updateStoreExpenseAction(
   id: string,
-  input: { category?: string; amount?: number; date?: string; mode?: StoreExpenseMode; vendor?: string | null; notes?: string | null }
+  input: { category?: string; amount?: number; date?: string; mode?: StoreExpenseMode; vendor?: string | null; receiptUrl?: string | null; notes?: string | null }
 ): Promise<StoreActionResult> {
   const g = await guard("store.expenses");
   if ("error" in g) return { ok: false, error: g.error };

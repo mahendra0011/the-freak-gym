@@ -37,16 +37,24 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
   type Entry = { date: string; type: "sale" | "payment" | "return" | "credit_note"; ref: string; note: string; amount: number };
   const entries: Entry[] = [];
   let paymentsTotal = 0;
+  const favMap = new Map<string, { name: string; qty: number; amount: number }>();
   for (const s of sales) {
     if (s.status === "cancelled") continue;
     entries.push({ date: s.createdAt.slice(0, 10), type: "sale", ref: s.invoiceNo, note: `${s.itemCount} item(s)`, amount: round2(s.total) });
     const detail = await getSale(gymId, s.id);
+    for (const it of detail?.items ?? []) {
+      const cur = favMap.get(it.productId) ?? { name: it.productName, qty: 0, amount: 0 };
+      cur.qty += it.qty;
+      cur.amount += it.lineTotal;
+      favMap.set(it.productId, cur);
+    }
     for (const pay of detail?.payments ?? []) {
       if (pay.reversedAt || pay.mode === "store_credit") continue;
       paymentsTotal += pay.amount;
       entries.push({ date: pay.paidAt.slice(0, 10), type: "payment", ref: s.invoiceNo, note: `Payment (${pay.mode})`, amount: -round2(pay.amount) });
     }
   }
+  const favourites = [...favMap.entries()].map(([productId, v]) => ({ productId, ...v })).sort((a, b) => b.qty - a.qty).slice(0, 5);
   const returns = returnsAll.filter((r) => saleIds.has(r.saleId) && r.status !== "cancelled");
   for (const r of returns) {
     if (r.restoreDue > 0.005) {
@@ -148,6 +156,22 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
                 <td className="px-4 py-2.5 text-right">
                   <Link href={`/owner/store/sales/${s.id}`} className="os-btn os-btn-ghost os-btn-sm">Open</Link>
                 </td>
+              </tr>
+            ))}
+          </Table>
+        )}
+      </Panel>
+
+      <Panel title="Favourite products" action={<span className="text-[11px] text-os-muted">Most purchased</span>}>
+        {favourites.length === 0 ? (
+          <Empty title="Abhi koi purchase nahi" hint="Bills hone par sabse zyada kharide gaye products yahan dikhenge." />
+        ) : (
+          <Table head={["Product", "Qty bought", "Amount"]}>
+            {favourites.map((p) => (
+              <tr key={p.productId} className="border-b border-os-line/60">
+                <td className="px-4 py-2.5 font-medium text-os-text">{p.name}</td>
+                <td className="px-4 py-2.5 text-right tabular-nums text-os-secondary">{p.qty}</td>
+                <td className="px-4 py-2.5 text-right tabular-nums text-os-secondary">{formatINR(p.amount)}</td>
               </tr>
             ))}
           </Table>

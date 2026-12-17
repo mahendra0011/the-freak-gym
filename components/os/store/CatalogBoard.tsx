@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Pencil, Plus, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Pencil, Plus, Trash2, X } from "lucide-react";
 import {
   createBrandAction,
   createCategoryAction,
@@ -60,6 +60,22 @@ export default function CatalogBoard({ categories, brands }: { categories: Categ
 
   async function toggleCat(c: CategoryRow) {
     await r.run(() => updateCategoryAction(c.id, { isActive: !c.isActive }), { refresh: false });
+    window.location.reload();
+  }
+
+  /** Swap sortOrder with the previous/next category in the displayed list. */
+  async function moveCat(c: CategoryRow, dir: -1 | 1) {
+    const idx = categories.findIndex((x) => x.id === c.id);
+    const other = categories[idx + dir];
+    if (!other) return;
+    await r.run(
+      async () => {
+        const a = await updateCategoryAction(c.id, { sortOrder: other.sortOrder });
+        if (!a.ok) return a;
+        return updateCategoryAction(other.id, { sortOrder: c.sortOrder });
+      },
+      { refresh: false }
+    );
     window.location.reload();
   }
 
@@ -128,6 +144,12 @@ export default function CatalogBoard({ categories, brands }: { categories: Categ
                         <p className="text-[10.5px] text-os-muted">{c.productCount} products · order {c.sortOrder}</p>
                       </div>
                       <div className="flex shrink-0 gap-1">
+                        <Btn variant="ghost" title="Move up" onClick={() => void moveCat(c, -1)}>
+                          <ArrowUp className="h-3.5 w-3.5" />
+                        </Btn>
+                        <Btn variant="ghost" title="Move down" onClick={() => void moveCat(c, 1)}>
+                          <ArrowDown className="h-3.5 w-3.5" />
+                        </Btn>
                         <Btn variant="ghost" title="Edit" onClick={() => { setEditCat(c.id); setEcName(c.name); setEcParent(c.parentId ?? ""); setEcOrder(String(c.sortOrder)); }}>
                           <Pencil className="h-3.5 w-3.5" />
                         </Btn>

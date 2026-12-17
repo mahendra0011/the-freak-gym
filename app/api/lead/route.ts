@@ -1,8 +1,12 @@
 import { NextResponse } from "next/server";
+import { clientKey, rateLimited } from "@/lib/auth/rate-limit";
 import { leadSchema } from "@/lib/schema";
 
 export async function POST(req: Request) {
   try {
+    if (rateLimited(`public-lead:${clientKey(req)}`, 8, 10 * 60_000)) {
+      return NextResponse.json({ ok: false, error: "Bahut zyada requests. 10 minute baad try karein." }, { status: 429 });
+    }
     const body = await req.json();
     const parsed = leadSchema.safeParse(body);
 

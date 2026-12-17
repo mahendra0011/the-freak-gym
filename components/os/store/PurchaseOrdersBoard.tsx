@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Ban, Plus, Send, Truck } from "lucide-react";
+import { Ban, MessageCircle, Plus, Send, Truck } from "lucide-react";
 import { createPurchaseOrderAction, setPurchaseOrderStatusAction } from "@/app/actions/store";
 import type { PurchaseOrderRow } from "@/lib/os/store/purchases";
 import { formatINR } from "@/lib/os/format";
@@ -121,6 +121,18 @@ export default function PurchaseOrdersBoard({
                 action={
                   <div className="flex flex-wrap items-center gap-1.5">
                     <StatusTag status={o.status} />
+                    <button
+                      type="button"
+                      className="os-btn os-btn-secondary os-btn-sm"
+                      title="PO WhatsApp par share karo"
+                      onClick={() => {
+                        const lines = o.items.map((i) => `- ${i.productName} x${i.qty} @ ₹${i.rate}`).join("\n");
+                        const msg = `Purchase Order ${o.poNo}\nSupplier: ${o.supplierName}\n\n${lines}\n\nTotal: ₹${o.total}${o.expectedDate ? `\nExpected: ${o.expectedDate}` : ""}`;
+                        window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
+                      }}
+                    >
+                      <MessageCircle className="h-3.5 w-3.5" /> WhatsApp
+                    </button>
                     <a
                       href={`/api/v1/store/purchase-orders/${o.id}/pdf`}
                       target="_blank"

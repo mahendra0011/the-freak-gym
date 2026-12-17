@@ -2,8 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Copy, Eye, Loader2, UserPlus, X } from "lucide-react";
-import { approveJoinAction, rejectJoinAction } from "@/app/actions/members";
+import { AlertCircle, Check, Copy, Eye, Loader2, UserPlus, X } from "lucide-react";
+import { approveJoinAction, rejectJoinAction, requestJoinCorrectionAction } from "@/app/actions/members";
 import type { JoinRequestRow } from "@/lib/os/members";
 import { formatDateIST } from "@/lib/os/format";
 
@@ -49,6 +49,21 @@ export default function JoinRequestsBoard({ requests }: { requests: JoinRequestR
             });
           }
         }
+        router.refresh();
+      } else setError(res.error ?? "Action failed. Please try again.");
+    });
+  };
+
+  const requestCorrection = (r: JoinRequestRow) => {
+    const note = window.prompt("Correction note (applicant ko dikhega):");
+    if (!note?.trim()) return;
+    setError(null);
+    setBusyId(r.memberId);
+    startTransition(async () => {
+      const res = await requestJoinCorrectionAction(r.memberId, note);
+      setBusyId(null);
+      if (res.ok) {
+        setHidden((prev) => new Set(prev).add(r.memberId));
         router.refresh();
       } else setError(res.error ?? "Action failed. Please try again.");
     });
@@ -163,6 +178,14 @@ export default function JoinRequestsBoard({ requests }: { requests: JoinRequestR
                     <Eye className="h-3 w-3" /> Receipt
                   </button>
                 )}
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => requestCorrection(r)}
+                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-os-warning/40 px-3 text-[11px] font-semibold text-os-warning disabled:opacity-50"
+                >
+                  <AlertCircle className="h-3 w-3" /> Correction
+                </button>
                 <button
                   type="button"
                   disabled={busy}

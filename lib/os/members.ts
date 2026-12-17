@@ -800,6 +800,33 @@ export async function rejectJoinRequest(gymId: string, memberId: string, reason?
   });
 }
 
+/**
+ * Ask the applicant to fix something (blurry screenshot, wrong amount, bad email)
+ * without rejecting. Applicant resubmits from the same /join form.
+ */
+export async function requestJoinCorrection(gymId: string, memberId: string, note: string): Promise<void> {
+  await withTenant(gymId, async (tx) => {
+    const [row] = await tx
+      .select({ customFieldsJson: members.customFieldsJson })
+      .from(members)
+      .where(and(eq(members.id, memberId), eq(members.gymId, gymId)))
+      .limit(1);
+    if (!row) throw new MemberError("Application not found");
+    const cf = (row.customFieldsJson as Record<string, string> | null) ?? {};
+    await tx
+      .update(members)
+      .set({
+        customFieldsJson: {
+          ...cf,
+          applicationStatus: "need_correction",
+          correctionNote: note.trim() || "Please re-check your details and payment proof.",
+        },
+        updatedAt: new Date(),
+      })
+      .where(eq(members.id, memberId));
+  });
+}
+
 /* ------------------------------------------------------------------ */
 /* Renewal (B12)                                                       */
 /* ------------------------------------------------------------------ */

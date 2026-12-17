@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { useRef, useState } from "react";
+import { Paperclip, Pencil, Plus, Trash2, Upload } from "lucide-react";
 import { createStoreExpenseAction, deleteStoreExpenseAction, updateStoreExpenseAction } from "@/app/actions/store";
 import type { StoreExpenseRow, StoreExpenseMode } from "@/lib/os/store/expenses";
 import { formatINR } from "@/lib/os/format";
@@ -21,11 +21,38 @@ export default function ExpensesBoard({
   const r = useRunner();
   const [open, setOpen] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
-  const [f, setF] = useState({ category: categories[0]?.value ?? "other", amount: "", date: todayInput(), mode: "cash" as StoreExpenseMode, vendor: "", notes: "" });
+  const [f, setF] = useState({ category: categories[0]?.value ?? "other", amount: "", date: todayInput(), mode: "cash" as StoreExpenseMode, vendor: "", receiptUrl: "", notes: "" });
+  const [uploading, setUploading] = useState(false);
+  const receiptRef = useRef<HTMLInputElement | null>(null);
+
+  async function uploadReceipt(file: File) {
+    setUploading(true);
+    r.setError(null);
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const fr = new FileReader();
+        fr.onload = () => resolve(String(fr.result ?? ""));
+        fr.onerror = () => reject(new Error("File read nahi hui"));
+        fr.readAsDataURL(file);
+      });
+      const res = await fetch("/api/v1/media/upload", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dataUrl, kind: "expense-receipt", folder: "freak-gym/store/expenses" }),
+      });
+      const payload = (await res.json()) as { url?: string; message?: string };
+      if (!res.ok || !payload.url) throw new Error(payload.message || "Upload failed");
+      setF((p) => ({ ...p, receiptUrl: payload.url as string }));
+    } catch (e) {
+      r.setError(e instanceof Error ? e.message : "Receipt upload failed");
+    } finally {
+      setUploading(false);
+    }
+  }
 
   function openNew() {
     setEditId(null);
-    setF({ category: categories[0]?.value ?? "other", amount: "", date: todayInput(), mode: "cash", vendor: "", notes: "" });
+    setF({ category: categories[0]?.value ?? "other", amount: "", date: todayInput(), mode: "cash", vendor: "", receiptUrl: "", notes: "" });
     r.setError(null);
     setOpen(true);
   }
@@ -38,6 +65,7 @@ export default function ExpensesBoard({
       date: row.date,
       mode: row.mode as StoreExpenseMode,
       vendor: row.vendor ?? "",
+      receiptUrl: row.receiptUrl ?? "",
       notes: row.notes ?? "",
     });
     r.setError(null);
@@ -47,7 +75,15 @@ export default function ExpensesBoard({
   async function save() {
     const amount = num(f.amount, 0);
     if (!(amount > 0)) return r.setError("Amount 0 se zyada hona chahiye");
-    const payload = { category: f.category, amount, date: f.date || undefined, mode: f.mode, vendor: f.vendor.trim() || null, notes: f.notes.trim() || null };
+    const payload = {
+      category: f.category,
+      amount,
+      date: f.date || undefined,
+      mode: f.mode,
+      vendor: f.vendor.trim() || null,
+      receiptUrl: f.receiptUrl.trim() || null,
+      notes: f.notes.trim() || null,
+    };
     const res = await r.run(
       () => (editId ? updateStoreExpenseAction(editId, payload) : createStoreExpenseAction(payload)),
       { success: editId ? "Expense update ho gaya" : "Expense save ho gaya" }
@@ -55,7 +91,7 @@ export default function ExpensesBoard({
     if (res) {
       setOpen(false);
       setEditId(null);
-      setF({ category: categories[0]?.value ?? "other", amount: "", date: todayInput(), mode: "cash", vendor: "", notes: "" });
+      setF({ category: categories[0]?.value ?? "other", amount: "", date: todayInput(), mode: "cash", vendor: "", receiptUrl: "", notes: "" });
     }
   }
 
@@ -100,6 +136,11 @@ export default function ExpensesBoard({
                     <td className="max-w-[220px] truncate px-4 py-2.5 text-[11px] text-os-muted">{e.notes ?? "—"}</td>
                     <td className="px-4 py-2.5 text-right font-semibold tabular-nums text-os-text">{money2(e.amount)}</td>
                     <td className="px-4 py-2.5 text-right">
+                      {e.receiptUrl && (
+                        <a href={e.receiptUrl} target="_blank" rel="noreferrer" title="Bill photo" className="inline-flex rounded-md p-1.5 text-os-accent hover:bg-os-raised">
+                          <Paperclip className="h-3.5 w-3.5" />
+                        </a>
+                      )}
                       <Btn variant="ghost" title="Edit" onClick={() => openEdit(e)}>
                         <Pencil className="h-3.5 w-3.5" />
                       </Btn>
@@ -161,6 +202,30 @@ export default function ExpensesBoard({
             </Field>
             <Field label="Notes">
               <input value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} className={inputCls} />
+            </Field>
+            <Field label="Bill photo / receipt" className="sm:col-span-2" hint="Optional — image upload karo ya URL daalo">
+              <div className="flex items-center gap-2">
+                <input value={f.receiptUrl} onChange={(e) => setF({ ...f, receiptUrl: e.target.value })} placeholder="https://… ya upload" className={inputCls} />
+                <Btn variant="secondary" size="md" disabled={uploading} onClick={() => receiptRef.current?.click()}>
+                  <Upload className="h-4 w-4" /> {uploading ? "Uploading…" : "Upload"}
+                </Btn>
+                <input
+                  ref={receiptRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) void uploadReceipt(file);
+                    e.target.value = "";
+                  }}
+                />
+              </div>
+              {f.receiptUrl && (
+                <a href={f.receiptUrl} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-os-accent hover:underline">
+                  <Paperclip className="h-3 w-3" /> Receipt dekho
+                </a>
+              )}
             </Field>
           </div>
         </div>

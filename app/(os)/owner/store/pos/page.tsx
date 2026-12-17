@@ -57,6 +57,7 @@ export default async function StorePosPage({
           roundOff: settings.roundOff,
           taxEnabled: settings.taxEnabled,
           upiId: settings.upiId,
+          upiQrUrl: settings.upiQrUrl,
           invoiceAutoPrint: settings.invoiceAutoPrint,
           invoiceTemplate: settings.invoiceTemplate,
         }}

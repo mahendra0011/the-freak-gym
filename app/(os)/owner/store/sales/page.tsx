@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Download, Plus } from "lucide-react";
+import { eq } from "drizzle-orm";
 import { requirePermission } from "@/lib/auth/session";
-import { isDbConfigured } from "@/lib/db/client";
+import { isDbConfigured, withTenant } from "@/lib/db/client";
+import { staff, users } from "@/lib/db/schema";
 import { listSales } from "@/lib/os/store/pos";
 import { formatDateTimeIST, formatINR } from "@/lib/os/format";
 import { Empty, ModuleHeader, Panel, StatGrid, Table, Tag } from "@/components/os/owner/OwnerModule";
@@ -10,11 +12,12 @@ import { Empty, ModuleHeader, Panel, StatGrid, Table, Tag } from "@/components/o
 export const metadata: Metadata = { title: "Store Sales" };
 
 const STATUSES = ["", "paid", "partial", "due", "cancelled"] as const;
+const PAY_MODES = ["cash", "upi", "card", "netbanking", "cheque", "online", "store_credit"] as const;
 
 export default async function StoreSalesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; status?: string; from?: string; to?: string }>;
+  searchParams: Promise<{ q?: string; status?: string; from?: string; to?: string; createdBy?: string; mode?: string }>;
 }) {
   const user = await requirePermission("store.pos");
   const sp = await searchParams;
@@ -27,19 +30,29 @@ export default async function StoreSalesPage({
     );
   }
   const status = STATUSES.includes(sp.status as (typeof STATUSES)[number]) ? sp.status : "";
-  const rows = await listSales(user.gymId, {
+  const mode = PAY_MODES.includes(sp.mode as (typeof PAY_MODES)[number]) ? sp.mode! : "";
+  const staffList = await withTenant(user.gymId, (tx) =>
+    tx
+      .select({ id: users.id, name: users.name })
+      .from(staff)
+      .innerJoin(users, eq(users.id, staff.userId))
+      .where(eq(staff.gymId, user.gymId as string))
+  );
+  const rowsAll = await listSales(user.gymId, {
     q: sp.q,
     status: status || undefined,
     from: sp.from || undefined,
     to: sp.to || undefined,
+    createdBy: sp.createdBy || undefined,
     limit: 300,
   });
+  const rows = mode ? rowsAll.filter((r) => r.paymentModes.toLowerCase().split(",").map((x) => x.trim()).includes(mode)) : rowsAll;
   const active = rows.filter((r) => r.status !== "cancelled");
   const net = active.reduce((s, r) => s + r.total, 0);
   const due = active.reduce((s, r) => s + r.due, 0);
   const qs = (patch: Record<string, string | undefined>) => {
     const u = new URLSearchParams();
-    const merged = { q: sp.q, status: sp.status, from: sp.from, to: sp.to, ...patch };
+    const merged = { q: sp.q, status: sp.status, from: sp.from, to: sp.to, createdBy: sp.createdBy, mode: sp.mode, ...patch };
     for (const [k, v] of Object.entries(merged)) if (v) u.set(k, v);
     const s = u.toString();
     return s ? `/owner/store/sales?${s}` : "/owner/store/sales";
@@ -86,6 +99,18 @@ export default async function StoreSalesPage({
             <option value="partial">Partial</option>
             <option value="due">Due</option>
             <option value="cancelled">Cancelled</option>
+          </select>
+          <select name="createdBy" defaultValue={sp.createdBy ?? ""} className="os-select w-40">
+            <option value="">All cashiers</option>
+            {staffList.map((s) => (
+              <option key={s.id} value={s.id}>{s.name ?? "Staff"}</option>
+            ))}
+          </select>
+          <select name="mode" defaultValue={mode} className="os-select w-32">
+            <option value="">All modes</option>
+            {PAY_MODES.map((m) => (
+              <option key={m} value={m}>{m === "upi" ? "UPI" : m === "netbanking" ? "Netbanking" : m[0].toUpperCase() + m.slice(1)}</option>
+            ))}
           </select>
           <label className="text-[11px] text-os-muted">From <input type="date" name="from" defaultValue={sp.from ?? ""} className="os-input ml-1 w-36" /></label>
           <label className="text-[11px] text-os-muted">To <input type="date" name="to" defaultValue={sp.to ?? ""} className="os-input ml-1 w-36" /></label>

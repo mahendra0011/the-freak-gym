@@ -25,6 +25,7 @@ export type StoreExpenseRow = {
   date: string;
   mode: string;
   vendor: string | null;
+  receiptUrl: string | null;
   notes: string | null;
   createdAt: string;
 };
@@ -51,6 +52,7 @@ export async function listStoreExpenses(
       date: r.date,
       mode: String(r.mode),
       vendor: r.vendor,
+      receiptUrl: r.receiptUrl,
       notes: r.notes,
       createdAt: r.createdAt.toISOString(),
     }));
@@ -60,7 +62,7 @@ export async function listStoreExpenses(
 export async function createStoreExpense(
   gymId: string,
   actorId: string,
-  input: { category: string; amount: number; date?: string; mode: StoreExpenseMode; vendor?: string | null; notes?: string | null }
+  input: { category: string; amount: number; date?: string; mode: StoreExpenseMode; vendor?: string | null; receiptUrl?: string | null; notes?: string | null }
 ): Promise<{ id: string }> {
   const amount = Number(input.amount);
   if (!(amount > 0)) throw new StoreError("INVALID_AMOUNT", "Amount 0 se zyada hona chahiye", 422);
@@ -75,6 +77,7 @@ export async function createStoreExpense(
         date: input.date || todayIST(),
         mode: input.mode,
         vendor: input.vendor?.trim() || null,
+        receiptUrl: input.receiptUrl?.trim() || null,
         notes: input.notes?.trim() || null,
         scope: "store",
         createdBy: actorId,
@@ -116,7 +119,7 @@ export async function updateStoreExpense(
   gymId: string,
   actorId: string,
   id: string,
-  patch: { category?: string; amount?: number; date?: string; mode?: StoreExpenseMode; vendor?: string | null; notes?: string | null }
+  patch: { category?: string; amount?: number; date?: string; mode?: StoreExpenseMode; vendor?: string | null; receiptUrl?: string | null; notes?: string | null }
 ): Promise<void> {
   await withTenant(gymId, async (tx) => {
     const [row] = await tx
@@ -134,6 +137,7 @@ export async function updateStoreExpense(
     if (patch.date !== undefined) next.date = patch.date;
     if (patch.mode !== undefined) next.mode = patch.mode;
     if (patch.vendor !== undefined) next.vendor = patch.vendor?.trim() || null;
+    if (patch.receiptUrl !== undefined) next.receiptUrl = patch.receiptUrl?.trim() || null;
     if (patch.notes !== undefined) next.notes = patch.notes?.trim() || null;
     if (Object.keys(next).length === 0) return;
     await tx.update(expenses).set(next).where(and(eq(expenses.id, id), eq(expenses.gymId, gymId)));

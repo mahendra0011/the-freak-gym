@@ -21,6 +21,7 @@ import {
   getStockValuation,
 } from "@/lib/os/store/reports";
 import { listPurchases } from "@/lib/os/store/purchases";
+import { expiringBatches } from "@/lib/os/store/inventory";
 import { listStoreExpenses, storeExpenseSummary } from "@/lib/os/store/expenses";
 import { Empty, ModuleHeader, Panel, StatGrid, Table } from "@/components/os/owner/OwnerModule";
 import { StatusTag } from "@/components/os/store/kit";
@@ -42,6 +43,7 @@ const TABS = [
   { id: "dead", label: "Dead stock" },
   { id: "expenses", label: "Expenses" },
   { id: "purchases", label: "Purchases" },
+  { id: "expiry", label: "Expiry" },
 ] as const;
 
 type TabId = (typeof TABS)[number]["id"];
@@ -129,7 +131,7 @@ export default async function StoreReportsPage({
             Month
             <input type="month" name="month" defaultValue={month} className="os-input mt-1 block w-44" />
           </label>
-        ) : tab === "dues" || tab === "payables" || tab === "stock" || tab === "low" || tab === "dead" ? null : (
+        ) : tab === "dues" || tab === "payables" || tab === "stock" || tab === "low" || tab === "dead" || tab === "expiry" ? null : (
           <>
             <label className="text-[11px] font-semibold tracking-wide text-os-muted uppercase">
               From
@@ -165,6 +167,7 @@ export default async function StoreReportsPage({
       {tab === "dead" && <DeadStockTab gymId={gymId} canCost={canCost} />}
       {tab === "expenses" && <ExpensesTab gymId={gymId} from={from} to={to} />}
       {tab === "purchases" && <PurchasesTab gymId={gymId} from={from} to={to} />}
+      {tab === "expiry" && <ExpiryTab gymId={gymId} canCost={canCost} />}
     </div>
   );
 }
@@ -652,6 +655,45 @@ async function DeadStockTab({ gymId, canCost }: { gymId: string; canCost: boolea
                   <td className="px-4 py-2.5 font-semibold tabular-nums text-os-warning">{formatINR(r.valueBlocked)}</td>
                 </>
               )}
+            </tr>
+          ))}
+        </Table>
+      )}
+    </Panel>
+  );
+}
+
+async function ExpiryTab({ gymId, canCost }: { gymId: string; canCost: boolean }) {
+  const rows = await expiringBatches(gymId, 90);
+  const expired = rows.filter((r) => r.expired);
+  const value = rows.reduce((s, r) => s + r.qtyAvailable * r.costPrice, 0);
+  return (
+    <Panel
+      title="Expiry report (next 90 days)"
+      action={
+        <span className="text-[11px] text-os-muted">
+          {expired.length} expired · {rows.length - expired.length} near expiry{canCost ? ` · value ${formatINR(value)}` : ""}
+        </span>
+      }
+    >
+      {rows.length === 0 ? (
+        <Empty title="Agle 90 din mein koi batch expire nahi ho raha 👍" />
+      ) : (
+        <Table head={["Product", "Batch", "Expiry", "Qty", ...(canCost ? ["Value"] : []), "Status"]}>
+          {rows.map((r) => (
+            <tr key={r.id}>
+              <td className="px-4 py-2.5 font-medium text-os-text">{r.productName}</td>
+              <td className="px-4 py-2.5 text-os-secondary">{r.batchNo ?? "—"}</td>
+              <td className="px-4 py-2.5 tabular-nums text-os-secondary">{r.expiryDate}</td>
+              <td className="px-4 py-2.5 tabular-nums text-os-secondary">{r.qtyAvailable}</td>
+              {canCost && <td className="px-4 py-2.5 tabular-nums text-os-secondary">{formatINR(r.qtyAvailable * r.costPrice)}</td>}
+              <td className="px-4 py-2.5">
+                {r.expired ? (
+                  <StatusTag status="expired" />
+                ) : (
+                  <span className={`text-[11px] font-semibold ${r.daysLeft <= 30 ? "text-os-warning" : "text-os-muted"}`}>{r.daysLeft}d left</span>
+                )}
+              </td>
             </tr>
           ))}
         </Table>

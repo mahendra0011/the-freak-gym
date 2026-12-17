@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, CheckCircle2, Clock, Loader2, Search, XCircle } from "lucide-react";
+import { AlertCircle, ArrowLeft, CheckCircle2, Clock, Loader2, Search, XCircle } from "lucide-react";
 
 type StatusData = {
   appNo: string;
@@ -113,9 +113,17 @@ export default function JoinStatusPage() {
                 <span className="inline-flex items-center gap-1 font-bold text-rose-400">
                   <XCircle className="h-4 w-4" /> Rejected
                 </span>
+              ) : app.status === "need_correction" ? (
+                <span className="inline-flex items-center gap-1 font-bold text-amber-300">
+                  <AlertCircle className="h-4 w-4" /> Correction needed
+                </span>
+              ) : app.status === "payment_pending" ? (
+                <span className="inline-flex items-center gap-1 font-bold text-amber-300">
+                  <Clock className="h-4 w-4" /> Payment pending
+                </span>
               ) : (
                 <span className="inline-flex items-center gap-1 font-bold text-amber-300">
-                  <Clock className="h-4 w-4" /> Pending Approval
+                  <Clock className="h-4 w-4" /> Pending approval
                 </span>
               )}
             </div>
@@ -137,6 +145,14 @@ export default function JoinStatusPage() {
                 className="mt-2 inline-flex h-9 w-full items-center justify-center rounded-xl bg-[#00e676] text-xs font-bold text-[#031018]"
               >
                 Login with Email Password / OTP
+              </Link>
+            )}
+            {(app.status === "rejected" || app.status === "need_correction" || app.status === "payment_pending") && (
+              <Link
+                href="/join"
+                className="mt-2 inline-flex h-9 w-full items-center justify-center rounded-xl border border-[#0a8cff]/50 bg-[#0a8cff]/10 text-xs font-bold text-[#7cc4ff]"
+              >
+                {app.status === "payment_pending" ? "Payment complete karo" : "Dobara apply / upload karo"}
               </Link>
             )}
           </div>

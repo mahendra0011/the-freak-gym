@@ -13,8 +13,11 @@ import {
   MessageCircle,
   MessageSquareText,
   Phone,
+  Receipt,
   ShieldAlert,
+  ShoppingCart,
   UserRound,
+  Wallet,
 } from "lucide-react";
 import { requirePermission } from "@/lib/auth/session";
 import { isDbConfigured } from "@/lib/db/client";
@@ -26,6 +29,7 @@ import {
 } from "@/lib/os/members";
 import { listMemberOptions } from "@/lib/os/attendance";
 import { getCoaching } from "@/lib/os/coaching";
+import { listCustomers, listSales } from "@/lib/os/store/pos";
 import CoachingPanel from "@/components/os/members/CoachingPanel";
 import { addDays, todayIST } from "@/lib/os/membership";
 import { formatDateIST, formatINR } from "@/lib/os/format";
@@ -128,6 +132,16 @@ export default async function MemberProfilePage({
     return <DbPending />;
   }
   if (!member) notFound();
+
+  // Store purchases linked to this member (optional data - never block the profile)
+  let storeCustomer: Awaited<ReturnType<typeof listCustomers>>[number] | null = null;
+  let storeSales: Awaited<ReturnType<typeof listSales>> = [];
+  try {
+    storeCustomer = (await listCustomers(user.gymId, { limit: 5000 })).find((c) => c.memberId === id) ?? null;
+    if (storeCustomer) storeSales = await listSales(user.gymId, { customerId: storeCustomer.id, limit: 100 });
+  } catch {
+    /* store module optional */
+  }
 
   const today = todayIST();
   const visited = new Set(
@@ -301,6 +315,7 @@ export default async function MemberProfilePage({
           <TabsTrigger value="attendance">Attendance</TabsTrigger>
           <TabsTrigger value="coaching">Diet &amp; Workout</TabsTrigger>
           <TabsTrigger value="documents">Documents ({documents.length})</TabsTrigger>
+          <TabsTrigger value="store">Store ({storeSales.length})</TabsTrigger>
           <TabsTrigger value="timeline">Timeline</TabsTrigger>
         </TabsList>
 
@@ -510,6 +525,67 @@ export default async function MemberProfilePage({
                 </li>
               ))}
             </ul>
+          )}
+        </TabsContent>
+
+        <TabsContent value="store" className="mt-4 space-y-4">
+          {!storeCustomer ? (
+            <div className="rounded-xl border border-white/[0.07] bg-[#0a0e13] p-5 text-[12px] text-white/40">
+              Is member ka abhi koi store purchase nahi hai. POS par pehla bill banao.
+            </div>
+          ) : (
+            <>
+              <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+                <Detail icon={Wallet} label="Store outstanding" value={formatINR(storeCustomer.outstanding)} />
+                <Detail
+                  icon={CreditCard}
+                  label="Credit limit"
+                  value={storeCustomer.creditLimit > 0 ? `${formatINR(storeCustomer.creditLimit)} · ${storeCustomer.creditDays}d` : "No credit"}
+                />
+                <Detail icon={ShoppingCart} label="Total spent" value={formatINR(storeCustomer.totalPurchases)} />
+                <Detail icon={Receipt} label="Bills" value={String(storeCustomer.billCount)} />
+              </div>
+              <div className="rounded-xl border border-white/[0.07] bg-[#0a0e13] p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="font-accent text-[10px] font-bold tracking-[0.18em] text-[#0a8cff] uppercase">Store bills</h2>
+                  <Link href={`/owner/store/customers/${storeCustomer.id}`} className="text-[11px] font-semibold text-[#0a8cff] hover:underline">
+                    Customer ledger →
+                  </Link>
+                </div>
+                {storeSales.length === 0 ? (
+                  <p className="mt-3 text-[12px] text-white/40">Koi bill nahi.</p>
+                ) : (
+                  <div className="mt-3 overflow-x-auto">
+                    <table className="w-full min-w-[520px] text-left text-[12px]">
+                      <thead>
+                        <tr className="border-b border-white/[0.07] text-[10px] tracking-[0.14em] text-white/30 uppercase">
+                          <th className="py-2 font-semibold">Invoice</th>
+                          <th className="py-2 font-semibold">Date</th>
+                          <th className="py-2 text-right font-semibold">Total</th>
+                          <th className="py-2 text-right font-semibold">Due</th>
+                          <th className="py-2 font-semibold">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/[0.05]">
+                        {storeSales.map((s) => (
+                          <tr key={s.id}>
+                            <td className="py-2">
+                              <Link href={`/owner/store/sales/${s.id}`} className="font-medium text-white hover:text-[#7cc4ff]">
+                                {s.invoiceNo}
+                              </Link>
+                            </td>
+                            <td className="py-2 text-white/40">{formatDateIST(s.createdAt)}</td>
+                            <td className="py-2 text-right tabular-nums text-white/70">{formatINR(s.total)}</td>
+                            <td className="py-2 text-right tabular-nums text-[#ffb86b]">{s.due > 0.005 ? formatINR(s.due) : "—"}</td>
+                            <td className="py-2 text-[11px] uppercase text-white/40">{s.status}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </>
           )}
         </TabsContent>
 

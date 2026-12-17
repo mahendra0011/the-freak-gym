@@ -4,6 +4,7 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, withTenant } from "@/lib/db/client";
 import { gyms, leads, members, membershipPlans, users } from "@/lib/db/schema";
+import { clientKey, rateLimited } from "@/lib/auth/rate-limit";
 import { todayIST } from "@/lib/os/membership";
 
 export const runtime = "nodejs";
@@ -27,6 +28,7 @@ const joinSchema = z.object({
   startDate: z.string().optional(),
   totalAmount: z.coerce.number().min(0),
   paidAmount: z.coerce.number().min(1, "Enter paid amount"),
+  paidAt: z.string().optional(),
   utr: z.string().trim().min(6, "Enter valid UTR / Transaction ID").max(40),
   paymentApp: z.string().optional(),
   proofDataUrl: z
@@ -70,6 +72,9 @@ async function uploadToCloudinaryIfConfigured(dataUrl: string): Promise<string |
 
 export async function POST(req: Request) {
   try {
+    if (rateLimited(`public-join:${clientKey(req)}`, 5, 10 * 60_000)) {
+      return NextResponse.json({ ok: false, error: "Bahut zyada requests. 10 minute baad try karein." }, { status: 429 });
+    }
     const body = await req.json();
     const parsed = joinSchema.safeParse(body);
     if (!parsed.success) {
@@ -99,23 +104,31 @@ export async function POST(req: Request) {
     const d = parsed.data;
     const normEmail = d.email.trim().toLowerCase();
 
-    // Check duplicate phone / email
-    const [dupPhone] = await db
-      .select({ id: users.id })
-      .from(users)
-      .where(eq(users.phone, d.phone))
-      .limit(1);
-    if (dupPhone) {
-      return NextResponse.json(
-        { ok: false, error: "This phone number is already registered. Please Login to Dashboard or track your status." },
-        { status: 409 }
-      );
+    // Duplicate phone: block normal users, but let an existing QR application that
+    // needs correction (or is payment-pending) resubmit without creating a new one.
+    const [existingUser] = await db.select({ id: users.id }).from(users).where(eq(users.phone, d.phone)).limit(1);
+    let resubmit: { memberId: string; userId: string; appNo: string; cf: Record<string, string> } | null = null;
+    if (existingUser) {
+      const [m] = await db
+        .select({ id: members.id, status: members.status, customFieldsJson: members.customFieldsJson })
+        .from(members)
+        .where(and(eq(members.gymId, gym.id), eq(members.userId, existingUser.id)))
+        .limit(1);
+      const cf = (m?.customFieldsJson as Record<string, string> | null) ?? {};
+      if (m && (cf.applicationStatus === "need_correction" || cf.applicationStatus === "payment_pending")) {
+        resubmit = { memberId: m.id, userId: existingUser.id, appNo: cf.appNo || m.id.slice(0, 8), cf };
+      } else {
+        return NextResponse.json(
+          { ok: false, error: "This phone number is already registered. Please Login to Dashboard or track your status." },
+          { status: 409 }
+        );
+      }
     }
 
     const [dupEmail] = await db
       .select({ id: users.id })
       .from(users)
-      .where(sql`lower(${users.email}) = ${normEmail}`)
+      .where(and(sql`lower(${users.email}) = ${normEmail}`, existingUser ? sql`${users.id} <> ${existingUser.id}` : sql`true`))
       .limit(1);
     if (dupEmail) {
       return NextResponse.json(
@@ -124,11 +137,17 @@ export async function POST(req: Request) {
       );
     }
 
-    // Check duplicate UTR across pending/existing join requests
+    // Check duplicate UTR across pending/existing join requests (own resubmission excluded)
     const dupUtrRows = await db
       .select({ id: members.id })
       .from(members)
-      .where(and(eq(members.gymId, gym.id), sql`${members.customFieldsJson}->>'utr' = ${d.utr}`))
+      .where(
+        and(
+          eq(members.gymId, gym.id),
+          sql`${members.customFieldsJson}->>'utr' = ${d.utr}`,
+          resubmit ? sql`${members.id} <> ${resubmit.memberId}` : sql`true`
+        )
+      )
       .limit(1);
     if (dupUtrRows.length > 0) {
       return NextResponse.json(
@@ -140,6 +159,38 @@ export async function POST(req: Request) {
     let proofUrl: string | null = null;
     if (d.proofDataUrl && /^data:image\/(png|jpeg|webp|avif);base64,/i.test(d.proofDataUrl)) {
       proofUrl = (await uploadToCloudinaryIfConfigured(d.proofDataUrl)) ?? d.proofDataUrl;
+    }
+
+    // Resubmission after "need correction" / payment pending: update the same application.
+    const rs = resubmit;
+    if (rs) {
+      await withTenant(gym.id, async (tx) => {
+        await tx.update(users).set({ name: d.name.trim(), email: normEmail }).where(eq(users.id, rs.userId));
+        await tx
+          .update(members)
+          .set({
+            customFieldsJson: {
+              ...rs.cf,
+              applicationStatus: "pending_approval",
+              correctionNote: "",
+              joinPlanId: d.planId,
+              joinPlanName: d.planName ?? rs.cf.joinPlanName ?? "Membership Plan",
+              startDate: d.startDate || todayIST(),
+              totalAmount: String(d.totalAmount),
+              paidAmount: String(d.paidAmount),
+              utr: d.utr,
+              paymentApp: d.paymentApp ?? "UPI",
+              proofUrl: proofUrl ?? rs.cf.proofUrl ?? "",
+              paidAt: d.paidAt || todayIST(),
+              consentAt: new Date().toISOString(),
+              consentVersion: "v1",
+              submittedAt: new Date().toISOString(),
+            },
+            updatedAt: new Date(),
+          })
+          .where(eq(members.id, rs.memberId));
+      });
+      return NextResponse.json({ ok: true, appNo: rs.appNo, resubmitted: true });
     }
 
     const year = todayIST().slice(0, 4);
@@ -205,6 +256,9 @@ export async function POST(req: Request) {
             paymentApp: d.paymentApp ?? "UPI",
             proofUrl: proofUrl ?? "",
             qrSource: d.qrSource || "qr",
+            paidAt: d.paidAt || todayIST(),
+            consentAt: new Date().toISOString(),
+            consentVersion: "v1",
             submittedAt: new Date().toISOString(),
           },
           notes: `QR Join Request (${appNo}) · ${resolvedPlanName} · UTR: ${d.utr}`,

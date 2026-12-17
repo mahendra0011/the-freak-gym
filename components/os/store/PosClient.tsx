@@ -14,6 +14,7 @@ import {
   searchPosCustomersAction,
 } from "@/app/actions/store";
 import type { HeldBillRow, PosCatalogRow, PosCustomerOption, SaleDetail } from "@/lib/os/store/pos";
+import { collectPaymentAction } from "@/app/actions/billing";
 import type { ProductDetail } from "@/lib/os/store/products";
 import { formatINR } from "@/lib/os/format";
 import { pickVariant, uniqueChips } from "@/lib/os/store/card";
@@ -122,6 +123,7 @@ type Settings = {
   roundOff: boolean;
   taxEnabled: boolean;
   upiId: string;
+  upiQrUrl?: string;
   invoiceAutoPrint?: boolean;
   invoiceTemplate?: string;
 };
@@ -209,6 +211,7 @@ export default function PosClient({
   const [customer, setCustomer] = useState<PosCustomerOption | null>(null);
   const [custQuery, setCustQuery] = useState("");
   const [custResults, setCustResults] = useState<PosCustomerOption[] | null>(null);
+  const [custTab, setCustTab] = useState<"all" | "member" | "walk_in">("all");
   const [walkName, setWalkName] = useState("");
   const [walkPhone, setWalkPhone] = useState("");
 
@@ -217,11 +220,15 @@ export default function PosClient({
   const [notes, setNotes] = useState("");
   const [payRows, setPayRows] = useState<PayRow[]>([{ mode: "cash", amount: "", reference: "" }]);
   const [dueDate, setDueDate] = useState("");
+  const [cashGiven, setCashGiven] = useState("");
 
   const [creditNotes, setCreditNotes] = useState<{ id: string; creditNoteNo: string; balance: number; expiresAt: string | null }[]>([]);
   const [creditNoteId, setCreditNoteId] = useState("");
   const [pendingInvoices, setPendingInvoices] = useState<{ invoiceId: string; invoiceNo: string; remaining: number }[]>([]);
   const [linkInvoiceId, setLinkInvoiceId] = useState("");
+  const [linkPayAmount, setLinkPayAmount] = useState("");
+  const [linkPayMode, setLinkPayMode] = useState<PayRow["mode"]>("cash");
+  const [linkPayBusy, setLinkPayBusy] = useState(false);
 
   const [pin, setPin] = useState("");
   const [needPin, setNeedPin] = useState(false);
@@ -253,11 +260,17 @@ export default function PosClient({
       if (e.key === "F2") {
         e.preventDefault();
         scanRef.current?.focus();
+      } else if (e.key === "F4") {
+        e.preventDefault();
+        if (lines.length > 0 && !r.busy) void holdBill();
+      } else if (e.key === "F8") {
+        e.preventDefault();
+        if (lines.length > 0 && !r.busy) void submitCheckout();
       }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  });
 
   // restore customer from query param (e.g. from dues page "New bill")
   useEffect(() => {
@@ -481,6 +494,22 @@ export default function PosClient({
     setPayRows([{ mode, amount: String(totals.total), reference: "" }]);
   }
 
+  /** Cash change calculator: cashier jo cash diya wo type kare, applied amount auto-cap hota hai. */
+  function applyCashGiven(v: string) {
+    setCashGiven(v);
+    const given = num(v, 0);
+    if (given <= 0) return;
+    const cashInRows = payRows.filter((p) => p.mode === "cash").reduce((s, p) => s + num(p.amount, 0), 0);
+    const nonCash = payTotal - cashInRows;
+    const needed = Math.max(0, Math.round((totals.total - creditApplied - nonCash) * 100) / 100);
+    const applied = Math.min(given, needed);
+    setPayRows((prev) => {
+      const idx = prev.findIndex((p) => p.mode === "cash");
+      if (idx === -1) return [...prev, { mode: "cash", amount: String(applied), reference: "" }];
+      return prev.map((p, i) => (i === idx ? { ...p, amount: String(applied) } : p));
+    });
+  }
+
   function buildPayload() {
     const payments = payRows
       .filter((p) => num(p.amount, 0) > 0)
@@ -569,6 +598,33 @@ export default function PosClient({
       window.open(payload.data.link, "_blank");
     } catch (e) {
       r.setError(e instanceof Error ? e.message : "Share nahi hua");
+    }
+  }
+
+  async function collectMembership() {
+    if (!linkInvoiceId) return;
+    const inv = pendingInvoices.find((x) => x.invoiceId === linkInvoiceId);
+    const amount = num(linkPayAmount, 0);
+    if (!(amount > 0)) return r.setError("Membership payment amount daalo");
+    if (inv && amount > inv.remaining + 0.01) return r.setError(`Remaining ${money2(inv.remaining)} se zyada nahi`);
+    setLinkPayBusy(true);
+    r.setError(null);
+    try {
+      const res = await collectPaymentAction({ invoiceId: linkInvoiceId, amount, mode: linkPayMode });
+      if (!res.ok) throw new Error(res.error || "Membership payment collect nahi hua");
+      r.setNote(`Membership payment collect ho gaya${res.invoiceNo ? ` (${res.invoiceNo})` : ""}`);
+      setLinkPayAmount("");
+      if (customer?.id) {
+        const resp = await fetch(`/api/v1/store/customers/${customer.id}/pending-invoices`);
+        if (resp.ok) {
+          const data = (await resp.json()) as { items?: { invoiceId: string; invoiceNo: string; remaining: number }[] };
+          setPendingInvoices(data.items ?? []);
+        }
+      }
+    } catch (e) {
+      r.setError(e instanceof Error ? e.message : "Membership payment collect nahi hua");
+    } finally {
+      setLinkPayBusy(false);
     }
   }
 
@@ -769,6 +825,20 @@ export default function PosClient({
               </div>
             ) : (
               <>
+                <div className="flex gap-1">
+                  {(["all", "member", "walk_in"] as const).map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => setCustTab(t)}
+                      className={`rounded-full border px-2.5 py-0.5 text-[10.5px] font-semibold transition ${
+                        custTab === t ? "border-os-accent/50 bg-os-accent-soft text-os-accent" : "border-os-line text-os-secondary hover:bg-os-raised"
+                      }`}
+                    >
+                      {t === "all" ? "All" : t === "member" ? "Member" : "Walk-in"}
+                    </button>
+                  ))}
+                </div>
                 <div className="flex gap-2">
                   <input
                     value={custQuery}
@@ -786,35 +856,41 @@ export default function PosClient({
                     <UserRound className="h-3.5 w-3.5" /> Find
                   </Btn>
                 </div>
-                {custResults ? (
-                  custResults.length === 0 ? (
-                    <p className="text-[11px] text-os-muted">Koi customer nahi mila — niche walk-in naam/phone daal ke bill bana sakte ho.</p>
-                  ) : (
-                    <div className="max-h-44 space-y-1 overflow-y-auto rounded-xl border border-os-line p-1">
-                      {custResults.map((c) => (
-                        <button
-                          key={`${c.id ?? "m"}:${c.memberId ?? ""}`}
-                          type="button"
-                          onClick={() => {
-                            setCustomer(c);
-                            setCustResults(null);
-                            setCustQuery("");
-                          }}
-                          className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-[12px] hover:bg-os-raised"
-                        >
-                          <span className="min-w-0">
-                            <span className="block truncate font-medium text-os-text">{c.name}</span>
-                            <span className="block text-[10.5px] text-os-muted">
-                              {c.phone ?? "No phone"} · {c.type === "member" ? "Member" : "Walk-in"}
-                              {!c.id ? " · (pehli baar store customer banega)" : ""}
+                {custResults &&
+                  (() => {
+                    const filtered = custResults.filter((c) =>
+                      custTab === "all" ? true : custTab === "member" ? c.type === "member" : c.type === "walk_in"
+                    );
+                    if (filtered.length === 0) {
+                      return <p className="text-[11px] text-os-muted">Koi {custTab === "member" ? "member" : custTab === "walk_in" ? "walk-in" : "customer"} nahi mila — naam/phone se walk-in bill bana sakte ho.</p>;
+                    }
+                    return (
+                      <div className="max-h-44 space-y-1 overflow-y-auto rounded-xl border border-os-line p-1">
+                        {filtered.map((c) => (
+                          <button
+                            key={`${c.id ?? "m"}:${c.memberId ?? ""}`}
+                            type="button"
+                            onClick={() => {
+                              setCustomer(c);
+                              setCustResults(null);
+                              setCustQuery("");
+                            }}
+                            className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-[12px] hover:bg-os-raised"
+                          >
+                            <span className="min-w-0">
+                              <span className="block truncate font-medium text-os-text">{c.name}</span>
+                              <span className="block text-[10.5px] text-os-muted">
+                                {c.phone ?? "No phone"} · {c.type === "member" ? "Member" : "Walk-in"}
+                                {!c.id ? " · (pehli baar store customer banega)" : ""}
+                              </span>
                             </span>
-                          </span>
-                          {c.outstanding > 0 && <span className="text-[11px] font-semibold text-os-warning tabular-nums">{money2(c.outstanding)}</span>}
-                        </button>
-                      ))}
-                    </div>
-                  )
-                ) : (
+                            {c.outstanding > 0 && <span className="text-[11px] font-semibold text-os-warning tabular-nums">{money2(c.outstanding)}</span>}
+                          </button>
+                        ))}
+                      </div>
+                    );
+                  })()}
+                {(custTab === "walk_in" || !custResults) && (
                   <div className="grid grid-cols-2 gap-2">
                     <input value={walkName} onChange={(e) => setWalkName(e.target.value)} placeholder="Walk-in naam (optional)" className={inputCls} />
                     <input value={walkPhone} onChange={(e) => setWalkPhone(e.target.value)} placeholder="Phone (optional)" className={inputCls} />
@@ -831,7 +907,11 @@ export default function PosClient({
                   </label>
                   <select
                     value={linkInvoiceId}
-                    onChange={(e) => setLinkInvoiceId(e.target.value)}
+                    onChange={(e) => {
+                      setLinkInvoiceId(e.target.value);
+                      const inv = pendingInvoices.find((x) => x.invoiceId === e.target.value);
+                      setLinkPayAmount(inv ? String(inv.remaining) : "");
+                    }}
                     className="os-select mt-1 w-full"
                   >
                     <option value="">— Link nahi karna —</option>
@@ -842,9 +922,37 @@ export default function PosClient({
                     ))}
                   </select>
                   {sel && (
-                    <p className="mt-1 text-[10.5px] text-os-muted">
-                      Store bill {sel.invoiceNo} ({money2(sel.remaining)} membership due) ke saath link hoga. Membership payment alag se Billing → invoice par collect karo.
-                    </p>
+                    <div className="mt-2 space-y-2">
+                      <p className="text-[10.5px] text-os-muted">
+                        Store bill {sel.invoiceNo} ({money2(sel.remaining)} membership due) ke saath link hoga. Membership payment yahin se collect kar sakte ho.
+                      </p>
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          value={linkPayAmount}
+                          onChange={(e) => setLinkPayAmount(e.target.value)}
+                          inputMode="decimal"
+                          placeholder="Amount"
+                          className="w-24 rounded-md border border-os-line bg-os-surface-inset px-2 py-1 text-[12px] tabular-nums"
+                        />
+                        <select
+                          value={linkPayMode}
+                          onChange={(e) => setLinkPayMode(e.target.value as PayRow["mode"])}
+                          className="os-select w-24 text-[11px]"
+                        >
+                          {enabledModes.map((m) => (
+                            <option key={m} value={m}>{m === "netbanking" ? "Netbanking" : m === "upi" ? "UPI" : m[0].toUpperCase() + m.slice(1)}</option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          disabled={linkPayBusy}
+                          onClick={() => void collectMembership()}
+                          className="os-btn os-btn-success os-btn-sm disabled:opacity-50"
+                        >
+                          {linkPayBusy ? "Collecting…" : "Collect membership"}
+                        </button>
+                      </div>
+                    </div>
                   )}
                 </div>
               );
@@ -1007,6 +1115,52 @@ export default function PosClient({
                   </span>
                 </div>
               </div>
+
+              {/* cash change calculator */}
+              {(() => {
+                const cashInRows = payRows.filter((p) => p.mode === "cash").reduce((s, p) => s + num(p.amount, 0), 0);
+                const nonCash = Math.round((payTotal - cashInRows) * 100) / 100;
+                const cashNeeded = Math.max(0, Math.round((totals.total - creditApplied - nonCash) * 100) / 100);
+                const change = Math.max(0, Math.round((num(cashGiven, 0) - cashInRows) * 100) / 100);
+                return (
+                  <div className="flex flex-wrap items-center gap-3 rounded-xl border border-os-line bg-os-raised/40 px-2.5 py-2">
+                    <label className="text-[10.5px] font-semibold tracking-wide text-os-muted uppercase">
+                      Cash diya
+                      <input
+                        value={cashGiven}
+                        onChange={(e) => applyCashGiven(e.target.value)}
+                        inputMode="decimal"
+                        placeholder="0"
+                        className="mt-0.5 block w-24 rounded-md border border-os-line bg-os-surface px-2 py-1 text-[12px] tabular-nums"
+                      />
+                    </label>
+                    <div className="text-[10.5px] leading-relaxed text-os-muted">
+                      <p>Cash chahiye: <span className="font-semibold text-os-text tabular-nums">{money2(cashNeeded)}</span></p>
+                      <p>Change wapas: <span className={`font-semibold tabular-nums ${change > 0 ? "text-os-success" : "text-os-muted"}`}>{money2(change)}</span></p>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* UPI QR */}
+              {payRows.some((p) => p.mode === "upi") && (settings.upiQrUrl || settings.upiId) && (
+                <div className="flex items-center gap-3 rounded-xl border border-os-line bg-os-raised/40 p-2">
+                  {settings.upiQrUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={settings.upiQrUrl} alt="UPI QR" className="h-20 w-20 rounded bg-white object-contain p-1" />
+                  ) : null}
+                  <div className="min-w-0 text-[10.5px] text-os-muted">
+                    <p className="font-semibold text-os-secondary">UPI se payment lo</p>
+                    {settings.upiId && <p className="truncate">{settings.upiId}</p>}
+                    <p>
+                      Amount:{" "}
+                      <span className="font-semibold text-os-text tabular-nums">
+                        {money2(payRows.filter((p) => p.mode === "upi").reduce((s, p) => s + num(p.amount, 0), 0))}
+                      </span>
+                    </p>
+                  </div>
+                </div>
+              )}
 
               {due > 0 && (
                 <div className="rounded-xl border border-os-warning/30 bg-os-warning-soft px-3 py-2">
