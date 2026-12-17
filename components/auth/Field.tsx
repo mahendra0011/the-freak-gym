@@ -1,6 +1,6 @@
 "use client";
 
-import { forwardRef, useId, type InputHTMLAttributes } from "react";
+import { forwardRef, useEffect, useId, type InputHTMLAttributes } from "react";
 import { motion } from "motion/react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,6 +15,11 @@ type Props = InputHTMLAttributes<HTMLInputElement> & {
 const Field = forwardRef<HTMLInputElement, Props>(
   ({ label, error, prefix, hint, id, className = "", ...rest }, ref) => {
     const autoId = useId();
+    useEffect(() => {
+      try {
+        sessionStorage.removeItem("freak:welcome_shown");
+      } catch {}
+    }, []);
     const fid = id ?? `f-${label.toLowerCase().replace(/\s+/g, "-")}-${autoId}`;
 
     return (
