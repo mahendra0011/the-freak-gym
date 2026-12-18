@@ -146,6 +146,8 @@ export async function renewAction(input: {
   memberId: string;
   planId: string;
   mode: "continue" | "today";
+  startDate?: string;
+  endDate?: string;
 }): Promise<MemberResult> {
   const g = await memberGuard("members.edit");
   if ("error" in g) return { ok: false, error: g.error };

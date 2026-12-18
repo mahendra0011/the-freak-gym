@@ -48,7 +48,9 @@ export default function MemberActions({
   const [freezeDays, setFreezeDays] = useState("7");
   const [freezeReason, setFreezeReason] = useState("");
   const [renewPlan, setRenewPlan] = useState("");
-  const [renewMode, setRenewMode] = useState<"continue" | "today">("continue");
+  const [renewMode, setRenewMode] = useState<"continue" | "today" | "custom">("continue");
+  const [customStartDate, setCustomStartDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [customEndDate, setCustomEndDate] = useState("");
   const [transferTo, setTransferTo] = useState("");
   const [upgradePlan, setUpgradePlan] = useState("");
 
@@ -212,20 +214,80 @@ export default function MemberActions({
               <select
                 id="rn-mode"
                 value={renewMode}
-                onChange={(e) => setRenewMode(e.target.value as "continue" | "today")}
+                onChange={(e) => setRenewMode(e.target.value as "continue" | "today" | "custom")}
                 className={SELECT_CLASS}
               >
                 <option value="continue">Continue from end of current plan (gap-free)</option>
                 <option value="today">Start today</option>
+                <option value="custom">Custom start date (Calendar)</option>
               </select>
             </div>
+            {renewMode === "custom" && (
+              <div className="space-y-3 rounded-2xl border border-[#0a8cff]/30 bg-gradient-to-br from-[#0a8cff]/10 via-[#0a1220] to-[#070b12] p-3.5 shadow-[0_0_24px_rgba(10,140,255,0.12)]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold tracking-wider text-[#7cc4ff] uppercase">
+                    Custom Membership Dates
+                  </span>
+                  <div className="flex flex-wrap gap-1">
+                    {[
+                      { label: "+1M", months: 1 },
+                      { label: "+3M", months: 3 },
+                      { label: "+6M", months: 6 },
+                      { label: "+1Y", months: 12 },
+                    ].map((p) => (
+                      <button
+                        key={p.label}
+                        type="button"
+                        onClick={() => {
+                          const base = customStartDate ? new Date(`${customStartDate}T00:00:00Z`) : new Date();
+                          base.setUTCMonth(base.getUTCMonth() + p.months);
+                          setCustomEndDate(base.toISOString().slice(0, 10));
+                        }}
+                        className="rounded-md border border-[#0a8cff]/30 bg-[#0a8cff]/15 px-2 py-0.5 text-[10px] font-semibold text-[#7cc4ff] transition hover:bg-[#0a8cff]/30"
+                      >
+                        {p.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <Label htmlFor="rn-date" className="text-[11px] text-white/75">Start Date</Label>
+                    <Input
+                      id="rn-date"
+                      type="date"
+                      value={customStartDate}
+                      onChange={(e) => setCustomStartDate(e.target.value)}
+                      className="mt-1 h-10 rounded-xl border-[#0a8cff]/35 bg-[#05080f] text-xs font-medium text-white [color-scheme:dark] focus:border-[#0a8cff]"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="rn-end" className="text-[11px] text-white/75">End Date (Override)</Label>
+                    <Input
+                      id="rn-end"
+                      type="date"
+                      value={customEndDate}
+                      onChange={(e) => setCustomEndDate(e.target.value)}
+                      className="mt-1 h-10 rounded-xl border-[#0a8cff]/35 bg-[#05080f] text-xs font-medium text-white [color-scheme:dark] focus:border-[#0a8cff]"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
             <Button
               className="w-full"
               size="lg"
               disabled={pending || !renewPlan}
               onClick={() =>
                 run(
-                  () => renewAction({ memberId, planId: renewPlan, mode: renewMode }),
+                  () =>
+                    renewAction({
+                      memberId,
+                      planId: renewPlan,
+                      mode: renewMode === "custom" ? "today" : renewMode,
+                      startDate: renewMode === "custom" ? customStartDate : undefined,
+                      endDate: renewMode === "custom" && customEndDate ? customEndDate : undefined,
+                    }),
                   "Renewal done — invoice created in Billing ✓"
                 )
               }
