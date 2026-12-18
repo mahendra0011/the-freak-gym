@@ -676,7 +676,7 @@ export async function createProduct(
         memberPrice: input.memberPrice == null ? null : money(input.memberPrice),
         goalTags: cleanGoalTags(input.goalTags),
         foodType: cleanFoodType(input.foodType),
-        servingsPerContainer: input.servingsPerContainer == null ? null : qty3(input.servingsPerContainer),
+        servingsPerContainer: input.servingsPerContainer == null ? null : String(Math.round(Number(input.servingsPerContainer))),
         keyInfo: input.keyInfo?.trim() || null,
         isBestSeller: input.isBestSeller ?? false,
         isAuthentic: input.isAuthentic ?? false,
@@ -824,7 +824,7 @@ export async function updateProduct(
     if (input.costPrice !== undefined) patch.costPrice = money(input.costPrice);
     if (input.gstPercent !== undefined) patch.gstPercent = money(input.gstPercent);
     if (input.hsnCode !== undefined) patch.hsnCode = input.hsnCode?.trim() || null;
-    if (input.reorderLevel !== undefined) patch.reorderLevel = qty3(input.reorderLevel);
+    if (input.reorderLevel !== undefined) patch.reorderLevel = String(Math.round(Number(input.reorderLevel)));
     if (input.categoryId !== undefined) patch.categoryId = input.categoryId || null;
     if (input.brandId !== undefined) patch.brandId = input.brandId || null;
     if (input.description !== undefined) patch.description = input.description?.trim() || null;
@@ -841,7 +841,7 @@ export async function updateProduct(
     }
     if (input.goalTags !== undefined) patch.goalTags = cleanGoalTags(input.goalTags);
     if (input.foodType !== undefined) patch.foodType = cleanFoodType(input.foodType);
-    if (input.servingsPerContainer !== undefined) patch.servingsPerContainer = input.servingsPerContainer == null ? null : qty3(input.servingsPerContainer);
+    if (input.servingsPerContainer !== undefined) patch.servingsPerContainer = input.servingsPerContainer == null ? null : String(Math.round(Number(input.servingsPerContainer)));
     if (input.keyInfo !== undefined) patch.keyInfo = input.keyInfo?.trim() || null;
     if (input.isBestSeller !== undefined) patch.isBestSeller = input.isBestSeller;
     if (input.isAuthentic !== undefined) patch.isAuthentic = input.isAuthentic;

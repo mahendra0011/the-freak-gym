@@ -1293,9 +1293,28 @@ export const memberGoals = pgTable(
     ageYears: integer("age_years"),
     /** Signature program id the member started (memberGoals.activeProgram). */
     activeProgram: text("active_program"),
+    /** Self-reported injuries / pain areas (free text, used as training caution). */
+    injuries: text("injuries"),
+    /** Opt-in to appear on the public gym leaderboard + community feed. */
+    communityOptIn: boolean("community_opt_in").notNull().default(false),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index("member_goals_member_idx").on(t.memberId)]
+);
+
+/** Daily water intake (one row per member per day, 1 glass = 250 ml). */
+export const hydrationLogs = pgTable(
+  "hydration_logs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    memberId: uuid("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    date: date("date").notNull(),
+    glasses: integer("glasses").notNull().default(0),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex("hydration_logs_member_date_idx").on(t.memberId, t.date)]
 );
 
 export const nutritionTargets = pgTable("nutrition_targets", {
@@ -1510,6 +1529,8 @@ export const workoutSets = pgTable("workout_sets", {
   reps: integer("reps").notNull().default(0),
   rpe: integer("rpe"),
   isPr: boolean("is_pr").notNull().default(false),
+  /** normal | warmup | drop | superset */
+  setType: text("set_type").notNull().default("normal"),
 });
 
 /* ================================================================== */
@@ -2822,4 +2843,87 @@ export const staffNotes = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index("staff_notes_staff_idx").on(t.staffId)]
+);
+
+/* ================================================================== */
+/* MEMBER APP: community, friends, challenges, cardio (migration 0024) */
+/* ================================================================== */
+
+export const challengeParticipants = pgTable(
+  "challenge_participants",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    challengeId: uuid("challenge_id")
+      .notNull()
+      .references(() => challenges.id, { onDelete: "cascade" }),
+    memberId: uuid("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    joinedAt: timestamp("joined_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex("challenge_participants_uq").on(t.challengeId, t.memberId),
+    index("challenge_participants_member_idx").on(t.memberId),
+  ]
+);
+
+export const memberFriends = pgTable(
+  "member_friends",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    requesterId: uuid("requester_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    addresseeId: uuid("addressee_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    /** pending | accepted | declined */
+    status: text("status").notNull().default("pending"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    respondedAt: timestamp("responded_at", { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex("member_friends_pair_uq").on(t.requesterId, t.addresseeId),
+    index("member_friends_addressee_idx").on(t.addresseeId),
+    index("member_friends_gym_idx").on(t.gymId),
+  ]
+);
+
+export const communityPosts = pgTable(
+  "community_posts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    memberId: uuid("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    content: text("content").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("community_posts_gym_created_idx").on(t.gymId, t.createdAt)]
+);
+
+export const cardioSessions = pgTable(
+  "cardio_sessions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    memberId: uuid("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    /** run | cycle | walk */
+    activity: text("activity").notNull().default("run"),
+    distanceKm: numeric("distance_km", { precision: 7, scale: 2 }).notNull().default("0"),
+    durationSec: integer("duration_sec").notNull().default(0),
+    calories: integer("calories"),
+    /** Sampled GPS points [{ lat, lng, t }] when tracked by GPS. */
+    routeJson: jsonb("route_json"),
+    date: date("date").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("cardio_sessions_member_date_idx").on(t.memberId, t.date)]
 );

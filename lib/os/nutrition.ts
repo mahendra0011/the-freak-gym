@@ -5,7 +5,14 @@
 
 export type Sex = "male" | "female";
 export type ActivityLevel = "sedentary" | "light" | "moderate" | "very" | "extra";
-export type Goal = "fat_loss" | "fat_loss_aggressive" | "maintain" | "lean_gain" | "bulk" | "recomp";
+export type Goal =
+  | "fat_loss"
+  | "fat_loss_aggressive"
+  | "maintain"
+  | "lean_gain"
+  | "bulk"
+  | "recomp"
+  | "endurance";
 
 export const ACTIVITY_FACTORS: Record<ActivityLevel, number> = {
   sedentary: 1.2,
@@ -15,13 +22,24 @@ export const ACTIVITY_FACTORS: Record<ActivityLevel, number> = {
   extra: 1.9,
 };
 
-export function bmr(sex: Sex, weightKg: number, heightCm: number, age: number, bodyFatPct?: number): number {
+/** Unrounded Mifflin-St Jeor (or Katch-McArdle when body-fat % is known). */
+export function bmrRaw(
+  sex: Sex,
+  weightKg: number,
+  heightCm: number,
+  age: number,
+  bodyFatPct?: number
+): { value: number; method: "katch_mcardle" | "mifflin_st_jeor" } {
   if (bodyFatPct != null && bodyFatPct > 0 && bodyFatPct < 60) {
     const lbm = weightKg * (1 - bodyFatPct / 100);
-    return Math.round(370 + 21.6 * lbm);
+    return { value: 370 + 21.6 * lbm, method: "katch_mcardle" };
   }
   const base = 10 * weightKg + 6.25 * heightCm - 5 * age;
-  return Math.round(sex === "male" ? base + 5 : base - 161);
+  return { value: sex === "male" ? base + 5 : base - 161, method: "mifflin_st_jeor" };
+}
+
+export function bmr(sex: Sex, weightKg: number, heightCm: number, age: number, bodyFatPct?: number): number {
+  return Math.round(bmrRaw(sex, weightKg, heightCm, age, bodyFatPct).value);
 }
 
 export function tdee(bmrValue: number, activity: ActivityLevel): number {
@@ -37,6 +55,30 @@ export type NutritionTargets = {
   fatG: number;
   fibreG: number;
   waterL: number;
+  method: "katch_mcardle" | "mifflin_st_jeor";
+  goalAdjustment: number;
+  warnings: string[];
+};
+
+/** Goal adjustments from the calorie-calculator spec (kcal/day). */
+const GOAL_ADJUSTMENTS: Record<Exclude<Goal, "fat_loss_aggressive">, number> = {
+  fat_loss: -500,
+  maintain: 0,
+  lean_gain: 300,
+  bulk: 450,
+  recomp: 0,
+  endurance: 0,
+};
+
+/** Protein (g/kg) and fat share of calories per goal (within spec ranges). */
+const GOAL_MACROS: Record<Goal, { proteinPerKg: number; fatPct: number }> = {
+  fat_loss: { proteinPerKg: 2.0, fatPct: 0.27 },
+  fat_loss_aggressive: { proteinPerKg: 2.2, fatPct: 0.25 },
+  maintain: { proteinPerKg: 1.6, fatPct: 0.27 },
+  lean_gain: { proteinPerKg: 1.9, fatPct: 0.23 },
+  bulk: { proteinPerKg: 1.9, fatPct: 0.23 },
+  recomp: { proteinPerKg: 2.0, fatPct: 0.25 },
+  endurance: { proteinPerKg: 1.4, fatPct: 0.22 },
 };
 
 export function calculateTargets(input: {
@@ -47,34 +89,77 @@ export function calculateTargets(input: {
   activity: ActivityLevel;
   goal: Goal;
   bodyFatPct?: number;
+  /** Free-text medical flags; drives safety warnings (never a diagnosis). */
+  conditions?: string;
 }): NutritionTargets {
-  const bmrVal = bmr(input.sex, input.weightKg, input.heightCm, input.age, input.bodyFatPct);
-  const tdeeVal = tdee(bmrVal, input.activity);
+  const rawBmr = bmrRaw(input.sex, input.weightKg, input.heightCm, input.age, input.bodyFatPct);
+  const tdeeRaw = rawBmr.value * ACTIVITY_FACTORS[input.activity];
+  const bmrVal = Math.round(rawBmr.value);
+  const tdeeVal = Math.round(tdeeRaw);
 
-  let adjustment = 0;
-  if (input.goal === "fat_loss") adjustment = -450;
-  if (input.goal === "fat_loss_aggressive") {
-    adjustment = Math.max(-750, Math.round(-tdeeVal * 0.22));
-  }
-  if (input.goal === "lean_gain") adjustment = 300;
-  if (input.goal === "bulk") adjustment = 450;
+  // Aggressive loss: up to 25% deficit, capped at 750 kcal/day.
+  const adjustment =
+    input.goal === "fat_loss_aggressive"
+      ? -Math.min(750, Math.round(tdeeRaw * 0.25))
+      : GOAL_ADJUSTMENTS[input.goal];
 
-  // Safety floor: women >= 1200, men >= 1500; max loss <= 1% BW/week ordering
+  // Safety floor: women >= 1200, men >= 1500.
   const floor = input.sex === "female" ? 1200 : 1500;
-  const target = Math.max(floor, tdeeVal + adjustment);
+  const floorApplied = tdeeRaw + adjustment < floor;
+  const target = Math.max(floor, Math.round(tdeeRaw + adjustment));
 
-  const proteinPerKg =
-    input.goal === "maintain" ? 1.6 : input.goal.startsWith("fat_loss") || input.goal === "recomp" ? 2.0 : 1.9;
-  const proteinG = Math.round(proteinPerKg * input.weightKg);
-
-  const proteinKcal = proteinG * 4;
-  const fatG = Math.round((target * 0.27) / 9);
-  const fatKcal = fatG * 9;
-  const carbsG = Math.max(0, Math.round((target - proteinKcal - fatKcal) / 4));
+  const macro = GOAL_MACROS[input.goal];
+  const proteinG = Math.round(macro.proteinPerKg * input.weightKg);
+  const fatG = Math.round((target * macro.fatPct) / 9);
+  let carbsG = Math.max(0, Math.round((target - proteinG * 4 - fatG * 9) / 4));
+  // Keep macros within a couple of kcal of the target after rounding.
+  const residual = target - (proteinG * 4 + fatG * 9 + carbsG * 4);
+  if (residual > 1) carbsG += 1;
+  else if (residual < -2 && carbsG > 0) carbsG -= 1;
   const fibreG = Math.round((target / 1000) * 14);
   const waterL = Math.round(((input.weightKg * 35) / 1000 + 0.4) * 10) / 10;
 
-  return { bmr: bmrVal, tdee: tdeeVal, targetCalories: target, proteinG, carbsG, fatG, fibreG, waterL };
+  const warnings: string[] = [];
+  const conditionText = (input.conditions ?? "").toLowerCase();
+  if (input.age < 18) {
+    warnings.push(
+      "Under-18: calorie targets here are general estimates. Use a smaller deficit or maintenance and get a parent/doctor/coach involved."
+    );
+  }
+  if (input.sex === "female" && /pregnan|breastfeed|breast-feed|lactat/.test(conditionText)) {
+    warnings.push(
+      "Pregnant or breastfeeding: do not use a calorie deficit without medical supervision. This calculator is not medical advice."
+    );
+  }
+  if (/diabet|pcos|thyroid|hypertension|high bp|kidney|heart|liver|eating|anorex|bulim/.test(conditionText)) {
+    warnings.push(
+      "You listed a medical condition: get doctor clearance before changing calories, and ask your coach to review your plan."
+    );
+  }
+  if (input.goal === "fat_loss_aggressive") {
+    warnings.push(
+      "Aggressive fat loss is a short-term option only. Never go below the safety floor and stop if you feel fatigued or unwell."
+    );
+  }
+  if (floorApplied) {
+    warnings.push(
+      `Requested deficit was larger than safe, so the target was raised to the ${floor} kcal safety floor.`
+    );
+  }
+
+  return {
+    bmr: bmrVal,
+    tdee: tdeeVal,
+    targetCalories: target,
+    proteinG,
+    carbsG,
+    fatG,
+    fibreG,
+    waterL,
+    method: rawBmr.method,
+    goalAdjustment: adjustment,
+    warnings,
+  };
 }
 
 /* Free calculators (N2) ------------------------------------------------ */
@@ -131,9 +216,26 @@ export function oneRm(weightKg: number, reps: number): number {
 }
 
 export function proteinNeed(weightKg: number, goal: Goal): number {
-  const perKg =
-    goal === "maintain" ? 1.6 : goal === "lean_gain" || goal === "bulk" ? 1.9 : 2.0;
-  return Math.round(perKg * weightKg);
+  return Math.round(GOAL_MACROS[goal].proteinPerKg * weightKg);
+}
+
+/** Deurenberg body-fat estimate from BMI (when tape measurements are unavailable). */
+export function bodyFatBmi(sex: Sex, age: number, weightKg: number, heightCm: number): number | null {
+  if (!(weightKg > 0) || !(heightCm > 0) || !(age > 0)) return null;
+  const value = 1.2 * bmi(weightKg, heightCm) + 0.23 * age - 10.8 * (sex === "male" ? 1 : 0) - 5.4;
+  if (!Number.isFinite(value) || value < 2 || value > 60) return null;
+  return Math.round(value * 10) / 10;
+}
+
+/** Max-heart-rate training zones (220 − age), bpm bounds. */
+export function hrZones(age: number): { label: string; range: string; low: number; high: number }[] {
+  const maxHr = Math.max(100, 220 - age);
+  return [
+    { label: "Recovery", range: "50–60%", low: Math.round(maxHr * 0.5), high: Math.round(maxHr * 0.6) },
+    { label: "Fat burn", range: "60–70%", low: Math.round(maxHr * 0.6), high: Math.round(maxHr * 0.7) },
+    { label: "Cardio", range: "70–80%", low: Math.round(maxHr * 0.7), high: Math.round(maxHr * 0.8) },
+    { label: "Peak", range: "80–90%", low: Math.round(maxHr * 0.8), high: Math.round(maxHr * 0.9) },
+  ];
 }
 
 export function waterNeed(weightKg: number): number {

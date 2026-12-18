@@ -1,13 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Apple, Flame, Utensils } from "lucide-react";
+import { Apple, Flame, ShoppingBasket, Utensils } from "lucide-react";
 import { requireUser } from "@/lib/auth/session";
 import { isDbConfigured } from "@/lib/db/client";
 import { getMemberIdByUserId } from "@/lib/os/members";
-import { getActiveDietPlan, getCoaching } from "@/lib/os/coaching";
+import { getActiveDietPlan, getCoaching, getMemberGroceryList } from "@/lib/os/coaching";
 import FoodLogPanel from "@/components/os/member/FoodLogPanel";
 import { DeleteFoodButton } from "@/components/os/member/DeleteButtons";
 import JoinGymCard from "@/components/os/member/JoinGymCard";
+import WaterTracker from "@/components/os/member/WaterTracker";
+import RequestPlanButton from "@/components/os/member/RequestPlanButton";
+import SwapMealButton from "@/components/os/member/SwapMealButton";
 
 export const metadata: Metadata = { title: "Diet" };
 
@@ -16,6 +19,7 @@ const MEAL_LABEL: Record<string, string> = {
   breakfast: "Breakfast",
   lunch: "Lunch",
   snack: "Snack",
+  post_workout: "Post-workout",
   dinner: "Dinner",
 };
 
@@ -46,11 +50,16 @@ export default async function MemberDietPage() {
     getCoaching(user.gymId, memberId),
     getActiveDietPlan(user.gymId, memberId),
   ]);
+  const grocery = plan
+    ? await getMemberGroceryList(user.gymId, memberId, plan.id).catch(() => [])
+    : [];
+  const groceryTotal = grocery.reduce((a, g) => a + g.cost, 0);
 
   const todayIdx = (new Date().getDay() + 6) % 7;
   const kcalTarget = coaching.target?.calories ?? 0;
   const proteinTarget = coaching.target?.proteinG ?? 0;
   const remaining = Math.max(0, kcalTarget - coaching.todayKcal);
+  const waterTargetGlasses = Math.max(1, Math.round((coaching.waterTargetMl ?? 2500) / 250));
 
   return (
     <div className="space-y-4">
@@ -103,6 +112,45 @@ export default async function MemberDietPage() {
         </div>
       </div>
 
+      <div className="grid gap-3 sm:grid-cols-2">
+        <section className="rounded-2xl border border-os-line bg-os-surface p-4">
+          <WaterTracker glasses={coaching.waterGlasses} targetGlasses={waterTargetGlasses} />
+        </section>
+
+        <section className="rounded-2xl border border-os-line bg-os-surface p-4">
+          <div className="flex items-center justify-between">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-os-muted">Weekly grocery list</p>
+            <ShoppingBasket className="h-4 w-4 text-emerald-400" />
+          </div>
+          {grocery.length === 0 ? (
+            <p className="mt-2 text-[11.5px] leading-relaxed text-os-muted">
+              Your grocery list is generated from your approved weekly plan.
+            </p>
+          ) : (
+            <>
+              <p className="mt-1.5 text-[11.5px] text-os-muted">
+                {grocery.length} items for the week · est. ₹{groceryTotal}
+              </p>
+              <details className="mt-2 rounded-xl border border-os-line bg-os-raised px-3 py-2">
+                <summary className="cursor-pointer text-[11.5px] font-semibold text-os-accent">
+                  View shopping list
+                </summary>
+                <ul className="mt-2 divide-y divide-os-line/70">
+                  {grocery.map((g) => (
+                    <li key={g.foodName} className="flex items-center justify-between gap-2 py-1.5 text-[11.5px]">
+                      <span className="text-os-secondary">{g.foodName}</span>
+                      <span className="whitespace-nowrap tabular-nums text-os-muted">
+                        {g.qty} {g.unit} · ₹{g.cost}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            </>
+          )}
+        </section>
+      </div>
+
       <section className="rounded-2xl border border-os-line bg-os-surface p-4">
         <h2 className="text-[13px] font-semibold text-os-text">Food log</h2>
         <p className="mt-0.5 mb-3 text-[11px] text-os-muted">Search and add the food you ate.</p>
@@ -132,8 +180,9 @@ export default async function MemberDietPage() {
           <div className="px-5 py-8 text-center">
             <p className="text-[12.5px] font-semibold text-os-text">No approved plan yet</p>
             <p className="mx-auto mt-1 max-w-sm text-[11.5px] leading-relaxed text-os-muted">
-              Your trainer will create and approve a plan. Until then, track with the food log.
+              Your trainer will create and approve a plan. Until then, track with the food log — or ask for a fresh draft now.
             </p>
+            <RequestPlanButton />
           </div>
         ) : (
           <div className="divide-y divide-os-line/70">
@@ -150,10 +199,16 @@ export default async function MemberDietPage() {
                 </div>
                 <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
                   {day.meals.map((m, i) => (
-                    <div key={`${m.mealType}-${i}`} className="flex items-baseline justify-between gap-2 text-[11.5px]">
-                      <span className="text-os-muted">{MEAL_LABEL[m.mealType] ?? m.mealType}</span>
-                      <span className="text-right text-os-secondary">
-                        {m.foodName} <span className="text-os-muted">× {Number(m.qty)}</span>
+                    <div key={`${m.mealType}-${i}`} className="flex items-start justify-between gap-2 text-[11.5px]">
+                      <span className="shrink-0 text-os-muted">{MEAL_LABEL[m.mealType] ?? m.mealType}</span>
+                      <span className="flex min-w-0 flex-1 items-start justify-end gap-1.5 text-right">
+                        <span className="text-os-secondary">
+                          {m.foodName} <span className="text-os-muted">× {Number(m.qty)}</span>
+                          <span className="block text-[10px] text-os-muted">
+                            {m.kcal} kcal · {Math.round(Number(m.protein))} g protein
+                          </span>
+                        </span>
+                        {day.dayIndex === todayIdx && m.id && <SwapMealButton mealId={m.id} />}
                       </span>
                     </div>
                   ))}

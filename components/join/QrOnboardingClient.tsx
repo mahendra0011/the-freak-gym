@@ -67,6 +67,7 @@ export default function QrOnboardingClient({
   // Join application state
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [photoDataUrl, setPhotoDataUrl] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -529,7 +530,31 @@ export default function QrOnboardingClient({
                       <option value="Google">Google Maps</option>
                     </select>
                   </div>
-                  <div className="sm:col-span-2">
+                  <div className="sm:col-span-2 flex flex-wrap items-center gap-3 rounded-xl border border-white/10 bg-white/[0.02] p-3">
+                    {photoDataUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={photoDataUrl} alt="Member photo" className="h-12 w-12 rounded-full border border-white/20 object-cover" />
+                    ) : null}
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.05] px-3 py-1.5 text-xs font-semibold text-white hover:border-[#0a8cff]/50">
+                      <Upload className="h-3.5 w-3.5 text-[#7cc4ff]" />
+                      {photoDataUrl ? "Change Photo" : "Upload / Camera Selfie"}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        capture="user"
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (!f) return;
+                          const r = new FileReader();
+                          r.onload = () => setPhotoDataUrl(String(r.result ?? ""));
+                          r.readAsDataURL(f);
+                        }}
+                      />
+                    </label>
+                    <span className="text-[11px] text-white/45">Optional — gallery upload ya camera selfie</span>
+                  </div>
+                  <div>
                     <label className="mb-1 block text-xs text-white/70">Message (optional)</label>
                     <textarea
                       rows={2}

@@ -48,11 +48,20 @@ export default async function MemberOnboardingPage() {
         initial={
           g
             ? {
-                goal: g.goal as "fat_loss" | "fat_loss_aggressive" | "maintain" | "lean_gain" | "bulk" | "recomp",
+                goal: g.goal as
+                  | "fat_loss"
+                  | "fat_loss_aggressive"
+                  | "maintain"
+                  | "lean_gain"
+                  | "bulk"
+                  | "recomp"
+                  | "endurance",
                 dietType: g.dietType as "veg" | "nonveg" | "egg" | "jain" | "vegan",
                 heightCm: g.heightCm ?? undefined,
                 weightKg: g.weightKg ?? undefined,
                 targetWeightKg: g.targetWeight ?? undefined,
+                bodyFatPct: g.bodyFatPct != null ? String(Number(g.bodyFatPct)) : "",
+                injuries: g.injuries ?? "",
                 activity: g.activityLevel as "sedentary" | "light" | "moderate" | "very" | "extra",
                 allergies: g.allergies ?? "",
                 conditions: g.conditions ?? "",

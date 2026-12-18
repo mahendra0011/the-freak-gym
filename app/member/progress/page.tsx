@@ -2,8 +2,16 @@ import type { Metadata } from "next";
 import { requireUser } from "@/lib/auth/session";
 import { isDbConfigured } from "@/lib/db/client";
 import { getMemberIdByUserId } from "@/lib/os/members";
-import { getAdaptiveTdee, getCoaching, listMemberBodyMetrics } from "@/lib/os/coaching";
+import {
+  getAdaptiveTdee,
+  getCoaching,
+  listMemberBodyMetrics,
+  listProgressPhotos,
+  listStrengthPrs,
+} from "@/lib/os/coaching";
+import { bodyFatBmi } from "@/lib/os/nutrition";
 import MetricPanel from "@/components/os/member/MetricPanel";
+import ProgressPhotosPanel from "@/components/os/member/ProgressPhotosPanel";
 import { DeleteMetricButton } from "@/components/os/member/DeleteButtons";
 import AdaptiveTdeeCard from "@/components/os/member/AdaptiveTdeeCard";
 import JoinGymCard from "@/components/os/member/JoinGymCard";
@@ -20,10 +28,12 @@ export default async function MemberProgressPage() {
     return <div className="space-y-4"><h1 className="text-2xl font-semibold text-os-text">Progress</h1><p className="text-[12px] text-os-muted">Join the gym first.</p><JoinGymCard /></div>;
   }
 
-  const [coaching, metrics, adaptive] = await Promise.all([
+  const [coaching, metrics, adaptive, strengthPrs, photos] = await Promise.all([
     getCoaching(user.gymId, memberId),
     listMemberBodyMetrics(user.gymId, memberId),
     getAdaptiveTdee(user.gymId, memberId).catch(() => null),
+    listStrengthPrs(user.gymId, memberId).catch(() => []),
+    listProgressPhotos(user.gymId, memberId).catch(() => []),
   ]);
 
   const units = (user.unitsJson ?? {}) as { weight?: string };
@@ -37,9 +47,22 @@ export default async function MemberProgressPage() {
   const change = firstW != null && latestW != null ? Math.round((latestW - firstW) * 10) / 10 : null;
   const targetW = coaching.goal?.targetWeight != null ? Number(coaching.goal.targetWeight) : null;
   const latestWaist = [...metrics].reverse().find((m) => m.waistCm != null)?.waistCm ?? null;
+  const latestChest = [...metrics].reverse().find((m) => m.chestCm != null)?.chestCm ?? null;
+  const latestArms = [...metrics].reverse().find((m) => m.armsCm != null)?.armsCm ?? null;
   const maxW = Math.max(...weighted.map((m) => Number(m.weightKg)), 1);
   const minW = Math.min(...weighted.map((m) => Number(m.weightKg)), 0);
   const span = Math.max(1, maxW - minW);
+
+  // Deurenberg body-fat estimate from BMI (uses latest weight, profile height/age/sex).
+  const g = coaching.goal;
+  const bfHeight = g?.heightCm != null ? Number(g.heightCm) : null;
+  const bfWeight = latestW ?? (g?.weightKg != null ? Number(g.weightKg) : null);
+  const bfSex = g?.sex === "female" || g?.sex === "male" ? g.sex : null;
+  const bfEstimate =
+    bfSex && bfHeight && bfWeight && g?.ageYears
+      ? bodyFatBmi(bfSex, Number(g.ageYears), bfWeight, bfHeight)
+      : null;
+  const maxPr = strengthPrs[0]?.estimated1Rm ?? 1;
 
   return (
     <div className="space-y-4">
@@ -52,7 +75,7 @@ export default async function MemberProgressPage() {
         </p>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         <div className="rounded-2xl border border-os-line bg-os-surface p-4">
           <p className="text-[10px] font-bold uppercase tracking-wider text-os-muted">Current</p>
           <p className="mt-2 text-[22px] font-semibold text-os-text tabular-nums">{latestW != null ? `${toDisplay(latestW)} ${wUnit}` : "—"}</p>
@@ -68,8 +91,17 @@ export default async function MemberProgressPage() {
           <p className="mt-2 text-[22px] font-semibold text-os-text tabular-nums">{latestWaist != null ? `${Number(latestWaist)} cm` : "—"}</p>
         </div>
         <div className="rounded-2xl border border-os-line bg-os-surface p-4">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-os-muted">Target</p>
-          <p className="mt-2 text-[22px] font-semibold text-os-text tabular-nums">{targetW != null ? `${toDisplay(targetW)} ${wUnit}` : "—"}</p>
+          <p className="text-[10px] font-bold uppercase tracking-wider text-os-muted">Chest</p>
+          <p className="mt-2 text-[22px] font-semibold text-os-text tabular-nums">{latestChest != null ? `${Number(latestChest)} cm` : "—"}</p>
+        </div>
+        <div className="rounded-2xl border border-os-line bg-os-surface p-4">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-os-muted">Arms</p>
+          <p className="mt-2 text-[22px] font-semibold text-os-text tabular-nums">{latestArms != null ? `${Number(latestArms)} cm` : "—"}</p>
+        </div>
+        <div className="rounded-2xl border border-os-line bg-os-surface p-4">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-os-muted">Body fat est.</p>
+          <p className="mt-2 text-[22px] font-semibold text-os-text tabular-nums">{bfEstimate != null ? `${bfEstimate}%` : "—"}</p>
+          <p className="mt-0.5 text-[9.5px] text-os-muted">BMI-based estimate</p>
         </div>
       </div>
 
@@ -79,7 +111,10 @@ export default async function MemberProgressPage() {
 
       <section className="rounded-2xl border border-os-line bg-os-surface p-4">
         <h2 className="text-[13px] font-semibold text-os-text">Log today</h2>
-        <p className="mt-0.5 mb-3 text-[11px] text-os-muted">Measure your weight and waist first thing in the morning, then log it.</p>
+        <p className="mt-0.5 mb-3 text-[11px] text-os-muted">
+          Measure first thing in the morning — weight, waist, chest, arms and thighs — then log them. Body-fat estimate
+          updates from your latest weight and profile.
+        </p>
         <MetricPanel />
       </section>
 
@@ -103,6 +138,45 @@ export default async function MemberProgressPage() {
         )}
       </section>
 
+      <section className="rounded-2xl border border-os-line bg-os-surface p-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-[13px] font-semibold text-os-text">Strength progress</h2>
+          <span className="text-[10px] text-os-muted">Best estimated 1RM per lift</span>
+        </div>
+        {strengthPrs.length === 0 ? (
+          <p className="mt-2 text-[11.5px] text-os-muted">
+            Log a working set on the Workout page — your best lifts and estimated 1RM will show here.
+          </p>
+        ) : (
+          <div className="mt-3 space-y-2">
+            {strengthPrs.map((p) => (
+              <div key={p.exerciseName} className="text-[11.5px]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate text-os-secondary">{p.exerciseName}</span>
+                  <span className="whitespace-nowrap tabular-nums text-os-muted">
+                    {p.weightKg} kg × {p.reps} · est. 1RM <span className="font-semibold text-os-text">{p.estimated1Rm} kg</span>
+                  </span>
+                </div>
+                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-os-raised">
+                  <div
+                    className="h-full rounded-full bg-os-accent"
+                    style={{ width: `${Math.max(6, Math.round((p.estimated1Rm / maxPr) * 100))}%` }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="rounded-2xl border border-os-line bg-os-surface p-4">
+        <h2 className="text-[13px] font-semibold text-os-text">Before / after photos</h2>
+        <p className="mt-0.5 mb-3 text-[11px] text-os-muted">
+          Add a front, back or side photo on a regular schedule and compare your transformation.
+        </p>
+        <ProgressPhotosPanel photos={photos} />
+      </section>
+
       <section className="rounded-2xl border border-os-line bg-os-surface">
         <div className="border-b border-os-line px-4 py-3">
           <h2 className="text-[13px] font-semibold text-os-text">History</h2>
@@ -117,7 +191,10 @@ export default async function MemberProgressPage() {
                 <span className="flex items-center gap-2">
                   <span className="tabular-nums text-os-secondary">
                     {m.weightKg ? `${toDisplay(Number(m.weightKg))} ${wUnit}` : "—"}
-                    {m.waistCm ? ` · waist ${Number(m.waistCm)} cm` : ""}
+                    {m.waistCm ? ` · waist ${Number(m.waistCm)}` : ""}
+                    {m.chestCm ? ` · chest ${Number(m.chestCm)}` : ""}
+                    {m.armsCm ? ` · arms ${Number(m.armsCm)}` : ""}
+                    {m.thighsCm ? ` · thighs ${Number(m.thighsCm)}` : ""}
                   </span>
                   <DeleteMetricButton date={m.date} />
                 </span>

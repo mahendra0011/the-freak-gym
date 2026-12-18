@@ -1345,7 +1345,35 @@ export default function PosClient({
       <Modal open={camOpen} onClose={() => setCamOpen(false)} title="Scan Product Barcode">
         <div className="space-y-3">
           {camError ? (
-            <p className="rounded-xl border border-os-danger/30 bg-os-danger-soft px-3 py-2 text-xs text-os-danger">{camError}</p>
+            <div className="space-y-2">
+              <p className="rounded-xl border border-os-danger/30 bg-os-danger-soft px-3 py-2 text-xs text-os-danger">{camError}</p>
+              <div className="flex gap-2">
+                <input
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      setCamOpen(false);
+                      void handleScan();
+                    }
+                  }}
+                  placeholder="Type or paste barcode and press Enter…"
+                  className="os-input flex-1"
+                  autoFocus
+                />
+                <Btn
+                  variant="primary"
+                  size="md"
+                  onClick={() => {
+                    setCamOpen(false);
+                    void handleScan();
+                  }}
+                >
+                  Add
+                </Btn>
+              </div>
+            </div>
           ) : (
             <div className="overflow-hidden rounded-xl border border-os-line bg-black">
               <video ref={videoRef} playsInline muted className="h-64 w-full object-cover" />
@@ -1357,7 +1385,35 @@ export default function PosClient({
       <Modal open={camOpen} onClose={() => setCamOpen(false)} title="Scan Product Barcode">
         <div className="space-y-3">
           {camError ? (
-            <p className="rounded-xl border border-os-danger/30 bg-os-danger-soft px-3 py-2 text-xs text-os-danger">{camError}</p>
+            <div className="space-y-2">
+              <p className="rounded-xl border border-os-danger/30 bg-os-danger-soft px-3 py-2 text-xs text-os-danger">{camError}</p>
+              <div className="flex gap-2">
+                <input
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      setCamOpen(false);
+                      void handleScan();
+                    }
+                  }}
+                  placeholder="Type or paste barcode and press Enter…"
+                  className="os-input flex-1"
+                  autoFocus
+                />
+                <Btn
+                  variant="primary"
+                  size="md"
+                  onClick={() => {
+                    setCamOpen(false);
+                    void handleScan();
+                  }}
+                >
+                  Add
+                </Btn>
+              </div>
+            </div>
           ) : (
             <div className="overflow-hidden rounded-xl border border-os-line bg-black">
               <video ref={videoRef} playsInline muted className="h-64 w-full object-cover" />

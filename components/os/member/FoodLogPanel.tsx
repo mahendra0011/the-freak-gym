@@ -2,8 +2,15 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Camera, Loader2, Mic, MicOff, Plus, Search, Sparkles } from "lucide-react";
-import { logAiFoodAction, logFoodAction, searchFoodsAction } from "@/app/actions/coaching";
+import { Barcode, Camera, ChefHat, Loader2, Mic, MicOff, Plus, Search, Sparkles } from "lucide-react";
+import {
+  logAiFoodAction,
+  logCustomFoodAction,
+  logFoodAction,
+  lookupBarcodeAction,
+  searchFoodsAction,
+  type BarcodeProduct,
+} from "@/app/actions/coaching";
 import { Button } from "@/components/ui/button";
 
 type Food = { id: string; name: string; kcal: number; protein: string; servingUnit: string };
@@ -50,6 +57,15 @@ export default function FoodLogPanel() {
   const [aiText, setAiText] = useState("");
   const [listening, setListening] = useState(false);
   const recRef = useRef<{ stop: () => void } | null>(null);
+
+  const [barcode, setBarcode] = useState("");
+  const [barcodeBusy, setBarcodeBusy] = useState(false);
+  const [barcodeProduct, setBarcodeProduct] = useState<BarcodeProduct | null>(null);
+  const [recipeOpen, setRecipeOpen] = useState(false);
+  const [recipeName, setRecipeName] = useState("");
+  const [recipeKcal, setRecipeKcal] = useState("");
+  const [recipeProtein, setRecipeProtein] = useState("");
+  const [recipeQty, setRecipeQty] = useState("1");
 
   const search = () => {
     const q = query.trim();
@@ -158,6 +174,67 @@ export default function FoodLogPanel() {
         setAiItems((prev) => (prev ? prev.filter((i) => i !== item) : prev));
         router.refresh();
       } else setError(res.error ?? "Food could not be logged");
+    });
+  };
+
+  const lookupBarcode = async () => {
+    const clean = barcode.replace(/\D/g, "");
+    if (clean.length < 6) {
+      setError("Enter a valid 8–14 digit barcode");
+      return;
+    }
+    setError(null);
+    setBarcodeProduct(null);
+    setBarcodeBusy(true);
+    try {
+      const res = await lookupBarcodeAction(clean);
+      if (res.ok && res.product) setBarcodeProduct(res.product);
+      else setError(res.error ?? "Product not found");
+    } catch {
+      setError("Barcode lookup failed. Try again.");
+    } finally {
+      setBarcodeBusy(false);
+    }
+  };
+
+  const addBarcode = () => {
+    if (!barcodeProduct) return;
+    setError(null);
+    startTransition(async () => {
+      const label = `${barcodeProduct.brand ? `${barcodeProduct.brand} ` : ""}${barcodeProduct.name}`.trim();
+      const res = await logCustomFoodAction({
+        label,
+        qty: 1,
+        kcal: barcodeProduct.kcal,
+        protein: barcodeProduct.protein,
+        source: "barcode",
+      });
+      if (res.ok) {
+        setBarcodeProduct(null);
+        setBarcode("");
+        router.refresh();
+      } else setError(res.error ?? "Food could not be logged");
+    });
+  };
+
+  const saveRecipe = () => {
+    const name = recipeName.trim();
+    const kcal = Number(recipeKcal);
+    const protein = Number(recipeProtein) || 0;
+    const qty = Number(recipeQty) || 1;
+    if (name.length < 2) return setError("Enter a recipe name");
+    if (!Number.isFinite(kcal) || kcal <= 0) return setError("Enter calories for one serving");
+    setError(null);
+    startTransition(async () => {
+      const res = await logCustomFoodAction({ label: name, qty, kcal, protein, source: "recipe" });
+      if (res.ok) {
+        setRecipeName("");
+        setRecipeKcal("");
+        setRecipeProtein("");
+        setRecipeQty("1");
+        setRecipeOpen(false);
+        router.refresh();
+      } else setError(res.error ?? "Recipe could not be logged");
     });
   };
 
@@ -305,6 +382,113 @@ export default function FoodLogPanel() {
           ))}
         </div>
       )}
+
+      {/* Barcode + custom recipe */}
+      <div className="grid gap-2 sm:grid-cols-2">
+        <div className="rounded-xl border border-os-line bg-os-surface p-2.5">
+          <p className="mb-1.5 flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wide text-os-secondary">
+            <Barcode className="h-3.5 w-3.5 text-os-accent" /> Barcode
+          </p>
+          <div className="flex gap-1.5">
+            <input
+              value={barcode}
+              onChange={(e) => setBarcode(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  void lookupBarcode();
+                }
+              }}
+              inputMode="numeric"
+              placeholder="Scan or type barcode number"
+              className="h-9 w-full rounded-xl border border-os-line bg-os-inset px-3 text-[12px] text-os-text outline-none focus:border-os-accent/50"
+            />
+            <Button type="button" variant="secondary" onClick={() => void lookupBarcode()} disabled={barcodeBusy || barcode.trim().length < 6}>
+              {barcodeBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Search className="h-3.5 w-3.5" />}
+              Look up
+            </Button>
+          </div>
+          {barcodeProduct && (
+            <div className="mt-2 flex items-center justify-between gap-2 rounded-lg border border-os-accent/30 bg-os-accent/5 px-2.5 py-2">
+              <div className="min-w-0">
+                <p className="truncate text-[12px] font-medium text-os-text">
+                  {barcodeProduct.brand ? `${barcodeProduct.brand} · ` : ""}
+                  {barcodeProduct.name}
+                </p>
+                <p className="text-[10.5px] text-os-muted">
+                  {barcodeProduct.kcal} kcal · {barcodeProduct.protein} g protein · {barcodeProduct.servingLabel}
+                </p>
+              </div>
+              <Button size="sm" onClick={addBarcode} disabled={pending}>
+                <Plus className="h-3 w-3" /> Add
+              </Button>
+            </div>
+          )}
+        </div>
+
+        <div className="rounded-xl border border-os-line bg-os-surface p-2.5">
+          <div className="flex items-center justify-between">
+            <p className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wide text-os-secondary">
+              <ChefHat className="h-3.5 w-3.5 text-emerald-400" /> Custom recipe
+            </p>
+            <button
+              type="button"
+              onClick={() => setRecipeOpen((v) => !v)}
+              className="text-[11px] font-semibold text-os-accent"
+            >
+              {recipeOpen ? "Close" : "Add recipe"}
+            </button>
+          </div>
+          {recipeOpen ? (
+            <div className="mt-2 space-y-2">
+              <input
+                value={recipeName}
+                onChange={(e) => setRecipeName(e.target.value)}
+                placeholder="Recipe name (e.g. paneer bhurji wrap)"
+                className="h-9 w-full rounded-xl border border-os-line bg-os-inset px-3 text-[12px] text-os-text outline-none focus:border-os-accent/50"
+              />
+              <div className="grid grid-cols-3 gap-1.5">
+                <label className="block">
+                  <span className="mb-0.5 block text-[9.5px] text-os-muted">Kcal / serving</span>
+                  <input
+                    value={recipeKcal}
+                    onChange={(e) => setRecipeKcal(e.target.value)}
+                    inputMode="numeric"
+                    placeholder="350"
+                    className="h-8 w-full rounded-lg border border-os-line bg-os-inset px-2 text-[12px] text-os-text outline-none"
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-0.5 block text-[9.5px] text-os-muted">Protein (g)</span>
+                  <input
+                    value={recipeProtein}
+                    onChange={(e) => setRecipeProtein(e.target.value)}
+                    inputMode="decimal"
+                    placeholder="20"
+                    className="h-8 w-full rounded-lg border border-os-line bg-os-inset px-2 text-[12px] text-os-text outline-none"
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-0.5 block text-[9.5px] text-os-muted">Servings</span>
+                  <input
+                    value={recipeQty}
+                    onChange={(e) => setRecipeQty(e.target.value)}
+                    inputMode="decimal"
+                    className="h-8 w-full rounded-lg border border-os-line bg-os-inset px-2 text-[12px] text-os-text outline-none"
+                  />
+                </label>
+              </div>
+              <Button size="sm" onClick={saveRecipe} disabled={pending}>
+                <Plus className="h-3 w-3" /> Log recipe
+              </Button>
+            </div>
+          ) : (
+            <p className="mt-1.5 text-[10.5px] leading-relaxed text-os-muted">
+              Log a home-cooked dish or your own mix — enter calories and protein per serving.
+            </p>
+          )}
+        </div>
+      </div>
 
       <p className="text-[10.5px] text-os-muted">
         Portions are per serving — ate 2 roti? Add twice. AI estimates are approximate.

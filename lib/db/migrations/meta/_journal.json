@@ -162,6 +162,20 @@
       "when": 1798204800000,
       "tag": "0022_order_pay_later",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798291200000,
+      "tag": "0023_member_app_features",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798377600000,
+      "tag": "0024_community_and_cardio",
+      "breakpoints": true
     }
   ]
 }

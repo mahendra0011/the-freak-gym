@@ -8,16 +8,18 @@ import { saveOnboardingAction } from "@/app/actions/coaching";
 const STEPS = ["Body", "Goal & Diet", "Health & Budget", "Training"] as const;
 
 type Values = {
-  goal: "fat_loss" | "fat_loss_aggressive" | "maintain" | "lean_gain" | "bulk" | "recomp";
+  goal: "fat_loss" | "fat_loss_aggressive" | "maintain" | "lean_gain" | "bulk" | "recomp" | "endurance";
   sex: "male" | "female";
   age: string;
   heightCm: string;
   weightKg: string;
   targetWeightKg: string;
+  bodyFatPct: string;
   activity: "sedentary" | "light" | "moderate" | "very" | "extra";
   dietType: "veg" | "nonveg" | "egg" | "jain" | "vegan";
   allergies: string;
   conditions: string;
+  injuries: string;
   budget: string;
   daysPerWeek: string;
   equipment: "gym" | "home" | "dumbbell" | "bodyweight";
@@ -44,10 +46,12 @@ export default function OnboardingForm({
     heightCm: "175",
     weightKg: "72",
     targetWeightKg: "",
+    bodyFatPct: "",
     activity: "moderate",
     dietType: "veg",
     allergies: "",
     conditions: "",
+    injuries: "",
     budget: "",
     daysPerWeek: "4",
     equipment: "gym",
@@ -71,10 +75,12 @@ export default function OnboardingForm({
         heightCm: Number(values.heightCm),
         weightKg: Number(values.weightKg),
         targetWeightKg: values.targetWeightKg ? Number(values.targetWeightKg) : undefined,
+        bodyFatPct: values.bodyFatPct ? Number(values.bodyFatPct) : undefined,
         activity: values.activity,
         dietType: values.dietType,
         allergies: values.allergies.trim() || undefined,
         conditions: values.conditions.trim() || undefined,
+        injuries: values.injuries.trim() || undefined,
         budget: values.budget ? Number(values.budget) : undefined,
         daysPerWeek: Number(values.daysPerWeek),
         equipment: values.equipment,
@@ -160,7 +166,13 @@ export default function OnboardingForm({
               <label><span className={label}>Target weight (optional)</span>
                 <input className={input} inputMode="decimal" placeholder="65" value={values.targetWeightKg} onChange={(e) => set("targetWeightKg", e.target.value)} />
               </label>
+              <label><span className={label}>Body fat % (optional)</span>
+                <input className={input} inputMode="decimal" placeholder="18" value={values.bodyFatPct} onChange={(e) => set("bodyFatPct", e.target.value)} />
+              </label>
             </div>
+            <p className="text-[10.5px] text-os-muted">
+              Body fat is optional — when provided we use Katch-McArdle (lean body mass) for BMR instead of Mifflin-St Jeor.
+            </p>
           </>
         )}
 
@@ -174,6 +186,7 @@ export default function OnboardingForm({
                 <option value="lean_gain">Lean gain</option>
                 <option value="bulk">Bulk</option>
                 <option value="recomp">Recomp</option>
+                <option value="endurance">Endurance</option>
               </select>
             </label>
             <label><span className={label}>Diet type</span>
@@ -195,6 +208,9 @@ export default function OnboardingForm({
             </label>
             <label><span className={label}>Medical conditions</span>
               <input className={input} placeholder="diabetes, PCOS, thyroid, hypertension…" value={values.conditions} onChange={(e) => set("conditions", e.target.value)} />
+            </label>
+            <label><span className={label}>Injuries / pain areas (used as training caution)</span>
+              <input className={input} placeholder="knee pain, lower back, shoulder injury…" value={values.injuries} onChange={(e) => set("injuries", e.target.value)} />
             </label>
             <label><span className={label}>Daily food budget (₹, optional)</span>
               <input className={input} inputMode="numeric" placeholder="300" value={values.budget} onChange={(e) => set("budget", e.target.value)} />

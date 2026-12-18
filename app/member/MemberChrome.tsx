@@ -13,6 +13,7 @@ import {
   History,
   Home,
   Heart,
+  Inbox,
   IndianRupee,
   LogOut,
   Menu,
@@ -26,6 +27,7 @@ import {
   TrendingUp,
   Trophy,
   User,
+  Users,
   X,
 } from "lucide-react";
 import { logout } from "@/app/actions/auth";
@@ -40,6 +42,8 @@ const NAV = [
   { href: "/member/progress", labelKey: "progress", icon: TrendingUp },
   { href: "/member/classes", labelKey: "classes", icon: CalendarDays },
   { href: "/member/challenges", labelKey: "challenges", icon: Trophy },
+  { href: "/member/community", labelKey: "community", icon: Users },
+  { href: "/member/inbox", labelKey: "inbox", icon: Inbox },
   { href: "/member/chat", labelKey: "chat", icon: MessageSquare },
   { href: "/member/notifications", labelKey: "notifications", icon: Bell },
   { href: "/member/ai-coach", labelKey: "aiCoach", icon: Sparkles },

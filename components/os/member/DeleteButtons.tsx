@@ -8,6 +8,7 @@ import {
   deleteFoodLogAction,
   deleteWorkoutSetAction,
 } from "@/app/actions/coaching";
+import { deleteCardioAction } from "@/app/actions/cardio";
 
 function DeleteButton({
   label,
@@ -51,4 +52,8 @@ export function DeleteMetricButton({ date }: { date: string }) {
 
 export function DeleteFoodButton({ logId }: { logId: string }) {
   return <DeleteButton label="Remove this meal" run={() => deleteFoodLogAction(logId)} />;
+}
+
+export function DeleteCardioButton({ sessionId }: { sessionId: string }) {
+  return <DeleteButton label="Delete this cardio session" run={() => deleteCardioAction(sessionId)} />;
 }

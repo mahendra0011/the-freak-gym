@@ -9,6 +9,7 @@ import {
   bmiCategory,
   idealWeight,
   bodyFatNavy,
+  bodyFatBmi,
   oneRm,
   proteinNeed,
   waterNeed,
@@ -16,6 +17,15 @@ import {
   goalWeeks,
   adaptiveTdee,
 } from "../lib/os/nutrition.ts";
+import {
+  cardioCalories,
+  formatDuration,
+  formatPace,
+  haversineKm,
+  isValidGeoPoint,
+  routeDistanceKm,
+} from "../lib/os/cardioMath.ts";
+import { exerciseCues, pickAlternatives } from "../lib/os/exerciseGuide.ts";
 import {
   addDays,
   daysBetween,
@@ -75,6 +85,77 @@ test("calculateTargets never drops below safety floors", () => {
     goal: "fat_loss_aggressive",
   });
   assert.ok(male.targetCalories >= 1500, `male floor got ${male.targetCalories}`);
+});
+
+test("calorie calculator matches the spec example (Rahul 25M 78kg 175cm, moderate, fat loss)", () => {
+  const t = calculateTargets({
+    sex: "male",
+    weightKg: 78,
+    heightCm: 175,
+    age: 25,
+    activity: "moderate",
+    goal: "fat_loss",
+  });
+  assert.equal(t.bmr, 1754); // 1753.75 unrounded
+  assert.equal(t.tdee, 2718); // 1753.75 * 1.55
+  assert.equal(t.targetCalories, 2218); // ~-500 kcal deficit
+  assert.equal(t.method, "mifflin_st_jeor");
+  assert.equal(t.proteinG, 156); // 2.0 g/kg
+  assert.ok(t.fatG >= 60 && t.fatG <= 70, `fat ${t.fatG}`);
+  assert.ok(t.carbsG >= 235 && t.carbsG <= 260, `carbs ${t.carbsG}`);
+  assert.equal(t.goalAdjustment, -500);
+  assert.deepEqual(t.warnings, []);
+});
+
+test("body-fat input switches BMR to Katch-McArdle", () => {
+  const t = calculateTargets({
+    sex: "male",
+    weightKg: 78,
+    heightCm: 175,
+    age: 25,
+    activity: "moderate",
+    goal: "maintain",
+    bodyFatPct: 20,
+  });
+  assert.equal(t.method, "katch_mcardle");
+  // 370 + 21.6 * (78 * 0.8) = 370 + 21.6 * 62.4 = 1717.84
+  assert.equal(t.bmr, 1718);
+});
+
+test("calorie calculator emits safety warnings", () => {
+  const teen = calculateTargets({ sex: "male", weightKg: 60, heightCm: 170, age: 16, activity: "moderate", goal: "maintain" });
+  assert.ok(teen.warnings.some((w) => /under-18/i.test(w)));
+
+  const pregnant = calculateTargets({
+    sex: "female",
+    weightKg: 62,
+    heightCm: 162,
+    age: 29,
+    activity: "light",
+    goal: "fat_loss",
+    conditions: "pregnant",
+  });
+  assert.ok(pregnant.warnings.some((w) => /pregnan|breastfeed/i.test(w)));
+
+  const medical = calculateTargets({
+    sex: "male",
+    weightKg: 85,
+    heightCm: 172,
+    age: 45,
+    activity: "sedentary",
+    goal: "fat_loss",
+    conditions: "diabetes, hypertension",
+  });
+  assert.ok(medical.warnings.some((w) => /medical condition/i.test(w)));
+  assert.ok(medical.targetCalories >= 1500);
+});
+
+test("body-fat BMI estimate and endurance goal stay in range", () => {
+  const bf = bodyFatBmi("male", 25, 78, 175);
+  assert.ok(bf != null && bf > 10 && bf < 35, `bf ${bf}`);
+  const end = calculateTargets({ sex: "female", weightKg: 55, heightCm: 165, age: 28, activity: "very", goal: "endurance" });
+  assert.ok(end.proteinG > 0 && end.carbsG > end.proteinG);
+  assert.equal(end.goalAdjustment, 0);
 });
 
 test("macros add up to target calories (±5 kcal)", () => {
@@ -245,7 +326,7 @@ test("adaptive TDEE estimates maintenance from intake + weight trend", () => {
     currentTarget: 2300,
   });
   assert.equal(res.status, "ok");
-  // Losing ~1kg in 14d on 2200 intake => maintenance � 2200 + 550 = 2750 (within �15% cap of 2300 => 2645)
+  // Losing ~1kg in 14d on 2200 intake => maintenance ~ 2200 + 550 = 2750 (within ~15% cap of 2300 => 2645)
   assert.ok(res.maintenanceKcal >= 2400 && res.maintenanceKcal <= 2850, `${res.maintenanceKcal}`);
   assert.ok(res.recommendedKcal >= 1500 && res.recommendedKcal <= 2645, `${res.recommendedKcal}`);
 });
@@ -376,7 +457,7 @@ test("geo-fence: unconfigured gym imposes no restriction", () => {
 
 test("geo helpers: haversine sanity + lat/lng parsing", () => {
   assert.equal(haversineMeters({ lat: 23.1696, lng: 79.9437 }, { lat: 23.1696, lng: 79.9437 }), 0);
-  // 0.01 degree latitude � 1.11 km
+  // 0.01 degree latitude ~ 1.11 km
   const d = haversineMeters({ lat: 23.17, lng: 79.94 }, { lat: 23.18, lng: 79.94 });
   assert.ok(d >= 1000 && d <= 1250);
   assert.deepEqual(parseLatLng("23.1696", "79.9437"), { lat: 23.1696, lng: 79.9437 });
@@ -547,3 +628,92 @@ test("seeded demo emails are recognized", () => {
   assert.equal(isDemoAccountEmail(null), false);
 });
 
+
+/* ---------------- Cardio math ---------------- */
+test("haversine and route distance", () => {
+  // 1 degree of latitude is about 111.19 km on a sphere of radius 6371 km.
+  const d = haversineKm({ lat: 0, lng: 0 }, { lat: 1, lng: 0 });
+  assert.ok(d > 111 && d < 111.4, `unexpected 1-degree distance: ${d}`);
+  assert.equal(haversineKm({ lat: 12.97, lng: 77.59 }, { lat: 12.97, lng: 77.59 }), 0);
+  // Two 0.001-degree latitude steps ~ 111.2 m each.
+  const route = [
+    { lat: 12.97, lng: 77.59 },
+    { lat: 12.971, lng: 77.59 },
+    { lat: 12.972, lng: 77.59 },
+  ];
+  const total = routeDistanceKm(route);
+  assert.ok(total > 0.2 && total < 0.24, `unexpected route distance: ${total}`);
+  assert.equal(routeDistanceKm([]), 0);
+  assert.equal(routeDistanceKm([{ lat: 0, lng: 0 }]), 0);
+  // Invalid points are skipped.
+  assert.equal(routeDistanceKm([{ lat: 0, lng: 0 }, { lat: 95, lng: 0 }]), 0);
+});
+
+test("geo point validation", () => {
+  assert.equal(isValidGeoPoint({ lat: 12.9, lng: 77.5 }), true);
+  assert.equal(isValidGeoPoint({ lat: 91, lng: 0 }), false);
+  assert.equal(isValidGeoPoint({ lat: 0, lng: -181 }), false);
+  assert.equal(isValidGeoPoint({ lat: Number.NaN, lng: 0 }), false);
+  assert.equal(isValidGeoPoint(null), false);
+  assert.equal(isValidGeoPoint({ lat: "12", lng: 77 }), false);
+});
+
+test("cardio calories scale with weight and distance per activity", () => {
+  // 70 kg, 5 km: run ~363, walk ~186, cycle ~112 kcal.
+  assert.equal(cardioCalories("run", 70, 5), 363);
+  assert.equal(cardioCalories("walk", 70, 5), 186);
+  assert.equal(cardioCalories("cycle", 70, 5), 112);
+  assert.equal(cardioCalories("run", 0, 5), 0);
+  assert.equal(cardioCalories("run", 70, 0), 0);
+  assert.equal(cardioCalories("run", 70, -3), 0);
+  assert.equal(cardioCalories("run", 70, 10), 725);
+  assert.ok(cardioCalories("run", 80, 5) > cardioCalories("run", 70, 5));
+});
+
+test("cardio duration, pace and speed formatting", () => {
+  assert.equal(formatDuration(0), "00:00");
+  assert.equal(formatDuration(65), "01:05");
+  assert.equal(formatDuration(3661), "1:01:01");
+  assert.equal(formatDuration(-5), "00:00");
+  // 5 km in 25 min = 5:00 /km.
+  assert.equal(formatPace("run", 5, 1500), "5:00 /km");
+  assert.equal(formatPace("walk", 5, 1500), "5:00 /km");
+  // 20 km in 1 h = 20.0 km/h.
+  assert.equal(formatPace("cycle", 20, 3600), "20.0 km/h");
+  assert.equal(formatPace("run", 0, 100), "--");
+  assert.equal(formatPace("run", 5, 0), "--");
+  // Rounding when seconds land on 60 must carry into minutes.
+  assert.equal(formatPace("run", 1, 119.9), "2:00 /km");
+});
+
+/* ---------------- Exercise guide ---------------- */
+test("exercise cues include setup, execution, tempo and breathing", () => {
+  const cues = exerciseCues("chest", "dumbbell");
+  assert.match(cues, /^Setup: Choose a pair of dumbbells/);
+  assert.match(cues, /Execution: Press or raise the weight in front of the chest/);
+  assert.match(cues, /Tempo: /);
+  assert.match(cues, /Breathing: /);
+  assert.equal(cues.split("\n").length, 4);
+  assert.match(exerciseCues("unknown_muscle", "unknown_equipment"), /^Setup: Set up with a safe load/);
+  assert.match(exerciseCues("back", null), /Execution: Pull with the elbows/);
+  assert.equal(exerciseCues("quads", "gym"), exerciseCues("quads", "gym"));
+});
+
+test("pickAlternatives prefers same muscle and same equipment", () => {
+  const all = [
+    { id: "1", name: "Barbell Bench Press", musclePrimary: "chest", equipment: "gym", difficulty: "intermediate" },
+    { id: "2", name: "Dumbbell Bench Press", musclePrimary: "chest", equipment: "dumbbell", difficulty: "intermediate" },
+    { id: "3", name: "Incline Dumbbell Press", musclePrimary: "chest", equipment: "dumbbell", difficulty: "beginner" },
+    { id: "4", name: "Push Up", musclePrimary: "chest", equipment: "bodyweight", difficulty: "beginner" },
+    { id: "5", name: "Barbell Row", musclePrimary: "back", equipment: "gym", difficulty: "intermediate" },
+  ];
+  const current = all[1]; // dumbbell bench press
+  const alts = pickAlternatives(all, current, 3);
+  assert.equal(alts.length, 3);
+  assert.equal(alts[0].id, "3"); // same muscle + equipment + difficulty bonus ordering
+  assert.ok(alts.every((a) => a.musclePrimary === "chest" && a.id !== current.id));
+  assert.equal(pickAlternatives(all, current, 1).length, 1);
+  assert.equal(pickAlternatives(all, current, 0).length, 0);
+  // No alternatives for a muscle that has only the current exercise.
+  assert.deepEqual(pickAlternatives(all, all[4], 3), []);
+});

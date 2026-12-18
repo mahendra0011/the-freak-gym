@@ -52,6 +52,8 @@ export default function CalculatorsPage() {
   const [height, setHeight] = useState("175");
   const [activity, setActivity] = useState<ActivityLevel>("moderate");
   const [goal, setGoal] = useState<Goal>("fat_loss");
+  const [bodyFat, setBodyFat] = useState("");
+  const [conditions, setConditions] = useState("");
   const [targetWeight, setTargetWeight] = useState("72");
 
   const [neck, setNeck] = useState("38");
@@ -63,6 +65,7 @@ export default function CalculatorsPage() {
   const [met, setMet] = useState("8");
   const [minutes, setMinutes] = useState("60");
 
+  const bodyFatNum = bodyFat.trim() === "" ? undefined : num(bodyFat);
   const targets = useMemo(
     () =>
       calculateTargets({
@@ -72,9 +75,13 @@ export default function CalculatorsPage() {
         age: num(age, 25),
         activity,
         goal,
+        bodyFatPct: bodyFatNum && bodyFatNum > 0 && bodyFatNum < 60 ? bodyFatNum : undefined,
+        conditions,
       }),
-    [sex, weight, height, age, activity, goal]
+    [sex, weight, height, age, activity, goal, bodyFatNum, conditions]
   );
+  const macroKcal = targets.proteinG * 4 + targets.carbsG * 4 + targets.fatG * 9;
+  const share = (kcal: number) => (macroKcal > 0 ? Math.round((kcal / macroKcal) * 100) : 0);
 
   const bmiVal = bmi(num(weight, 70), num(height, 170));
   const ibw = idealWeight(sex, num(height, 170));
@@ -151,20 +158,66 @@ export default function CalculatorsPage() {
                 <option value="lean_gain">Lean gain</option>
                 <option value="bulk">Bulk</option>
                 <option value="recomp">Recomp</option>
+                <option value="endurance">Endurance</option>
               </select>
+            </div>
+            <div>
+              <Label htmlFor="c-bodyfat">Body fat % (optional)</Label>
+              <Input
+                id="c-bodyfat"
+                type="number"
+                placeholder="e.g. 18"
+                value={bodyFat}
+                onChange={(e) => setBodyFat(e.target.value)}
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <Label htmlFor="c-conditions">Medical flags (optional)</Label>
+              <Input
+                id="c-conditions"
+                placeholder="pregnancy, breastfeeding, diabetes, PCOS, thyroid, hypertension…"
+                value={conditions}
+                onChange={(e) => setConditions(e.target.value)}
+              />
             </div>
           </div>
 
           <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Stat label="BMR" value={`${targets.bmr}`} sub="cal/day resting" />
+            <Stat
+              label="BMR"
+              value={`${targets.bmr}`}
+              sub={`cal/day resting · ${targets.method === "katch_mcardle" ? "Katch-McArdle" : "Mifflin-St Jeor"}`}
+            />
             <Stat label="TDEE" value={`${targets.tdee}`} sub="cal/day maintenance" />
-            <Stat label="Daily target" value={`${targets.targetCalories}`} sub="kcal for your goal" />
-            <Stat label="Protein" value={`${targets.proteinG} g`} sub={`${targets.carbsG}g carbs · ${targets.fatG}g fat`} />
+            <Stat
+              label="Daily target"
+              value={`${targets.targetCalories}`}
+              sub={`${targets.goalAdjustment > 0 ? "+" : ""}${targets.goalAdjustment} kcal vs TDEE`}
+            />
+            <Stat label="Protein" value={`${targets.proteinG} g`} sub={`${share(targets.proteinG * 4)}% of calories`} />
+            <Stat label="Carbs" value={`${targets.carbsG} g`} sub={`${share(targets.carbsG * 4)}% of calories`} />
+            <Stat label="Fat" value={`${targets.fatG} g`} sub={`${share(targets.fatG * 9)}% of calories`} />
             <Stat label="Fibre" value={`${targets.fibreG} g`} sub="per day" />
             <Stat label="Water" value={`${targets.waterL} L`} sub="per day (+ workout)" />
             <Stat label="BMI" value={`${bmiVal}`} sub={bmiCategory(bmiVal)} />
             <Stat label="Ideal weight" value={`${ibw} kg`} sub="Devine formula" />
           </div>
+
+          {targets.warnings.length > 0 && (
+            <div className="mt-5 space-y-1.5 rounded-xl border border-amber-400/30 bg-amber-400/10 p-4">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-300">Safety notes</p>
+              {targets.warnings.map((w) => (
+                <p key={w} className="text-[12px] leading-relaxed text-amber-100/90">
+                  • {w}
+                </p>
+              ))}
+            </div>
+          )}
+          <p className="mt-3 text-[10.5px] leading-relaxed text-white/35">
+            Deficit/surplus guide: fat loss −400 to −500 kcal (aggressive −600 to −750, capped at 25% of TDEE), lean gain
+            +250 to +350, bulk +400 to +500, maintain/recomp 0. Safety floor: 1200 kcal women / 1500 kcal men. Protein
+            target is set per kg of body weight within goal-specific ranges and fat is 20–30% of calories.
+          </p>
 
           <div className="mt-5 flex flex-wrap items-end gap-3 rounded-xl border border-white/[0.07] bg-white/[0.02] p-4">
             <div>

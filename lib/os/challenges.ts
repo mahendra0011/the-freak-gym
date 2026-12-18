@@ -1,7 +1,17 @@
 import { and, desc, eq, gte, lte, sql } from "drizzle-orm";
 import { withTenant } from "@/lib/db/client";
-import { attendance, challenges, members, users, workoutSets, workoutSessions } from "@/lib/db/schema";
+import {
+  attendance,
+  challengeParticipants,
+  challenges,
+  members,
+  users,
+  workoutSets,
+  workoutSessions,
+} from "@/lib/db/schema";
 import { todayIST } from "./membership";
+
+export class ChallengeError extends Error {}
 
 export type ChallengeRow = {
   id: string;
@@ -105,6 +115,33 @@ async function metricCounts(
   return new Map(rows.map((r) => [r.memberId, Number(r.c)]));
 }
 
+/** Member ids that explicitly joined this challenge. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function participantIds(tx: any, challengeId: string): Promise<string[]> {
+  const rows = (await tx
+    .select({ memberId: challengeParticipants.memberId })
+    .from(challengeParticipants)
+    .where(eq(challengeParticipants.challengeId, challengeId))) as { memberId: string }[];
+  return rows.map((r) => r.memberId);
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function namesById(tx: any, ids: string[]): Promise<Map<string, { name: string; memberCode: string }>> {
+  const map = new Map<string, { name: string; memberCode: string }>();
+  if (ids.length === 0) return map;
+  const rows = (await tx
+    .select({ id: members.id, name: users.name, code: members.memberCode })
+    .from(members)
+    .leftJoin(users, eq(users.id, members.userId))
+    .where(sql`${members.id} in (${sql.join(ids.map((id) => sql`${id}`), sql`, `)})`)) as {
+    id: string;
+    name: string | null;
+    code: string;
+  }[];
+  for (const r of rows) map.set(r.id, { name: r.name ?? "Member", memberCode: r.code });
+  return map;
+}
+
 export async function listChallenges(gymId: string): Promise<ChallengeRow[]> {
   return withTenant(gymId, async (tx) => {
     const rows = await tx
@@ -116,19 +153,18 @@ export async function listChallenges(gymId: string): Promise<ChallengeRow[]> {
 
     const out: ChallengeRow[] = [];
     for (const c of rows) {
+      const joined = await participantIds(tx, c.id);
       const counts = await metricCounts(tx, gymId, c.metric as "visits" | "prs", c.startsOn, c.endsOn);
       let leaderName: string | null = null;
       let leaderValue = 0;
-      for (const [mid, v] of counts) {
-        if (v > leaderValue) {
-          leaderValue = v;
-          const [m] = await tx
-            .select({ name: users.name })
-            .from(members)
-            .innerJoin(users, eq(users.id, members.userId))
-            .where(eq(members.id, mid))
-            .limit(1);
-          leaderName = m?.name ?? null;
+      if (joined.length > 0) {
+        const names = await namesById(tx, joined);
+        for (const mid of joined) {
+          const v = counts.get(mid) ?? 0;
+          if (leaderName == null || v > leaderValue) {
+            leaderValue = v;
+            leaderName = names.get(mid)?.name ?? "Member";
+          }
         }
       }
       out.push({
@@ -141,13 +177,14 @@ export async function listChallenges(gymId: string): Promise<ChallengeRow[]> {
         status: statusOf(c.startsOn, c.endsOn),
         leaderName,
         leaderValue,
-        participants: counts.size,
+        participants: joined.length,
       });
     }
     return out;
   });
 }
 
+/** Leaderboard ranks only members who joined the challenge. */
 export async function getChallengeLeaders(
   gymId: string,
   challengeId: string,
@@ -160,33 +197,27 @@ export async function getChallengeLeaders(
       .where(and(eq(challenges.id, challengeId), eq(challenges.gymId, gymId)))
       .limit(1);
     if (!c) return [];
+    const joined = await participantIds(tx, c.id);
+    if (joined.length === 0) return [];
     const counts = await metricCounts(tx, gymId, c.metric as "visits" | "prs", c.startsOn, c.endsOn);
-    if (counts.size === 0) return [];
-    const ids = [...counts.keys()];
-    const names = await tx
-      .select({ id: members.id, name: users.name, code: members.memberCode })
-      .from(members)
-      .leftJoin(users, eq(users.id, members.userId))
-      .where(
-        and(
-          eq(members.gymId, gymId),
-          sql`${members.id} in (${sql.join(ids.map((id) => sql`${id}`), sql`, `)})`
-        )
-      );
-    const byId = new Map(names.map((n) => [n.id, n]));
-    return ids
+    const names = await namesById(tx, joined);
+    return joined
       .map((id) => ({
         memberId: id,
-        name: byId.get(id)?.name ?? "Member",
-        memberCode: byId.get(id)?.code ?? "",
+        name: names.get(id)?.name ?? "Member",
+        memberCode: names.get(id)?.memberCode ?? "",
         value: counts.get(id) ?? 0,
       }))
-      .sort((a, b) => b.value - a.value)
+      .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name))
       .slice(0, limit);
   });
 }
 
-export type MemberChallengeView = ChallengeRow & { myValue: number; myRank: number | null };
+export type MemberChallengeView = ChallengeRow & {
+  myValue: number;
+  myRank: number | null;
+  joined: boolean;
+};
 
 export async function listActiveChallengesForMember(
   gymId: string,
@@ -199,11 +230,48 @@ export async function listActiveChallengesForMember(
   for (const c of active) {
     const leaders = await getChallengeLeaders(gymId, c.id, 500);
     const mine = leaders.find((l) => l.memberId === memberId);
+    const joined = mine != null;
     out.push({
       ...c,
+      joined,
       myValue: mine?.value ?? 0,
       myRank: mine ? leaders.findIndex((l) => l.memberId === memberId) + 1 : null,
     });
   }
   return out;
+}
+
+export async function joinChallenge(gymId: string, memberId: string, challengeId: string): Promise<void> {
+  await withTenant(gymId, async (tx) => {
+    const [c] = await tx
+      .select({ id: challenges.id, endsOn: challenges.endsOn })
+      .from(challenges)
+      .where(and(eq(challenges.id, challengeId), eq(challenges.gymId, gymId)))
+      .limit(1);
+    if (!c) throw new ChallengeError("Challenge not found");
+    if (todayIST() > c.endsOn) throw new ChallengeError("This challenge has already ended");
+    await tx
+      .insert(challengeParticipants)
+      .values({ challengeId, memberId })
+      .onConflictDoNothing();
+  });
+}
+
+export async function leaveChallenge(gymId: string, memberId: string, challengeId: string): Promise<void> {
+  await withTenant(gymId, async (tx) => {
+    const [c] = await tx
+      .select({ id: challenges.id })
+      .from(challenges)
+      .where(and(eq(challenges.id, challengeId), eq(challenges.gymId, gymId)))
+      .limit(1);
+    if (!c) throw new ChallengeError("Challenge not found");
+    await tx
+      .delete(challengeParticipants)
+      .where(
+        and(
+          eq(challengeParticipants.challengeId, challengeId),
+          eq(challengeParticipants.memberId, memberId)
+        )
+      );
+  });
 }

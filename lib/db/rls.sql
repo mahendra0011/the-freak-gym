@@ -401,3 +401,33 @@ begin
     );
   end loop;
 end $$;
+
+-- Member hydration logs (via members.gym_id) --------------------------
+alter table hydration_logs enable row level security;
+drop policy if exists hydration_logs_tenant on hydration_logs;
+create policy hydration_logs_tenant on hydration_logs
+  using (exists (select 1 from members m where m.id = hydration_logs.member_id and m.gym_id = app_gym_id()))
+  with check (exists (select 1 from members m where m.id = hydration_logs.member_id and m.gym_id = app_gym_id()));
+
+-- Member app: community, friends, challenges, cardio (migration 0024) ----
+alter table challenge_participants enable row level security;
+drop policy if exists challenge_participants_tenant on challenge_participants;
+create policy challenge_participants_tenant on challenge_participants
+  using (exists (select 1 from challenges c where c.id = challenge_participants.challenge_id and c.gym_id = app_gym_id()))
+  with check (exists (select 1 from challenges c where c.id = challenge_participants.challenge_id and c.gym_id = app_gym_id()));
+
+alter table member_friends enable row level security;
+drop policy if exists member_friends_tenant on member_friends;
+create policy member_friends_tenant on member_friends
+  using (gym_id = app_gym_id()) with check (gym_id = app_gym_id());
+
+alter table community_posts enable row level security;
+drop policy if exists community_posts_tenant on community_posts;
+create policy community_posts_tenant on community_posts
+  using (gym_id = app_gym_id()) with check (gym_id = app_gym_id());
+
+alter table cardio_sessions enable row level security;
+drop policy if exists cardio_sessions_tenant on cardio_sessions;
+create policy cardio_sessions_tenant on cardio_sessions
+  using (exists (select 1 from members m where m.id = cardio_sessions.member_id and m.gym_id = app_gym_id()))
+  with check (exists (select 1 from members m where m.id = cardio_sessions.member_id and m.gym_id = app_gym_id()));

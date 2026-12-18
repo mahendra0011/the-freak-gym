@@ -5,8 +5,10 @@ import { isDbConfigured } from "@/lib/db/client";
 import { getMemberHome } from "@/lib/os/memberView";
 import { listAttendanceLeaders } from "@/lib/os/insights";
 import { listActiveChallengesForMember } from "@/lib/os/challenges";
+import { getCommunityProfile } from "@/lib/os/community";
 import { formatDateIST } from "@/lib/os/format";
 import JoinGymCard from "@/components/os/member/JoinGymCard";
+import { ChallengeJoinButton, CommunityOptInToggle } from "@/components/os/member/CommunityPanels";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Challenges" };
@@ -20,12 +22,10 @@ const LEVELS = [
 ] as const;
 
 function levelProgress(xp: number) {
-  const idx = Math.max(0, LEVELS.findIndex((l, i) => xp < (LEVELS[i + 1]?.min ?? Infinity)) );
+  const idx = Math.max(0, LEVELS.findIndex((l, i) => xp < (LEVELS[i + 1]?.min ?? Infinity)));
   const current = LEVELS[Math.max(0, idx)];
   const next = LEVELS[idx + 1] ?? null;
-  const pct = next
-    ? Math.min(100, Math.round(((xp - current.min) / (next.min - current.min)) * 100))
-    : 100;
+  const pct = next ? Math.min(100, Math.round(((xp - current.min) / (next.min - current.min)) * 100)) : 100;
   return { current, next, pct };
 }
 
@@ -42,12 +42,13 @@ export default async function MemberChallengesPage() {
   }
 
   const home = await getMemberHome(user.id).catch(() => null);
-  const [leaders, myChallenges] = home
+  const [leaders, myChallenges, profile] = home
     ? await Promise.all([
-        listAttendanceLeaders(user.gymId, 30).catch(() => []),
+        listAttendanceLeaders(user.gymId, 30, { publicForMemberId: home.memberId }).catch(() => []),
         listActiveChallengesForMember(user.gymId, home.memberId).catch(() => []),
+        getCommunityProfile(user.gymId, home.memberId).catch(() => null),
       ])
-    : [[], []];
+    : [[], [], null];
 
   if (!home) {
     return (
@@ -83,12 +84,12 @@ export default async function MemberChallengesPage() {
         />
         <div className="absolute inset-0 bg-gradient-to-r from-[#05070a] via-[#05070a]/80 to-transparent" />
         <div className="absolute inset-0 flex flex-col justify-center px-5">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-[#7cc4ff]">Engagement</p>
+          <p className="text-[11px] font-bold tracking-wider text-[#7cc4ff] uppercase">Engagement</p>
           <h1 className="mt-0.5 text-[24px] font-semibold tracking-[-0.03em] text-white sm:text-[26px]">
             Challenges &amp; XP
           </h1>
           <p className="mt-1 max-w-md text-[12px] text-white/70">
-            Earn XP from check-ins, food logs and PRs. Climb the 30-day consistency leaderboard.
+            Earn XP from check-ins, food logs and PRs. Join a challenge or climb the 30-day consistency leaderboard.
           </p>
         </div>
       </div>
@@ -109,35 +110,45 @@ export default async function MemberChallengesPage() {
                   </p>
                   <p className="mt-1 text-[11px] text-os-muted">
                     {formatDateIST(c.startsOn)} → {formatDateIST(c.endsOn)} ·{" "}
-                    {c.metric === "visits" ? "Most visits wins" : "Most PRs wins"}
+                    {c.metric === "visits" ? "Most visits wins" : "Most PRs wins"} · {c.participants} joined
                   </p>
                   {c.description && <p className="mt-1 text-[11.5px] text-os-secondary">{c.description}</p>}
                 </div>
                 {c.status === "upcoming" ? (
-                  <span className="shrink-0 rounded-full bg-amber-400/15 px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-wider text-amber-300">
+                  <span className="shrink-0 rounded-full bg-amber-400/15 px-2 py-0.5 text-[9.5px] font-bold tracking-wider text-amber-300 uppercase">
                     Starts {formatDateIST(c.startsOn)}
                   </span>
                 ) : (
-                  <span className="shrink-0 rounded-full bg-emerald-400/15 px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-wider text-emerald-300">
+                  <span className="shrink-0 rounded-full bg-emerald-400/15 px-2 py-0.5 text-[9.5px] font-bold tracking-wider text-emerald-300 uppercase">
                     Live
                   </span>
                 )}
               </div>
               <div className="mt-3 grid grid-cols-3 gap-2 text-center">
                 <div className="rounded-xl border border-os-line bg-os-surface/70 py-2">
-                  <p className="text-[16px] font-semibold tabular-nums text-os-text">{c.myValue}</p>
-                  <p className="text-[9px] uppercase tracking-wider text-os-muted">Your {c.metric}</p>
+                  <p className="text-[16px] font-semibold tabular-nums text-os-text">
+                    {c.joined ? c.myValue : "—"}
+                  </p>
+                  <p className="text-[9px] tracking-wider text-os-muted uppercase">Your {c.metric}</p>
                 </div>
                 <div className="rounded-xl border border-os-line bg-os-surface/70 py-2">
                   <p className="text-[16px] font-semibold tabular-nums text-os-text">
                     {c.myRank ? `#${c.myRank}` : "—"}
                   </p>
-                  <p className="text-[9px] uppercase tracking-wider text-os-muted">Your rank</p>
+                  <p className="text-[9px] tracking-wider text-os-muted uppercase">Your rank</p>
                 </div>
                 <div className="rounded-xl border border-os-line bg-os-surface/70 py-2">
                   <p className="truncate px-1 text-[13px] font-semibold text-os-text">{c.leaderName ?? "—"}</p>
-                  <p className="text-[9px] uppercase tracking-wider text-os-muted">Leader ({c.leaderValue})</p>
+                  <p className="text-[9px] tracking-wider text-os-muted uppercase">Leader ({c.leaderValue})</p>
                 </div>
+              </div>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[10.5px] text-os-muted">
+                  {c.joined
+                    ? "You are on the leaderboard. Keep logging visits and PRs."
+                    : "Only joined members are ranked. Your activity counts from when you join."}
+                </p>
+                {c.status !== "ended" && <ChallengeJoinButton challengeId={c.id} joined={c.joined} />}
               </div>
             </div>
           ))}
@@ -148,12 +159,12 @@ export default async function MemberChallengesPage() {
       <div className="rounded-2xl border border-os-line bg-gradient-to-br from-os-accent-soft to-transparent p-5">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-os-muted">Level</p>
+            <p className="text-[10px] font-bold tracking-wider text-os-muted uppercase">Level</p>
             <p className="text-2xl font-semibold text-os-text">{current.name}</p>
           </div>
           <div className="text-right">
             <p className="text-2xl font-semibold tabular-nums text-os-accent">{home.xp}</p>
-            <p className="text-[10px] uppercase tracking-wider text-os-muted">XP</p>
+            <p className="text-[10px] tracking-wider text-os-muted uppercase">XP</p>
           </div>
         </div>
         <div className="mt-3 h-2 overflow-hidden rounded-full bg-os-raised">
@@ -165,15 +176,15 @@ export default async function MemberChallengesPage() {
         <div className="mt-4 grid grid-cols-3 gap-2 text-center">
           <div className="rounded-xl border border-os-line bg-os-surface/60 py-2">
             <p className="text-lg font-semibold tabular-nums text-os-text">{home.streakDays}</p>
-            <p className="text-[9px] uppercase tracking-wider text-os-muted">Streak</p>
+            <p className="text-[9px] tracking-wider text-os-muted uppercase">Streak</p>
           </div>
           <div className="rounded-xl border border-os-line bg-os-surface/60 py-2">
             <p className="text-lg font-semibold tabular-nums text-os-text">{home.visitsThisMonth}</p>
-            <p className="text-[9px] uppercase tracking-wider text-os-muted">Visits/mo</p>
+            <p className="text-[9px] tracking-wider text-os-muted uppercase">Visits/mo</p>
           </div>
           <div className="rounded-xl border border-os-line bg-os-surface/60 py-2">
             <p className="text-lg font-semibold tabular-nums text-os-text">{me?.prs ?? 0}</p>
-            <p className="text-[9px] uppercase tracking-wider text-os-muted">PRs/30d</p>
+            <p className="text-[9px] tracking-wider text-os-muted uppercase">PRs/30d</p>
           </div>
         </div>
       </div>
@@ -192,14 +203,10 @@ export default async function MemberChallengesPage() {
               key={b.id}
               className={cn(
                 "rounded-xl border p-3 text-center transition",
-                b.earned
-                  ? "border-os-accent/40 bg-os-accent/10"
-                  : "border-os-line bg-os-raised/40 opacity-60"
+                b.earned ? "border-os-accent/40 bg-os-accent/10" : "border-os-line bg-os-raised/40 opacity-60"
               )}
             >
-              <b.icon
-                className={cn("mx-auto h-5 w-5", b.earned ? "text-os-accent" : "text-os-muted")}
-              />
+              <b.icon className={cn("mx-auto h-5 w-5", b.earned ? "text-os-accent" : "text-os-muted")} />
               <p className="mt-1.5 text-[11px] font-semibold text-os-text">{b.label}</p>
               <p className="text-[9px] text-os-muted">{b.hint}</p>
             </div>
@@ -217,6 +224,9 @@ export default async function MemberChallengesPage() {
             </span>
           )}
         </div>
+        <div className="border-b border-os-line px-4 py-3">
+          <CommunityOptInToggle optIn={profile?.optIn ?? false} compact />
+        </div>
         {leaders.length === 0 ? (
           <p className="px-4 py-8 text-center text-[12px] text-os-muted">
             Leaderboard is empty — check in and rankings build automatically.
@@ -228,10 +238,7 @@ export default async function MemberChallengesPage() {
               return (
                 <li
                   key={l.memberId}
-                  className={cn(
-                    "flex items-center gap-3 px-4 py-2.5 text-[12px]",
-                    isMe && "bg-os-accent/10"
-                  )}
+                  className={cn("flex items-center gap-3 px-4 py-2.5 text-[12px]", isMe && "bg-os-accent/10")}
                 >
                   <span className="w-6 shrink-0 font-mono text-[11px] text-os-muted">
                     {String(i + 1).padStart(2, "0")}
@@ -247,6 +254,9 @@ export default async function MemberChallengesPage() {
             })}
           </ul>
         )}
+        <p className="border-t border-os-line px-4 py-2.5 text-[10.5px] text-os-muted">
+          Only members who opt in are listed here (you always see your own row).
+        </p>
       </section>
     </div>
   );

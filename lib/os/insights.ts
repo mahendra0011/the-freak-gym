@@ -5,6 +5,7 @@ import {
   bodyMetrics,
   dues,
   invoices,
+  memberGoals,
   members,
   subscriptions,
   users,
@@ -295,7 +296,11 @@ export type LeaderRow = {
   prs: number;
 };
 
-export async function listAttendanceLeaders(gymId: string, days = 30): Promise<LeaderRow[]> {
+export async function listAttendanceLeaders(
+  gymId: string,
+  days = 30,
+  opts?: { publicForMemberId?: string }
+): Promise<LeaderRow[]> {
   const since = new Date(Date.now() - days * 86400000);
   return withTenant(gymId, async (tx) => {
     const visitRows = await tx
@@ -327,16 +332,31 @@ export async function listAttendanceLeaders(gymId: string, days = 30): Promise<L
 
     const ids = Array.from(new Set([...visitRows, ...prRows].map((r) => r.memberId)));
     if (ids.length === 0) return [];
+
+    // Member-facing leaderboard: only members who opted in to the community
+    // leaderboard are shown, plus the viewer's own row for context.
+    let visibleIds = ids;
+    const viewer = opts?.publicForMemberId;
+    if (viewer) {
+      const opted = await tx
+        .select({ memberId: memberGoals.memberId })
+        .from(memberGoals)
+        .where(and(inArray(memberGoals.memberId, ids), eq(memberGoals.communityOptIn, true)));
+      const optedIn = new Set(opted.map((o) => o.memberId));
+      visibleIds = ids.filter((id) => optedIn.has(id) || id === viewer);
+      if (visibleIds.length === 0) return [];
+    }
+
     const names = await tx
       .select({ id: members.id, name: users.name, code: members.memberCode })
       .from(members)
       .leftJoin(users, eq(users.id, members.userId))
-      .where(inArray(members.id, ids));
+      .where(inArray(members.id, visibleIds));
     const nameMap = new Map(names.map((n) => [n.id, n]));
     const visitMap = new Map(visitRows.map((v) => [v.memberId, Number(v.visits)]));
     const prMap = new Map(prRows.map((p) => [p.memberId, Number(p.prs)]));
 
-    return ids
+    return visibleIds
       .map((id) => ({
         memberId: id,
         name: nameMap.get(id)?.name ?? "—",

@@ -25,8 +25,51 @@ import { todayIST } from "@/lib/os/membership";
 import { cn } from "@/lib/utils";
 import OneTapCheckInButton from "@/components/os/member/OneTapCheckInButton";
 import AppDownloadCard from "@/components/os/member/AppDownloadCard";
+import WaterTracker from "@/components/os/member/WaterTracker";
 
 const CARD = "rounded-2xl border border-os-line bg-os-surface p-5 text-left";
+
+const MEAL_LABEL: Record<string, string> = {
+  breakfast: "Breakfast",
+  lunch: "Lunch",
+  snack: "Snack",
+  post_workout: "Post-workout",
+  dinner: "Dinner",
+};
+
+/** Compact SVG calorie ring (server-rendered, no JS). */
+function CalorieRing({ consumed, target, remaining }: { consumed: number; target: number; remaining: number }) {
+  const pct = target > 0 ? Math.min(100, Math.round((consumed / target) * 100)) : 0;
+  const r = 42;
+  const c = 2 * Math.PI * r;
+  const dash = (pct / 100) * c;
+  const over = target > 0 && consumed > target;
+  return (
+    <div className="relative h-[112px] w-[112px] shrink-0">
+      <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90">
+        <circle cx="50" cy="50" r={r} fill="none" stroke="currentColor" strokeWidth="8" className="text-os-raised" />
+        <circle
+          cx="50"
+          cy="50"
+          r={r}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="8"
+          strokeLinecap="round"
+          strokeDasharray={`${dash} ${c - dash}`}
+          className={over ? "text-rose-400" : "text-emerald-400"}
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+        <span className="text-[20px] font-semibold tabular-nums leading-none text-os-text">{consumed}</span>
+        <span className="mt-0.5 text-[9.5px] text-os-muted">of {target > 0 ? target : "—"} kcal</span>
+        <span className={cn("mt-1 text-[9.5px] font-semibold", over ? "text-rose-300" : "text-os-success")}>
+          {target > 0 ? (over ? `${consumed - target} over` : `${remaining} left`) : "Set goal"}
+        </span>
+      </div>
+    </div>
+  );
+}
 
 function pct(part: number, total: number) {
   if (!total) return 0;
@@ -106,6 +149,8 @@ export default async function MemberDashboardPage() {
   const proteinTarget = coaching?.target?.proteinG ?? 0;
   const kcalPct = pct(coaching?.todayKcal ?? 0, kcalTarget);
   const proteinPct = pct(coaching?.todayProtein ?? 0, proteinTarget);
+  const waterGlasses = coaching?.waterGlasses ?? 0;
+  const waterTargetGlasses = Math.max(1, Math.round((coaching?.waterTargetMl ?? 2500) / 250));
 
   const quickActions = [
     { href: "/member/qr", label: "QR Check-in", icon: QrCode, color: "text-os-accent" },
@@ -261,8 +306,89 @@ export default async function MemberDashboardPage() {
               Readiness <span className="font-semibold text-os-accent">{coaching.readiness}%</span>
             </p>
           )}
+          {coaching && coaching.recentPrs.length > 0 && (
+            <p className="mt-1.5 truncate text-[10.5px] text-os-muted">
+              <Trophy className="mr-1 inline h-3 w-3 text-yellow-400" />
+              Recent PR: <span className="text-os-secondary">{coaching.recentPrs[0]}</span>
+            </p>
+          )}
         </Link>
       </div>
+
+      {/* Today at a glance */}
+      <section className={CARD}>
+        <p className="text-[10px] font-bold uppercase tracking-wider text-os-muted">Today at a glance</p>
+        <div className="mt-3 flex flex-col gap-5 sm:flex-row sm:items-center">
+          <div className="flex items-center gap-4">
+            <CalorieRing
+              consumed={coaching?.todayKcal ?? 0}
+              target={kcalTarget}
+              remaining={Math.max(0, kcalTarget - (coaching?.todayKcal ?? 0))}
+            />
+            <div className="min-w-[130px] space-y-2">
+              <div>
+                <div className="flex items-center justify-between text-[10.5px] text-os-muted">
+                  <span>Protein</span>
+                  <span className="tabular-nums">
+                    {Math.round(coaching?.todayProtein ?? 0)} / {proteinTarget || "—"} g
+                  </span>
+                </div>
+                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-os-raised">
+                  <div className="h-full rounded-full bg-os-accent" style={{ width: `${proteinPct}%` }} />
+                </div>
+              </div>
+              <p className="text-[10.5px] text-os-muted">
+                {kcalTarget > 0
+                  ? `${kcalPct}% of daily calories logged`
+                  : "Complete onboarding to get calorie targets"}
+              </p>
+              <Link href="/member/diet" className="inline-block text-[11px] font-semibold text-os-accent hover:underline">
+                Open diet log →
+              </Link>
+            </div>
+          </div>
+
+          <div className="grid flex-1 gap-4 border-t border-os-line pt-4 sm:grid-cols-2 sm:border-l sm:border-t-0 sm:pl-5 sm:pt-0">
+            <WaterTracker glasses={waterGlasses} targetGlasses={waterTargetGlasses} />
+
+            <div>
+              <div className="flex items-center justify-between">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-os-muted">Steps today</p>
+                <Activity className="h-4 w-4 text-rose-400" />
+              </div>
+              <p className="mt-2 text-[22px] font-semibold tabular-nums text-os-text">
+                {coaching?.stepsToday != null ? coaching.stepsToday.toLocaleString("en-IN") : "—"}
+              </p>
+              <p className="mt-1 text-[11px] text-os-muted">
+                {coaching?.stepsToday != null
+                  ? "Synced from your wearable / health app"
+                  : "No steps synced today"}
+              </p>
+              <Link href="/member/wearables" className="mt-1.5 inline-block text-[11px] font-semibold text-os-accent hover:underline">
+                Sync wearable →
+              </Link>
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-4 border-t border-os-line pt-3">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-os-muted">Meal of the day (approved plan)</p>
+          {coaching && coaching.approvedMealsToday.length > 0 ? (
+            <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
+              {coaching.approvedMealsToday.map((m, i) => (
+                <div key={`${m.mealType}-${i}`} className="flex items-baseline justify-between gap-2 rounded-lg bg-os-raised px-2.5 py-1.5 text-[11.5px]">
+                  <span className="text-os-muted">{MEAL_LABEL[m.mealType] ?? m.mealType}</span>
+                  <span className="truncate text-right text-os-secondary">{m.foodName}</span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="mt-1.5 text-[11px] text-os-muted">
+              No approved plan meal for today yet — open Diet to request a plan or log your food.
+            </p>
+          )}
+        </div>
+      </section>
 
       {/* Quick actions */}
       <section>
