@@ -3,6 +3,8 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Package, Pencil, QrCode, RefreshCw, BellRing } from "lucide-react";
+import ProductDeleteButton from "./ProductDeleteButton";
+import MemberVisibilityToggle from "./MemberVisibilityToggle";
 import { formatINR } from "@/lib/os/format";
 import {
   GOAL_LABELS,
@@ -54,6 +56,7 @@ export type ProductCardData = {
   variants?: CardVariant[];
   isNew?: boolean;
   status?: "active" | "inactive";
+  showInMemberApp?: boolean;
 };
 
 function todayIst(): string {
@@ -316,14 +319,23 @@ export default function ProductCard({
             {product.keyInfo && <p className="mt-0.5 line-clamp-1 text-[11px] text-os-secondary">{product.keyInfo}</p>}
           </div>
           {canEdit && (
-            <Link
-              href={`/owner/store/products/${product.id}/edit`}
-              title="Edit product"
-              aria-label={`Edit ${product.name}`}
-              className="shrink-0 rounded-lg border border-os-line p-1.5 text-os-secondary transition hover:border-os-accent/50 hover:text-os-accent"
-            >
-              <Pencil className="h-3.5 w-3.5" />
-            </Link>
+            <div className="flex shrink-0 items-center gap-1">
+              <MemberVisibilityToggle
+                id={product.id}
+                name={product.name}
+                showInMemberApp={product.showInMemberApp ?? false}
+                active={product.status !== "inactive"}
+              />
+              <Link
+                href={`/owner/store/products/${product.id}/edit`}
+                title="Edit product"
+                aria-label={`Edit ${product.name}`}
+                className="shrink-0 rounded-lg border border-os-line p-1.5 text-os-secondary transition hover:border-os-accent/50 hover:text-os-accent"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+              </Link>
+              <ProductDeleteButton id={product.id} name={product.name} className="border border-os-line p-1.5" />
+            </div>
           )}
         </div>
 
@@ -408,7 +420,7 @@ export default function ProductCard({
                 Expiry {formatExpiry(product.expiryDate)}
                 {expDays != null && expDays >= 0 && expState !== "ok" ? ` (${expDays}d)` : ""}
               </span>
-              {expState === "near" && <span className="font-semibold">· Near expiry — discount suggest do</span>}
+              {expState === "near" && <span className="font-semibold">· Near expiry - consider a discount</span>}
             </p>
           )}
           {product.servingsPerContainer != null && product.servingsPerContainer > 0 && (

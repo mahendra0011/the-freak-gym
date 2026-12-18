@@ -64,8 +64,8 @@ export default async function StoreOrdersPage({
   if (!user.gymId || !isDbConfigured()) {
     return (
       <div className="mx-auto max-w-7xl space-y-5">
-        <ModuleHeader title="Orders" desc="Gym aur store ke orders ek jagah." />
-        <Panel><Empty title="Orders available not are" hint="Gym account + database configuration is required." /></Panel>
+        <ModuleHeader title="Orders" desc="Gym and store orders in one place." />
+        <Panel><Empty title="Orders are not available" hint="Gym account + database configuration is required." /></Panel>
       </div>
     );
   }
@@ -84,7 +84,7 @@ export default async function StoreOrdersPage({
     ]);
     return (
       <div className="mx-auto max-w-7xl space-y-5">
-        <ModuleHeader title="Orders" desc="Gym-side orders: membership requests, invoices aur dues." />
+        <ModuleHeader title="Orders" desc="Gym-side orders: membership requests, invoices and dues." />
         <MainTabSwitch active="gym" />
 
         <StatGrid
@@ -108,9 +108,9 @@ export default async function StoreOrdersPage({
 
         <Panel title={`Membership Requests (${joins.length})`}>
           {!canMembers ? (
-            <Empty title="Permission not is" hint="Membership requests dekhne for members permission is required." />
+            <Empty title="Permission required" hint="You need the membership view permission to see membership requests." />
           ) : joins.length === 0 ? (
-            <Empty title="any pending membership request not" hint="QR / gym-code se aayi applications yahan dikhengi." />
+            <Empty title="No pending membership requests" hint="Applications from QR / gym code will appear here." />
           ) : (
             <div className="divide-y divide-os-line/70">
               {joins.map((j) => (
@@ -138,7 +138,7 @@ export default async function StoreOrdersPage({
           {!canMoney ? (
             <Empty title="Revenue hidden" hint="Invoices dekhne for revenue/billing permission is required." />
           ) : invoices.length === 0 ? (
-            <Empty title="any invoice not" hint="Membership invoices billing se generate hoti are." />
+            <Empty title="No invoices yet" hint="Membership invoices are generated from billing." />
           ) : (
             <div className="divide-y divide-os-line/70">
               {invoices.slice(0, 10).map((inv) => (

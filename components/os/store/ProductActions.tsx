@@ -27,7 +27,7 @@ export default function ProductActions({
         disabled={r.busy}
         onClick={() =>
           void r.run(() => updateProductAction(id, { status: status === "active" ? "inactive" : "active" }), {
-            success: status === "active" ? "Product inactive kar given" : "Product active kar given",
+            success: status === "active" ? "Product deactivated" : "Product activated",
           })
         }
       >
@@ -39,7 +39,7 @@ export default function ProductActions({
         disabled={r.busy}
         onClick={() =>
           void r.run(() => duplicateProductAction(id), {
-            success: "Copy ban done (inactive) — edit and active do",
+            success: "Copy created (inactive) - review and activate it",
             onOk: (d) => router.push(`/owner/store/products/${d?.id ?? ""}/edit`),
             refresh: false,
           })
@@ -52,8 +52,8 @@ export default function ProductActions({
         title="Delete"
         disabled={r.busy}
         onClick={() => {
-          if (confirm(`"${name}" delete do is? Ye product POS/stock lists se hat jayega (purane bills safe rahenge).`)) {
-            void r.run(() => deleteProductAction(id), { success: "Product delete is done" });
+          if (confirm(`Move "${name}" to Trash? It will be removed from POS and the member app. Old bills stay safe, and you can restore it from Trash.`)) {
+            void r.run(() => deleteProductAction(id), { success: "Product moved to Trash" });
           }
         }}
       >

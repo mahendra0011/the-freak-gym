@@ -33,7 +33,7 @@ export function useRunner() {
         if (opts?.refresh !== false) router.refresh();
         return res.data;
       } catch (e) {
-        setError(e instanceof Error ? e.message : "something wrong is done. Try again.");
+        setError(e instanceof Error ? e.message : "Something went wrong. Try again.");
         return null;
       } finally {
         setBusy(false);

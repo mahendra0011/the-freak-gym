@@ -1,14 +1,21 @@
-import { and, asc, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import type { Db } from "@/lib/db/client";
 import { withTenant } from "@/lib/db/client";
 import {
+  members,
+  orderItems,
+  orders,
   productImages,
+  productReviews,
   productVariants,
   products,
+  saleItems,
+  sales,
   stockBatches,
   stockMovements,
   storeBrands,
   storeCategories,
+  users,
 } from "@/lib/db/schema";
 import { audit, getStoreSettings, likePattern, money, qty3, StoreError, toNum } from "./core";
 import { FOOD_TYPES, GOAL_TAGS } from "./card";
@@ -201,6 +208,8 @@ export type ProductListRow = {
   earliestBatchNo: string | null;
   /** Active variants with flavour/size chips (empty for simple products). */
   cardVariants: ProductCardVariant[];
+  /** Set when the product is in Trash (soft-deleted). */
+  deletedAt: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -247,6 +256,7 @@ const PRODUCT_SELECT = {
   showInMemberApp: products.showInMemberApp,
   isFreeWithPlan: products.isFreeWithPlan,
   description: products.description,
+  deletedAt: products.deletedAt,
   createdAt: products.createdAt,
   updatedAt: products.updatedAt,
 };
@@ -303,6 +313,7 @@ function mapProduct(r: RawProductRow, hasVariants = false, variantCount = 0): Pr
     earliestExpiry: null,
     earliestBatchNo: null,
     cardVariants: [],
+    deletedAt: r.deletedAt ? new Date(r.deletedAt as string | Date).toISOString() : null,
     createdAt: r.createdAt instanceof Date ? r.createdAt.toISOString() : String(r.createdAt),
     updatedAt: r.updatedAt instanceof Date ? r.updatedAt.toISOString() : String(r.updatedAt),
   };
@@ -314,12 +325,17 @@ export type ProductFilter = {
   brandId?: string;
   status?: "active" | "inactive" | "all";
   lowStock?: boolean;
+  /** List soft-deleted products (Trash) instead of live ones. */
+  trash?: boolean;
+  /** Member app visibility: visible = show_in_member_app true, hidden = false. */
+  memberVisibility?: "visible" | "hidden";
+  sort?: "name" | "newest" | "stock" | "price";
   limit?: number;
 };
 
 export async function listProducts(gymId: string, opts: ProductFilter = {}, tx?: Db): Promise<ProductListRow[]> {
   const run = async (db: Db) => {
-    const conds = [eq(products.gymId, gymId), isNull(products.deletedAt)];
+    const conds = [eq(products.gymId, gymId), opts.trash ? isNotNull(products.deletedAt) : isNull(products.deletedAt)];
     if (opts.q && opts.q.trim()) {
       const p = likePattern(opts.q.trim());
       conds.push(
@@ -334,13 +350,24 @@ export async function listProducts(gymId: string, opts: ProductFilter = {}, tx?:
     if (opts.brandId) conds.push(eq(products.brandId, opts.brandId));
     if (opts.status && opts.status !== "all") conds.push(eq(products.status, opts.status));
     if (opts.lowStock) conds.push(sql`${products.stock} <= ${products.reorderLevel}`);
+    if (opts.memberVisibility === "visible") conds.push(eq(products.showInMemberApp, true));
+    else if (opts.memberVisibility === "hidden") conds.push(eq(products.showInMemberApp, false));
+    const orderBy = opts.trash
+      ? desc(products.deletedAt)
+      : opts.sort === "newest"
+        ? desc(products.createdAt)
+        : opts.sort === "stock"
+          ? asc(products.stock)
+          : opts.sort === "price"
+            ? desc(products.sellingPrice)
+            : asc(products.name);
     const rows = await db
       .select(PRODUCT_SELECT)
       .from(products)
       .leftJoin(storeCategories, eq(storeCategories.id, products.categoryId))
       .leftJoin(storeBrands, eq(storeBrands.id, products.brandId))
       .where(and(...conds))
-      .orderBy(asc(products.name))
+      .orderBy(orderBy)
       .limit(opts.limit ?? 500);
     const ids = rows.map((r) => r.id);
     const [counts, images, allVariants, batches] = ids.length
@@ -655,7 +682,7 @@ export async function createProduct(
         isAuthentic: input.isAuthentic ?? false,
         isCombo: input.isCombo ?? false,
         verifyUrl: input.verifyUrl?.trim() || null,
-        showInMemberApp: input.showInMemberApp ?? false,
+        showInMemberApp: input.showInMemberApp ?? true,
         isFreeWithPlan: input.isFreeWithPlan ?? false,
         status: input.status ?? "active",
         createdBy: actorId,
@@ -948,15 +975,104 @@ export async function deleteProduct(gymId: string, actorId: string, id: string):
       .where(and(eq(products.id, id), eq(products.gymId, gymId), isNull(products.deletedAt)))
       .limit(1);
     if (!existing) throw new StoreError("NOT_FOUND", "Product not found", 404);
+    // Open online orders need this product to confirm/handover - block delete until they close.
+    const openOrders = await tx
+      .select({ orderNo: orders.orderNo })
+      .from(orderItems)
+      .innerJoin(orders, eq(orders.id, orderItems.orderId))
+      .where(
+        and(
+          eq(orderItems.gymId, gymId),
+          eq(orderItems.productId, id),
+          eq(orders.gymId, gymId),
+          inArray(orders.status, ["payment_pending", "payment_submitted", "need_correction", "confirmed", "ready_for_pickup"])
+        )
+      )
+      .limit(1);
+    if (openOrders.length > 0) {
+      throw new StoreError(
+        "ORDER_IN_PROGRESS",
+        `This product is part of an open online order (${openOrders[0].orderNo}) - confirm, hand over or cancel that order first`,
+        409
+      );
+    }
+    const now = new Date();
     await tx
       .update(products)
-      .set({ deletedAt: new Date(), status: "inactive", updatedAt: new Date() })
+      .set({ deletedAt: now, status: "inactive", updatedAt: now })
       .where(and(eq(products.id, id), eq(products.gymId, gymId)));
     await tx
       .update(productVariants)
-      .set({ deletedAt: new Date(), isActive: false, updatedAt: new Date() })
-      .where(and(eq(productVariants.productId, id), isNull(productVariants.deletedAt)));
+      .set({ deletedAt: now, isActive: false, updatedAt: now })
+      .where(and(eq(productVariants.productId, id), eq(productVariants.gymId, gymId), isNull(productVariants.deletedAt)));
     await audit(tx, gymId, actorId, "store.product.delete", "products", id, existing, null);
+  });
+}
+
+/** Restore a soft-deleted product from Trash (comes back inactive so it isn't sold until reviewed). */
+export async function restoreProduct(gymId: string, actorId: string, id: string): Promise<void> {
+  await withTenant(gymId, async (tx) => {
+    const [existing] = await tx
+      .select()
+      .from(products)
+      .where(and(eq(products.id, id), eq(products.gymId, gymId), isNotNull(products.deletedAt)))
+      .limit(1);
+    if (!existing) throw new StoreError("NOT_FOUND", "Deleted product not found", 404);
+    const oldDeletedAt = existing.deletedAt;
+    if (!oldDeletedAt) throw new StoreError("NOT_FOUND", "Deleted product not found", 404);
+
+    // SKU / barcode may have been reused by a live product after deletion.
+    if (existing.sku) {
+      const [dup] = await tx
+        .select({ id: products.id })
+        .from(products)
+        .where(
+          and(
+            eq(products.gymId, gymId),
+            isNull(products.deletedAt),
+            sql`lower(${products.sku}) = lower(${existing.sku})`
+          )
+        )
+        .limit(1);
+      if (dup) throw new StoreError("SKU_IN_USE", `SKU "${existing.sku}" is now used by another product - change that SKU first`, 409);
+    }
+    if (existing.barcode) {
+      const [dup] = await tx
+        .select({ id: products.id })
+        .from(products)
+        .where(and(eq(products.gymId, gymId), isNull(products.deletedAt), eq(products.barcode, existing.barcode)))
+        .limit(1);
+      if (dup) throw new StoreError("BARCODE_IN_USE", `Barcode "${existing.barcode}" is now used by another product`, 409);
+    }
+
+    const now = new Date();
+    await tx
+      .update(products)
+      .set({ deletedAt: null, status: "inactive", updatedAt: now })
+      .where(and(eq(products.id, id), eq(products.gymId, gymId)));
+    // Restore variants that were removed together with the product (same delete timestamp window).
+    await tx
+      .update(productVariants)
+      .set({ deletedAt: null, isActive: true, updatedAt: now })
+      .where(
+        and(
+          eq(productVariants.productId, id),
+          eq(productVariants.gymId, gymId),
+          isNotNull(productVariants.deletedAt),
+          gte(productVariants.deletedAt, new Date(oldDeletedAt.getTime() - 10_000))
+        )
+      );
+    await audit(tx, gymId, actorId, "store.product.restore", "products", id, existing, null);
+  });
+}
+
+export async function countTrashProducts(gymId: string): Promise<number> {
+  return withTenant(gymId, async (tx) => {
+    const [row] = await tx
+      .select({ c: count() })
+      .from(products)
+      .where(and(eq(products.gymId, gymId), isNotNull(products.deletedAt)));
+    return Number(row?.c ?? 0);
   });
 }
 
@@ -1054,6 +1170,96 @@ export async function findByBarcode(
       }
     }
     return null;
+  });
+}
+
+/** Per-product sales performance (cancelled sales excluded). */
+export async function productSalesStats(
+  gymId: string,
+  productId: string
+): Promise<{
+  units30: number;
+  revenue30: number;
+  orders30: number;
+  unitsTotal: number;
+  revenueTotal: number;
+  lastSoldAt: string | null;
+}> {
+  return withTenant(gymId, async (tx) => {
+    const [row] = await tx
+      .select({
+        units30: sql<string>`coalesce(sum(case when ${sales.createdAt} >= now() - interval '30 days' then ${saleItems.qty} else 0 end), 0)`,
+        revenue30: sql<string>`coalesce(sum(case when ${sales.createdAt} >= now() - interval '30 days' then ${saleItems.lineTotal} else 0 end), 0)`,
+        orders30: sql<string>`count(distinct case when ${sales.createdAt} >= now() - interval '30 days' then ${sales.id} end)`,
+        unitsTotal: sql<string>`coalesce(sum(${saleItems.qty}), 0)`,
+        revenueTotal: sql<string>`coalesce(sum(${saleItems.lineTotal}), 0)`,
+        lastSoldAt: sql<string | null>`max(${sales.createdAt})::text`,
+      })
+      .from(saleItems)
+      .innerJoin(sales, eq(sales.id, saleItems.saleId))
+      .where(and(eq(sales.gymId, gymId), eq(saleItems.productId, productId), ne(sales.status, "cancelled")));
+    return {
+      units30: toNum(row?.units30),
+      revenue30: toNum(row?.revenue30),
+      orders30: Number(row?.orders30 ?? 0),
+      unitsTotal: toNum(row?.unitsTotal),
+      revenueTotal: toNum(row?.revenueTotal),
+      lastSoldAt: row?.lastSoldAt ?? null,
+    };
+  });
+}
+
+/* ------------------------ review moderation (admin) ------------------------ */
+
+export type AdminProductReview = {
+  id: string;
+  memberName: string;
+  rating: number;
+  comment: string | null;
+  orderId: string | null;
+  createdAt: string;
+};
+
+/** All member reviews for a product with full member names (admin moderation view). */
+export async function listProductReviewsForAdmin(gymId: string, productId: string): Promise<AdminProductReview[]> {
+  return withTenant(gymId, async (tx) => {
+    const rows = await tx
+      .select({
+        id: productReviews.id,
+        memberName: users.name,
+        rating: productReviews.rating,
+        comment: productReviews.comment,
+        orderId: productReviews.orderId,
+        createdAt: productReviews.createdAt,
+      })
+      .from(productReviews)
+      .leftJoin(members, eq(members.id, productReviews.memberId))
+      .leftJoin(users, eq(users.id, members.userId))
+      .where(and(eq(productReviews.gymId, gymId), eq(productReviews.productId, productId)))
+      .orderBy(desc(productReviews.createdAt))
+      .limit(100);
+    return rows.map((r) => ({
+      id: r.id,
+      memberName: r.memberName ?? "Deleted member",
+      rating: r.rating,
+      comment: r.comment,
+      orderId: r.orderId,
+      createdAt: r.createdAt.toISOString(),
+    }));
+  });
+}
+
+/** Remove an abusive / spam review from a product (admin moderation). */
+export async function deleteProductReview(gymId: string, actorId: string, reviewId: string): Promise<void> {
+  await withTenant(gymId, async (tx) => {
+    const [existing] = await tx
+      .select()
+      .from(productReviews)
+      .where(and(eq(productReviews.id, reviewId), eq(productReviews.gymId, gymId)))
+      .limit(1);
+    if (!existing) throw new StoreError("NOT_FOUND", "Review not found", 404);
+    await tx.delete(productReviews).where(and(eq(productReviews.id, reviewId), eq(productReviews.gymId, gymId)));
+    await audit(tx, gymId, actorId, "store.product.review.delete", "product_reviews", reviewId, existing, null);
   });
 }
 

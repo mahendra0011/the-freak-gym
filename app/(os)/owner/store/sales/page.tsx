@@ -24,8 +24,8 @@ export default async function StoreSalesPage({
   if (!user.gymId || !isDbConfigured()) {
     return (
       <div className="mx-auto max-w-7xl space-y-5">
-        <ModuleHeader title="Sales" desc="Store bills aur invoices." />
-        <Panel><Empty title="Sales available not are" hint="Gym account + database configuration is required." /></Panel>
+        <ModuleHeader title="Sales" desc="Store bills and invoices." />
+        <Panel><Empty title="Sales are not available" hint="Gym account + database configuration is required." /></Panel>
       </div>
     );
   }
@@ -62,7 +62,7 @@ export default async function StoreSalesPage({
     <div className="mx-auto max-w-7xl space-y-5">
       <ModuleHeader
         title="Sales"
-        desc="Store ke saare bills — paid, partial, udhaar aur cancelled. Invoice kholne for bill number par click do."
+        desc="All store bills - paid, partial, credit and cancelled. Click a bill number to open the invoice."
         action={
           <div className="flex flex-wrap gap-2">
             <Link href="/owner/store/sales/pending" className="os-btn os-btn-secondary os-btn-sm">Pending dues</Link>
@@ -126,7 +126,7 @@ export default async function StoreSalesPage({
         </form>
 
         {rows.length === 0 ? (
-          <Empty title="any bill not found" hint="Filter badlo ya POS se pehla bill banao." />
+          <Empty title="No bill found" hint="Change the filter or create your first bill on POS." />
         ) : (
           <Table head={["Invoice", "Customer", "Items", "Total", "Paid", "Due", "Mode", "Status", "Cashier", "When"]}>
             {rows.map((s) => (

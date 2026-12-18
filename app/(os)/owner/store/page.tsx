@@ -22,7 +22,7 @@ export default async function StoreDashboardPage({
       <div className="mx-auto max-w-7xl space-y-5">
         <ModuleHeader title="Store Dashboard" desc="Store module for gym account + database is required." />
         <Panel>
-          <Empty title="Store data is not available" hint="Ye account kisi gym se linked not is ya database configure not is." />
+          <Empty title="Store data is not available" hint="This account is not linked to a gym or the database is not configured." />
         </Panel>
       </div>
     );
@@ -122,7 +122,7 @@ export default async function StoreDashboardPage({
       <div className="grid gap-4 lg:grid-cols-3">
         <Panel title="Recent bills" className="lg:col-span-2">
           {d.recentSales.length === 0 ? (
-            <Empty title="now any store bill not is" hint="Pehla bill POS se banao." />
+            <Empty title="No store bills yet" hint="Create your first bill on POS." />
           ) : (
             <Table head={["Invoice", "Customer", "Total", "Status", "Time"]}>
               {d.recentSales.map((s) => (

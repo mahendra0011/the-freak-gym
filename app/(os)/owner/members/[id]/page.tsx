@@ -41,6 +41,8 @@ import DocVerifyButton from "@/components/os/members/DocVerifyButton";
 import MemberNotesEditor from "@/components/os/members/MemberNotesEditor";
 import DeleteMemberButton from "@/components/os/members/DeleteMemberButton";
 import EditMemberModal from "@/components/os/members/EditMemberModal";
+import MemberLoginPassword from "@/components/os/members/MemberLoginPassword";
+import { decryptField } from "@/lib/os/field-crypto";
 
 export const metadata: Metadata = { title: "Member Profile" };
 
@@ -173,6 +175,8 @@ export default async function MemberProfilePage({
   const parqYes = Object.entries(custom)
     .filter(([k, v]) => k.startsWith("parq_") && v === "yes")
     .map(([k]) => k.replace("parq_", ""));
+  const loginPassword = custom.appPasswordEnc ? decryptField(custom.appPasswordEnc) : null;
+  const hiddenCustomKeys = ["trainingType", "training_type", "occupation", "address", "appPasswordEnc"];
 
   return (
     <div className="mx-auto max-w-5xl space-y-5">
@@ -320,6 +324,7 @@ export default async function MemberProfilePage({
         </TabsList>
 
         <TabsContent value="overview" className="mt-4 space-y-4">
+          {loginPassword && <MemberLoginPassword password={loginPassword} />}
           <div className="grid gap-4 lg:grid-cols-3">
             <div className="grid gap-2.5 sm:grid-cols-2 lg:col-span-2">
               <Detail icon={UserRound} label="Gender" value={member.gender ?? "—"} />
@@ -375,14 +380,11 @@ export default async function MemberProfilePage({
             </div>
           </div>
 
-          {Object.entries(custom).filter(
-            ([k]) => !k.startsWith("parq_") && !["trainingType", "training_type", "occupation", "address"].includes(k)
-          ).length > 0 && (
+          {Object.entries(custom).filter(([k]) => !k.startsWith("parq_") && !hiddenCustomKeys.includes(k))
+            .length > 0 && (
             <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
               {Object.entries(custom)
-                .filter(
-                  ([k]) => !k.startsWith("parq_") && !["trainingType", "training_type", "occupation", "address"].includes(k)
-                )
+                .filter(([k]) => !k.startsWith("parq_") && !hiddenCustomKeys.includes(k))
                 .map(([k, v]) => (
                   <Detail key={k} icon={UserRound} label={k} value={v || "—"} />
                 ))}

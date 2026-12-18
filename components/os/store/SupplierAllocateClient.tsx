@@ -12,7 +12,7 @@ export type OpenPurchase = { id: string; purchaseNo: string; purchaseDate: strin
 
 /**
  * Unallocated supplier payments ko kisi also outstanding purchase bill ke against allocate do.
- * first FIFO se amounts pre-fill hote are, phir manually edit kar can ho.
+  * amounts are pre-filled FIFO first, then you can edit them manually.
  */
 export default function SupplierAllocateClient({
   payments,
@@ -51,7 +51,7 @@ export default function SupplierAllocateClient({
       .map(([purchaseId, v]) => ({ purchaseId, amount: Math.round(num(v, 0) * 100) / 100 }))
       .filter((a) => a.amount > 0);
     if (!allocations.length) return r.setError("Kam se kam ek allocation add");
-    if (allocated > forPay.unallocatedAmount + 0.01) return r.setError(`Allocated ${money2(allocated)} unallocated ${money2(forPay.unallocatedAmount)} se zyada is`);
+    if (allocated > forPay.unallocatedAmount + 0.01) return r.setError(`Allocated ${money2(allocated)} cannot exceed the unallocated ${money2(forPay.unallocatedAmount)}`);
     const res = await r.run(() => allocateSupplierPaymentAction(forPay.id, allocations), {
       success: "Payment allocate is done",
       onOk: () => {
@@ -122,7 +122,7 @@ export default function SupplierAllocateClient({
         <div className="space-y-3">
           <Banner error={r.error} note={r.note} />
           {purchases.length === 0 ? (
-            <p className="py-4 text-center text-[12px] text-os-muted">Is supplier ka any outstanding purchase bill not is.</p>
+            <p className="py-4 text-center text-[12px] text-os-muted">No outstanding purchase bills for this supplier.</p>
           ) : (
             <>
               <p className="text-[11.5px] text-os-muted">

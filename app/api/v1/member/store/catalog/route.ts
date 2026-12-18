@@ -46,6 +46,7 @@ export async function GET(req: Request) {
         eq(products.gymId, gymId),
         isNull(products.deletedAt),
         eq(products.status, "active"),
+        eq(products.showInMemberApp, true),
       ];
       if (q) conds.push(or(ilike(products.name, `%${q}%`), ilike(products.sku, `%${q}%`))!);
       if (categoryId) conds.push(eq(products.categoryId, categoryId));
@@ -244,7 +245,7 @@ export async function GET(req: Request) {
       };
     });
     // Stock back aaya to "notify me" walon ko alert (best-effort).
-    // Await zaroori: response after pending promise cancel ho can.
+    // Must await: otherwise the pending promise is cancelled when the response is sent.
     await notifyBackInStock(gymId, data.items.filter((i) => i.stock > 0).map((i) => i.id));
     return NextResponse.json({ ...data, total: data.items.length });
   } catch (e) {

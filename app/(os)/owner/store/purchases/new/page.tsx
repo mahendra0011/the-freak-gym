@@ -24,7 +24,7 @@ export default async function NewPurchasePage({
   if (!user.gymId || !isDbConfigured()) {
     return (
       <div className="mx-auto max-w-6xl space-y-5">
-        <ModuleHeader title="New Purchase" desc="Supplier se stock kharido — batch, expiry aur landed cost ke saath." />
+        <ModuleHeader title="New Purchase" desc="Buy stock from a supplier - with batch, expiry and landed cost." />
         <Panel><Empty title="is not available" hint="Gym account + database configuration is required." /></Panel>
       </div>
     );
@@ -82,7 +82,7 @@ export default async function NewPurchasePage({
     <div className="mx-auto max-w-6xl space-y-5">
       <ModuleHeader
         title="New Purchase"
-        desc="Supplier bill entry do — stock batch-wise add will be, weighted average cost update will be aur supplier payable track will be."
+        desc="Enter the supplier bill - stock is added batch-wise, weighted average cost is updated and supplier payable is tracked."
         action={
           <div className="flex flex-wrap gap-2">
             <Link href="/owner/store/suppliers" className="os-btn os-btn-secondary os-btn-sm">Suppliers</Link>

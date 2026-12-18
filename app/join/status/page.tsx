@@ -144,7 +144,7 @@ export default function JoinStatusPage() {
                 href="/auth"
                 className="mt-2 inline-flex h-9 w-full items-center justify-center rounded-xl bg-[#00e676] text-xs font-bold text-[#031018]"
               >
-                Login with Email Password / OTP
+                Login with Email / Password / OTP
               </Link>
             )}
             {(app.status === "rejected" || app.status === "need_correction" || app.status === "payment_pending") && (
@@ -152,7 +152,7 @@ export default function JoinStatusPage() {
                 href="/join"
                 className="mt-2 inline-flex h-9 w-full items-center justify-center rounded-xl border border-[#0a8cff]/50 bg-[#0a8cff]/10 text-xs font-bold text-[#7cc4ff]"
               >
-                {app.status === "payment_pending" ? "Payment complete do" : "again apply / upload"}
+                {app.status === "payment_pending" ? "Complete payment" : "Apply again / upload proof"}
               </Link>
             )}
           </div>

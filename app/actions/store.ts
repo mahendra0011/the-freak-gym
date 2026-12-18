@@ -21,9 +21,11 @@ import {
 import {
   createProduct,
   deleteProduct,
+  deleteProductReview,
   duplicateProduct,
   findByBarcode,
   listProducts,
+  restoreProduct,
   updateProduct,
   type ProductDetail,
   type ProductInput,
@@ -170,6 +172,19 @@ export async function deleteProductAction(id: string): Promise<StoreActionResult
   }
 }
 
+export async function restoreProductAction(id: string): Promise<StoreActionResult> {
+  const g = await guard("store.products");
+  if ("error" in g) return { ok: false, error: g.error };
+  if (!uuid.safeParse(id).success) return { ok: false, error: "Invalid product id" };
+  try {
+    await restoreProduct(g.gymId, g.actor.userId, id);
+    bumpStore();
+    return ok(null);
+  } catch (e) {
+    return fail(e, "Product could not be restored.");
+  }
+}
+
 export async function duplicateProductAction(id: string): Promise<StoreActionResult<{ id: string }>> {
   const g = await guard("store.products");
   if ("error" in g) return { ok: false, error: g.error };
@@ -179,7 +194,20 @@ export async function duplicateProductAction(id: string): Promise<StoreActionRes
     bumpStore("/owner/store/catalog");
     return ok(res);
   } catch (e) {
-    return fail(e, "Product duplicate not done.");
+    return fail(e, "Product could not be duplicated. Try again.");
+  }
+}
+
+export async function deleteProductReviewAction(reviewId: string): Promise<StoreActionResult> {
+  const g = await guard("store.products");
+  if ("error" in g) return { ok: false, error: g.error };
+  if (!uuid.safeParse(reviewId).success) return { ok: false, error: "Invalid review id" };
+  try {
+    await deleteProductReview(g.gymId, g.actor.userId, reviewId);
+    bumpStore("/owner/store/catalog");
+    return ok(null);
+  } catch (e) {
+    return fail(e, "Review could not be deleted. Try again.");
   }
 }
 

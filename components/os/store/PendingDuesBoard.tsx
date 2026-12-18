@@ -62,7 +62,7 @@ export default function PendingDuesBoard({
       .map((p) => ({ mode: p.mode, amount: num(p.amount, 0), reference: p.reference.trim() || null }));
     if (payments.length === 0) return r.setError("Amount add");
     const total = Math.round(payments.reduce((s, p) => s + p.amount, 0) * 100) / 100;
-    if (total > paySale.due + 0.01) return r.setError(`Due (${money2(paySale.due)}) se zyada amount not le can`);
+    if (total > paySale.due + 0.01) return r.setError(`Amount cannot be more than the due (${money2(paySale.due)})`);
     const res = await r.run(() => collectPaymentAction(paySale.id, payments), { success: "Payment collect is done", refresh: false });
     if (res) {
       setPaySale(null);
@@ -124,7 +124,7 @@ export default function PendingDuesBoard({
                     <td className="px-4 py-2.5 text-[11px] text-os-muted tabular-nums">{c.oldestDueDate ?? "—"}</td>
                     <td className="px-4 py-2.5">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <Link href={`/owner/store/pos?customerId=${c.customerId}`} className="os-btn os-btn-secondary os-btn-sm" title="Customer for new bill banao">
+                        <Link href={`/owner/store/pos?customerId=${c.customerId}`} className="os-btn os-btn-secondary os-btn-sm" title="Create a new bill for this customer">
                           <ShoppingCart className="h-3.5 w-3.5" /> New bill
                         </Link>
                         {c.phone && (

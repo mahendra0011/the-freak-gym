@@ -31,6 +31,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     });
     return okJson(res, 201);
   } catch (e) {
-    return storeApiError(e, "PO receive not done");
+    return storeApiError(e, "Purchase order could not be received");
   }
 }

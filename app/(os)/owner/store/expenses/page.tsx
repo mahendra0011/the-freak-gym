@@ -31,7 +31,7 @@ export default async function StoreExpensesPage({
     return (
       <div className="mx-auto max-w-7xl space-y-5">
         <ModuleHeader title="Store Expenses" desc="Store ke operational expenses." />
-        <Panel><Empty title="Expenses available not are" hint="Gym account + database configuration is required." /></Panel>
+        <Panel><Empty title="Expenses are not available" hint="Gym account + database configuration is required." /></Panel>
       </div>
     );
   }
@@ -54,7 +54,7 @@ export default async function StoreExpensesPage({
     <div className="mx-auto max-w-7xl space-y-5">
       <ModuleHeader
         title="Store Expenses"
-        desc="Store ke apne expenses — packaging, shop rent share, electricity, delivery etc. Ye gym expenses se alag rehte are aur P&L in store expenses ke roop in count hote are."
+        desc="Store expenses - packaging, shop rent share, electricity, delivery etc. These are separate from gym expenses and counted as store expenses in the P&L."
         action={
           <div className="flex flex-wrap gap-2">
             <Link href="/owner/store/reports?tab=pnl" className="os-btn os-btn-secondary os-btn-sm">Store P&L</Link>

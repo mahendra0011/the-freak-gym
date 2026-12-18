@@ -88,7 +88,7 @@ export default function CustomersBoard({ customers }: { customers: CustomerRow[]
           <option value="walk_in">Walk-in</option>
         </select>
         <label className="inline-flex items-center gap-1.5 text-[12px] text-os-secondary">
-          <input type="checkbox" checked={dueOnly} onChange={(e) => setDueOnly(e.target.checked)} className="h-3.5 w-3.5" /> Udhaar wale
+          <input type="checkbox" checked={dueOnly} onChange={(e) => setDueOnly(e.target.checked)} className="h-3.5 w-3.5" /> With dues
         </label>
         <span className="ml-auto text-[12px] text-os-muted">
           {customers.length} customers · <span className="font-semibold text-os-warning tabular-nums">{formatINR(totalOut)}</span> outstanding ({withOut})
@@ -101,7 +101,7 @@ export default function CustomersBoard({ customers }: { customers: CustomerRow[]
       <SectionCard title={`Store customers (${filtered.length})`} desc="Members bill ke waqt automatically store customer ban jaate are. Walk-in customers yahan se add ya edit do.">
         {filtered.length === 0 ? (
           <p className="px-4 py-10 text-center text-[12.5px] text-os-muted">
-            {customers.length === 0 ? "now any store customer not. POS par customer link to par yahan will show." : "any customer match not done."}
+            {customers.length === 0 ? "No store customers yet. Link a customer at POS and they will appear here." : "No customer matches this filter."}
           </p>
         ) : (
           <div className="overflow-x-auto">

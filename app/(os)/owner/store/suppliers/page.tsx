@@ -14,8 +14,8 @@ export default async function StoreSuppliersPage() {
   if (!user.gymId || !isDbConfigured()) {
     return (
       <div className="mx-auto max-w-7xl space-y-5">
-        <ModuleHeader title="Suppliers" desc="Vendors, payables aur payments." />
-        <Panel><Empty title="Suppliers available not are" hint="Gym account + database configuration is required." /></Panel>
+        <ModuleHeader title="Suppliers" desc="Vendors, payables and payments." />
+        <Panel><Empty title="Suppliers are not available" hint="Gym account + database configuration is required." /></Panel>
       </div>
     );
   }
@@ -31,7 +31,7 @@ export default async function StoreSuppliersPage() {
     <div className="mx-auto max-w-7xl space-y-5">
       <ModuleHeader
         title="Suppliers & Payables"
-        desc="Vendors ki list, unka payable/advance aur payment records. new purchase entry Suppliers page se ya Purchases se do."
+        desc="Vendor list with their payable/advance and payment records. Create a new purchase entry from the Suppliers page or Purchases."
         action={
           <div className="flex flex-wrap gap-2">
             <Link href="/owner/store/purchases" className="os-btn os-btn-secondary os-btn-sm">Purchases</Link>

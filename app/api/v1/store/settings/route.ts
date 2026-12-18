@@ -26,7 +26,7 @@ export async function PATCH(req: Request) {
       return apiError(403, "FORBIDDEN", "Owner only");
     }
     if ((parsed.body.discountMaxByRole !== undefined || parsed.body.payModes !== undefined) && ctx.user.role !== "owner") {
-      return apiError(403, "OWNER_ONLY", "only owner payment modes / discount rules change kar can");
+      return apiError(403, "OWNER_ONLY", "Only the owner can change payment modes / discount rules");
     }
     const res = await withTenant(ctx.gymId, (tx) => updateStoreSettings(tx, ctx.gymId, ctx.user.id, parsed.body));
     return okJson(res);

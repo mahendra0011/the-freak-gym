@@ -184,7 +184,7 @@ export default function InventoryBoard({
         <>
           <SectionCard
             title="Expiring / expired batches (FEFO)"
-            desc="Sale hamesha earliest expiry wale batch se first nikalti is."
+            desc="Sales always consume from the earliest-expiry batch first (FEFO)."
             action={
               <select value={expDays} onChange={(e) => setExpDays(num(e.target.value, 90))} className="os-select w-36">
                 <option value={30}>Next 30 days</option>
@@ -196,7 +196,7 @@ export default function InventoryBoard({
             }
           >
             {expiring.length === 0 ? (
-              <p className="px-4 py-6 text-center text-[12px] text-os-muted">Is window in any batch expire not ho raha 👍</p>
+              <p className="px-4 py-6 text-center text-[12px] text-os-muted">No batch expires in this window.</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[620px] text-left text-[12px]">
@@ -512,7 +512,7 @@ export default function InventoryBoard({
           <Field label="Note">
             <input value={countNote} onChange={(e) => setCountNote(e.target.value)} placeholder="e.g. Month-end count — shelf A" className={inputCls} />
           </Field>
-          <p className="text-[11px] text-os-muted">System qty auto-compare will be; approve to par difference ka adjustment ban jayega.</p>
+          <p className="text-[11px] text-os-muted">System qty is compared automatically; approving creates a stock adjustment for the difference.</p>
           {countItems.map((it) => {
             const p = getProduct(it.productId);
             const sysQty = it.variantId && p ? p.variants.find((v) => v.id === it.variantId)?.stock ?? 0 : p?.stock ?? 0;

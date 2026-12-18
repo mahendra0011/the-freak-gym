@@ -1,6 +1,6 @@
 import { randomInt } from "node:crypto";
 import { and, asc, count, desc, eq, isNull, sql } from "drizzle-orm";
-import { withTenant } from "@/lib/db/client";
+import { withTenant, type Db } from "@/lib/db/client";
 import {
   attendance,
   batches,
@@ -248,6 +248,23 @@ export async function setMemberPinHash(
   });
 }
 
+/**
+ * Next sequential member code (FRK-0001, FRK-0002 ...) for a gym.
+ * Serialized per gym with an advisory transaction lock and based on the highest
+ * existing FRK-#### number, so gaps, APP- codes and concurrent approvals never
+ * hand out a duplicate code.
+ */
+async function nextMemberCode(tx: Db, gymId: string): Promise<string> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`member-code:${gymId}`}))`);
+  const rows = (await tx.execute(sql`
+    select coalesce(max((substring(${members.memberCode} from '^FRK-([0-9]+)$'))::int), 0) as n
+    from ${members}
+    where ${members.gymId} = ${gymId}
+  `)) as unknown as { n: number | string }[];
+  const max = Number(rows[0]?.n ?? 0);
+  return `FRK-${String(max + 1).padStart(4, "0")}`;
+}
+
 export async function createMember(
   gymId: string,
   input: NewMemberValues
@@ -261,8 +278,7 @@ export async function createMember(
 
     if (dup) throw new MemberError("This phone number is already registered");
 
-    const [countRow] = await tx.select({ n: count() }).from(members);
-    const memberCode = `FRK-${String(Number(countRow?.n ?? 0) + 1).padStart(4, "0")}`;
+    const memberCode = await nextMemberCode(tx, gymId);
 
     const [createdUser] = await tx
       .insert(users)
@@ -648,14 +664,27 @@ export async function listJoinRequests(gymId: string): Promise<JoinRequestRow[]>
   });
 }
 
-/** Approve a self-signup / QR join -> activates member, creates subscription/payment if plan selected, generates 6-char password, emails welcome. */
+export type ApproveChannel = "email" | "sms" | "whatsapp";
+export type ApproveChannelsSent = { email: boolean; sms: boolean; whatsapp: boolean };
+
+/**
+ * Approve a self-signup / QR join -> activates member, creates subscription/payment
+ * if a plan was selected, and sends the approval message (with the login password)
+ * on the channels the admin selected. The applicant's chosen password is reused;
+ * legacy applications without one get a generated 6-character password.
+ */
 export async function approveJoinRequest(
   gymId: string,
-  memberId: string
-): Promise<{ password: string; memberCode: string; emailSent: boolean }> {
-  const plainPassword = generate6CharPassword();
+  memberId: string,
+  selectedChannels: ApproveChannel[] = ["email", "sms", "whatsapp"]
+): Promise<{ password: string; memberCode: string; emailSent: boolean; channelsSent: ApproveChannelsSent }> {
+  const channels = Array.from(new Set(selectedChannels)).filter(
+    (c): c is ApproveChannel => c === "email" || c === "sms" || c === "whatsapp"
+  );
+  if (channels.length === 0) throw new MemberError("Select at least one channel to send the approval message");
+
   const { hashPassword } = await import("@/lib/auth/password");
-  const passwordHash = await hashPassword(plainPassword);
+  const { encryptField, decryptField } = await import("@/lib/os/field-crypto");
 
   const info = await withTenant(gymId, async (tx) => {
     const [row] = await tx
@@ -669,6 +698,7 @@ export async function approveJoinRequest(
         name: users.name,
         email: users.email,
         phone: users.phone,
+        passwordHash: users.passwordHash,
       })
       .from(members)
       .innerJoin(users, eq(users.id, members.userId))
@@ -676,22 +706,36 @@ export async function approveJoinRequest(
       .limit(1)
       .for("update");
     if (!row) throw new MemberError("Application not found");
-    // Double-approval guard: stale tab / dusra staff member again approve na kar sake
-    // (otherwise duplicate subscription + invoice + payment ban jaate are).
+    // Double-approval guard: a stale tab / second staff member must not approve again
+    // (otherwise duplicate subscription + invoice + payment would be created).
     if (row.status !== "trial") {
       throw new MemberError("This application is already approved or rejected");
     }
 
     const cf = (row.customFieldsJson as Record<string, string> | null) ?? {};
+
+    // Reuse the password the applicant set at join time (kept encrypted for admin
+    // visibility + approval notification). Legacy applications get a generated one.
+    const savedPassword = cf.appPasswordEnc ? decryptField(cf.appPasswordEnc) : null;
+    let plainPassword: string;
+    let nextHash = row.passwordHash;
+    if (savedPassword && row.passwordHash) {
+      plainPassword = savedPassword;
+    } else {
+      plainPassword = generate6CharPassword();
+      nextHash = await hashPassword(plainPassword);
+    }
+    const passwordEnc = cf.appPasswordEnc && savedPassword ? cf.appPasswordEnc : encryptField(plainPassword);
+    const updatePassword = nextHash !== row.passwordHash;
+
     let nextCode = row.memberCode;
     if (nextCode.startsWith("APP-")) {
-      const [{ n }] = await tx.select({ n: count() }).from(members).where(eq(members.gymId, gymId));
-      nextCode = `FRK-${String(Number(n ?? 0) + 1).padStart(4, "0")}`;
+      nextCode = await nextMemberCode(tx, gymId);
     }
 
     await tx
       .update(users)
-      .set({ passwordHash, isActive: true })
+      .set({ isActive: true, ...(updatePassword && nextHash ? { passwordHash: nextHash } : {}) })
       .where(eq(users.id, row.userId!));
 
     await tx
@@ -701,8 +745,10 @@ export async function approveJoinRequest(
         memberCode: nextCode,
         customFieldsJson: {
           ...cf,
+          appPasswordEnc: passwordEnc,
           applicationStatus: "approved",
           approvedAt: new Date().toISOString(),
+          approvalChannels: channels.join(","),
         },
         updatedAt: new Date(),
       })
@@ -784,24 +830,65 @@ export async function approveJoinRequest(
       memberCode: nextCode,
       planName: cf.joinPlanName,
       appNo: cf.appNo,
+      password: plainPassword,
     };
   });
 
-  let emailSent = false;
-  if (info.email) {
-    const { sendJoinWelcomeEmail } = await import("@/lib/auth/email");
-    const res = await sendJoinWelcomeEmail({
-      email: info.email,
-      name: info.name,
-      phone: info.phone ?? "",
-      password: plainPassword,
-      planName: info.planName,
-      appNo: info.appNo,
-    });
-    emailSent = res.sent;
+  // Approval message (contains the login password) is sent only on the channels
+  // the admin selected - never automatically emailed.
+  const channelsSent: ApproveChannelsSent = { email: false, sms: false, whatsapp: false };
+
+  if (channels.includes("email") && info.email) {
+    try {
+      const { sendJoinWelcomeEmail } = await import("@/lib/auth/email");
+      const res = await sendJoinWelcomeEmail({
+        email: info.email,
+        name: info.name,
+        phone: info.phone ?? "",
+        password: info.password,
+        planName: info.planName,
+        appNo: info.appNo,
+      });
+      channelsSent.email = res.sent;
+    } catch {
+      channelsSent.email = false;
+    }
   }
 
-  return { password: plainPassword, memberCode: info.memberCode, emailSent };
+  if (channels.includes("sms") && info.phone) {
+    try {
+      const { sendApprovalSms } = await import("@/lib/auth/sms");
+      const res = await sendApprovalSms(info.phone, {
+        name: info.name,
+        password: info.password,
+        planName: info.planName,
+      });
+      channelsSent.sms = res.sent;
+    } catch {
+      channelsSent.sms = false;
+    }
+  }
+
+  if (channels.includes("whatsapp") && info.phone) {
+    try {
+      const { sendApprovalWhatsApp } = await import("@/lib/auth/whatsapp");
+      const res = await sendApprovalWhatsApp(info.phone, {
+        name: info.name,
+        password: info.password,
+        planName: info.planName,
+      });
+      channelsSent.whatsapp = res.sent;
+    } catch {
+      channelsSent.whatsapp = false;
+    }
+  }
+
+  return {
+    password: info.password,
+    memberCode: info.memberCode,
+    emailSent: channelsSent.email,
+    channelsSent,
+  };
 }
 
 /** Reject a self-signup join -> blocked with optional reason. */

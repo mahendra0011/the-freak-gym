@@ -41,7 +41,7 @@ export default function ProductsImportExport({ query }: { query: { q?: string; c
   }
 
   async function runImport(dryRun: boolean) {
-    if (!file) return r.setError("first CSV/XLSX file choose do");
+    if (!file) return r.setError("Choose a CSV/XLSX file first");
     setBusy(true);
     r.setError(null);
     try {
@@ -49,7 +49,7 @@ export default function ProductsImportExport({ query }: { query: { q?: string; c
       fd.append("file", file);
       const resp = await fetch(`/api/v1/store/products/import${dryRun ? "?dryRun=1" : ""}`, { method: "POST", body: fd });
       const data = (await resp.json()) as ImportResult;
-      if (!resp.ok) throw new Error((data as { message?: string }).message || "Import fail done");
+      if (!resp.ok) throw new Error((data as { message?: string }).message || "Import failed");
       if (dryRun) {
         setPreview(data);
         setResult(null);
@@ -61,10 +61,67 @@ export default function ProductsImportExport({ query }: { query: { q?: string; c
         router.refresh();
       }
     } catch (e) {
-      r.setError(e instanceof Error ? e.message : "Import fail done");
+      r.setError(e instanceof Error ? e.message : "Import failed");
     } finally {
       setBusy(false);
     }
+  }
+
+  function downloadTemplate() {
+    const headers = [
+      "name",
+      "sku",
+      "barcode",
+      "category",
+      "brand",
+      "unit",
+      "mrp",
+      "selling_price",
+      "member_price",
+      "cost_price",
+      "gst_percent",
+      "hsn_code",
+      "opening_stock",
+      "reorder_level",
+      "show_in_member_app",
+      "is_free_with_plan",
+      "status",
+      "description",
+      "key_info",
+      "food_type",
+    ];
+    const example = [
+      "Whey Protein 1kg",
+      "WP-001",
+      "8901234567890",
+      "Supplements",
+      "Optimum Nutrition",
+      "pcs",
+      "2499",
+      "2199",
+      "1999",
+      "1650",
+      "18",
+      "21061000",
+      "10",
+      "3",
+      "yes",
+      "no",
+      "active",
+      "24g protein per serving",
+      "Chocolate flavour",
+      "na",
+    ];
+    const csv = [headers, example]
+      .map((r) => r.map((c) => (/[",\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c)).join(","))
+      .join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "products-import-template.csv";
+    a.click();
+    URL.revokeObjectURL(url);
   }
 
   function close() {
@@ -97,8 +154,10 @@ export default function ProductsImportExport({ query }: { query: { q?: string; c
               <div>
                 <h3 className="text-[14px] font-semibold text-os-text">Import products (CSV / XLSX)</h3>
                 <p className="text-[11px] text-os-muted">
-                  Columns: name*, sku, barcode, category, brand, unit, mrp*, selling_price, cost_price, gst_percent, hsn_code, opening_stock, reorder_level, status.
-                  The product is updated when the SKU matches, otherwise a new one is created.
+                  Columns: name*, sku, barcode, category, brand, unit, mrp*, selling_price, member_price, cost_price, gst_percent,
+                  hsn_code, opening_stock, reorder_level, show_in_member_app, is_free_with_plan, status, description, key_info, food_type.
+                  The product is updated when the SKU matches, otherwise a new one is created. On update only the columns present
+                  in your file are changed. New products are visible in the member app unless show_in_member_app is no.
                 </p>
               </div>
               <button type="button" onClick={close} className="rounded-lg p-1.5 text-os-muted hover:bg-os-raised" aria-label="Close">
@@ -122,6 +181,9 @@ export default function ProductsImportExport({ query }: { query: { q?: string; c
                 <Btn variant="secondary" size="sm" disabled={busy || !file} onClick={() => void runImport(true)}>
                   {busy ? "Checking…" : "Preview (dry run)"}
                 </Btn>
+                <Btn variant="ghost" size="sm" disabled={busy} onClick={downloadTemplate} title="Download a CSV template with all supported columns">
+                  Template CSV
+                </Btn>
                 <Btn variant="primary" size="sm" disabled={busy || !preview || (preview.valid ?? 0) === 0} onClick={() => void runImport(false)}>
                   {busy ? "Importing…" : `Import ${preview?.valid ?? 0} valid row(s)`}
                 </Btn>
@@ -137,7 +199,7 @@ export default function ProductsImportExport({ query }: { query: { q?: string; c
                       {preview.preview.map((p) => (
                         <li key={p.row}>Row {p.row}: {p.name} {p.sku ? `(SKU ${p.sku})` : "(no SKU — new product)"}</li>
                       ))}
-                      {(preview.valid ?? 0) > preview.preview.length && <li>… aur {preview.valid! - preview.preview.length} rows</li>}
+                      {(preview.valid ?? 0) > preview.preview.length && <li>… and {preview.valid! - preview.preview.length} more rows</li>}
                     </ul>
                   )}
                 </div>

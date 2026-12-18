@@ -19,8 +19,8 @@ export default async function StorePurchasesPage({
   if (!user.gymId || !isDbConfigured()) {
     return (
       <div className="mx-auto max-w-7xl space-y-5">
-        <ModuleHeader title="Purchases" desc="Supplier bills aur stock inward." />
-        <Panel><Empty title="Purchases available not are" hint="Gym account + database configuration is required." /></Panel>
+        <ModuleHeader title="Purchases" desc="Supplier bills and stock inward." />
+        <Panel><Empty title="Purchases are not available" hint="Gym account + database configuration is required." /></Panel>
       </div>
     );
   }
@@ -45,7 +45,7 @@ export default async function StorePurchasesPage({
     <div className="mx-auto max-w-7xl space-y-5">
       <ModuleHeader
         title="Purchases"
-        desc="Supplier se aaya done stock — bills, batches, payments aur returns. new purchase entry do ya PO se receive do."
+        desc="Stock received from suppliers - bills, batches, payments and returns. Create a new purchase entry or receive from a PO."
         action={
           <div className="flex flex-wrap gap-2">
             <Link href="/owner/store/purchases/orders" className="os-btn os-btn-secondary os-btn-sm">Purchase orders ({openPo})</Link>

@@ -32,7 +32,7 @@ export default function CreditNotesBoard({ notes, canCancel }: { notes: CreditNo
   }, [notes, q, filter]);
 
   return (
-    <SectionCard title={`Credit notes (${filtered.length})`} desc="Refunds aur goodwill se bane store credit. Unused note cancel ho can; used note not.">
+    <SectionCard title={`Credit notes (${filtered.length})`} desc="Store credit from refunds and goodwill. An unused note can be cancelled; a used note cannot.">
       <div className="flex flex-wrap items-center gap-2 border-b border-os-line px-4 py-3">
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search note no / customer / note" className="os-input w-64" />
         <div className="flex flex-wrap gap-1">
@@ -53,7 +53,7 @@ export default function CreditNotesBoard({ notes, canCancel }: { notes: CreditNo
 
       {filtered.length === 0 ? (
         <p className="px-4 py-10 text-center text-[12.5px] text-os-muted">
-          {notes.length === 0 ? "any credit note now tak issue not done." : "any credit note match not done."}
+          {notes.length === 0 ? "No credit notes yet." : "No credit note matches this filter."}
         </p>
       ) : (
         <div className="overflow-x-auto">

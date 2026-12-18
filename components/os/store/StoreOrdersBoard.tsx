@@ -53,7 +53,7 @@ export default function StoreOrdersBoard({
     }
     if (action === "reject" || action === "request_correction" || action === "cancel") {
       const label =
-        action === "reject" ? "Rejection reason:" : action === "cancel" ? "Cancel reason:" : "Correction note (member ko will show):";
+        action === "reject" ? "Rejection reason:" : action === "cancel" ? "Cancel reason:" : "Correction note (shown to the member):";
       reason = window.prompt(label) ?? "";
       if (!reason.trim()) return;
     }
@@ -149,7 +149,7 @@ export default function StoreOrdersBoard({
 
       <Panel title={`Member Orders (${orders.length})`}>
         {orders.length === 0 ? (
-          <Empty title="Is filter me any order not is" hint="Member app se product order aayega to yahan will show." />
+          <Empty title="No orders in this filter" hint="Orders placed from the member app will appear here." />
         ) : (
           <div className="divide-y divide-os-line/70">
             {orders.map((o) => (
@@ -289,7 +289,7 @@ export default function StoreOrdersBoard({
                 </div>
               ))}
             </div>
-            <p className="text-[10.5px] text-os-muted">Qty 0 = line remove. Order total dobara calculate hoga.</p>
+            <p className="text-[10.5px] text-os-muted">Qty 0 removes the line. The order total will be recalculated.</p>
             <button
               type="button"
               disabled={busyId === editOrder.id}

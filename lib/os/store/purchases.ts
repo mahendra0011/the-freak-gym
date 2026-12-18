@@ -255,7 +255,7 @@ export async function createSupplierPayment(
   }
 ): Promise<{ id: string; paymentNo: string; unallocated: number }> {
   const amount = round2(input.amount);
-  if (!(amount > 0)) throw new StoreError("INVALID_AMOUNT", "Payment amount 0 se zyada honi is required", 422);
+  if (!(amount > 0)) throw new StoreError("INVALID_AMOUNT", "Payment amount must be greater than 0", 422);
   return withTenant(gymId, async (tx) => {
     const [sup] = await tx
       .select()
@@ -307,7 +307,7 @@ async function allocateToPurchase(tx: Db, gymId: string, paymentId: string, supp
     .limit(1)
     .for("update");
   if (!p) throw new StoreError("PURCHASE_NOT_FOUND", "Purchase not found", 404);
-  if (p.supplierId !== supplierId) throw new StoreError("SUPPLIER_MISMATCH", "Purchase is supplier ki not is", 422);
+  if (p.supplierId !== supplierId) throw new StoreError("SUPPLIER_MISMATCH", "Purchase does not belong to this supplier", 422);
   const due = toNum(p.due);
   if (amount > due + 0.01) throw new StoreError("ALLOCATION_EXCEEDS_DUE", `Purchase ${p.purchaseNo} ka due only ₹${due} is`, 422);
   if (amount <= 0) throw new StoreError("INVALID_AMOUNT", "Allocation amount positive hona is required", 422);
@@ -432,7 +432,7 @@ export async function createPurchase(
       const variant = it.variantId ? varMap.get(it.variantId) : null;
       if (it.variantId && (!variant || variant.productId !== p.id)) throw new StoreError("VARIANT_NOT_FOUND", "Variant not found", 404);
       const qty = toNum(it.qty);
-      if (!(qty > 0)) throw new StoreError("INVALID_QTY", "Purchase qty 0 se zyada honi is required", 422);
+      if (!(qty > 0)) throw new StoreError("INVALID_QTY", "Purchase qty must be greater than 0", 422);
       const freeQty = Math.max(0, toNum(it.freeQty));
       const rate = toNum(it.rate);
       if (rate < 0) throw new StoreError("INVALID_RATE", "Rate negative cannot be done", 422);
@@ -583,7 +583,7 @@ export async function createPurchase(
       }
       const fresh = (await tx.select().from(products).where(eq(products.id, l.productId)).limit(1))[0] ?? p;
       // applyStockChange after fresh.stock me totalUnits already jud chuka is -
-      // weighted average for receipt se first wala stock is required.
+      // weighted average is required for the stock received first.
       const oldStock = Math.max(0, toNum(fresh.stock) - totalUnits);
       const oldAvg = toNum(fresh.avgCost) || toNum(fresh.costPrice);
       const newAvg = oldStock + totalUnits > 0 ? (oldStock * oldAvg + totalUnits * l.landed) / (oldStock + totalUnits) : l.landed;
@@ -969,7 +969,7 @@ export async function createPurchaseReturn(
       })
       .returning({ id: purchaseReturns.id });
 
-    // first se return done qty - is request ke saath found ke purchased qty se zyada na ho.
+    // qty already returned - must not exceed purchased qty for the items in this request.
     const returnItemIds = [...new Set(input.items.map((r) => r.purchaseItemId))];
     const prevReturned = returnItemIds.length
       ? await tx
@@ -997,7 +997,7 @@ export async function createPurchaseReturn(
       if (!(qty > 0)) throw new StoreError("INVALID_QTY", "Return qty positive honi is required", 422);
       const alreadyReturned = (prevReturnedMap.get(it.id) ?? 0) + (requestedSoFar.get(it.id) ?? 0);
       if (qty > toNum(it.qty) - alreadyReturned + 0.0005) {
-        throw new StoreError("RETURN_QTY_EXCEEDED", "Return qty purchased qty se zyada is", 422);
+        throw new StoreError("RETURN_QTY_EXCEEDED", "Return qty cannot exceed purchased qty", 422);
       }
       requestedSoFar.set(it.id, (requestedSoFar.get(it.id) ?? 0) + qty);
       const rate = r.rate != null ? toNum(r.rate) : toNum(it.rate);

@@ -35,7 +35,7 @@ export async function POST(req: Request) {
     const sale = await checkout(ctx.gymId, actor, parsed.body);
     return okJson(sale, 201);
   } catch (e) {
-    return storeApiError(e, "Bill complete not done");
+    return storeApiError(e, "Bill could not be completed");
   }
 }
 

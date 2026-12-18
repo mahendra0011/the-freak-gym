@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { XCircle } from "lucide-react";
 import { Btn } from "./kit";
 
-/** Unused credit note ko cancel karta is (API: /credit-notes/[id]/cancel). */
+/** Cancel an unused credit note (API: /credit-notes/[id]/cancel). */
 export default function CreditNoteCancel({
   id,
   creditNoteNo,

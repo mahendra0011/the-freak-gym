@@ -42,7 +42,7 @@ export default async function StorePosPage({
     <div className="mx-auto max-w-[1500px] space-y-4">
       <ModuleHeader
         title="POS Billing"
-        desc="Product search / barcode scan → cart → split payment, udhaar ya credit note ke saath bill complete do."
+        desc="Product search / barcode scan → cart → split payment, credit or credit note - complete the bill."
         action={
           <div className="flex flex-wrap gap-2">
             <Link href="/owner/store/sales" className="os-btn os-btn-secondary os-btn-sm">Sales</Link>

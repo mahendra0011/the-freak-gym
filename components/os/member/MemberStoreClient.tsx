@@ -278,7 +278,7 @@ export default function MemberStoreClient({
   function addToCart(p: StoreProduct, variant: Variant | null, count: number) {
     setError(null);
     const maxStock = variant ? variant.stock : p.stock;
-    if (maxStock <= 0) return setError("Ye item out of stock is.");
+    if (maxStock <= 0) return setError("This item is out of stock.");
     const price = p.freeWithPlan ? 0 : variant ? variant.price : p.memberPrice ?? p.sellingPrice;
     const key = `${p.id}:${variant?.id ?? ""}`;
     setCart((prev) => {
@@ -288,7 +288,7 @@ export default function MemberStoreClient({
       }
       return [...prev, { key, productId: p.id, variantId: variant?.id ?? null, name: p.name, variantName: variant?.name ?? null, price, qty: Math.min(maxStock, count), maxStock }];
     });
-    setNote(`${p.name}${variant ? ` - ${variant.name}` : ""} cart me add is done`);
+    setNote(`${p.name}${variant ? ` - ${variant.name}` : ""} added to cart`);
     setViewProduct(null);
   }
 
@@ -374,7 +374,7 @@ export default function MemberStoreClient({
 
   async function handleProof(file: File) {
     setPayError(null);
-    if (file.size > 4 * 1024 * 1024) return setPayError("File 4 MB se choti honi is required.");
+    if (file.size > 4 * 1024 * 1024) return setPayError("File must be 4 MB or smaller.");
     if (file.type === "application/pdf") {
       const reader = new FileReader();
       reader.onload = () => {
@@ -384,7 +384,7 @@ export default function MemberStoreClient({
       reader.readAsDataURL(file);
       return;
     }
-    if (!file.type.startsWith("image/")) return setPayError("only image ya PDF upload do.");
+    if (!file.type.startsWith("image/")) return setPayError("Upload an image or PDF only.");
     try {
       const bitmap = await createImageBitmap(file);
       const scale = Math.min(1, 1000 / Math.max(bitmap.width, bitmap.height));
@@ -397,7 +397,7 @@ export default function MemberStoreClient({
       setProofDataUrl(canvas.toDataURL("image/jpeg", 0.8));
       setProofIsPdf(false);
     } catch {
-      setPayError("Screenshot read not done - JPG/PNG/PDF upload.");
+      setPayError("Could not read the screenshot - upload JPG/PNG/PDF.");
     }
   }
 
@@ -458,8 +458,8 @@ export default function MemberStoreClient({
   }
 
   async function submitProof() {    if (!payOrder) return;
-    if (!proofDataUrl) return setPayError("Payment screenshot / PDF upload.");
-    if (!utr.trim()) return setPayError("UTR / Transaction ID enter.");
+    if (!proofDataUrl) return setPayError("Upload a payment screenshot / PDF.");
+    if (!utr.trim()) return setPayError("Enter the UTR / Transaction ID.");
     setPayBusy(true);
     setPayError(null);
     try {
@@ -477,7 +477,7 @@ export default function MemberStoreClient({
       const d = (await res.json()) as { message?: string };
       if (!res.ok) throw new Error(d.message ?? "Payment proof could not be submitted");
       setPayOrder(null);
-      setNote("Payment proof submit is done. Admin verify and order confirm karega.");
+      setNote("Payment proof submitted. Admin will verify and confirm your order.");
       await loadOrders();
     } catch (e) {
       setPayError(e instanceof Error ? e.message : "Payment proof could not be submitted");
@@ -487,11 +487,11 @@ export default function MemberStoreClient({
   }
 
   async function cancelOrder(id: string) {
-    if (!window.confirm("Order cancel do is? Reserved stock release ho jayega.")) return;
+    if (!window.confirm("Cancel this order? The reserved stock will be released.")) return;
     const res = await fetch(`/api/v1/member/store/orders/${id}/cancel`, { method: "POST" });
     const d = (await res.json()) as { message?: string };
     if (!res.ok) return setError(d.message ?? "Order could not be cancelled");
-    setNote("Order cancel is done.");
+    setNote("Order cancelled.");
     await loadOrders();
   }
 
@@ -514,7 +514,7 @@ export default function MemberStoreClient({
         maxStock,
       });
     }
-    if (!lines.length) return setError("Ye items ab available not are.");
+    if (!lines.length) return setError("These items are no longer available.");
     setCart(lines);
     setTab("cart");
   }
@@ -541,7 +541,7 @@ export default function MemberStoreClient({
     if (!res.ok) return setError(d.message ?? "Notify request could not be saved");
     setItems((prev) => prev.map((x) => (x.id === p.id ? { ...x, notifyRequested: !!d.notify } : x)));
     setViewProduct((v) => (v && v.id === p.id ? { ...v, notifyRequested: !!d.notify } : v));
-    setNote(d.notify ? "Stock aane par aapko notify karenge." : "Notify request hata di done.");
+    setNote(d.notify ? "We will notify you when it is back in stock." : "Notify request removed.");
   }
 
   async function loadReviews(productId: string) {
@@ -567,7 +567,7 @@ export default function MemberStoreClient({
       });
       const d = (await res.json()) as { message?: string };
       if (!res.ok) throw new Error(d.message ?? "Review could not be saved");
-      setNote("Review submit is done. Thank you!");
+      setNote("Review submitted. Thank you!");
       setReviewTarget(null);
       setReviewText("");
       setReviewStars(5);
@@ -717,7 +717,7 @@ export default function MemberStoreClient({
       {tab === "cart" && (
         <div className="rounded-2xl border border-os-line bg-os-surface p-4">
           {cart.length === 0 ? (
-            <p className="p-6 text-center text-xs text-os-muted">Cart is empty - Products tab se items add.</p>
+            <p className="p-6 text-center text-xs text-os-muted">Cart is empty - add items from the Products tab.</p>
           ) : (
             <>
               <div className="divide-y divide-os-line/70">
@@ -738,7 +738,7 @@ export default function MemberStoreClient({
               </div>
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-os-line pt-3">
                 <div>
-                  <p className="text-xs text-os-muted">Items total (GST invoice par add will be)</p>
+                  <p className="text-xs text-os-muted">Items total (GST is added on the invoice)</p>
                   <p className="text-lg font-bold text-os-text">₹{cartTotal}</p>
                 </div>
                 <button type="button" onClick={() => setCheckoutOpen(true)} className="rounded-xl bg-os-accent px-4 py-2.5 text-xs font-bold text-white hover:bg-os-accent-strong">
@@ -754,7 +754,7 @@ export default function MemberStoreClient({
       {tab === "orders" && (
         <div className="space-y-3">
           {orders.length === 0 ? (
-            <div className="rounded-2xl border border-os-line bg-os-surface p-8 text-center text-xs text-os-muted">now any order not is.</div>
+            <div className="rounded-2xl border border-os-line bg-os-surface p-8 text-center text-xs text-os-muted">No orders yet.</div>
           ) : (
             orders.map((o) => {
               const meta = statusMeta(o.status);
@@ -1109,7 +1109,7 @@ export default function MemberStoreClient({
               </div>
               {payMethod === "due" && (
                 <p className="mt-1 text-[10.5px] text-os-muted">
-                  Amount aapke store account par due hoga. Admin confirm karega.
+                  The amount will be due on your store account. Admin will confirm the order.
                 </p>
               )}
             </div>
@@ -1117,7 +1117,7 @@ export default function MemberStoreClient({
               <span className="text-os-muted">Order note (optional)</span>
               <input value={orderNote} onChange={(e) => setOrderNote(e.target.value)} placeholder="Pickup time, flavour…" className="mt-1 h-9 w-full rounded-lg border border-os-line bg-os-inset px-3 text-os-text" />
             </label>
-            <p className="rounded-lg bg-os-inset/60 px-3 py-2 text-[10.5px] text-os-muted">Order place hone par stock 45 min for reserve will be. Payment proof is time within upload.</p>
+            <p className="rounded-lg bg-os-inset/60 px-3 py-2 text-[10.5px] text-os-muted">Stock is reserved for 45 minutes after placing an order. Upload payment proof within this time.</p>
             <button type="button" disabled={placing} onClick={() => void placeOrder()} className="w-full rounded-xl bg-os-accent py-2.5 text-xs font-bold text-white disabled:opacity-50">
               {placing ? "Placing order…" : "Place Order"}
             </button>
@@ -1154,7 +1154,7 @@ export default function MemberStoreClient({
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={payment.upiQrUrl} alt="UPI QR" className="h-40 w-40 object-contain" />
               ) : (
-                <p className="py-6 text-[11px] text-black/60">UPI QR set not is - reception par pay do.</p>
+                <p className="py-6 text-[11px] text-black/60">UPI QR is not set - pay at the reception.</p>
               )}
               <div className="flex items-center gap-2 text-[11px] text-black/70">
                 <span className="font-mono">{payment.upiId || "UPI ID not set"}</span>
@@ -1208,7 +1208,7 @@ export default function MemberStoreClient({
             <button type="button" disabled={payBusy} onClick={() => void submitProof()} className="w-full rounded-xl bg-os-accent py-2.5 text-xs font-bold text-white disabled:opacity-50">
               {payBusy ? "Submitting…" : "Submit Payment Proof"}
             </button>
-            <p className="text-center text-[10px] text-os-muted">Admin verify and order confirm karega. Confirm hone par pickup code will get.</p>
+            <p className="text-center text-[10px] text-os-muted">Admin will verify and confirm the order. You will get a pickup code once confirmed.</p>
           </div>
         </div>
       )}
@@ -1233,7 +1233,7 @@ export default function MemberStoreClient({
             <textarea
               value={reviewText}
               onChange={(e) => setReviewText(e.target.value)}
-              placeholder="Kaisa laga product? (optional)"
+              placeholder="How was the product? (optional)"
               rows={3}
               className="w-full rounded-lg border border-os-line bg-os-inset px-3 py-2 text-xs text-os-text"
             />

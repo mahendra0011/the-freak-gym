@@ -12,6 +12,6 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     const res = await duplicateProduct(ctx.gymId, ctx.user.id, id);
     return okJson(res, 201);
   } catch (e) {
-    return storeApiError(e, "Product duplicate not done");
+    return storeApiError(e, "Product could not be duplicated");
   }
 }

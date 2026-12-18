@@ -36,6 +36,6 @@ export async function DELETE(_req: Request, { params }: Ctx) {
     await deleteCategory(ctx.gymId, ctx.user.id, id);
     return okJson({ id, deleted: true });
   } catch (e) {
-    return storeApiError(e, "Category delete not done");
+    return storeApiError(e, "Category could not be deleted");
   }
 }

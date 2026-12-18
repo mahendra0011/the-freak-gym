@@ -37,7 +37,7 @@ export default async function SaleDetailPage({
     <div className="mx-auto max-w-5xl space-y-5">
       <ModuleHeader
         title={`Sale ${sale.invoiceNo}`}
-        desc="Invoice preview, payment collection, returns aur cancellation — sab ek jagah."
+        desc="Invoice preview, payment collection, returns and cancellation - all in one place."
       />
       <SaleDetailClient
         sale={canCost ? sale : hideSaleCost(sale)}

@@ -17,7 +17,7 @@ export default async function SupplierDetailPage({ params }: { params: Promise<{
   if (!user.gymId || !isDbConfigured()) {
     return (
       <div className="mx-auto max-w-7xl space-y-5">
-        <ModuleHeader title="Supplier" desc="Ledger, payments aur purchase history." />
+        <ModuleHeader title="Supplier" desc="Ledger, payments and purchase history." />
         <Panel><Empty title="Supplier is not available" hint="Gym account + database configuration is required." /></Panel>
       </div>
     );
@@ -66,7 +66,7 @@ export default async function SupplierDetailPage({ params }: { params: Promise<{
     <div className="mx-auto max-w-7xl space-y-5">
       <ModuleHeader
         title={supplier.name}
-        desc={`${supplier.company ?? "Supplier"} · Ledger, outstanding bills, payments aur allocation.`}
+        desc={`${supplier.company ?? "Supplier"} · Ledger, outstanding bills, payments and allocation.`}
         action={
           <div className="flex flex-wrap gap-2">
             <Link href="/owner/store/suppliers" className="os-btn os-btn-secondary os-btn-sm">← All suppliers</Link>
@@ -105,7 +105,7 @@ export default async function SupplierDetailPage({ params }: { params: Promise<{
 
       <Panel title="Running ledger" action={<span className="text-[11px] text-os-muted">Opening {formatINR(supplier.openingBalance)} → Closing {formatINR(closing)}</span>}>
         {ledger.length === 0 ? (
-          <Empty title="any ledger entry not" hint="Purchases, payments ya returns hone par yahan entries aayengi." />
+          <Empty title="No ledger entries yet" hint="Entries will appear here when there are purchases, payments or returns." />
         ) : (
           <Table head={["Date", "Type", "Ref", "Note", "Amount", "Balance"]}>
             {supplier.openingBalance !== 0 && (
@@ -138,7 +138,7 @@ export default async function SupplierDetailPage({ params }: { params: Promise<{
 
       <Panel title="Outstanding purchase bills" action={<span className="text-[11px] text-os-muted">{openPurchases.length} open</span>}>
         {openPurchases.length === 0 ? (
-          <Empty title="Sab bills clear are" hint="any outstanding purchase bill not is." />
+          <Empty title="All bills are clear" hint="No outstanding purchase bills." />
         ) : (
           <Table head={["Purchase no", "Date", "Due", ""]}>
             {openPurchases.map((p) => (

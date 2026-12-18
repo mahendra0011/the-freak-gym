@@ -68,6 +68,17 @@ export default function QrOnboardingClient({
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [verifyToken, setVerifyToken] = useState("");
+  const [verifiedFor, setVerifiedFor] = useState("");
+  const [otpSentFor, setOtpSentFor] = useState("");
+  const [joinOtp, setJoinOtp] = useState("");
+  const [joinOtpBusy, setJoinOtpBusy] = useState(false);
+  const [joinOtpError, setJoinOtpError] = useState<string | null>(null);
+  const [joinOtpChannels, setJoinOtpChannels] = useState<{ email: boolean; sms: boolean; whatsapp: boolean } | null>(null);
+  const [joinDevCode, setJoinDevCode] = useState<string | null>(null);
   const [dob, setDob] = useState("");
   const [gender, setGender] = useState<"male" | "female" | "other">("male");
   const [address, setAddress] = useState("");
@@ -121,7 +132,7 @@ export default function QrOnboardingClient({
       .catch(() => {});
   }, [joinStep, upiUri]);
 
-  // Draft autosave: refresh / tab band hone par form data safe rahe.
+  // Draft autosave: keeps form data safe across refresh / tab close (password is never stored).
   const DRAFT_KEY = "freak-gym-join-draft-v1";
   useEffect(() => {
     try {
@@ -210,7 +221,7 @@ export default function QrOnboardingClient({
       return;
     }
     if (!file.type.startsWith("image/") && file.type !== "application/pdf") {
-      setJoinError("only image (JPG/PNG) ya PDF upload do.");
+      setJoinError("Only an image (JPG/PNG) or PDF can be uploaded.");
       return;
     }
     setJoinError(null);
@@ -219,9 +230,109 @@ export default function QrOnboardingClient({
     reader.readAsDataURL(file);
   };
 
+  const cleanPhone = phone.replace(/\D/g, "").slice(-10);
+  const cleanEmail = email.trim().toLowerCase();
+  const contactKey = `${cleanPhone}|${cleanEmail}`;
+  const passwordRulesOk = password.length >= 8 && /[A-Z]/.test(password) && /\d/.test(password);
+
+  const sendJoinOtp = async () => {
+    setJoinOtpError(null);
+    setJoinOtpBusy(true);
+    try {
+      const res = await fetch("/api/public/join/otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone: cleanPhone, email: cleanEmail }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+        channels?: { email: boolean; sms: boolean; whatsapp: boolean };
+        devCode?: string;
+      };
+      if (!res.ok || !json.ok) {
+        setJoinOtpError(json.error ?? "Could not send the OTP. Please try again.");
+        return;
+      }
+      setOtpSentFor(contactKey);
+      setJoinOtp("");
+      setJoinOtpChannels(json.channels ?? null);
+      setJoinDevCode(json.devCode ?? null);
+    } catch {
+      setJoinOtpError("Network error. Please try again.");
+    } finally {
+      setJoinOtpBusy(false);
+    }
+  };
+
+  const verifyJoinOtp = async () => {
+    setJoinOtpError(null);
+    setJoinOtpBusy(true);
+    try {
+      const res = await fetch("/api/public/join/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone: cleanPhone, code: joinOtp }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; verifyToken?: string };
+      if (!res.ok || !json.ok || !json.verifyToken) {
+        setJoinOtpError(json.error ?? "Incorrect OTP. Please try again.");
+        return;
+      }
+      setVerifyToken(json.verifyToken);
+      setVerifiedFor(contactKey);
+      setJoinError(null);
+      setJoinStep(2);
+    } catch {
+      setJoinOtpError("Network error. Please try again.");
+    } finally {
+      setJoinOtpBusy(false);
+    }
+  };
+
+  const handleDetailsContinue = async () => {
+    setJoinError(null);
+    setJoinOtpError(null);
+    if (
+      !name.trim() ||
+      !/^[6-9]\d{9}$/.test(cleanPhone) ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) ||
+      !dob ||
+      !address.trim() ||
+      !emergencyName.trim() ||
+      !/^[6-9]\d{9}$/.test(emergencyPhone.replace(/\D/g, "").slice(-10)) ||
+      !consent
+    ) {
+      setJoinError("Please fill all required (*) fields and accept consent.");
+      return;
+    }
+    if (!passwordRulesOk) {
+      setJoinError("Password must be at least 8 characters with one capital letter and one number.");
+      return;
+    }
+    if (password !== confirmPassword) {
+      setJoinError("Passwords do not match.");
+      return;
+    }
+    if (verifyToken && verifiedFor === contactKey) {
+      setJoinStep(2);
+      return;
+    }
+    if (otpSentFor !== contactKey) {
+      await sendJoinOtp();
+      return;
+    }
+    // OTP was already sent to these contacts and is shown in the inline panel.
+  };
+
   const submitJoinApplication = async (e: React.FormEvent) => {
     e.preventDefault();
     setJoinError(null);
+    if (!verifyToken || verifiedFor !== contactKey) {
+      setJoinError("Please verify your phone number with the OTP first.");
+      setJoinStep(1);
+      return;
+    }
     setJoinBusy(true);
     try {
       const res = await fetch("/api/public/join", {
@@ -229,8 +340,10 @@ export default function QrOnboardingClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name,
-          phone: phone.replace(/\D/g, "").slice(-10),
-          email,
+          phone: cleanPhone,
+          email: cleanEmail,
+          password,
+          verifyToken,
           dob,
           gender,
           address,
@@ -383,7 +496,7 @@ export default function QrOnboardingClient({
                   </div>
                   <div>
                     <label className="mb-1 block text-xs text-white/70">Phone *</label>
-                    <input className={INPUT_CLASS} required maxLength={10} inputMode="numeric" pattern="[6-9][0-9]{9}" title="10-digit Indian mobile number (6-9 se shuru)" placeholder="9876543210" value={eqPhone} onChange={(e) => setEqPhone(e.target.value)} />
+                    <input className={INPUT_CLASS} required maxLength={10} inputMode="numeric" pattern="[6-9][0-9]{9}" title="10-digit Indian mobile number (starts with 6-9)" placeholder="9876543210" value={eqPhone} onChange={(e) => setEqPhone(e.target.value)} />
                   </div>
                   <div>
                     <label className="mb-1 block text-xs text-white/70">Email (optional)</label>
@@ -465,9 +578,35 @@ export default function QrOnboardingClient({
                     <input className={INPUT_CLASS} maxLength={10} inputMode="numeric" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="9876543210" />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs text-white/70">Email (password will be sent here) *</label>
+                    <label className="mb-1 block text-xs text-white/70">Email *</label>
                     <input className={INPUT_CLASS} type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="member@gmail.com" />
                   </div>
+                  <div>
+                    <label className="mb-1 block text-xs text-white/70">Create password *</label>
+                    <input
+                      className={INPUT_CLASS}
+                      type={showPassword ? "text" : "password"}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Min 8 chars, 1 capital, 1 number"
+                      autoComplete="new-password"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs text-white/70">Confirm password *</label>
+                    <input
+                      className={INPUT_CLASS}
+                      type={showPassword ? "text" : "password"}
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder="Re-enter password"
+                      autoComplete="new-password"
+                    />
+                  </div>
+                  <label className="flex items-center gap-2 text-[11px] text-white/55">
+                    <input type="checkbox" checked={showPassword} onChange={(e) => setShowPassword(e.target.checked)} className="h-3.5 w-3.5 accent-[#0a8cff]" />
+                    Show password
+                  </label>
                   <div>
                     <label className="mb-1 block text-xs text-white/70">Date of birth *</label>
                     <input className={INPUT_CLASS} type="date" value={dob} onChange={(e) => setDob(e.target.value)} />
@@ -527,21 +666,73 @@ export default function QrOnboardingClient({
                   <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#0a8cff]" />
                   <span>I declare I am physically fit to train and agree to {gymName} terms &amp; health disclaimer.</span>
                 </label>
+                {otpSentFor === contactKey && verifiedFor !== contactKey && (
+                  <div className="space-y-3 rounded-xl border border-[#0a8cff]/35 bg-[#0a8cff]/10 p-4">
+                    <div>
+                      <p className="text-sm font-bold text-white">Verify your phone number</p>
+                      <p className="mt-1 text-[11.5px] text-white/60">
+                        We sent a 6-digit OTP to your phone and email
+                        {joinOtpChannels
+                          ? ` (${[
+                              joinOtpChannels.whatsapp ? "WhatsApp" : null,
+                              joinOtpChannels.sms ? "SMS" : null,
+                              joinOtpChannels.email ? "Email" : null,
+                            ]
+                              .filter(Boolean)
+                              .join(", ") || "configured channels"})`
+                          : ""}
+                        . Enter it below to continue.
+                      </p>
+                    </div>
+                    <div className="flex gap-2">
+                      <input
+                        className={INPUT_CLASS}
+                        inputMode="numeric"
+                        maxLength={6}
+                        placeholder="6-digit OTP"
+                        value={joinOtp}
+                        onChange={(e) => setJoinOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                      />
+                      <button
+                        type="button"
+                        disabled={joinOtpBusy || joinOtp.length !== 6}
+                        onClick={verifyJoinOtp}
+                        className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#00e676] px-4 text-xs font-bold text-[#031018] disabled:opacity-50"
+                      >
+                        {joinOtpBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                        Verify &amp; Continue
+                      </button>
+                    </div>
+                    {joinDevCode && (
+                      <p className="text-[11px] text-white/45">
+                        Dev mode · OTP: <span className="font-semibold text-[#00e676]">{joinDevCode}</span>
+                      </p>
+                    )}
+                    {joinOtpError && (
+                      <p className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">{joinOtpError}</p>
+                    )}
+                    <button
+                      type="button"
+                      disabled={joinOtpBusy}
+                      onClick={sendJoinOtp}
+                      className="text-[11px] font-semibold text-[#7cc4ff] hover:underline disabled:opacity-50"
+                    >
+                      Resend OTP
+                    </button>
+                  </div>
+                )}
                 {joinError && <p className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">{joinError}</p>}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setJoinError(null);
-                    if (!name.trim() || phone.replace(/\D/g, "").length < 10 || !email.includes("@") || !dob || !address.trim() || !emergencyName.trim() || emergencyPhone.replace(/\D/g, "").length < 10 || !consent) {
-                      setJoinError("Please fill all required (*) fields and accept consent.");
-                      return;
-                    }
-                    setJoinStep(2);
-                  }}
-                  className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#0a8cff] text-sm font-bold text-white"
-                >
-                  Save &amp; Select Plan <ArrowRight className="h-4 w-4" />
-                </button>
+                {!(otpSentFor === contactKey && verifiedFor !== contactKey) && (
+                  <button
+                    type="button"
+                    disabled={joinOtpBusy}
+                    onClick={handleDetailsContinue}
+                    className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#0a8cff] text-sm font-bold text-white disabled:opacity-50"
+                  >
+                    {joinOtpBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                    Save, Verify &amp; Select Plan <ArrowRight className="h-4 w-4" />
+                  </button>
+                )}
               </div>
             )}
 
@@ -768,7 +959,8 @@ export default function QrOnboardingClient({
                   Application ID: <strong className="font-mono text-[#7cc4ff]">{appNo}</strong>
                 </p>
                 <p className="mx-auto max-w-md text-xs text-white/55">
-                  Your application and payment proof have been submitted. After admin verification &amp; approval, your 6-character login details will be emailed to you.
+                  Your application and payment proof have been submitted. After admin verification &amp; approval,
+                  your login password will be sent on the channel(s) chosen by the gym (WhatsApp, SMS or Email).
                 </p>
                 <div className="pt-3 flex flex-wrap justify-center gap-3">
                   <Link

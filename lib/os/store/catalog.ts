@@ -57,7 +57,7 @@ export async function createCategory(
   input: { name: string; parentId?: string | null; sortOrder?: number }
 ): Promise<{ id: string }> {
   const name = input.name.trim();
-  if (!name || name.length > 80) throw new StoreError("INVALID_NAME", "Category name 1–80 characters ka hona is required", 422);
+  if (!name || name.length > 80) throw new StoreError("INVALID_NAME", "Category name must be 1-80 characters", 422);
   return withTenant(gymId, async (tx) => {
     if (input.parentId) {
       const [p] = await tx
@@ -171,7 +171,7 @@ export async function createBrand(
   input: { name: string; logoUrl?: string | null }
 ): Promise<{ id: string }> {
   const name = input.name.trim();
-  if (!name || name.length > 80) throw new StoreError("INVALID_NAME", "Brand name 1–80 characters ka hona is required", 422);
+  if (!name || name.length > 80) throw new StoreError("INVALID_NAME", "Brand name must be 1-80 characters", 422);
   return withTenant(gymId, async (tx) => {
     const dup = await tx
       .select({ id: storeBrands.id })

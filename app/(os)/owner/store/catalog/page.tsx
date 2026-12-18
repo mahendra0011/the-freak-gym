@@ -23,7 +23,7 @@ export default async function StoreCatalogPage() {
     <div className="mx-auto max-w-6xl space-y-5">
       <ModuleHeader
         title="Categories & Brands"
-        desc="Product groups (Supplements, Accessories, Wear…) aur brands manage do."
+        desc="Product groups (Supplements, Accessories, Wear) and brands."
         action={<Link href="/owner/store/products" className="os-btn os-btn-secondary os-btn-sm">Back to products</Link>}
       />
       <CatalogBoard categories={categories} brands={brands} />

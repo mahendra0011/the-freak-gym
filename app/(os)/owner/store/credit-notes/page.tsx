@@ -15,8 +15,8 @@ export default async function StoreCreditNotesPage() {
   if (!user.gymId || !isDbConfigured()) {
     return (
       <div className="mx-auto max-w-7xl space-y-5">
-        <ModuleHeader title="Credit Notes" desc="Store credit, refunds aur goodwill notes." />
-        <Panel><Empty title="Credit notes available not are" hint="Gym account + database configuration is required." /></Panel>
+        <ModuleHeader title="Credit Notes" desc="Store credit, refunds and goodwill notes." />
+        <Panel><Empty title="Credit notes are not available" hint="Gym account + database configuration is required." /></Panel>
       </div>
     );
   }
@@ -32,7 +32,7 @@ export default async function StoreCreditNotesPage() {
     <div className="mx-auto max-w-7xl space-y-5">
       <ModuleHeader
         title="Credit Notes"
-        desc="Refund aur goodwill se bane store credit notes. Active balance POS par customer ke bill in redeem hota is."
+        desc="Store credit notes from refunds and goodwill. The active balance can be redeemed on a customer bill at POS."
         action={
           <Link href="/owner/store/sales/returns" className="os-btn os-btn-secondary os-btn-sm">
             Returns & refunds

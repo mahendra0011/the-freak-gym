@@ -39,7 +39,7 @@ export default async function StorePurchaseOrdersPage() {
     <div className="mx-auto max-w-6xl space-y-5">
       <ModuleHeader
         title="Purchase Orders"
-        desc="Low stock products for supplier ko PO send. when maal aaye to 'Receive' se purchase bill banao — PO items pre-filled aayenge."
+        desc="Send a PO to the supplier for low-stock products. When stock arrives, use 'Receive' to create the purchase bill - PO items are pre-filled."
         action={
           <div className="flex flex-wrap gap-2">
             <Link href="/owner/store/purchases" className="os-btn os-btn-secondary os-btn-sm">Purchases</Link>

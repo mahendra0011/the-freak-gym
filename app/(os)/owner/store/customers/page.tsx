@@ -14,8 +14,8 @@ export default async function StoreCustomersPage() {
   if (!user.gymId || !isDbConfigured()) {
     return (
       <div className="mx-auto max-w-7xl space-y-5">
-        <ModuleHeader title="Customers" desc="Store customers, credit limits aur outstanding." />
-        <Panel><Empty title="Customers available not are" hint="Gym account + database configuration is required." /></Panel>
+        <ModuleHeader title="Customers" desc="Store customers, credit limits and outstanding." />
+        <Panel><Empty title="Customers are not available" hint="Gym account + database configuration is required." /></Panel>
       </div>
     );
   }
@@ -28,7 +28,7 @@ export default async function StoreCustomersPage() {
     <div className="mx-auto max-w-7xl space-y-5">
       <ModuleHeader
         title="Store Customers"
-        desc="Store ke customers (gym members + walk-in) — credit limit, outstanding aur purchase history."
+        desc="Store customers (gym members + walk-ins) - credit limit, outstanding and purchase history."
         action={
           <div className="flex flex-wrap gap-2">
             <Link href="/owner/store/sales/pending" className="os-btn os-btn-secondary os-btn-sm">Pending dues</Link>

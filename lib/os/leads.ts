@@ -238,3 +238,9 @@ export async function startTrial(
     return { memberId: member.id };
   });
 }
+
+export async function deleteLead(gymId: string, leadId: string): Promise<void> {
+  await withTenant(gymId, async (tx) => {
+    await tx.delete(leads).where(and(eq(leads.id, leadId), eq(leads.gymId, gymId)));
+  });
+}

@@ -22,7 +22,7 @@ export default async function StoreInventoryPage() {
   if (!user.gymId || !isDbConfigured()) {
     return (
       <div className="mx-auto max-w-7xl space-y-5">
-        <ModuleHeader title="Stock & Inventory" desc="Batches, expiry, adjustments aur stock ledger." />
+        <ModuleHeader title="Stock & Inventory" desc="Batches, expiry, adjustments and stock ledger." />
         <Panel><Empty title="Inventory is not available" hint="Gym account + database configuration is required." /></Panel>
       </div>
     );
@@ -83,7 +83,7 @@ export default async function StoreInventoryPage() {
     <div className="mx-auto max-w-7xl space-y-5">
       <ModuleHeader
         title="Stock & Inventory"
-        desc="Batch-wise stock (FEFO), expiry alerts, damage/loss adjustments aur physical count — sab ek jagah."
+        desc="Batch-wise stock (FEFO), expiry alerts, damage/loss adjustments and physical count — all in one place."
         action={
           <div className="flex flex-wrap gap-2">
             <Link href="/owner/store/products" className="os-btn os-btn-secondary os-btn-sm">Products</Link>
@@ -116,7 +116,7 @@ export default async function StoreInventoryPage() {
       {drift.length > 0 && (
         <Panel
           title={`Stock vs batch mismatch (${drift.length})`}
-          action={<span className="text-[11px] text-os-muted">Audit view — product stock ledger aur live batches match not kar rahe</span>}
+          action={<span className="text-[11px] text-os-muted">Audit view — product stock ledger and live batches do not match</span>}
         >
           <Table head={["Product", "SKU", "Product stock", "Batch qty", "Drift"]}>
             {drift.slice(0, 20).map((d) => (

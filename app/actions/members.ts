@@ -428,20 +428,34 @@ export async function restoreMemberAction(memberId: string): Promise<{ ok: boole
 }
 
 export async function approveJoinAction(
-  memberId: string
-): Promise<{ ok: boolean; error?: string; password?: string; memberCode?: string; emailSent?: boolean }> {
+  memberId: string,
+  channels: ("email" | "sms" | "whatsapp")[] = ["email", "sms", "whatsapp"]
+): Promise<{
+  ok: boolean;
+  error?: string;
+  password?: string;
+  memberCode?: string;
+  emailSent?: boolean;
+  channelsSent?: { email: boolean; sms: boolean; whatsapp: boolean };
+}> {
   const g = await memberGuard();
   if ("error" in g) return { ok: false, error: g.error };
   const parsed = z.string().uuid().safeParse(memberId);
   if (!parsed.success) return { ok: false, error: "Invalid member" };
+  const allowed = Array.isArray(channels)
+    ? channels.filter((c): c is "email" | "sms" | "whatsapp" => c === "email" || c === "sms" || c === "whatsapp")
+    : [];
+  if (allowed.length === 0) {
+    return { ok: false, error: "Select at least one channel (Email, SMS or WhatsApp) to send the approval message." };
+  }
   try {
     const { approveJoinRequest } = await import("@/lib/os/members");
-    const result = await approveJoinRequest(g.gymId, parsed.data);
+    const result = await approveJoinRequest(g.gymId, parsed.data, allowed);
     try {
       const { notifyMemberUser } = await import("@/lib/os/notifications");
       await notifyMemberUser(g.gymId, parsed.data, {
-        title: "Membership approved 🎉",
-        body: "Aapka account ready is. Login details email par bheje gaye are.",
+        title: "Membership approved",
+        body: "Your account is ready. Your login password was sent on the selected channel(s).",
       });
     } catch {
       /* notification best-effort */
@@ -449,8 +463,11 @@ export async function approveJoinAction(
     revalidatePath("/owner/approvals");
     revalidatePath("/owner/members");
     revalidatePath("/owner/billing");
+    revalidatePath(`/owner/members/${parsed.data}`);
     return { ok: true, ...result };
-  } catch {
+  } catch (error) {
+    const { MemberError } = await import("@/lib/os/members");
+    if (error instanceof MemberError) return { ok: false, error: error.message };
     return { ok: false, error: "Could not approve this join. Please try again." };
   }
 }
@@ -470,7 +487,7 @@ export async function rejectJoinAction(
       const { notifyMemberUser } = await import("@/lib/os/notifications");
       await notifyMemberUser(g.gymId, parsed.data, {
         title: "Membership application rejected",
-        body: reason?.trim() || "Gym se contact do ya status page dekho.",
+        body: reason?.trim() || "Contact the gym or check your application status page.",
       });
     } catch {
       /* notification best-effort */
@@ -498,7 +515,7 @@ export async function requestJoinCorrectionAction(
       const { notifyMemberUser } = await import("@/lib/os/notifications");
       await notifyMemberUser(g.gymId, parsed.data, {
         title: "Application correction needed",
-        body: note.trim() || "Details again check and /join se resubmit do.",
+        body: note.trim() || "Please review your details and resubmit from the join page.",
       });
     } catch {
       /* notification best-effort */

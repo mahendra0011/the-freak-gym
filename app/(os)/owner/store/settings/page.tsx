@@ -16,8 +16,8 @@ export default async function StoreSettingsPage() {
   if (!user.gymId || !isDbConfigured()) {
     return (
       <div className="mx-auto max-w-5xl space-y-5">
-        <ModuleHeader title="Store Settings" desc="Invoice, tax, prefixes aur discount rules." />
-        <Panel><Empty title="Settings available not are" hint="Gym account + database configuration is required." /></Panel>
+        <ModuleHeader title="Store Settings" desc="Invoice, tax, prefixes and discount rules." />
+        <Panel><Empty title="Settings are not available" hint="Gym account + database configuration is required." /></Panel>
       </div>
     );
   }
@@ -56,7 +56,7 @@ export default async function StoreSettingsPage() {
     <div className="mx-auto max-w-5xl space-y-5">
       <ModuleHeader
         title="Store Settings"
-        desc="Store profile, GST/invoice settings, document prefixes, payment modes, inventory rules aur manager approval PIN — sab yahan se configure hote are."
+        desc="Store profile, GST/invoice settings, document prefixes, payment modes, inventory rules and manager approval PIN - all configured here."
         action={
           <div className="flex flex-wrap gap-2">
             <Link href="/owner/store" className="os-btn os-btn-secondary os-btn-sm">Dashboard</Link>

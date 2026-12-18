@@ -67,8 +67,8 @@ export default async function StoreReportsPage({
   if (!user.gymId || !isDbConfigured()) {
     return (
       <div className="mx-auto max-w-7xl space-y-5">
-        <ModuleHeader title="Store Reports" desc="Sales, GST, P&L, stock aur dues reports." />
-        <Panel><Empty title="Reports available not are" hint="Gym account + database configuration is required." /></Panel>
+        <ModuleHeader title="Store Reports" desc="Sales, GST, P&L, stock and dues reports." />
+        <Panel><Empty title="Reports are not available" hint="Gym account + database configuration is required." /></Panel>
       </div>
     );
   }
@@ -98,7 +98,7 @@ export default async function StoreReportsPage({
     <div className="mx-auto max-w-7xl space-y-5">
       <ModuleHeader
         title="Store Reports"
-        desc="Store ka poora hisaab — profitability, GST, product performance, udhaar, payables aur stock. Har report CSV/Excel in export ho can."
+        desc="Complete store books - profitability, GST, product performance, credit dues, payables and stock. Every report exports to CSV/Excel."
         action={
           <div className="flex flex-wrap gap-2">
             <a href={exportHref(tab === "stock" ? "stock-valuation" : tab)} className="os-btn os-btn-primary os-btn-sm">
@@ -178,7 +178,7 @@ async function PnlTab({ gymId, from, to, canProfit }: { gymId: string; from: str
   if (!canProfit) {
     return (
       <Panel title="Profit & Loss">
-        <Empty title="Profit & Loss report for permission not is" hint="Owner se store.profit.view permission maango." />
+        <Empty title="Profit & Loss report permission required" hint="Ask the owner for the store.profit.view permission." />
       </Panel>
     );
   }
@@ -522,7 +522,7 @@ async function DiscountsTab({ gymId, from, to }: { gymId: string; from: string; 
   const rows = await getDiscountReport(gymId, from, to);
   return (
     <Panel title="Discounts by staff">
-      <p className="border-b border-os-line px-4 py-2.5 text-[11.5px] text-os-muted">Discount leakage kaunse staff se ho is aur kitne bills par manager approval laga.</p>
+      <p className="border-b border-os-line px-4 py-2.5 text-[11.5px] text-os-muted">Which staff caused discount leakage and how many bills needed manager approval.</p>
       {rows.length === 0 ? (
         <Empty title="Is period in any sale not" />
       ) : (
@@ -579,7 +579,7 @@ async function StockTab({ gymId, canCost }: { gymId: string; canCost: boolean })
           { label: "Products with stock", value: v.items.filter((i) => i.stock > 0).length, hint: `${v.items.length} total SKUs` },
           { label: "Selling value", value: formatINR(v.totalSellingValue), hint: "Stock × selling price" },
           ...(canCost ? [{ label: "Cost value", value: formatINR(v.totalCostValue ?? 0), hint: "Stock × cost" }] : []),
-          { label: "Potential margin", value: canCost ? formatINR(v.totalSellingValue - (v.totalCostValue ?? 0)) : "—", hint: canCost ? "Selling − cost" : "Cost permission not is" },
+          { label: "Potential margin", value: canCost ? formatINR(v.totalSellingValue - (v.totalCostValue ?? 0)) : "—", hint: canCost ? "Selling − cost" : "Cost permission required" },
         ]}
       />
       <Panel title="Stock valuation">
@@ -618,7 +618,7 @@ async function LowStockTab({ gymId }: { gymId: string }) {
   return (
     <Panel title="Low stock / reorder list" action={<Link href="/owner/store/purchases/orders" className="text-[11px] font-semibold text-os-accent hover:underline">Create purchase order →</Link>}>
       {rows.length === 0 ? (
-        <Empty title="Sab stock reorder level se upar is 👍" />
+        <Empty title="All stock is above reorder level" />
       ) : (
         <Table head={["Product", "SKU", "Stock", "Reorder level", "Shortage"]}>
           {rows.map((r) => (
@@ -640,7 +640,7 @@ async function DeadStockTab({ gymId, canCost }: { gymId: string; canCost: boolea
   const rows = await getDeadStock(gymId, 60);
   return (
     <Panel title="Dead stock (no sale in 60+ days)">
-      <p className="border-b border-os-line px-4 py-2.5 text-[11.5px] text-os-muted">Ye stock paisa fasa ke kept is — discount sale ya bundle offer se clear do.</p>
+      <p className="border-b border-os-line px-4 py-2.5 text-[11.5px] text-os-muted">This is money stuck in stock - clear it with a discount sale or bundle offer.</p>
       {rows.length === 0 ? (
         <Empty title="any dead stock not 👍" />
       ) : (
@@ -677,7 +677,7 @@ async function ExpiryTab({ gymId, canCost }: { gymId: string; canCost: boolean }
       }
     >
       {rows.length === 0 ? (
-        <Empty title="Agle 90 din in any batch expire not ho raha 👍" />
+        <Empty title="No batch expires in the next 90 days" />
       ) : (
         <Table head={["Product", "Batch", "Expiry", "Qty", ...(canCost ? ["Value"] : []), "Status"]}>
           {rows.map((r) => (

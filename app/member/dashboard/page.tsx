@@ -18,6 +18,7 @@ import { requireUser } from "@/lib/auth/session";
 import { isDbConfigured } from "@/lib/db/client";
 import { getMemberIdByUserId, getMember } from "@/lib/os/members";
 import { getMemberHome } from "@/lib/os/memberView";
+import { attendanceSummary } from "@/lib/os/attendance";
 import { getCoaching, type CoachingView } from "@/lib/os/coaching";
 import { formatINR, formatDateIST, formatTimeIST } from "@/lib/os/format";
 import { todayIST } from "@/lib/os/membership";
@@ -35,6 +36,10 @@ function pct(part: number, total: number) {
 export default async function MemberDashboardPage() {
   const user = await requireUser();
   const today = todayIST();
+  const crowd =
+    user.gymId && isDbConfigured()
+      ? await attendanceSummary(user.gymId).catch(() => ({ today: 0, inside: 0 }))
+      : { today: 0, inside: 0 };
 
   let demo = true;
   let status = "active";
@@ -295,7 +300,9 @@ export default async function MemberDashboardPage() {
             </div>
           </div>
           <p className="mt-3 border-t border-os-line pt-2.5 text-[11px] text-os-muted">
-            Member since {formatDateIST(joinedOn)}
+            Member since {formatDateIST(joinedOn)} · Live Gym Crowd:{" "}
+            <strong className="text-os-text">{crowd.inside} inside now</strong>{" "}
+            ({crowd.inside < 10 ? "Quiet" : crowd.inside < 25 ? "Moderate" : "Busy"})
           </p>
         </section>
 

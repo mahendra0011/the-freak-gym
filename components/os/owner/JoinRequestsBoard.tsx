@@ -2,10 +2,18 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, Check, Copy, Eye, Loader2, UserPlus, X } from "lucide-react";
+import { AlertCircle, Check, Copy, Eye, Loader2, Mail, MessageCircle, Smartphone, UserPlus, X } from "lucide-react";
 import { approveJoinAction, rejectJoinAction, requestJoinCorrectionAction } from "@/app/actions/members";
 import type { JoinRequestRow } from "@/lib/os/members";
 import { formatDateIST } from "@/lib/os/format";
+
+type Channel = "email" | "sms" | "whatsapp";
+const CHANNELS: { key: Channel; label: string; icon: typeof Mail }[] = [
+  { key: "email", label: "Email", icon: Mail },
+  { key: "sms", label: "SMS", icon: Smartphone },
+  { key: "whatsapp", label: "WhatsApp", icon: MessageCircle },
+];
+const ALL_CHANNELS: Channel[] = ["email", "sms", "whatsapp"];
 
 export default function JoinRequestsBoard({ requests }: { requests: JoinRequestRow[] }) {
   const router = useRouter();
@@ -14,14 +22,26 @@ export default function JoinRequestsBoard({ requests }: { requests: JoinRequestR
   const [error, setError] = useState<string | null>(null);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [previewProof, setPreviewProof] = useState<string | null>(null);
+  const [channelChoice, setChannelChoice] = useState<Record<string, Channel[]>>({});
   const [approvedCreds, setApprovedCreds] = useState<{
     name: string;
     memberCode: string;
     password: string;
-    emailSent?: boolean;
+    channelsSent?: { email: boolean; sms: boolean; whatsapp: boolean };
   } | null>(null);
 
   const visible = requests.filter((r) => !hidden.has(r.memberId));
+
+  const channelsFor = (memberId: string): Channel[] => channelChoice[memberId] ?? ALL_CHANNELS;
+  const toggleChannel = (memberId: string, channel: Channel) => {
+    setChannelChoice((prev) => {
+      const current = prev[memberId] ?? ALL_CHANNELS;
+      const next = current.includes(channel)
+        ? current.filter((c) => c !== channel)
+        : [...current, channel];
+      return { ...prev, [memberId]: next };
+    });
+  };
 
   const act = (r: JoinRequestRow, approve: boolean) => {
     setError(null);
@@ -30,22 +50,31 @@ export default function JoinRequestsBoard({ requests }: { requests: JoinRequestR
       reason = window.prompt("Rejection reason (visible to applicant):") ?? undefined;
       if (!reason?.trim()) return;
     }
+    const selected = channelsFor(r.memberId);
+    if (approve && selected.length === 0) {
+      setError("Select at least one channel (Email, SMS or WhatsApp) to send the approval message.");
+      return;
+    }
     setBusyId(r.memberId);
     startTransition(async () => {
       const res = approve
-        ? await approveJoinAction(r.memberId)
+        ? await approveJoinAction(r.memberId, selected)
         : await rejectJoinAction(r.memberId, reason);
       setBusyId(null);
       if (res.ok) {
         setHidden((prev) => new Set(prev).add(r.memberId));
         if (approve) {
-          const appRes = res as { password?: string; memberCode?: string; emailSent?: boolean };
+          const appRes = res as {
+            password?: string;
+            memberCode?: string;
+            channelsSent?: { email: boolean; sms: boolean; whatsapp: boolean };
+          };
           if (appRes.password) {
             setApprovedCreds({
               name: r.name,
               memberCode: appRes.memberCode ?? r.memberCode,
               password: appRes.password,
-              emailSent: appRes.emailSent,
+              channelsSent: appRes.channelsSent,
             });
           }
         }
@@ -55,7 +84,7 @@ export default function JoinRequestsBoard({ requests }: { requests: JoinRequestR
   };
 
   const requestCorrection = (r: JoinRequestRow) => {
-    const note = window.prompt("Correction note (applicant ko will show):");
+    const note = window.prompt("Correction note (shown to the applicant):");
     if (!note?.trim()) return;
     setError(null);
     setBusyId(r.memberId);
@@ -89,12 +118,27 @@ export default function JoinRequestsBoard({ requests }: { requests: JoinRequestR
                 Approved: {approvedCreds.name} ({approvedCreds.memberCode})
               </p>
               <p className="mt-1 text-os-text">
-                1-Time Generated 6-char Password:{" "}
+                Login password:{" "}
                 <strong className="font-mono text-sm tracking-widest text-os-success">
                   {approvedCreds.password}
                 </strong>
-                {approvedCreds.emailSent ? " · Welcome email sent!" : ""}
               </p>
+              {approvedCreds.channelsSent && (
+                <p className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-os-muted">
+                  {CHANNELS.map(({ key, label }) => (
+                    <span
+                      key={key}
+                      className={
+                        approvedCreds.channelsSent?.[key]
+                          ? "font-semibold text-os-success"
+                          : "text-os-muted"
+                      }
+                    >
+                      {label}: {approvedCreds.channelsSent?.[key] ? "Sent" : "Not sent"}
+                    </span>
+                  ))}
+                </p>
+              )}
             </div>
             <div className="flex items-center gap-2">
               <button
@@ -133,6 +177,7 @@ export default function JoinRequestsBoard({ requests }: { requests: JoinRequestR
           const busy = busyId === r.memberId && pending;
           const amountMismatch =
             r.totalAmount && r.paidAmount && Number(r.paidAmount) < Number(r.totalAmount);
+          const selected = channelsFor(r.memberId);
           return (
             <div
               key={r.memberId}
@@ -193,6 +238,32 @@ export default function JoinRequestsBoard({ requests }: { requests: JoinRequestR
                     Note: Paid ₹{r.paidAmount} vs Payable ₹{r.totalAmount} (remaining will be recorded as pending due)
                   </p>
                 )}
+                <div className="flex flex-wrap items-center gap-2 pt-1.5">
+                  <span className="text-[10.5px] font-semibold uppercase tracking-wide text-os-muted">
+                    Send approval on:
+                  </span>
+                  {CHANNELS.map(({ key, label, icon: Icon }) => {
+                    const on = selected.includes(key);
+                    const available = key === "email" ? Boolean(r.email) : Boolean(r.phone);
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        disabled={busy || !available}
+                        onClick={() => toggleChannel(r.memberId, key)}
+                        title={available ? `Toggle ${label}` : `No ${label === "email" ? "email address" : "phone number"} on file`}
+                        className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10.5px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                          on
+                            ? "border-os-success/50 bg-os-success/10 text-os-success"
+                            : "border-os-line text-os-muted hover:text-os-text"
+                        }`}
+                      >
+                        <Icon className="h-3 w-3" /> {label}
+                        {on ? <Check className="h-3 w-3" /> : null}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
               <div className="flex shrink-0 flex-wrap items-center gap-2">
                 {r.proofUrl && (
@@ -214,7 +285,7 @@ export default function JoinRequestsBoard({ requests }: { requests: JoinRequestR
                 </button>
                 <button
                   type="button"
-                  disabled={busy}
+                  disabled={busy || selected.length === 0}
                   onClick={() => act(r, true)}
                   className="inline-flex h-8 items-center gap-1 rounded-lg bg-os-success px-3 text-[11px] font-semibold text-[#031018] disabled:opacity-50"
                 >

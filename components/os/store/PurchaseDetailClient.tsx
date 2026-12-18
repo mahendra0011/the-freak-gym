@@ -37,7 +37,7 @@ export default function PurchaseDetailClient({
   const retQty = returnable.reduce((s, i) => s + Math.max(0, num(lines[i.id] ?? "", 0)), 0);
 
   async function submitCancel() {
-    if (!cancelReason.trim()) return r.setError("Cancel reason likhna is required");
+    if (!cancelReason.trim()) return r.setError("Cancel reason is required");
     await r.run(() => cancelPurchaseAction(purchase.id, cancelReason.trim()), {
       success: "Purchase cancel is done — stock reverse is done",
       onOk: () => {
@@ -56,7 +56,7 @@ export default function PurchaseDetailClient({
     for (const it of items) {
       const src = returnable.find((i) => i.id === it.purchaseItemId)!;
       const left = src.qty - src.returnedQty;
-      if (it.qty > left + 0.0005) return r.setError(`"${src.productName}" in only ${left} qty return ho can`);
+      if (it.qty > left + 0.0005) return r.setError(`Only ${left} qty of "${src.productName}" can be returned`);
     }
     await r.run(() => createPurchaseReturnAction({ purchaseId: purchase.id, reason: retReason.trim() || null, settlement, items }), {
       success: "Purchase return save is done",
@@ -71,8 +71,8 @@ export default function PurchaseDetailClient({
 
   async function submitPayment() {
     const amount = num(payAmount, 0);
-    if (!(amount > 0)) return r.setError("Amount 0 se zyada hona is required");
-    if (amount > purchase.due + 0.01) return r.setError(`Due ${money2(purchase.due)} se zyada amount cannot be done`);
+    if (!(amount > 0)) return r.setError("Amount must be greater than 0");
+    if (amount > purchase.due + 0.01) return r.setError(`Amount cannot be more than the due (${money2(purchase.due)})`);
     const res = await r.run(
       () =>
         createSupplierPaymentAction({
@@ -102,7 +102,7 @@ export default function PurchaseDetailClient({
       const dataUrl = await new Promise<string>((resolve, reject) => {
         const fr = new FileReader();
         fr.onload = () => resolve(String(fr.result ?? ""));
-        fr.onerror = () => reject(new Error("File read not done"));
+        fr.onerror = () => reject(new Error("Could not read the file"));
         fr.readAsDataURL(file);
       });
       const up = await fetch("/api/v1/media/upload", {
@@ -303,11 +303,11 @@ export default function PurchaseDetailClient({
             )}
             {purchase.due > 0 && (
               <p className="mt-3 text-[11px] text-os-muted">
-                Payment record karne ke liye upar “Record payment” dabao ya{" "}
+                To record a payment, use “Record payment” above or open the{" "}
                 <Link href={`/owner/store/suppliers/${purchase.supplierId}`} className="font-semibold text-os-accent hover:underline">
                   supplier ledger
                 </Link>{" "}
-                kholo.
+                supplier ledger.
               </p>
             )}
           </section>
@@ -380,7 +380,7 @@ export default function PurchaseDetailClient({
               );
             })}
           </ul>
-          <p className="text-[11px] text-os-muted">Return stock FEFO batches se nikalti is (kisi also batch ki available qty tak).</p>
+          <p className="text-[11px] text-os-muted">Returns always consume stock from FEFO batches (up to the available qty in each batch).</p>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Settlement">
               <select value={settlement} onChange={(e) => setSettlement(e.target.value as typeof settlement)} className={selectCls}>

@@ -22,7 +22,7 @@ export default async function PurchaseDetailPage({ params }: { params: Promise<{
     <div className="mx-auto max-w-6xl space-y-5">
       <ModuleHeader
         title={`Purchase ${purchase.purchaseNo}`}
-        desc="Purchase bill, batches, payments aur return/cancel actions."
+        desc="Purchase bill, batches, payments and return/cancel actions."
       />
       <PurchaseDetailClient purchase={purchase} canCancel={canCancel} canReturn={canReturn} />
     </div>

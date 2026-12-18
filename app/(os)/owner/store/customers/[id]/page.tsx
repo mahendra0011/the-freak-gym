@@ -17,7 +17,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
   if (!user.gymId || !isDbConfigured()) {
     return (
       <div className="mx-auto max-w-7xl space-y-5">
-        <ModuleHeader title="Customer" desc="Ledger, bills aur credit notes." />
+        <ModuleHeader title="Customer" desc="Ledger, bills and credit notes." />
         <Panel><Empty title="Customer is not available" hint="Gym account + database configuration is required." /></Panel>
       </div>
     );
@@ -78,7 +78,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
     <div className="mx-auto max-w-7xl space-y-5">
       <ModuleHeader
         title={customer.name}
-        desc={`${customer.customerType === "member" ? "Member" : "Walk-in"} customer · Ledger, bills, credit notes aur outstanding.`}
+        desc={`${customer.customerType === "member" ? "Member" : "Walk-in"} customer · Ledger, bills, credit notes and outstanding.`}
         action={
           <div className="flex flex-wrap gap-2">
             <Link href="/owner/store/customers" className="os-btn os-btn-secondary os-btn-sm">← All customers</Link>
@@ -118,7 +118,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
 
       <Panel title="Running ledger" action={<span className="text-[11px] text-os-muted">Closing due {formatINR(closingDue)}</span>}>
         {ledger.length === 0 ? (
-          <Empty title="any ledger entry not" hint="Bills, payments ya returns hone par entries aayengi." />
+          <Empty title="No ledger entries yet" hint="Entries will appear when there are bills, payments or returns." />
         ) : (
           <Table head={["Date", "Type", "Ref", "Note", "Amount", "Balance"]}>
             {ledger.map((e, idx) => (
@@ -141,7 +141,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
 
       <Panel title="Bills" action={<Link href="/owner/store/sales" className="text-[11px] font-semibold text-os-accent hover:underline">All sales →</Link>}>
         {sales.length === 0 ? (
-          <Empty title="any bill not" hint="Is customer ka pehla bill POS se banao." />
+          <Empty title="No bill yet" hint="Create this customer's first bill on POS." />
         ) : (
           <Table head={["Invoice", "Date", "Status", "Items", "Total", "Paid", "Due", ""]}>
             {sales.map((s) => (
@@ -164,7 +164,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
 
       <Panel title="Favourite products" action={<span className="text-[11px] text-os-muted">Most purchased</span>}>
         {favourites.length === 0 ? (
-          <Empty title="now any purchase not" hint="Bills hone par sabse zyada kharide gaye products yahan dikhenge." />
+          <Empty title="No purchases yet" hint="Once there are bills, the most purchased products will appear here." />
         ) : (
           <Table head={["Product", "Qty bought", "Amount"]}>
             {favourites.map((p) => (

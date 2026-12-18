@@ -16,8 +16,8 @@ export default async function StorePendingDuesPage() {
   if (!user.gymId || !isDbConfigured()) {
     return (
       <div className="mx-auto max-w-7xl space-y-5">
-        <ModuleHeader title="Pending Dues" desc="Customer udhaar aur recovery." />
-        <Panel><Empty title="Dues available not are" hint="Gym account + database configuration is required." /></Panel>
+        <ModuleHeader title="Pending Dues" desc="Customer credit dues and recovery." />
+        <Panel><Empty title="Dues are not available" hint="Gym account + database configuration is required." /></Panel>
       </div>
     );
   }
@@ -35,7 +35,7 @@ export default async function StorePendingDuesPage() {
     <div className="mx-auto max-w-7xl space-y-5">
       <ModuleHeader
         title="Pending Dues"
-        desc="Store ke udhaar (khata) bills — customer-wise ageing, WhatsApp reminder aur payment collection."
+        desc="Store credit (khata) bills - customer-wise ageing, WhatsApp reminder and payment collection."
         action={
           <div className="flex flex-wrap gap-2">
             <Link href="/owner/store/sales" className="os-btn os-btn-secondary os-btn-sm">All sales</Link>
@@ -48,7 +48,7 @@ export default async function StorePendingDuesPage() {
           { label: "Total pending", value: formatINR(total), hint: `${customers.length} customers · ${bills.length} bills` },
           { label: "Overdue 30d+", value: formatINR(overdue), hint: "31+ days past due date" },
           { label: "Over credit limit", value: overLimit, hint: "Credit limit cross kar chuke" },
-          { label: "Collected (via this page)", value: "—", hint: "Collect karte hi refresh ho jayega" },
+          { label: "Collected (via this page)", value: "-", hint: "Updates as soon as payment is collected" },
         ]}
       />
       <PendingDuesBoard bills={bills} customers={customers} canCollect={canCollect} />

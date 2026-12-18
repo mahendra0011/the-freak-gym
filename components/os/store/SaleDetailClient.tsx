@@ -106,7 +106,7 @@ export default function SaleDetailClient({
       .map((p) => ({ mode: p.mode, amount: num(p.amount, 0), reference: p.reference.trim() || null }));
     if (payments.length === 0) return r.setError("Kam se kam ek payment row in amount add");
     const total = Math.round(payments.reduce((s, p) => s + p.amount, 0) * 100) / 100;
-    if (total > sale.due + 0.01) return r.setError(`Payment due (${money2(sale.due)}) se zyada is`);
+    if (total > sale.due + 0.01) return r.setError(`Amount cannot exceed the due (${money2(sale.due)})`);
     await r.run(() => collectPaymentAction(sale.id, payments), {
       success: "Payment collect is done",
       onOk: () => {
@@ -118,7 +118,7 @@ export default function SaleDetailClient({
   }
 
   async function submitCancel() {
-    if (!cancelReason.trim()) return r.setError("Cancel reason likhna is required");
+    if (!cancelReason.trim()) return r.setError("Cancel reason is required");
     await r.run(
       () => cancelSaleAction(sale.id, { reason: cancelReason.trim(), approval: cancelPin.trim() ? { pin: cancelPin.trim() } : null }),
       {
@@ -179,7 +179,7 @@ export default function SaleDetailClient({
       setShareOpen(false);
     } catch (e) {
       w?.close();
-      r.setError(e instanceof Error ? e.message : "Share not done");
+      r.setError(e instanceof Error ? e.message : "Could not share the receipt");
     } finally {
       setSharing(null);
     }
@@ -501,7 +501,7 @@ export default function SaleDetailClient({
           <Field label="Cancel reason *">
             <input value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} placeholder="e.g. Customer ne wrong item taken" className={inputCls} />
           </Field>
-          <Field label="Manager PIN (if aapki cancel permission limited is)">
+          <Field label="Manager PIN (if your cancel permission is limited)">
             <input
               value={cancelPin}
               onChange={(e) => setCancelPin(e.target.value.replace(/\D/g, "").slice(0, 6))}

@@ -15,8 +15,8 @@ export default async function NewProductPage() {
   if (!user.gymId || !isDbConfigured()) {
     return (
       <div className="mx-auto max-w-5xl space-y-5">
-        <ModuleHeader title="Add Product" desc="new store product banao." />
-        <Panel><Empty title="is not available" hint="Gym account + database configuration is required." /></Panel>
+        <ModuleHeader title="Add Product" desc="Create a new store product." />
+        <Panel><Empty title="Not available" hint="Gym account + database configuration is required." /></Panel>
       </div>
     );
   }
@@ -31,7 +31,7 @@ export default async function NewProductPage() {
     <div className="mx-auto max-w-5xl space-y-5">
       <ModuleHeader
         title="Add Product"
-        desc="Basic details, pricing, GST aur opening stock (batch/expiry ke saath) fill. Variants after in also add kar can ho."
+        desc="Fill basic details, pricing, GST and opening stock (with batch/expiry). You can add variants too."
         action={<Link href="/owner/store/catalog" className="os-btn os-btn-secondary os-btn-sm">Manage Categories & Brands</Link>}
       />
       <ProductForm

@@ -59,7 +59,7 @@ export async function POST(req: Request) {
     if ("error" in res) return apiError(404, "NOT_FOUND", "Customer not found");
     return okJson(res.row, 201);
   } catch (e) {
-    return storeApiError(e, "Credit note issue not done");
+    return storeApiError(e, "Credit note could not be issued");
   }
 }
 

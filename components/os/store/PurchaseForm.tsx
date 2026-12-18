@@ -199,7 +199,7 @@ export default function PurchaseForm({
       .filter((p) => num(p.amount, 0) > 0)
       .map((p) => ({ mode: p.mode, amount: num(p.amount, 0), reference: p.reference.trim() || null }));
     const paid = payments.reduce((s, p) => s + p.amount, 0);
-    if (paid > totals.total + 0.01) return r.setError("Payment total bill se zyada is");
+    if (paid > totals.total + 0.01) return r.setError("Payment cannot exceed the bill total");
     const payload: PurchaseInput = {
       supplierId,
       supplierInvoiceNo: invoiceNo.trim() || null,
@@ -213,7 +213,7 @@ export default function PurchaseForm({
       notes: notes.trim() || null,
     };
     await r.run(() => createPurchaseAction(payload), {
-      success: "Purchase save is done — stock aur batches add ho gaye",
+      success: "Purchase saved - stock and batches added",
       refresh: false,
       onOk: (d) => router.push(`/owner/store/purchases/${d.id}`),
     });
@@ -228,7 +228,7 @@ export default function PurchaseForm({
 
       {initialPo && (
         <div className="rounded-xl border border-os-accent/30 bg-os-accent-soft px-3 py-2 text-[12px] font-medium text-os-accent">
-          PO {initialPo.poNo} ke against receive kar rahe ho — items pre-filled hain. Receive hone par PO status auto-update hoga.
+          You are receiving against PO {initialPo.poNo} - items are pre-filled. Once received, the PO status updates automatically.
         </div>
       )}
 
@@ -259,7 +259,7 @@ export default function PurchaseForm({
         </div>
         {supplier && (
           <p className="px-4 pb-3 text-[11px] text-os-muted">
-            {supplier.gstin ? `GSTIN ${supplier.gstin}` : "GSTIN not is"} · payment terms {supplier.paymentTermsDays} days
+            {supplier.gstin ? `GSTIN ${supplier.gstin}` : "No GSTIN"} · payment terms {supplier.paymentTermsDays} days
             {interState ? " · Inter-state supply (IGST)" : " · Intra-state (CGST+SGST)"}
           </p>
         )}
@@ -267,7 +267,7 @@ export default function PurchaseForm({
 
       <SectionCard
         title="Items"
-        desc="Landed cost = rate − item discount + GST share. Batch no. aur expiry daalne se FEFO expiry tracking kaam karega."
+        desc="Landed cost = rate - item discount + GST share. Adding batch no. and expiry enables FEFO expiry tracking."
         action={
           <Btn variant="secondary" onClick={addRow}>
             <Plus className="h-3.5 w-3.5" /> Add item
@@ -367,7 +367,7 @@ export default function PurchaseForm({
       </SectionCard>
 
       <div className="grid gap-4 lg:grid-cols-[1fr_380px]">
-        <SectionCard title="Payments (optional)" desc="now kitna pay kar rahe ho — baaki supplier payable ban jayega. after in Suppliers page se pay kar can ho.">
+        <SectionCard title="Payments (optional)" desc="How much are you paying now - the rest becomes supplier payable. Pay it later from the Suppliers page.">
           <div className="space-y-2 p-4">
             {payRows.length === 0 && <p className="text-[11.5px] text-os-muted">any payment not — poora bill supplier payable (udhaar) is.</p>}
             {payRows.map((p, i) => (

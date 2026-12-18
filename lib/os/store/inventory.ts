@@ -204,8 +204,8 @@ export async function applyStockChange(
   // Stock out: FEFO (earliest expiry first, no-expiry last), or a single given lot.
   const today = todayIST();
   // Expired lots only FEFO sale/count-out me skip do. Explicit batch (purchase
-  // return/cancel) aur adjustment (expiry write-off) ko expired stock also chhune do,
-  // otherwise expired maal system se kabhi nikal hi not can.
+  // return/cancel) and adjustments (expiry write-off) may also consume expired stock,
+  // otherwise expired stock could never leave the system.
   const skipExpired = !change.batchId && change.type !== "adjustment" && change.type !== "purchase_return";
   const lots = await tx
     .select()
@@ -493,7 +493,7 @@ export async function createStockAdjustment(
   if (!input.items.length) throw new StoreError("EMPTY", "Kam se kam ek item add", 422);
   for (const it of input.items) {
     if (!it.productId || !Number.isFinite(it.qtyChange) || it.qtyChange === 0) {
-      throw new StoreError("INVALID_ITEM", "Har item in product aur non-zero qty change is required", 422);
+      throw new StoreError("INVALID_ITEM", "Every item needs a product and a non-zero qty change", 422);
     }
   }
   return withTenant(gymId, async (tx) => {
@@ -560,9 +560,9 @@ export async function decideStockAdjustment(
       .for("update");
     if (!adj) throw new StoreError("NOT_FOUND", "Adjustment not found", 404);
     if (adj.status !== "pending") throw new StoreError("ALREADY_DECIDED", "Ye adjustment already decide has already been done", 409);
-    // Maker-checker: jisne adjustment banayi wo khud approve na kar sake (owner exempt).
+    // Maker-checker: whoever created an adjustment cannot approve it (owner exempt).
     if (!actor.isOwner && adj.createdBy === actor.userId) {
-      throw new StoreError("SELF_APPROVAL", "Apni banayi adjustment khud approve cannot - owner se approve karwao", 403);
+      throw new StoreError("SELF_APPROVAL", "You cannot approve an adjustment you created - ask an owner to approve it", 403);
     }
     if (!approve) {
       await tx
@@ -725,7 +725,7 @@ export async function decideStockCount(
     }
     // Maker-checker: jisne count start kiya wo khud approve na kar sake (owner exempt).
     if (!actor.isOwner && count.startedBy === actor.userId) {
-      throw new StoreError("SELF_APPROVAL", "Apna start kiya count khud approve cannot - owner se karwao", 403);
+      throw new StoreError("SELF_APPROVAL", "You cannot approve a stock count you started - ask an owner to approve it", 403);
     }
     if (!approve) {
       await tx.update(stockCounts).set({ status: "cancelled", updatedAt: new Date() }).where(eq(stockCounts.id, id));

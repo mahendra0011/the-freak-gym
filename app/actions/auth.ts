@@ -253,6 +253,7 @@ export async function sendPhoneOtp(input: {
   phone: string;
   mode: "login" | "signup";
   name?: string;
+  channel?: "sms" | "whatsapp";
 }): Promise<Result> {
   const phone = normalizePhone(input.phone);
   const schema = input.mode === "login" ? loginPhoneSchema : signupPhoneSchema;
@@ -285,6 +286,22 @@ export async function sendPhoneOtp(input: {
 
   const otp = await issueOtp(phone);
   if (!otp.ok) return { ok: false, error: otp.error };
+
+  if (input.channel === "whatsapp") {
+    const { sendOtpWhatsApp, whatsappConfigured } = await import("@/lib/auth/whatsapp");
+    if (whatsappConfigured()) {
+      const sent = await sendOtpWhatsApp(phone, otp.code);
+      if (!sent.sent) {
+        return { ok: false, error: "Could not send the OTP on WhatsApp. Please try SMS instead." };
+      }
+      return { ok: true };
+    }
+    if (process.env.NODE_ENV === "production") {
+      return { ok: false, error: "WhatsApp OTP is not configured yet. Please choose SMS." };
+    }
+    console.log(`[FREAK OTP][WhatsApp] +91 ${phone} → ${otp.code}`);
+    return { ok: true, devCode: otp.code };
+  }
 
   const { sendOtpSms, smsConfigured } = await import("@/lib/auth/sms");
   if (smsConfigured()) {

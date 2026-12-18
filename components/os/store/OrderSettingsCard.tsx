@@ -36,7 +36,7 @@ export default function OrderSettingsCard({
     <div className="rounded-2xl border border-os-line bg-os-surface p-4">
       <p className="text-sm font-semibold text-os-text">Order settings</p>
       <p className="text-[11px] text-os-muted">
-        Reservation timeout ke baad unpaid order auto-cancel ho jaata hai. Pickup instructions member ke payment screen par dikhti hain.
+        Unpaid orders are auto-cancelled after the reservation timeout. Pickup instructions are shown on the member payment screen.
       </p>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <label className="block text-xs">
@@ -57,7 +57,7 @@ export default function OrderSettingsCard({
             value={instructions}
             onChange={(e) => setInstructions(e.target.value)}
             disabled={!canEdit}
-            placeholder="e.g. Reception se pickup karo, 10 AM - 9 PM"
+            placeholder="e.g. Collect from reception, 10 AM - 9 PM"
             className="mt-1 h-9 w-full rounded-lg border border-os-line bg-os-inset px-3 text-os-text disabled:opacity-50"
           />
         </label>

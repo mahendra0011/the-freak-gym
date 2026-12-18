@@ -24,6 +24,7 @@ export default function PhoneForm({
   onSuccess: (role?: string) => void;
 }) {
   const [step, setStep] = useState<"number" | "otp">("number");
+  const [channel, setChannel] = useState<"sms" | "whatsapp">("sms");
   const [phone, setPhone] = useState("");
   const [name, setName] = useState("");
   const [devCode, setDevCode] = useState<string | undefined>(undefined);
@@ -47,6 +48,7 @@ export default function PhoneForm({
       phone: data.phone ?? "",
       mode,
       name: data.name,
+      channel,
     });
     if (!res.ok) {
       setServerError(res.error ?? "Could not send the OTP. Please try again");
@@ -59,7 +61,7 @@ export default function PhoneForm({
   };
 
   const resendOtp = async () => {
-    const res = await sendPhoneOtp({ phone, mode, name });
+    const res = await sendPhoneOtp({ phone, mode, name, channel });
     if (res.ok) {
       setDevCode(res.devCode);
       return true;
@@ -99,9 +101,30 @@ export default function PhoneForm({
             maxLength={10}
             autoComplete="tel-national"
             error={errors.phone?.message}
-            hint="We'll SMS a 6-digit code to this number."
+            hint={`We'll send a 6-digit code via ${channel === "whatsapp" ? "WhatsApp" : "SMS"} to this number.`}
             {...register("phone")}
           />
+
+          <div className="space-y-1.5">
+            <p className="text-[11px] font-medium text-white/55">Receive OTP via</p>
+            <div className="grid grid-cols-2 gap-2">
+              {(["sms", "whatsapp"] as const).map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setChannel(c)}
+                  aria-pressed={channel === c}
+                  className={`h-9 rounded-lg border text-xs font-semibold transition ${
+                    channel === c
+                      ? "border-[#0a8cff]/60 bg-[#0a8cff]/15 text-[#7cc4ff]"
+                      : "border-white/10 bg-white/[0.03] text-white/55 hover:border-white/20 hover:text-white"
+                  }`}
+                >
+                  {c === "sms" ? "Receive via SMS" : "Receive via WhatsApp"}
+                </button>
+              ))}
+            </div>
+          </div>
 
           <Button type="submit" size="lg" disabled={isSubmitting} className="w-full">
             {isSubmitting ? (
@@ -111,7 +134,7 @@ export default function PhoneForm({
               </span>
             ) : (
               <>
-                Send SMS code
+                {channel === "whatsapp" ? "Send WhatsApp code" : "Send SMS code"}
                 <ArrowUpRight className="h-4 w-4" />
               </>
             )}
@@ -137,7 +160,8 @@ export default function PhoneForm({
           <div className="flex items-center gap-2.5 rounded-lg border border-[#00e676]/20 bg-[#00e676]/[0.06] px-3.5 py-3">
             <ShieldCheck className="h-4 w-4 shrink-0 text-[#00e676]" />
             <p className="text-xs text-white/70">
-              SMS code sent to <b className="font-semibold text-white">+91 {phone}</b>
+              {channel === "whatsapp" ? "WhatsApp" : "SMS"} code sent to{" "}
+              <b className="font-semibold text-white">+91 {phone}</b>
             </p>
           </div>
 
@@ -166,7 +190,7 @@ export default function PhoneForm({
 
           {devCode && (
             <p className="mt-4 text-center text-[10px] leading-relaxed text-white/30">
-              Dev mode · SMS provider pending, code:{" "}
+              Dev mode · {channel === "whatsapp" ? "WhatsApp" : "SMS"} provider pending, code:{" "}
               <span className="font-semibold text-[#00e676]">{devCode}</span>
             </p>
           )}

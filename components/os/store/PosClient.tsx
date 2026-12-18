@@ -582,7 +582,7 @@ export default function PosClient({
     setPayRows([{ mode, amount: String(totals.total), reference: "" }]);
   }
 
-  /** Cash change calculator: cashier jo cash given wo type kare, applied amount auto-cap hota is. */
+  /** Cash change calculator: the cashier enters the cash given and the applied amount is auto-capped. */
   function applyCashGiven(v: string) {
     setCashGiven(v);
     const given = num(v, 0);
@@ -637,7 +637,7 @@ export default function PosClient({
 
   async function submitCheckout() {
     if (lines.length === 0) return r.setError("Cart is empty");
-    if (lines.some((l) => !(l.qty > 0))) return r.setError("Har item ki quantity 0 se zyada honi is required");
+    if (lines.some((l) => !(l.qty > 0))) return r.setError("Every item quantity must be greater than 0");
     r.setError(null);
     r.setNote(null);
     const res = await checkoutAction(buildPayload());
@@ -688,7 +688,7 @@ export default function PosClient({
       else window.open(payload.data.link, "_blank");
     } catch (e) {
       w?.close();
-      r.setError(e instanceof Error ? e.message : "Share not done");
+      r.setError(e instanceof Error ? e.message : "Could not share the receipt");
     }
   }
 
@@ -697,12 +697,12 @@ export default function PosClient({
     const inv = pendingInvoices.find((x) => x.invoiceId === linkInvoiceId);
     const amount = num(linkPayAmount, 0);
     if (!(amount > 0)) return r.setError("Membership payment amount add");
-    if (inv && amount > inv.remaining + 0.01) return r.setError(`Remaining ${money2(inv.remaining)} se zyada not`);
+    if (inv && amount > inv.remaining + 0.01) return r.setError(`Cannot exceed the remaining ${money2(inv.remaining)}`);
     setLinkPayBusy(true);
     r.setError(null);
     try {
       const res = await collectPaymentAction({ invoiceId: linkInvoiceId, amount, mode: linkPayMode });
-      if (!res.ok) throw new Error(res.error || "Membership payment collect not done");
+      if (!res.ok) throw new Error(res.error || "Could not collect the membership payment");
       r.setNote(`Membership payment collect is done${res.invoiceNo ? ` (${res.invoiceNo})` : ""}`);
       setLinkPayAmount("");
       if (customer?.id) {
@@ -713,7 +713,7 @@ export default function PosClient({
         }
       }
     } catch (e) {
-      r.setError(e instanceof Error ? e.message : "Membership payment collect not done");
+      r.setError(e instanceof Error ? e.message : "Could not collect the membership payment");
     } finally {
       setLinkPayBusy(false);
     }
@@ -761,7 +761,7 @@ export default function PosClient({
     setBillDiscValue(c.billDiscValue ?? "");
     setNotes(c.notes ?? "");
     setHeldOpen(false);
-    // Resume = consume: held bill delete otherwise wahi bill again bill ho can.
+    // Resume = consume: the held bill is deleted, so the same bill can never be billed twice.
     void (async () => {
       const res = await deleteHeldBillAction(h.id);
       if (res.ok) setHeld((prev) => prev.filter((x) => x.id !== h.id));
@@ -798,7 +798,7 @@ export default function PosClient({
                   void handleScan();
                 }
               }}
-              placeholder="Product search ya barcode scan and Enter dabao… (F2)"
+              placeholder="Search products or scan barcode, then press Enter (F2)"
               className="os-input w-full pl-9"
               autoFocus
             />
@@ -1076,7 +1076,7 @@ export default function PosClient({
                         <p className="truncate text-[12.5px] font-semibold text-os-text">{l.name}</p>
                         <p className="text-[10.5px] text-os-muted">
                           {money2(l.price)} × {l.qty} · GST {l.gstPercent}% {l.taxInclusive ? "(incl.)" : "(extra)"}
-                          {l.stock > 0 && l.qty > l.stock ? <span className="ml-1 font-semibold text-os-warning">· stock sirf {l.stock}</span> : null}
+                          {l.stock > 0 && l.qty > l.stock ? <span className="ml-1 font-semibold text-os-warning">· only {l.stock} in stock</span> : null}
                         </p>
                       </div>
                       <div className="flex items-center gap-1">
@@ -1226,7 +1226,7 @@ export default function PosClient({
                 return (
                   <div className="flex flex-wrap items-center gap-3 rounded-xl border border-os-line bg-os-raised/40 px-2.5 py-2">
                     <label className="text-[10.5px] font-semibold tracking-wide text-os-muted uppercase">
-                      Cash diya
+                      Cash given
                       <input
                         value={cashGiven}
                         onChange={(e) => applyCashGiven(e.target.value)}
@@ -1274,7 +1274,7 @@ export default function PosClient({
                       <span className="text-[10.5px] text-os-muted">Due date</span>
                       <input type="date" value={dueDate} min={todayInput()} onChange={(e) => setDueDate(e.target.value)} className="os-input w-40" />
                       <span className="text-[10.5px] text-os-muted">
-                        {customer.creditLimit > 0 ? `Limit ${money2(customer.creditLimit)}` : "Credit limit set not is — save not will be"}
+                        {customer.creditLimit > 0 ? `Limit ${money2(customer.creditLimit)}` : "Credit limit not set - cannot save"}
                       </span>
                     </div>
                   ) : (
@@ -1313,7 +1313,7 @@ export default function PosClient({
       {/* held bills */}
       <Modal open={heldOpen} title="Held bills" onClose={() => setHeldOpen(false)} wide>
         {held.length === 0 ? (
-          <p className="py-6 text-center text-[12.5px] text-os-muted">any held bill not is.</p>
+          <p className="py-6 text-center text-[12.5px] text-os-muted">No held bills.</p>
         ) : (
           <ul className="space-y-2">
             {held.map((h) => {

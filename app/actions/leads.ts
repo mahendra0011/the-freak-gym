@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requirePermission } from "@/lib/auth/session";
 import { isDbConfigured } from "@/lib/db/client";
-import { createLead, moveLeadStage, startTrial } from "@/lib/os/leads";
+import { createLead, deleteLead, moveLeadStage, startTrial } from "@/lib/os/leads";
 import {
   LEAD_STAGES,
   leadSchema,
@@ -81,5 +81,20 @@ export async function startTrialAction(
       ok: false,
       error: error instanceof Error ? error.message : "Trial could not be started. Please try again",
     };
+  }
+}
+
+export async function deleteLeadAction(leadId: string): Promise<Result> {
+  const user = await requirePermission("crm.manage");
+  if (!user.gymId) return { ok: false, error: "No gym is assigned to this account" };
+  if (!isDbConfigured()) return { ok: false, error: "Database is not configured yet. Please try again later." };
+  if (!z.string().uuid().safeParse(leadId).success) return { ok: false, error: "Invalid lead" };
+  try {
+    await deleteLead(user.gymId, leadId);
+    revalidatePath("/owner/leads");
+    revalidatePath("/owner");
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "Lead could not be deleted. Please try again." };
   }
 }

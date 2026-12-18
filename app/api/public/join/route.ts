@@ -6,6 +6,9 @@ import { gyms, leads, members, membershipPlans, users } from "@/lib/db/schema";
 import { clientKey, rateLimited } from "@/lib/auth/rate-limit";
 import { uploadDataUrlIfConfigured } from "@/lib/os/cloudinary";
 import { todayIST } from "@/lib/os/membership";
+import { verifyJoinVerifyToken } from "@/lib/auth/join-verify";
+import { hashPassword } from "@/lib/auth/password";
+import { encryptField } from "@/lib/os/field-crypto";
 
 export const runtime = "nodejs";
 
@@ -13,6 +16,11 @@ const joinSchema = z.object({
   name: z.string().min(2, "Enter your full name"),
   phone: z.string().regex(/^[6-9]\d{9}$/, "Enter a valid 10-digit mobile number"),
   email: z.string().email("Enter a valid email address"),
+  password: z
+    .string()
+    .min(8, "Password must be at least 8 characters")
+    .refine((v) => /[A-Z]/.test(v) && /\d/.test(v), "Password needs one capital letter and one number"),
+  verifyToken: z.string().min(10, "Verify your phone number with the OTP first"),
   dob: z.string().min(8, "Select date of birth"),
   gender: z.enum(["male", "female", "other"]),
   address: z.string().min(3, "Enter your address"),
@@ -47,7 +55,7 @@ async function uploadToCloudinaryIfConfigured(dataUrl: string): Promise<string |
 export async function POST(req: Request) {
   try {
     if (rateLimited(`public-join:${clientKey(req)}`, 15, 10 * 60_000)) {
-      return NextResponse.json({ ok: false, error: "too many requests. 10 minute after try do." }, { status: 429 });
+      return NextResponse.json({ ok: false, error: "Too many requests. Please try again in 10 minutes." }, { status: 429 });
     }
     const body = await req.json();
     const parsed = joinSchema.safeParse(body);
@@ -60,6 +68,13 @@ export async function POST(req: Request) {
 
     if (parsed.data.website) {
       return NextResponse.json({ ok: true, appNo: "APP-OK" });
+    }
+
+    if (!verifyJoinVerifyToken(parsed.data.phone, parsed.data.verifyToken)) {
+      return NextResponse.json(
+        { ok: false, error: "Phone verification expired. Please verify the OTP again." },
+        { status: 401 }
+      );
     }
 
     const db = getDb();
@@ -77,9 +92,11 @@ export async function POST(req: Request) {
 
     const d = parsed.data;
     const normEmail = d.email.trim().toLowerCase();
+    const passwordHash = await hashPassword(d.password);
+    const passwordEnc = encryptField(d.password);
 
-    // Real plan id bheja is to plan exist + active hona is required (retired plan
-    // par payment lena band). Static fallback ids ("monthly" etc.) allowed are.
+    // If the submitted plan id is a real UUID, the plan must exist and be active
+    // (retired plans cannot accept new payments). Static fallback ids ("monthly" etc.) are allowed.
     if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(d.planId)) {
       const [planOk] = await db
         .select({ id: membershipPlans.id })
@@ -159,10 +176,10 @@ export async function POST(req: Request) {
 
     let proofUrl: string | null = null;
     if (d.proofDataUrl) {
-      // UI "attached ✓" dikha can, isliye silently drop mat do.
+      // The UI can show "attached" for an unsupported file, so do not silently drop it.
       if (!/^data:(image\/(png|jpeg|webp|avif)|application\/pdf);base64,/i.test(d.proofDataUrl)) {
         return NextResponse.json(
-          { ok: false, error: "Payment proof image (PNG/JPEG/WebP) ya PDF hona is required. Kripya again upload do." },
+          { ok: false, error: "Payment proof must be an image (PNG/JPEG/WebP) or PDF. Please upload it again." },
           { status: 400 }
         );
       }
@@ -175,12 +192,12 @@ export async function POST(req: Request) {
       await withTenant(gym.id, async (tx) => {
         await tx
           .update(users)
-          .set({ name: d.name.trim(), email: normEmail, dob: d.dob, gender: d.gender })
+          .set({ name: d.name.trim(), email: normEmail, dob: d.dob, gender: d.gender, passwordHash, isActive: true })
           .where(eq(users.id, rs.userId));
         await tx
           .update(members)
           .set({
-            // Rejected application "blocked" hoti is - resubmission pending queue me back aani is required.
+            // A rejected application is "blocked" - resubmission puts it back in the pending queue.
             status: "trial",
             emergencyContactJson: {
               name: d.emergencyName.trim(),
@@ -190,6 +207,7 @@ export async function POST(req: Request) {
             medicalFlagsJson: { conditions: d.medicalNotes?.trim() || "" },
             customFieldsJson: {
               ...rs.cf,
+              appPasswordEnc: passwordEnc,
               applicationStatus: "pending_approval",
               correctionNote: "",
               rejectionReason: "",
@@ -216,7 +234,7 @@ export async function POST(req: Request) {
       });
       try {
         const { notifyGymTeam } = await import("@/lib/os/notifications");
-        await notifyGymTeam(gym.id, { title: "Membership application resubmitted", body: `${d.name.trim()} · correction after review for` });
+        await notifyGymTeam(gym.id, { title: "Membership application resubmitted", body: `${d.name.trim()} · resubmitted after correction` });
       } catch {
         /* notification best-effort */
       }
@@ -250,6 +268,7 @@ export async function POST(req: Request) {
           gender: d.gender,
           dob: d.dob,
           role: "member",
+          passwordHash,
         })
         .returning({ id: users.id });
 
@@ -272,6 +291,7 @@ export async function POST(req: Request) {
           },
           customFieldsJson: {
             appNo,
+            appPasswordEnc: passwordEnc,
             applicationStatus: "pending_approval",
             trainingType: d.goal,
             address: d.address.trim(),

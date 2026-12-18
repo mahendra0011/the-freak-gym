@@ -16,6 +16,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     await cancelPurchase(ctx.gymId, ctx.user.id, id, reason);
     return okJson({ id, status: "cancelled" });
   } catch (e) {
-    return storeApiError(e, "Purchase cancel not done");
+    return storeApiError(e, "Purchase could not be cancelled");
   }
 }

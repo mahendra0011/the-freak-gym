@@ -136,7 +136,7 @@ export default function SuppliersBoard({
   async function submitPay() {
     if (!payFor) return;
     const amount = num(pay.amount, 0);
-    if (!(amount > 0)) return r.setError("Amount 0 se zyada hona is required");
+    if (!(amount > 0)) return r.setError("Amount must be greater than 0");
     const res = await r.run(
       () =>
         createSupplierPaymentAction({
@@ -179,7 +179,7 @@ export default function SuppliersBoard({
       <SectionCard title={`Suppliers (${filtered.length})`}>
         {filtered.length === 0 ? (
           <p className="px-4 py-10 text-center text-[12.5px] text-os-muted">
-            {suppliers.length === 0 ? "any supplier not — pehla supplier add (e.g. local supplement distributor)." : "any supplier match not done."}
+            {suppliers.length === 0 ? "No suppliers yet - add your first supplier (e.g. a local supplement distributor)." : "No supplier matches this filter."}
           </p>
         ) : (
           <div className="overflow-x-auto">
@@ -241,7 +241,7 @@ export default function SuppliersBoard({
         )}
       </SectionCard>
 
-      <SectionCard title="Recent supplier payments" desc="Payments yahan se record hote are; purchase bill ke against allocation automated FIFO is (unallocated advance ban is).">
+      <SectionCard title="Recent supplier payments" desc="Payments are recorded here; allocation against purchase bills is FIFO automatically (unallocated amount becomes an advance).">
         {payments.length === 0 ? (
           <p className="px-4 py-8 text-center text-[12px] text-os-muted">any supplier payment not.</p>
         ) : (

@@ -18,6 +18,7 @@ import {
   Search,
   Tag,
   Target,
+  Trash2,
 } from "lucide-react";
 import {
   Dialog,
@@ -38,7 +39,7 @@ import {
   leadSchema,
   type LeadValues,
 } from "@/lib/os/lead-schema";
-import { createLeadAction, moveLeadStageAction, startTrialAction } from "@/app/actions/leads";
+import { createLeadAction, deleteLeadAction, moveLeadStageAction, startTrialAction } from "@/app/actions/leads";
 import type { LeadRow } from "@/lib/os/leads";
 import { cn } from "@/lib/utils";
 
@@ -717,6 +718,24 @@ export default function LeadBoard({
                             className="mt-2 w-full rounded-md border border-[#00e676]/30 bg-[#00e676]/10 py-1.5 text-[10px] font-semibold text-[#7dffb8] transition hover:bg-[#00e676]/20 disabled:opacity-50"
                           >
                             Start 3-day free trial
+                          </button>
+                        )}
+                        {!demo && (
+                          <button
+                            type="button"
+                            disabled={busyId === lead.id}
+                            onClick={async () => {
+                              if (!window.confirm(`Delete lead "${lead.name}"?`)) return;
+                              setError(null);
+                              setBusyId(lead.id);
+                              const res = await deleteLeadAction(lead.id);
+                              setBusyId(null);
+                              if (res.ok) router.refresh();
+                              else setError(res.error ?? "Lead could not be deleted");
+                            }}
+                            className="mt-1.5 inline-flex w-full items-center justify-center gap-1 rounded-md border border-rose-500/25 bg-rose-500/10 py-1 text-[10px] font-semibold text-rose-300 transition hover:bg-rose-500/20 disabled:opacity-50"
+                          >
+                            <Trash2 className="h-3 w-3" /> Delete lead
                           </button>
                         )}
                       </div>

@@ -132,8 +132,8 @@ export type SaleDetail = {
 };
 
 /**
- * Cost/margin hatsao when caller ke paas `store.cost.view` not is.
- * Fields ko 0 karte are (shape preserve) taaki UI/type na toote - POS cashier
+ * Cost/margin fields are stripped when the caller does not have `store.cost.view`.
+  * Fields are zeroed (shape preserved) so UI/types do not break - POS cashier
  * ko purchase cost ya margin kabhi na shows.
  */
 export function hideSaleCost(sale: SaleDetail): SaleDetail {
@@ -308,7 +308,7 @@ export async function checkout(gymId: string, actor: StoreActor, input: Checkout
         throw new StoreError("VARIANT_REQUIRED", `"${p.name}" for variant select`, 422);
       }
       const qty = toNum(item.qty);
-      if (!(qty > 0)) throw new StoreError("INVALID_QTY", "Quantity 0 se zyada honi is required", 422);
+      if (!(qty > 0)) throw new StoreError("INVALID_QTY", "Quantity must be greater than 0", 422);
       const memberP = p.memberPrice != null && toNum(p.memberPrice) > 0 ? toNum(p.memberPrice) : null;
       const basePrice = variant
         ? toNum(variant.price) || toNum(variant.mrp)
@@ -410,7 +410,7 @@ export async function checkout(gymId: string, actor: StoreActor, input: Checkout
       if (!input.approval?.pin) {
         throw new StoreError(
           "DISCOUNT_LIMIT_EXCEEDED",
-          `Discount ${effectiveDiscPct.toFixed(1)}% your limit ${actor.discountLimit}% se zyada is — manager PIN is required`,
+          `Discount ${effectiveDiscPct.toFixed(1)}% exceeds your limit ${actor.discountLimit}% - manager PIN is required`,
           422,
           { requiredApproval: true, limit: actor.discountLimit, requested: round2(effectiveDiscPct) }
         );
@@ -424,7 +424,7 @@ export async function checkout(gymId: string, actor: StoreActor, input: Checkout
     const payRows = (input.payments ?? []).filter((p) => toNum(p.amount) > 0);
     const tendered = round2(payRows.reduce((s, p) => s + toNum(p.amount), 0));
     if (tendered > total + 0.01) {
-      throw new StoreError("PAYMENT_EXCEEDS_TOTAL", "Payment total bill se zyada is", 422);
+      throw new StoreError("PAYMENT_EXCEEDS_TOTAL", "Payment cannot exceed the bill total", 422);
     }
     let creditNoteId: string | null = null;
     let creditApplied = 0;
@@ -439,7 +439,7 @@ export async function checkout(gymId: string, actor: StoreActor, input: Checkout
       if (cn.cancelledAt) throw new StoreError("CREDIT_NOTE_CANCELLED", "Credit note cancelled is", 422);
       if (cn.expiresAt && cn.expiresAt < todayIST()) throw new StoreError("CREDIT_NOTE_EXPIRED", "Credit note expire is done is", 422);
       if (customerId && cn.customerId !== customerId) {
-        throw new StoreError("CREDIT_NOTE_CUSTOMER_MISMATCH", "Credit note kisi aur customer ka is", 422);
+        throw new StoreError("CREDIT_NOTE_CUSTOMER_MISMATCH", "Credit note belongs to a different customer", 422);
       }
       const bal = round2(toNum(cn.amount) - toNum(cn.usedAmount));
       creditApplied = round2(Math.min(bal, Math.max(0, total - tendered)));
@@ -466,7 +466,7 @@ export async function checkout(gymId: string, actor: StoreActor, input: Checkout
       if (!cust) throw new StoreError("CUSTOMER_NOT_FOUND", "Customer not found", 404);
       const limit = toNum(cust.creditLimit);
       if (limit <= 0) {
-        throw new StoreError("CREDIT_LIMIT_EXCEEDED", "Is customer ki credit limit set not is — udhaar allow not", 422, {
+        throw new StoreError("CREDIT_LIMIT_EXCEEDED", "This customer's credit limit is not set — credit is not allowed", 422, {
           creditLimit: 0,
           outstanding: 0,
           newDue: due,
@@ -478,7 +478,7 @@ export async function checkout(gymId: string, actor: StoreActor, input: Checkout
         .where(and(eq(sales.gymId, gymId), eq(sales.customerId, customerId), inArray(sales.status, ["due", "partial"])));
       const outstanding = round2(toNum(outRow?.s));
       if (outstanding + due > limit + 0.01) {
-        throw new StoreError("CREDIT_LIMIT_EXCEEDED", `Credit limit ₹${limit} exceed ho jayegi (outstanding ₹${outstanding} + new ₹${due})`, 422, {
+        throw new StoreError("CREDIT_LIMIT_EXCEEDED", `Credit limit of ₹${limit} would be exceeded (outstanding ₹${outstanding} + new ₹${due})`, 422, {
           creditLimit: limit,
           outstanding,
           newDue: due,
@@ -840,7 +840,7 @@ export async function cancelSale(
     if (!sale) throw new StoreError("NOT_FOUND", "Sale not found", 404);
     if (sale.status === "cancelled") throw new StoreError("ALREADY_CANCELLED", "Sale already cancelled is", 409);
     const reason = input.reason?.trim();
-    if (!reason) throw new StoreError("REASON_REQUIRED", "Cancel reason likhna is required", 422);
+    if (!reason) throw new StoreError("REASON_REQUIRED", "Cancel reason is required", 422);
 
     const items = await tx.select().from(saleItems).where(eq(saleItems.saleId, id));
     const itemIds = items.map((i) => i.id);
@@ -914,8 +914,8 @@ export async function collectPayment(
     if (sale.status === "cancelled") throw new StoreError("SALE_CANCELLED", "Cancelled sale par payment not le can", 409);
     const amount = round2(clean.reduce((s, p) => s + toNum(p.amount), 0));
     const due = toNum(sale.due);
-    if (due <= 0) throw new StoreError("NOTHING_DUE", "Is bill ka any due not is", 409);
-    if (amount > due + 0.01) throw new StoreError("PAYMENT_EXCEEDS_DUE", `Due ₹${due} se zyada payment cannot be done`, 422);
+    if (due <= 0) throw new StoreError("NOTHING_DUE", "This bill has no due amount", 409);
+    if (amount > due + 0.01) throw new StoreError("PAYMENT_EXCEEDS_DUE", `Payment cannot exceed the due (₹${due})`, 422);
     for (const p of clean) {
       await tx.insert(salePayments).values({
         gymId,
@@ -981,7 +981,7 @@ export async function createSaleReturn(
     };
     const retLines: RetLine[] = [];
     // Ek hi sale item multiple lines me aa can - cumulative track do,
-    // otherwise stale returnedQty ke against over-return/refund ho is.
+    // otherwise over-return/refund could happen against stale returnedQty.
     const seenReturnQty = new Map<string, number>();
     for (const r of input.items) {
       const it = itemMap.get(r.saleItemId);
@@ -990,9 +990,9 @@ export async function createSaleReturn(
       const itemQty = toNum(it.qty);
       const alreadyRequested = seenReturnQty.get(it.id) ?? 0;
       const remaining = itemQty - toNum(it.returnedQty) - alreadyRequested;
-      if (!(qty > 0)) throw new StoreError("INVALID_QTY", "Return qty 0 se zyada honi is required", 422);
+      if (!(qty > 0)) throw new StoreError("INVALID_QTY", "Return qty must be greater than 0", 422);
       if (qty > remaining + 0.0005) {
-        throw new StoreError("RETURN_QTY_EXCEEDED", `"${it.productName}" in only ${remaining} qty return ho can`, 422);
+        throw new StoreError("RETURN_QTY_EXCEEDED", `Only ${remaining} qty can be returned for "${it.productName}"`, 422);
       }
       seenReturnQty.set(it.id, alreadyRequested + qty);
       const restockQty = r.restockQty == null ? qty : clamp(toNum(r.restockQty), 0, qty);

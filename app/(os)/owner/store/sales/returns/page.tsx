@@ -15,8 +15,8 @@ export default async function StoreReturnsPage() {
   if (!user.gymId || !isDbConfigured()) {
     return (
       <div className="mx-auto max-w-7xl space-y-5">
-        <ModuleHeader title="Sale Returns" desc="Returns, refunds aur credit notes." />
-        <Panel><Empty title="Returns available not are" hint="Gym account + database configuration is required." /></Panel>
+        <ModuleHeader title="Sale Returns" desc="Returns, refunds and credit notes." />
+        <Panel><Empty title="Returns are not available" hint="Gym account + database configuration is required." /></Panel>
       </div>
     );
   }
@@ -35,7 +35,7 @@ export default async function StoreReturnsPage() {
     <div className="mx-auto max-w-7xl space-y-5">
       <ModuleHeader
         title="Sale Returns"
-        desc="Har return ka record — kaunsa item back aaya, kitna refund done aur kitna old udhaar adjust done. new return sale invoice page se banao."
+        desc="Record of every return - which item came back, how much was refunded and how much was adjusted against old dues. Create a new return from the sale invoice page."
         action={
           <div className="flex flex-wrap gap-2">
             <Link href="/owner/store/sales" className="os-btn os-btn-secondary os-btn-sm">All sales</Link>
@@ -56,7 +56,7 @@ export default async function StoreReturnsPage() {
 
       <Panel title="Returns">
         {returns.length === 0 ? (
-          <Empty title="any return not done" hint="Sale invoice page open → 'Return items' se return process do." />
+          <Empty title="No returns yet" hint="Open the sale invoice page and use 'Return items' to process a return." />
         ) : (
           <Table head={["Return no", "Invoice", "Customer", "Refund mode", "Return value", "Refunded", "Due adjusted", "Credit note", "Status", "When"]}>
             {returns.map((r) => (

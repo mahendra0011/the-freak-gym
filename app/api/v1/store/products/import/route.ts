@@ -9,14 +9,26 @@ type Row = Record<string, unknown>;
 
 const UNIT_VALUES: ProductUnit[] = ["pcs", "kg", "g", "packet", "bottle", "box", "pair", "set"];
 
+function normKey(k: string): string {
+  return k.trim().toLowerCase().replace(/[\s-]+/g, "_");
+}
+
 function pick(row: Row, ...keys: string[]): unknown {
   const norm = new Map<string, unknown>();
-  for (const [k, v] of Object.entries(row)) norm.set(k.trim().toLowerCase().replace(/[\s-]+/g, "_"), v);
+  for (const [k, v] of Object.entries(row)) norm.set(normKey(k), v);
   for (const key of keys) {
     const v = norm.get(key.toLowerCase());
     if (v !== undefined && v !== "") return v;
   }
   return undefined;
+}
+
+/** True when the sheet actually has one of these columns (even if the cell is blank). */
+function has(row: Row, ...keys: string[]): boolean {
+  for (const k of Object.keys(row)) {
+    if (keys.includes(normKey(k))) return true;
+  }
+  return false;
 }
 
 function str(v: unknown): string {
@@ -29,12 +41,22 @@ function numOrNull(v: unknown): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+function boolOrNull(v: unknown): boolean | null {
+  if (v === undefined || v === null || String(v).trim() === "") return null;
+  const s = String(v).trim().toLowerCase();
+  if (["1", "true", "yes", "y", "on", "active", "visible", "show"].includes(s)) return true;
+  if (["0", "false", "no", "n", "off", "inactive", "hidden", "hide"].includes(s)) return false;
+  return null;
+}
+
 /**
  * POST /api/v1/store/products/import
  * Body: multipart/form-data with `file` (CSV/XLSX), optional `dryRun=1`, OR JSON
  * `{ rows: [...], dryRun?: boolean }`.
  * Template columns: name*, sku, barcode, category, brand, unit, mrp*, selling_price,
- * cost_price, gst_percent, hsn_code, opening_stock, reorder_level, status.
+ * member_price, cost_price, gst_percent, hsn_code, opening_stock, reorder_level,
+ * show_in_member_app, is_free_with_plan, status, description, key_info, food_type.
+ * Only columns present in the sheet are changed on update (blank cells never wipe data).
  */
 export async function POST(req: Request) {
   const ctx = await storeApiGuard("store.products");
@@ -48,8 +70,8 @@ export async function POST(req: Request) {
       const form = await req.formData();
       const file = form.get("file");
       if (!file || typeof file === "string") return apiError(422, "FILE_REQUIRED", "CSV/XLSX file required");
-      // Parse se first size cap - huge file memory me poora na aaye.
-      if (file.size > 5 * 1024 * 1024) return apiError(413, "FILE_TOO_LARGE", "File 5 MB se badi is");
+      // Size cap before parsing so a huge file is not loaded fully into memory.
+      if (file.size > 5 * 1024 * 1024) return apiError(413, "FILE_TOO_LARGE", "File must be 5 MB or smaller");
       dryRun = dryRun || str(form.get("dryRun")) === "1" || str(form.get("dryRun")) === "true";
       const buf = Buffer.from(await file.arrayBuffer());
       const wb = XLSX.read(buf, { type: "buffer" });
@@ -61,8 +83,8 @@ export async function POST(req: Request) {
       rows = Array.isArray(body.rows) ? (body.rows as Row[]) : [];
       dryRun = dryRun || Boolean(body.dryRun);
     }
-    if (!rows.length) return apiError(422, "EMPTY", "any row not found");
-    if (rows.length > 1000) return apiError(422, "TOO_MANY_ROWS", "Ek baar in max 1000 rows import ho can are");
+    if (!rows.length) return apiError(422, "EMPTY", "No rows found in the file");
+    if (rows.length > 1000) return apiError(422, "TOO_MANY_ROWS", "Maximum 1000 rows can be imported at once");
 
     const [cats, brands, existing] = await Promise.all([
       listCategories(ctx.gymId),
@@ -98,51 +120,78 @@ export async function POST(req: Request) {
         }
         seenSku.add(key);
       }
-      const catName = str(pick(raw, "category", "category_name"));
-      let categoryId: string | null = null;
-      if (catName) {
-        const cid = catByName.get(catName.toLowerCase());
-        if (!cid) {
-          errors.push({ row: rowNo, field: "category", message: `Category not found: ${catName}` });
-          return;
+
+      // Category: only touched when the column exists; blank clears, unknown name is an error.
+      let categoryId: string | null | undefined;
+      if (has(raw, "category", "category_name")) {
+        const catName = str(pick(raw, "category", "category_name"));
+        if (catName) {
+          const cid = catByName.get(catName.toLowerCase());
+          if (!cid) {
+            errors.push({ row: rowNo, field: "category", message: `Category not found: ${catName}` });
+            return;
+          }
+          categoryId = cid;
+        } else {
+          categoryId = null;
         }
-        categoryId = cid;
       }
-      const brandName = str(pick(raw, "brand", "brand_name"));
-      let brandId: string | null = null;
-      if (brandName) {
-        const bid = brandByName.get(brandName.toLowerCase());
-        if (!bid) {
-          errors.push({ row: rowNo, field: "brand", message: `Brand not found: ${brandName}` });
-          return;
+
+      // Brand: same presence-aware rule.
+      let brandId: string | null | undefined;
+      if (has(raw, "brand", "brand_name")) {
+        const brandName = str(pick(raw, "brand", "brand_name"));
+        if (brandName) {
+          const bid = brandByName.get(brandName.toLowerCase());
+          if (!bid) {
+            errors.push({ row: rowNo, field: "brand", message: `Brand not found: ${brandName}` });
+            return;
+          }
+          brandId = bid;
+        } else {
+          brandId = null;
         }
-        brandId = bid;
       }
-      const unitRaw = str(pick(raw, "unit")).toLowerCase();
-      const unit = (UNIT_VALUES.includes(unitRaw as ProductUnit) ? unitRaw : "pcs") as ProductUnit;
+
+      const input: ProductInput = { name, mrp };
+
+      if (has(raw, "sku")) input.sku = sku;
+      if (has(raw, "barcode")) input.barcode = str(pick(raw, "barcode")) || null;
+      if (categoryId !== undefined) input.categoryId = categoryId;
+      if (brandId !== undefined) input.brandId = brandId;
+      if (has(raw, "description")) input.description = str(pick(raw, "description")) || null;
+      if (has(raw, "key_info")) input.keyInfo = str(pick(raw, "key_info")) || null;
+
+      if (has(raw, "unit")) {
+        const unitRaw = str(pick(raw, "unit")).toLowerCase();
+        input.unit = (UNIT_VALUES.includes(unitRaw as ProductUnit) ? unitRaw : "pcs") as ProductUnit;
+      }
+      const selling = numOrNull(pick(raw, "selling_price", "price"));
+      if (selling !== null) input.sellingPrice = selling;
+      const memberPrice = numOrNull(pick(raw, "member_price", "member price"));
+      if (has(raw, "member_price")) input.memberPrice = memberPrice;
+      const cost = numOrNull(pick(raw, "cost_price", "cost", "purchase_price"));
+      if (canCost && cost !== null) input.costPrice = cost;
+      const gst = numOrNull(pick(raw, "gst_percent", "gst"));
+      if (gst !== null) input.gstPercent = gst;
+      if (has(raw, "hsn_code", "hsn")) input.hsnCode = str(pick(raw, "hsn_code", "hsn")) || null;
+      const stock = numOrNull(pick(raw, "opening_stock", "stock", "qty"));
+      if (stock !== null) input.stock = Math.max(0, stock);
+      const reorder = numOrNull(pick(raw, "reorder_level", "low_stock_at"));
+      if (reorder !== null) input.reorderLevel = reorder;
+      if (has(raw, "show_in_member_app", "show_in_member_app", "member_app", "member_app_visible")) {
+        const visible = boolOrNull(pick(raw, "show_in_member_app", "member_app", "member_app_visible"));
+        if (visible !== null) input.showInMemberApp = visible;
+      }
+      if (has(raw, "is_free_with_plan", "free_with_plan")) {
+        const free = boolOrNull(pick(raw, "is_free_with_plan", "free_with_plan"));
+        if (free !== null) input.isFreeWithPlan = free;
+      }
+      const foodType = str(pick(raw, "food_type", "food")).toLowerCase();
+      if (foodType) input.foodType = foodType;
       const statusRaw = str(pick(raw, "status")).toLowerCase();
-      const stock = numOrNull(pick(raw, "opening_stock", "stock", "qty")) ?? 0;
-      const gst = numOrNull(pick(raw, "gst_percent", "gst")) ?? 0;
-      const selling = numOrNull(pick(raw, "selling_price", "price")) ?? mrp;
-      const cost = numOrNull(pick(raw, "cost_price", "cost", "purchase_price")) ?? 0;
-      const reorder = numOrNull(pick(raw, "reorder_level", "low_stock_at")) ?? undefined;
-      const input: ProductInput = {
-        name,
-        sku,
-        barcode: str(pick(raw, "barcode")) || null,
-        categoryId,
-        brandId,
-        description: str(pick(raw, "description")) || null,
-        unit,
-        mrp,
-        sellingPrice: selling,
-        costPrice: canCost ? cost : undefined,
-        gstPercent: gst,
-        hsnCode: str(pick(raw, "hsn_code", "hsn")) || null,
-        stock: Math.max(0, stock),
-        ...(reorder !== undefined ? { reorderLevel: reorder } : {}),
-        status: statusRaw === "inactive" ? "inactive" : "active",
-      };
+      if (statusRaw) input.status = statusRaw === "inactive" ? "inactive" : "active";
+
       valid.push({ row: rowNo, sku, input });
     });
 
@@ -170,6 +219,6 @@ export async function POST(req: Request) {
     }
     return okJson({ dryRun: false, total: rows.length, created, updated, valid: valid.length, errors });
   } catch (e) {
-    return storeApiError(e, "Import fail done");
+    return storeApiError(e, "Import failed");
   }
 }

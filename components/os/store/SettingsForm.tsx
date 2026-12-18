@@ -56,7 +56,7 @@ export default function SettingsForm({
       const dataUrl = await new Promise<string>((resolve, reject) => {
         const fr = new FileReader();
         fr.onload = () => resolve(String(fr.result ?? ""));
-        fr.onerror = () => reject(new Error("File read not done"));
+        fr.onerror = () => reject(new Error("Could not read the file"));
         fr.readAsDataURL(file);
       });
       const res = await fetch("/api/v1/media/upload", {
@@ -97,8 +97,8 @@ export default function SettingsForm({
       return r.setError("GSTIN format is incorrect (e.g. 27ABCDE1234F1Z5)");
     }
     if (num(f.taxDefaultPercent, -1) < 0 || num(f.taxDefaultPercent, 200) > 28) return r.setError("Default GST 0–28% ke beech hona is required");
-    if (num(f.defaultReorderLevel, -1) < 0) return r.setError("Default reorder level 0+ hona is required");
-    if (num(f.largeAdjustmentQty, -1) < 0) return r.setError("Large adjustment threshold 0+ hona is required");
+    if (num(f.defaultReorderLevel, -1) < 0) return r.setError("Default reorder level must be 0 or more");
+    if (num(f.largeAdjustmentQty, -1) < 0) return r.setError("Large adjustment threshold must be 0 or more");
     const patch: Partial<Record<keyof StoreSettings, unknown>> = {
       name: f.name.trim(),
       logoUrl: f.logoUrl.trim(),
@@ -144,13 +144,13 @@ export default function SettingsForm({
   async function saveLimit(s: StaffLimitRow) {
     const lim = num(limits[s.staffId] ?? "", NaN);
     if (!Number.isFinite(lim) || lim < 0 || lim > 100) return r.setError("Discount limit 0–100% ke beech hona is required");
-    await r.run(() => setStaffDiscountLimitAction(s.staffId, lim), { success: `${s.name} ki discount limit ${lim}% set is done` });
+    await r.run(() => setStaffDiscountLimitAction(s.staffId, lim), { success: `Discount limit for ${s.name} set to ${lim}%` });
   }
 
   async function savePin() {
-    if (!/^\d{4,6}$/.test(pin)) return r.setError("PIN 4 se 6 digits ka hona is required");
-    if (pin !== pin2) return r.setError("Dono PIN match not kar rahe");
-    const res = await r.run(() => setApprovalPinAction(pin), { success: "Approval PIN set is done" });
+    if (!/^\d{4,6}$/.test(pin)) return r.setError("PIN must be 4 to 6 digits");
+    if (pin !== pin2) return r.setError("The two PINs do not match");
+    const res = await r.run(() => setApprovalPinAction(pin), { success: "Approval PIN set" });
     if (res !== null) {
       setPin("");
       setPin2("");
@@ -158,15 +158,15 @@ export default function SettingsForm({
   }
 
   async function clearPin() {
-    if (!confirm("Approval PIN remove do is? Iske after aap discount/cancel approval for eligible not rahoge.")) return;
-    await r.run(() => clearApprovalPinAction(), { success: "Approval PIN clear is done" });
+    if (!confirm("Remove the approval PIN? After this you will not be eligible for discount/cancel approval.")) return;
+    await r.run(() => clearApprovalPinAction(), { success: "Approval PIN cleared" });
   }
 
   return (
     <div className="space-y-4">
       <Banner error={r.error} note={r.note} />
 
-      <SectionCard title="Store profile" desc="Invoice header par ye details print hoti are.">
+      <SectionCard title="Store profile" desc="These details are printed on the invoice header.">
         <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3">
           <Field label="Store name" hint="Leave empty to use the gym name">
             <input value={f.name} onChange={(e) => set("name", e.target.value)} placeholder="THE FREAK GYM Store" className={inputCls} />
@@ -174,9 +174,9 @@ export default function SettingsForm({
           <Field label="Phone">
             <input value={f.phone} onChange={(e) => set("phone", e.target.value)} className={inputCls} />
           </Field>
-          <Field label="Logo" hint="Invoice header par dikhta is">
+          <Field label="Logo" hint="Shown on the invoice header">
             <div className="flex items-center gap-2">
-              <input value={f.logoUrl} onChange={(e) => set("logoUrl", e.target.value)} placeholder="URL ya image upload" className={inputCls} />
+              <input value={f.logoUrl} onChange={(e) => set("logoUrl", e.target.value)} placeholder="URL or upload an image" className={inputCls} />
               <Btn variant="secondary" size="md" onClick={() => logoRef.current?.click()} disabled={uploading !== null}>
                 <Upload className="h-4 w-4" /> {uploading === "logo" ? "Uploading…" : "Upload"}
               </Btn>
@@ -200,7 +200,7 @@ export default function SettingsForm({
           <Field label="GSTIN">
             <input value={f.gstin} onChange={(e) => set("gstin", e.target.value.toUpperCase())} placeholder="27ABCDE1234F1Z5" className={inputCls} />
           </Field>
-          <Field label="State code" hint="Supplier ke state se match not done to IGST lagega">
+          <Field label="State code" hint="If it does not match the supplier's state, IGST applies">
             <input value={f.stateCode} onChange={(e) => set("stateCode", e.target.value)} placeholder="27" className={inputCls} />
           </Field>
           <Field label="Address" className="lg:col-span-3">
@@ -230,12 +230,12 @@ export default function SettingsForm({
               ))}
             </select>
           </Field>
-          <Field label="UPI ID" hint="QR / invoice par dikhane for">
+          <Field label="UPI ID" hint="Shown on the QR / invoice">
             <input value={f.upiId} onChange={(e) => set("upiId", e.target.value)} placeholder="gym@upi" className={inputCls} />
           </Field>
           <Field label="UPI QR image">
             <div className="flex items-center gap-2">
-              <input value={f.upiQrUrl} onChange={(e) => set("upiQrUrl", e.target.value)} placeholder="URL ya QR image upload" className={inputCls} />
+              <input value={f.upiQrUrl} onChange={(e) => set("upiQrUrl", e.target.value)} placeholder="URL or upload a QR image" className={inputCls} />
               <Btn variant="secondary" size="md" onClick={() => qrRef.current?.click()} disabled={uploading !== null}>
                 <Upload className="h-4 w-4" /> {uploading === "qr" ? "Uploading…" : "Upload"}
               </Btn>
@@ -262,7 +262,7 @@ export default function SettingsForm({
           <Field label="Invoice terms" className="sm:col-span-2">
             <input value={f.invoiceTerms} onChange={(e) => set("invoiceTerms", e.target.value)} className={inputCls} />
           </Field>
-          <Field label="Composition scheme note" hint="GST composition dealer ho to invoice par note">
+          <Field label="Composition scheme note" hint="Added to the invoice as a note for GST composition dealers">
             <input value={f.compositionNote} onChange={(e) => set("compositionNote", e.target.value)} placeholder="e.g. Composition taxable person, not eligible to collect tax" className={inputCls} />
           </Field>
           <div className="grid grid-cols-2 gap-x-4 gap-y-2 pt-1 text-[12px] text-os-secondary sm:col-span-2 lg:col-span-4">
@@ -281,7 +281,7 @@ export default function SettingsForm({
           <Field label="Default reorder level">
             <input value={String(f.defaultReorderLevel)} onChange={(e) => set("defaultReorderLevel", num(e.target.value, 0))} inputMode="numeric" className={inputCls} />
           </Field>
-          <Field label="Large adjustment threshold (qty)" hint="Isse zyada qty ka adjustment staff for approval par is">
+          <Field label="Large adjustment threshold (qty)" hint="Adjustments above this qty need staff approval">
             <input value={String(f.largeAdjustmentQty)} onChange={(e) => set("largeAdjustmentQty", num(e.target.value, 10))} inputMode="numeric" className={inputCls} />
           </Field>
           <Field label="Cost method" hint="Weighted average recommended for supplements">
@@ -298,13 +298,13 @@ export default function SettingsForm({
             />
           </Field>
           <div className="flex flex-wrap gap-x-4 gap-y-2 pt-1 text-[12px] text-os-secondary sm:col-span-2 lg:col-span-4">
-            <Check label="Allow negative stock (billing stock khatam hone par also)" checked={f.allowNegativeStock} onChange={(v) => set("allowNegativeStock", v)} />
+            <Check label="Allow negative stock (when billing with no stock on hand)" checked={f.allowNegativeStock} onChange={(v) => set("allowNegativeStock", v)} />
             <Check label="Low stock alerts on dashboard" checked={f.lowStockAlert} onChange={(v) => set("lowStockAlert", v)} />
           </div>
         </div>
       </SectionCard>
 
-      <SectionCard title="Document number prefixes" desc="Invoice / purchase / return numbers ka prefix. Agla number automatic badhta is.">
+      <SectionCard title="Document number prefixes" desc="Prefix for invoice / purchase / return numbers. The next number increments automatically.">
         <div className="grid gap-3 p-4 sm:grid-cols-3 lg:grid-cols-5">
           {(
             [
@@ -326,7 +326,7 @@ export default function SettingsForm({
         </div>
       </SectionCard>
 
-      <SectionCard title={isOwner ? "Payment modes & discount limits" : "Payment modes & discount limits (owner only)"} desc="Kaunse payment modes POS par dikhein aur role-wise maximum discount kitna ho.">
+      <SectionCard title={isOwner ? "Payment modes & discount limits" : "Payment modes & discount limits (owner only)"} desc="Which payment modes appear on POS and the maximum discount per role.">
         <div className="space-y-4 p-4">
           <div className="flex flex-wrap gap-x-5 gap-y-2 text-[12px] text-os-secondary">
             {PAY_MODES.map((m) => (
@@ -362,7 +362,7 @@ export default function SettingsForm({
         <Btn variant="primary" size="md" disabled={r.busy} onClick={() => void save()}>
           <Save className="h-4 w-4" /> {r.busy ? "Saving…" : "Save settings"}
         </Btn>
-        <span className="text-[11px] text-os-muted">Changes turant sabhi POS terminals par apply ho jaate are.</span>
+        <span className="text-[11px] text-os-muted">Changes apply immediately on all POS terminals.</span>
       </div>
 
       {isOwner && (
@@ -416,16 +416,16 @@ export default function SettingsForm({
 
       <SectionCard
         title="My manager approval PIN"
-        desc="Discount limit se zyada discount, sale cancel ya large stock adjustment approve to for staff apna 4–6 digit PIN yahan set karta is. Owner ko PIN is required not."
+        desc="When a discount above the limit, a sale cancel or a large stock adjustment needs approval, staff set their 4-6 digit PIN here. Owners do not need a PIN."
       >
         <div className="space-y-3 p-4">
           {!myStaffId ? (
-            <p className="text-[12px] text-os-muted">Aapka account owner is — aapke paas full approval authority is, PIN is required not.</p>
+            <p className="text-[12px] text-os-muted">Your account is an owner account — you have full approval authority and no PIN is needed.</p>
           ) : (
             <>
               <div className="flex items-center gap-2 text-[12px] text-os-secondary">
                 <KeyRound className="h-4 w-4 text-os-accent" />
-                Current status: <span className="font-semibold text-os-text">{hasMyPin ? "PIN set is" : "PIN set not is"}</span>
+                Current status: <span className="font-semibold text-os-text">{hasMyPin ? "PIN is set" : "PIN is not set"}</span>
               </div>
               <div className="grid gap-3 sm:grid-cols-3">
                 <Field label="New PIN (4–6 digits)">
@@ -443,7 +443,7 @@ export default function SettingsForm({
                   )}
                 </div>
               </div>
-              <p className="text-[11px] text-os-muted">3 wrong attempts after PIN 15 minute for lock ho is.</p>
+              <p className="text-[11px] text-os-muted">After 3 wrong attempts the PIN is locked for 15 minutes.</p>
             </>
           )}
         </div>

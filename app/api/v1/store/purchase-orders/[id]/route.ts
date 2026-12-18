@@ -51,7 +51,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
       return { ok: true as const };
     });
     if ("error" in res) {
-      return res.error === 404 ? apiError(404, "NOT_FOUND", "Purchase order not found") : apiError(409, "NOT_DRAFT", "only draft PO edit ho can");
+      return res.error === 404 ? apiError(404, "NOT_FOUND", "Purchase order not found") : apiError(409, "NOT_DRAFT", "Only draft purchase orders can be edited");
     }
     return okJson({ id });
   } catch (e) {
@@ -82,7 +82,7 @@ export async function DELETE(_req: Request, { params }: Ctx) {
       return { ok: true as const };
     });
     if ("error" in res) {
-      return res.error === 404 ? apiError(404, "NOT_FOUND", "Purchase order not found") : apiError(409, "NOT_DRAFT", "only draft PO delete ho can");
+      return res.error === 404 ? apiError(404, "NOT_FOUND", "Purchase order not found") : apiError(409, "NOT_DRAFT", "Only draft purchase orders can be deleted");
     }
     return okJson({ id, deleted: true });
   } catch (e) {

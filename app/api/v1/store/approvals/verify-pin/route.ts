@@ -19,6 +19,6 @@ export async function POST(req: Request) {
     );
     return okJson({ approved: true, managerUserId: res.userId, approverName: res.name });
   } catch (e) {
-    return storeApiError(e, "PIN verify not done");
+    return storeApiError(e, "PIN verification failed");
   }
 }

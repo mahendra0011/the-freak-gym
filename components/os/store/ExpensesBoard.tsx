@@ -32,7 +32,7 @@ export default function ExpensesBoard({
       const dataUrl = await new Promise<string>((resolve, reject) => {
         const fr = new FileReader();
         fr.onload = () => resolve(String(fr.result ?? ""));
-        fr.onerror = () => reject(new Error("File read not done"));
+        fr.onerror = () => reject(new Error("Could not read the file"));
         fr.readAsDataURL(file);
       });
       const res = await fetch("/api/v1/media/upload", {
@@ -74,7 +74,7 @@ export default function ExpensesBoard({
 
   async function save() {
     const amount = num(f.amount, 0);
-    if (!(amount > 0)) return r.setError("Amount 0 se zyada hona is required");
+    if (!(amount > 0)) return r.setError("Amount must be greater than 0");
     const payload = {
       category: f.category,
       amount,
@@ -223,7 +223,7 @@ export default function ExpensesBoard({
               </div>
               {f.receiptUrl && (
                 <a href={f.receiptUrl} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-os-accent hover:underline">
-                  <Paperclip className="h-3 w-3" /> Receipt dekho
+                  <Paperclip className="h-3 w-3" /> View receipt
                 </a>
               )}
             </Field>

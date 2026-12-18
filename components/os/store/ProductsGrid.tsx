@@ -13,10 +13,14 @@ export default function ProductsGrid({
   items,
   canCost,
   canEdit,
+  categories = [],
+  brands = [],
 }: {
   items: ProductListRow[];
   canCost: boolean;
   canEdit: boolean;
+  categories?: { id: string; name: string }[];
+  brands?: { id: string; name: string }[];
 }) {
   const [view, setView] = useState<"grid" | "list">("grid");
   const [goal, setGoal] = useState<string>("all");
@@ -61,6 +65,7 @@ export default function ProductsGrid({
         variants: p.cardVariants,
         isNew: now - new Date(p.createdAt).getTime() < 30 * 86_400_000,
         status: p.status,
+        showInMemberApp: p.showInMemberApp,
       })),
     [filtered, canCost, now]
   );
@@ -154,10 +159,10 @@ export default function ProductsGrid({
       </div>
 
       {view === "list" ? (
-        <ProductsTable items={items} canCost={canCost} />
+        <ProductsTable items={items} canCost={canCost} canEdit={canEdit} categories={categories} brands={brands} />
       ) : cards.length === 0 ? (
         <p className="px-4 py-10 text-center text-[12px] text-os-muted">
-          {items.length === 0 ? "any product not found — new product add ya filter reset do." : "Is goal/food filter me any product not is."}
+          {items.length === 0 ? "No products found - add a new product or reset the filters." : "No products match this goal/food filter."}
         </p>
       ) : (
         <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-3 xl:grid-cols-4">

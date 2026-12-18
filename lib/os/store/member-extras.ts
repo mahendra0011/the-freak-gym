@@ -66,8 +66,8 @@ export async function listNotifyProductIds(gymId: string, memberId: string): Pro
 }
 
 /**
- * when catalog khulta is: jin products ka stock back aaya is unke pending
- * "notify me" members ko in-app alert send (best-effort, ek hi baar).
+ * when catalog opens: members with a pending notify request for
+ * "notify me" products whose stock is back get an in-app alert (best-effort, once).
  */
 export async function notifyBackInStock(gymId: string, productIds: string[]): Promise<void> {
   if (!productIds.length) return;
@@ -93,7 +93,7 @@ export async function notifyBackInStock(gymId: string, productIds: string[]): Pr
       try {
         await notifyMemberUser(gymId, p.memberId, {
           title: "Back in stock",
-          body: `${p.productName} ab available is - order kar lo!`,
+          body: `${p.productName} is back in stock - order now!`,
           url: "/member/store",
         });
       } catch {
@@ -107,7 +107,7 @@ export async function notifyBackInStock(gymId: string, productIds: string[]): Pr
         .where(inArray(productNotifyRequests.id, pending.map((p) => p.id)))
     );
   } catch {
-    /* notification best-effort - catalog load na ruke */
+    /* notification is best-effort - never block catalog load */
   }
 }
 
@@ -150,7 +150,7 @@ export async function addProductReview(
   input: { productId: string; orderId?: string | null; rating: number; comment?: string | null }
 ): Promise<void> {
   const rating = Math.round(Number(input.rating));
-  if (!(rating >= 1 && rating <= 5)) throw new StoreError("INVALID_RATING", "Rating 1 se 5 ke beech do", 422);
+  if (!(rating >= 1 && rating <= 5)) throw new StoreError("INVALID_RATING", "Rating must be between 1 and 5", 422);
   await withTenant(gymId, async (tx) => {
     if (input.orderId) {
       const [o] = await tx
@@ -159,10 +159,10 @@ export async function addProductReview(
         .where(and(eq(orders.id, input.orderId), eq(orders.gymId, gymId)))
         .limit(1);
       if (!o || o.memberId !== memberId) throw new StoreError("NOT_FOUND", "Order not found", 404);
-      if (o.status !== "completed") throw new StoreError("ORDER_NOT_COMPLETED", "Completed order hi rate ho can", 409);
+      if (o.status !== "completed") throw new StoreError("ORDER_NOT_COMPLETED", "Only a completed order can be reviewed", 409);
     }
-    // Ek member ek product ko ek hi baar rate kare (order_id NULL par DB unique
-    // constraint enforce not hoti, isliye explicit check).
+    // One review per member per product/order (for NULL order_id the DB unique
+    // unique constraint, so we check explicitly).
     const [dup] = await tx
       .select({ id: productReviews.id })
       .from(productReviews)
@@ -175,7 +175,7 @@ export async function addProductReview(
         )
       )
       .limit(1);
-    if (dup) throw new StoreError("ALREADY_REVIEWED", "Ye product first review has already been done", 409);
+    if (dup) throw new StoreError("ALREADY_REVIEWED", "You have already reviewed this product", 409);
     try {
       await tx.insert(productReviews).values({
         gymId,
@@ -188,7 +188,7 @@ export async function addProductReview(
     } catch (e) {
       const err = e as { code?: string; cause?: { code?: string } };
       if (err?.code === "23505" || err?.cause?.code === "23505") {
-        throw new StoreError("ALREADY_REVIEWED", "Ye product first review has already been done", 409);
+        throw new StoreError("ALREADY_REVIEWED", "You have already reviewed this product", 409);
       }
       throw e;
     }
