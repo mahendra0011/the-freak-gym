@@ -22,6 +22,10 @@ import { listFormCheckSubmissions } from "@/lib/os/form-checks";
 import { DeleteCardioButton, DeleteSetButton } from "@/components/os/member/DeleteButtons";
 import JoinGymCard from "@/components/os/member/JoinGymCard";
 import { formatDateIST } from "@/lib/os/format";
+import VoiceCoach from "@/components/os/member/VoiceCoach";
+import { getActiveInjuryPlan } from "@/lib/os/wellness";
+import { adaptExercisesForInjury } from "@/lib/os/injuryPlan";
+import { normalizeLang } from "@/lib/os/i18n";
 
 export const metadata: Metadata = { title: "Workout" };
 
@@ -49,6 +53,7 @@ export default async function MemberWorkoutPage() {
     listCardioSessions(user.gymId, memberId, 8).catch(() => []),
   ]);
 
+  const injuryView = await getActiveInjuryPlan(user.gymId, memberId).catch(() => null);
   const names = exercises.map((e) => e.name);
   const lastPerfById = await listExerciseLastPerformance(user.gymId, memberId, names).catch(
     () => ({}) as Record<string, { weightKg: number; reps: number; rpe: number | null; date: string }>
@@ -74,6 +79,13 @@ export default async function MemberWorkoutPage() {
       exercises: d.exercises.map((e) => e.name),
     }));
   }
+  // Injury mode: swap exercises that load an active injury for safe same-muscle picks.
+  const todayExercises = coaching.todayWorkout?.exercises ?? [];
+  const exercisePool = exercises.map((e) => ({ name: e.name, musclePrimary: e.musclePrimary }));
+  const injuryAdapt = adaptExercisesForInjury(todayExercises, exercisePool, injuryView?.plan ?? null);
+  const plannedExercises = injuryAdapt.allowed;
+  const langHi = normalizeLang(user.language) === "hi";
+
   const recovery = coaching.recovery;
   const weakest = [...recovery].sort((a, b) => a.recoveredPct - b.recoveredPct)[0];
   const bodyWeightKg = Number(coaching.goal?.weightKg ?? 70) || 70;
@@ -99,6 +111,14 @@ export default async function MemberWorkoutPage() {
         </div>
       </div>
 
+      {injuryView && (
+        <div className="rounded-xl border border-os-danger/40 bg-os-danger/10 px-4 py-3 text-[11.5px] leading-relaxed text-os-secondary">
+          <span className="font-semibold text-os-danger">Injury mode active: {injuryView.plan.areaLabel} (pain {injuryView.injury.painLevel}/10, week {injuryView.weekNumber} of {injuryView.totalWeeks}).</span>{" "}
+          Your plan below is automatically modified to avoid loading it.{" "}
+          <Link href="/member/wellness?tab=injury" className="font-semibold text-os-accent hover:underline">Open injury plan and physio</Link>
+        </div>
+      )}
+
       {coaching.goal?.injuries && (
         <div className="rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-[11.5px] leading-relaxed text-amber-100">
           <span className="font-semibold">Training caution:</span> you listed &ldquo;{coaching.goal.injuries}&rdquo;. Avoid
@@ -123,7 +143,10 @@ export default async function MemberWorkoutPage() {
             <Flame className="h-3.5 w-3.5 text-os-warning" /> Today&apos;s split
           </div>
           <p className="mt-2 text-[15px] font-semibold text-os-text">{coaching.todayWorkout?.title ?? "Rest day"}</p>
-          <p className="mt-1 text-[11px] text-os-muted">{coaching.todayWorkout?.exercises.length ?? 0} exercises</p>
+          <p className="mt-1 text-[11px] text-os-muted">
+            {plannedExercises.length} exercises
+            {injuryAdapt.replaced.length > 0 ? " (injury-modified)" : ""}
+          </p>
         </div>
         <div className="rounded-2xl border border-os-line bg-os-surface p-4">
           <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-os-muted">
@@ -143,7 +166,7 @@ export default async function MemberWorkoutPage() {
             </a>
           </div>
           <div className="mt-2.5 divide-y divide-os-line/70 rounded-xl border border-os-line bg-os-raised/60">
-            {coaching.todayWorkout.exercises.map((e, i) => {
+            {plannedExercises.map((e, i) => {
               const prev = lastPerf[e.name.toLowerCase()];
               return (
                 <div key={e.name} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
@@ -166,6 +189,12 @@ export default async function MemberWorkoutPage() {
               );
             })}
           </div>
+          {injuryAdapt.replaced.length > 0 && (
+            <div className="mt-2 rounded-xl border border-os-warning/30 bg-os-warning/10 px-3 py-2 text-[11px] leading-relaxed text-os-secondary">
+              <span className="font-semibold text-os-warning">Swapped for your {injuryView?.plan.areaLabel.toLowerCase()} injury:</span>{" "}
+              {injuryAdapt.replaced.map((r) => (r.to ? r.from + " -> " + r.to : r.from + " (skipped)")).join("; ")}.
+            </div>
+          )}
           <div className="mt-3 grid gap-2 text-[10.5px] leading-relaxed text-os-muted sm:grid-cols-2">
             <p className="rounded-xl border border-os-line px-3 py-2">
               <span className="font-semibold text-os-secondary">Warm-up:</span> 5 min easy cardio + 1-2 light sets of the
@@ -177,6 +206,13 @@ export default async function MemberWorkoutPage() {
             </p>
           </div>
         </section>
+      )}
+
+      {plannedExercises.length > 0 && (
+        <VoiceCoach
+          lang={langHi ? "hi" : "en"}
+          exercises={plannedExercises.map((e) => ({ name: e.name, sets: 3, reps: "8-12", restSec: 90 }))}
+        />
       )}
 
       <Link

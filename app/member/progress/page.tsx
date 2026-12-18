@@ -3,17 +3,20 @@ import { requireUser } from "@/lib/auth/session";
 import { isDbConfigured } from "@/lib/db/client";
 import { getMemberIdByUserId } from "@/lib/os/members";
 import {
+  autoRecalculateAdaptiveTdee,
   getAdaptiveTdee,
   getCoaching,
   listMemberBodyMetrics,
   listProgressPhotos,
   listStrengthPrs,
 } from "@/lib/os/coaching";
+import { getGymSettings } from "@/lib/os/settings";
 import { bodyFatBmi } from "@/lib/os/nutrition";
 import MetricPanel from "@/components/os/member/MetricPanel";
 import ProgressPhotosPanel from "@/components/os/member/ProgressPhotosPanel";
 import { DeleteMetricButton } from "@/components/os/member/DeleteButtons";
 import AdaptiveTdeeCard from "@/components/os/member/AdaptiveTdeeCard";
+import TransformationReel from "@/components/os/member/TransformationReel";
 import JoinGymCard from "@/components/os/member/JoinGymCard";
 
 export const metadata: Metadata = { title: "Progress" };
@@ -21,19 +24,35 @@ export const metadata: Metadata = { title: "Progress" };
 export default async function MemberProgressPage() {
   const user = await requireUser();
   if (!user.gymId || !isDbConfigured()) {
-    return <div className="space-y-4"><h1 className="text-2xl font-semibold text-os-text">Progress</h1><JoinGymCard /></div>;
+    return (
+      <div className="space-y-4">
+        <h1 className="text-2xl font-semibold text-os-text">Progress</h1>
+        <JoinGymCard />
+      </div>
+    );
   }
   const memberId = await getMemberIdByUserId(user.gymId, user.id);
   if (!memberId) {
-    return <div className="space-y-4"><h1 className="text-2xl font-semibold text-os-text">Progress</h1><p className="text-[12px] text-os-muted">Join the gym first.</p><JoinGymCard /></div>;
+    return (
+      <div className="space-y-4">
+        <h1 className="text-2xl font-semibold text-os-text">Progress</h1>
+        <p className="text-[12px] text-os-muted">Join the gym first.</p>
+        <JoinGymCard />
+      </div>
+    );
   }
 
-  const [coaching, metrics, adaptive, strengthPrs, photos] = await Promise.all([
+  // Every 14 days the adaptive engine re-estimates maintenance and may apply
+  // one safe step to the calorie target before the card renders.
+  const engine = await autoRecalculateAdaptiveTdee(user.gymId, memberId).catch(() => null);
+
+  const [coaching, metrics, adaptive, strengthPrs, photos, settings] = await Promise.all([
     getCoaching(user.gymId, memberId),
     listMemberBodyMetrics(user.gymId, memberId),
     getAdaptiveTdee(user.gymId, memberId).catch(() => null),
     listStrengthPrs(user.gymId, memberId).catch(() => []),
     listProgressPhotos(user.gymId, memberId).catch(() => []),
+    getGymSettings(user.gymId).catch(() => null),
   ]);
 
   const units = (user.unitsJson ?? {}) as { weight?: string };
@@ -63,6 +82,7 @@ export default async function MemberProgressPage() {
       ? bodyFatBmi(bfSex, Number(g.ageYears), bfWeight, bfHeight)
       : null;
   const maxPr = strengthPrs[0]?.estimated1Rm ?? 1;
+  const gymName = settings?.name ?? "The Freak Gym";
 
   return (
     <div className="space-y-4">
@@ -71,49 +91,79 @@ export default async function MemberProgressPage() {
         <h1 className="text-[26px] font-semibold tracking-[-0.03em] text-os-text">Progress</h1>
         <p className="mt-1 text-[12px] text-os-muted">
           {coaching.goal?.goal ? `Goal: ${coaching.goal.goal.replace(/_/g, " ")}` : "Set your goal in onboarding"}
-          {targetW ? ` · target ${toDisplay(targetW)} ${wUnit}` : ""}
+          {targetW ? ` - target ${toDisplay(targetW)} ${wUnit}` : ""}
         </p>
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         <div className="rounded-2xl border border-os-line bg-os-surface p-4">
           <p className="text-[10px] font-bold uppercase tracking-wider text-os-muted">Current</p>
-          <p className="mt-2 text-[22px] font-semibold text-os-text tabular-nums">{latestW != null ? `${toDisplay(latestW)} ${wUnit}` : "—"}</p>
+          <p className="mt-2 text-[22px] font-semibold tabular-nums text-os-text">
+            {latestW != null ? `${toDisplay(latestW)} ${wUnit}` : "-"}
+          </p>
         </div>
         <div className="rounded-2xl border border-os-line bg-os-surface p-4">
           <p className="text-[10px] font-bold uppercase tracking-wider text-os-muted">Change</p>
-          <p className={`mt-2 text-[22px] font-semibold tabular-nums ${change != null && change < 0 ? "text-os-success" : change != null && change > 0 ? "text-os-warning" : "text-os-text"}`}>
-            {change != null ? `${change > 0 ? "+" : ""}${toDisplay(change)} ${wUnit}` : "—"}
+          <p
+            className={`mt-2 text-[22px] font-semibold tabular-nums ${
+              change != null && change < 0
+                ? "text-os-success"
+                : change != null && change > 0
+                  ? "text-os-warning"
+                  : "text-os-text"
+            }`}
+          >
+            {change != null ? `${change > 0 ? "+" : ""}${toDisplay(change)} ${wUnit}` : "-"}
           </p>
         </div>
         <div className="rounded-2xl border border-os-line bg-os-surface p-4">
           <p className="text-[10px] font-bold uppercase tracking-wider text-os-muted">Waist</p>
-          <p className="mt-2 text-[22px] font-semibold text-os-text tabular-nums">{latestWaist != null ? `${Number(latestWaist)} cm` : "—"}</p>
+          <p className="mt-2 text-[22px] font-semibold tabular-nums text-os-text">
+            {latestWaist != null ? `${Number(latestWaist)} cm` : "-"}
+          </p>
         </div>
         <div className="rounded-2xl border border-os-line bg-os-surface p-4">
           <p className="text-[10px] font-bold uppercase tracking-wider text-os-muted">Chest</p>
-          <p className="mt-2 text-[22px] font-semibold text-os-text tabular-nums">{latestChest != null ? `${Number(latestChest)} cm` : "—"}</p>
+          <p className="mt-2 text-[22px] font-semibold tabular-nums text-os-text">
+            {latestChest != null ? `${Number(latestChest)} cm` : "-"}
+          </p>
         </div>
         <div className="rounded-2xl border border-os-line bg-os-surface p-4">
           <p className="text-[10px] font-bold uppercase tracking-wider text-os-muted">Arms</p>
-          <p className="mt-2 text-[22px] font-semibold text-os-text tabular-nums">{latestArms != null ? `${Number(latestArms)} cm` : "—"}</p>
+          <p className="mt-2 text-[22px] font-semibold tabular-nums text-os-text">
+            {latestArms != null ? `${Number(latestArms)} cm` : "-"}
+          </p>
         </div>
         <div className="rounded-2xl border border-os-line bg-os-surface p-4">
           <p className="text-[10px] font-bold uppercase tracking-wider text-os-muted">Body fat est.</p>
-          <p className="mt-2 text-[22px] font-semibold text-os-text tabular-nums">{bfEstimate != null ? `${bfEstimate}%` : "—"}</p>
+          <p className="mt-2 text-[22px] font-semibold tabular-nums text-os-text">
+            {bfEstimate != null ? `${bfEstimate}%` : "-"}
+          </p>
           <p className="mt-0.5 text-[9.5px] text-os-muted">BMI-based estimate</p>
         </div>
       </div>
 
-      {adaptive && (
-        <AdaptiveTdeeCard result={adaptive.result} currentTarget={adaptive.currentTarget} />
+      {engine && (engine.checked || engine.changed) && (
+        <div
+          className={`rounded-xl border px-4 py-3 text-[11.5px] leading-relaxed ${
+            engine.changed
+              ? "border-os-accent/40 bg-os-accent/10 text-os-secondary"
+              : "border-os-line bg-os-surface text-os-muted"
+          }`}
+        >
+          <span className="font-semibold text-os-text">Adaptive TDEE review:</span> {engine.reason}
+          {engine.calories != null && <span className="tabular-nums"> New target {engine.calories} kcal/day.</span>}
+          {engine.nextReviewOn && <span> Next automatic review on {engine.nextReviewOn}.</span>}
+        </div>
       )}
+
+      {adaptive && <AdaptiveTdeeCard result={adaptive.result} currentTarget={adaptive.currentTarget} />}
 
       <section className="rounded-2xl border border-os-line bg-os-surface p-4">
         <h2 className="text-[13px] font-semibold text-os-text">Log today</h2>
         <p className="mt-0.5 mb-3 text-[11px] text-os-muted">
-          Measure first thing in the morning — weight, waist, chest, arms and thighs — then log them. Body-fat estimate
-          updates from your latest weight and profile.
+          Measure first thing in the morning - weight, waist, chest, arms and thighs - then log them. Body-fat estimate updates from
+          your latest weight and profile.
         </p>
         <MetricPanel />
       </section>
@@ -121,7 +171,7 @@ export default async function MemberProgressPage() {
       <section className="rounded-2xl border border-os-line bg-os-surface p-4">
         <h2 className="text-[13px] font-semibold text-os-text">Weight trend</h2>
         {weighted.length === 0 ? (
-          <p className="mt-2 text-[11.5px] text-os-muted">Log your first weight — the graph will appear here.</p>
+          <p className="mt-2 text-[11.5px] text-os-muted">Log your first weight - the graph will appear here.</p>
         ) : (
           <div className="mt-3 flex h-36 items-end gap-1.5">
             {weighted.slice(-24).map((m, i) => (
@@ -145,7 +195,7 @@ export default async function MemberProgressPage() {
         </div>
         {strengthPrs.length === 0 ? (
           <p className="mt-2 text-[11.5px] text-os-muted">
-            Log a working set on the Workout page — your best lifts and estimated 1RM will show here.
+            Log a working set on the Workout page - your best lifts and estimated 1RM will show here.
           </p>
         ) : (
           <div className="mt-3 space-y-2">
@@ -154,7 +204,8 @@ export default async function MemberProgressPage() {
                 <div className="flex items-center justify-between gap-2">
                   <span className="truncate text-os-secondary">{p.exerciseName}</span>
                   <span className="whitespace-nowrap tabular-nums text-os-muted">
-                    {p.weightKg} kg × {p.reps} · est. 1RM <span className="font-semibold text-os-text">{p.estimated1Rm} kg</span>
+                    {p.weightKg} kg x {p.reps} - est. 1RM{" "}
+                    <span className="font-semibold text-os-text">{p.estimated1Rm} kg</span>
                   </span>
                 </div>
                 <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-os-raised">
@@ -168,6 +219,8 @@ export default async function MemberProgressPage() {
           </div>
         )}
       </section>
+
+      <TransformationReel photos={photos} gymName={gymName} />
 
       <section className="rounded-2xl border border-os-line bg-os-surface p-4">
         <h2 className="text-[13px] font-semibold text-os-text">Before / after photos</h2>
@@ -190,11 +243,11 @@ export default async function MemberProgressPage() {
                 <span className="text-os-muted">{m.date}</span>
                 <span className="flex items-center gap-2">
                   <span className="tabular-nums text-os-secondary">
-                    {m.weightKg ? `${toDisplay(Number(m.weightKg))} ${wUnit}` : "—"}
-                    {m.waistCm ? ` · waist ${Number(m.waistCm)}` : ""}
-                    {m.chestCm ? ` · chest ${Number(m.chestCm)}` : ""}
-                    {m.armsCm ? ` · arms ${Number(m.armsCm)}` : ""}
-                    {m.thighsCm ? ` · thighs ${Number(m.thighsCm)}` : ""}
+                    {m.weightKg ? `${toDisplay(Number(m.weightKg))} ${wUnit}` : "-"}
+                    {m.waistCm ? ` | waist ${Number(m.waistCm)}` : ""}
+                    {m.chestCm ? ` | chest ${Number(m.chestCm)}` : ""}
+                    {m.armsCm ? ` | arms ${Number(m.armsCm)}` : ""}
+                    {m.thighsCm ? ` | thighs ${Number(m.thighsCm)}` : ""}
                   </span>
                   <DeleteMetricButton date={m.date} />
                 </span>

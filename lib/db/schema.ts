@@ -1297,6 +1297,11 @@ export const memberGoals = pgTable(
     injuries: text("injuries"),
     /** Opt-in to appear on the public gym leaderboard + community feed. */
     communityOptIn: boolean("community_opt_in").notNull().default(false),
+    /** Active festival / fasting plan (navratri | ekadashi | ramzan | karva_chauth). */
+    fastingMode: text("fasting_mode"),
+    /** Last server-computed adaptive TDEE recommendation (kcal). */
+    tdeeAdaptiveKcal: integer("tdee_adaptive_kcal"),
+    tdeeCalcAt: timestamp("tdee_calc_at", { withTimezone: true }),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index("member_goals_member_idx").on(t.memberId)]
@@ -2926,4 +2931,122 @@ export const cardioSessions = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index("cardio_sessions_member_date_idx").on(t.memberId, t.date)]
+);
+
+export const wellnessLogs = pgTable(
+  "wellness_logs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    memberId: uuid("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    date: date("date").notNull(),
+    sleepHours: numeric("sleep_hours", { precision: 4, scale: 1 }),
+    sleepQuality: integer("sleep_quality"),
+    stress: integer("stress"),
+    mood: integer("mood"),
+    cravings: integer("cravings"),
+    soreness: integer("soreness"),
+    hrvMs: integer("hrv_ms"),
+    plankSec: integer("plank_sec"),
+    notes: text("notes"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex("wellness_logs_member_date_uq").on(t.memberId, t.date),
+    index("wellness_logs_member_date_idx").on(t.memberId, t.date),
+  ]
+);
+
+export const injuries = pgTable(
+  "injuries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    memberId: uuid("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    area: text("area").notNull(),
+    description: text("description"),
+    painLevel: integer("pain_level").notNull().default(4),
+    /** active | recovering | recovered */
+    status: text("status").notNull().default("active"),
+    startedOn: date("started_on").notNull(),
+    expectedWeeks: integer("expected_weeks").notNull().default(4),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("injuries_member_status_idx").on(t.memberId, t.status)]
+);
+
+export const bodyScans = pgTable(
+  "body_scans",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    memberId: uuid("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    date: date("date").notNull(),
+    frontUrl: text("front_url"),
+    sideUrl: text("side_url"),
+    bfLow: numeric("bf_low", { precision: 4, scale: 1 }),
+    bfHigh: numeric("bf_high", { precision: 4, scale: 1 }),
+    confidence: text("confidence"),
+    summary: text("summary"),
+    details: jsonb("details"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("body_scans_member_date_idx").on(t.memberId, t.date)]
+);
+
+export const healthReports = pgTable(
+  "health_reports",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    memberId: uuid("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    reportDate: date("report_date"),
+    fileUrl: text("file_url"),
+    markers: jsonb("markers"),
+    summary: text("summary"),
+    flagged: boolean("flagged").notNull().default(false),
+    flagReason: text("flag_reason"),
+    /** new | reviewed */
+    status: text("status").notNull().default("new"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("health_reports_member_created_idx").on(t.memberId, t.createdAt)]
+);
+
+export const thaliCorrections = pgTable(
+  "thali_corrections",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    memberId: uuid("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    description: text("description"),
+    predicted: jsonb("predicted"),
+    corrected: jsonb("corrected"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("thali_corrections_member_created_idx").on(t.memberId, t.createdAt)]
+);
+
+export const wearableConnections = pgTable(
+  "wearable_connections",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    memberId: uuid("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    provider: text("provider").notNull(),
+    status: text("status").notNull().default("connected"),
+    deviceName: text("device_name"),
+    lastSyncAt: timestamp("last_sync_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex("wearable_connections_member_provider_uq").on(t.memberId, t.provider)]
 );

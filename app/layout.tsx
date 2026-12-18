@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import "./globals.css";
 import SmoothScroll from "@/components/layout/SmoothScroll";
+import AmbientGlow from "@/components/layout/AmbientGlow";
 import ThemeProvider from "@/components/providers/ThemeProvider";
 import AnimatedToast from "@/components/os/AnimatedToast";
 import { fontClassNames } from "./fonts";
@@ -159,11 +160,7 @@ export default async function RootLayout({
     >
       <body className="min-h-screen bg-background text-foreground font-sans antialiased">
         <ThemeProvider>
-          <div className="ambient-glow">
-            <div className="ambient-glow-orb ambient-glow-orb-1" />
-            <div className="ambient-glow-orb ambient-glow-orb-2" />
-            <div className="ambient-glow-orb ambient-glow-orb-3" />
-          </div>
+          <AmbientGlow />
           <script
             type="application/ld+json"
             dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}

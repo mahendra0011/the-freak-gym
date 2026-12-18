@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import Lenis from "lenis";
 import {
   AlertTriangle,
   BarChart3,
@@ -152,28 +151,9 @@ export default function OwnerShell({
 
   const mainRef = useRef<HTMLElement>(null);
   const mainContentRef = useRef<HTMLDivElement>(null);
-
-  // Dedicated Lenis smooth scroll for the independent desktop <main> pane
-  useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    if (!window.matchMedia("(min-width: 1024px)").matches) return;
-    const wrapper = mainRef.current;
-    const content = mainContentRef.current;
-    if (!wrapper || !content) return;
-
-    const lenis = new Lenis({
-      wrapper,
-      content,
-      lerp: 0.08,
-      smoothWheel: true,
-      wheelMultiplier: 0.9,
-      overscroll: false,
-      autoRaf: true,
-    });
-    return () => {
-      lenis.destroy();
-    };
-  }, []);
+  // NOTE: the <main> pane uses native scrolling on purpose. A dedicated Lenis
+  // instance here ran a second smooth-scroll loop on top of the root one and
+  // made wheel scrolling in the dashboard feel sluggish.
 
   useEffect(() => {
     if (mainRef.current) mainRef.current.scrollTop = 0;

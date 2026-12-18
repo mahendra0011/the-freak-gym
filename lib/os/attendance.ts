@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { and, desc, eq, gte, lte, sql } from "drizzle-orm";
 import { withTenant } from "@/lib/db/client";
 import { attendance, batches, members, users } from "@/lib/db/schema";
@@ -163,15 +164,16 @@ export async function attendanceSummary(gymId: string) {
   return withTenant(gymId, async (tx) => {
     const start = startOfTodayIST();
 
-    const [todayRow] = await tx
-      .select({ c: sql<number>`count(*)::int` })
-      .from(attendance)
-      .where(gte(attendance.checkIn, start));
-
-    const [insideRow] = await tx
-      .select({ c: sql<number>`count(*)::int` })
-      .from(attendance)
-      .where(and(gte(attendance.checkIn, start), sql`${attendance.checkOut} is null`));
+    const [[todayRow], [insideRow]] = await Promise.all([
+      tx
+        .select({ c: sql<number>`count(*)::int` })
+        .from(attendance)
+        .where(gte(attendance.checkIn, start)),
+      tx
+        .select({ c: sql<number>`count(*)::int` })
+        .from(attendance)
+        .where(and(gte(attendance.checkIn, start), sql`${attendance.checkOut} is null`)),
+    ]);
 
     return { today: todayRow?.c ?? 0, inside: insideRow?.c ?? 0 };
   });
@@ -194,7 +196,7 @@ export async function listMemberOptions(gymId: string): Promise<MemberOption[]> 
   });
 }
 
-export async function listAbsentMembers(
+export const listAbsentMembers = cache(async function listAbsentMembers(
   gymId: string,
   minDays = 7
 ): Promise<AbsentRow[]> {
@@ -218,7 +220,7 @@ export async function listAbsentMembers(
 
     return rows.filter((r) => r.daysSince === null || r.daysSince >= minDays);
   });
-}
+});
 
 export type AttendanceMethod = "qr" | "face" | "fingerprint" | "manual" | "geo" | "card" | "pin" | "gateqr";
 

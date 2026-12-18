@@ -176,6 +176,13 @@
       "when": 1798377600000,
       "tag": "0024_community_and_cardio",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798464000000,
+      "tag": "0025_wellness_engine",
+      "breakpoints": true
     }
   ]
 }

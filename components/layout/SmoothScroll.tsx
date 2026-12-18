@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { usePathname } from "next/navigation";
 import Lenis from "lenis";
 import { gsap, ScrollTrigger } from "@/lib/gsap";
 import { scrollState } from "@/lib/scrollState";
@@ -11,13 +12,31 @@ declare global {
   }
 }
 
+/**
+ * Marketing-site only. The owner OS and member app are dense, scrollable
+ * workspaces (tables, forms, sidebars) — hijacking their wheel with Lenis
+ * and running a permanent GSAP ticker + ScrollTrigger measurement loop made
+ * them feel laggy/hung. They use native scrolling instead.
+ */
+const APP_PREFIXES = ["/owner", "/member", "/auth", "/join"];
+
 export default function SmoothScroll({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const pathname = usePathname();
+  const isApp = APP_PREFIXES.some(
+    (p) => pathname === p || pathname.startsWith(`${p}/`)
+  );
+
   useEffect(() => {
+    if (isApp) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      return;
+    }
+    // Touch devices: native momentum scrolling is smoother than syncTouch.
+    if (window.matchMedia("(pointer: coarse)").matches) {
       return;
     }
 
@@ -80,25 +99,35 @@ export default function SmoothScroll({
     let refreshTimer: ReturnType<typeof setTimeout> | undefined;
     const refresh = () => {
       clearTimeout(refreshTimer);
-      refreshTimer = setTimeout(() => ScrollTrigger.refresh(), 150);
+      refreshTimer = setTimeout(() => ScrollTrigger.refresh(), 200);
+    };
+
+    // Only refresh on real viewport resizes — observing <body> fired refresh
+    // on every height change caused by tabs, menus, or streamed content.
+    let lastWidth = window.innerWidth;
+    const onResize = () => {
+      if (Math.abs(window.innerWidth - lastWidth) < 2) return;
+      lastWidth = window.innerWidth;
+      refresh();
     };
 
     window.addEventListener("load", refresh);
-    const resizeObserver = new ResizeObserver(refresh);
-    resizeObserver.observe(document.body);
+    window.addEventListener("resize", onResize);
 
     ScrollTrigger.refresh();
 
     return () => {
       document.removeEventListener("click", onAnchorClick);
       window.removeEventListener("load", refresh);
-      resizeObserver.disconnect();
+      window.removeEventListener("resize", onResize);
       clearTimeout(refreshTimer);
+      clearTimeout(scrollEndTimer);
+      scrollState.isScrolling = false;
       gsap.ticker.remove(tick);
       lenis.destroy();
       delete window.__lenis;
     };
-  }, []);
+  }, [isApp]);
 
   return <>{children}</>;
 }

@@ -79,10 +79,7 @@ function pct(part: number, total: number) {
 export default async function MemberDashboardPage() {
   const user = await requireUser();
   const today = todayIST();
-  const crowd =
-    user.gymId && isDbConfigured()
-      ? await attendanceSummary(user.gymId).catch(() => ({ today: 0, inside: 0 }))
-      : { today: 0, inside: 0 };
+  let crowd = { today: 0, inside: 0 };
 
   let demo = true;
   let status = "active";
@@ -108,12 +105,17 @@ export default async function MemberDashboardPage() {
     demo = false;
     joinedOn = today;
     try {
-      const memberId = await getMemberIdByUserId(user.gymId, user.id);
+      // Parallel fetch — member id lookup, home summary and gym crowd count at
+      // once; then member + coaching together (fewer serial DB round-trips).
+      const [memberId, home, crowdData] = await Promise.all([
+        getMemberIdByUserId(user.gymId, user.id).catch(() => null),
+        getMemberHome(user.id).catch(() => null),
+        attendanceSummary(user.gymId).catch(() => ({ today: 0, inside: 0 })),
+      ]);
+      crowd = crowdData;
       if (memberId) {
-        // Parallel fetch — member + home + coaching at once (faster APK load).
-        const [member, home, coachingData] = await Promise.all([
+        const [member, coachingData] = await Promise.all([
           getMember(user.gymId, memberId).catch(() => null),
-          getMemberHome(user.id).catch(() => null),
           getCoaching(user.gymId, memberId).catch(() => null),
         ]);
         coaching = coachingData;

@@ -4,19 +4,34 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
+const SEEN_KEY = "freak:welcome_shown";
+/** Hard cap so a stalled/blocked video can never leave a black screen up. */
+const MAX_VISIBLE_MS = 12000;
+
+/**
+ * Intro video overlay. Shown once per device (localStorage) — previously it
+ * replayed on every new session/tab and could sit on a black screen while the
+ * 3 MB video buffered, which read as "app hang".
+ */
 export default function WelcomeSplash() {
   const [show, setShow] = useState(false);
 
   useEffect(() => {
     try {
-      if (!sessionStorage.getItem("freak:welcome_shown")) {
-        sessionStorage.setItem("freak:welcome_shown", "1");
+      if (!localStorage.getItem(SEEN_KEY)) {
+        localStorage.setItem(SEEN_KEY, "1");
         setShow(true);
       }
     } catch {
       // ignore storage errors
     }
   }, []);
+
+  useEffect(() => {
+    if (!show) return;
+    const timer = window.setTimeout(() => setShow(false), MAX_VISIBLE_MS);
+    return () => window.clearTimeout(timer);
+  }, [show]);
 
   if (!show || typeof document === "undefined") return null;
 
@@ -27,7 +42,9 @@ export default function WelcomeSplash() {
         autoPlay
         muted
         playsInline
+        preload="auto"
         onEnded={() => setShow(false)}
+        onError={() => setShow(false)}
         className="h-full w-full object-contain"
       />
       <button

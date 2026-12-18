@@ -57,7 +57,14 @@ export async function withTenant<T>(
   if (!database) throw new Error("DB_NOT_CONFIGURED");
 
   return database.transaction(async (tx) => {
-    await tx.execute(sql`select set_config('app.gym_id', ${gymId}, true)`);
+    // Queue the tenant context write without awaiting it separately.
+    // postgres.js pipelines all queued statements on the connection in order,
+    // so set_config travels in the same network round-trip as the caller's
+    // first query/queries instead of costing an extra ~290ms round-trip.
+    const tenantConfig = tx.execute(sql`select set_config('app.gym_id', ${gymId}, true)`);
+    // Never leave an unhandled rejection; a failure aborts the transaction and
+    // surfaces through the caller's own queries.
+    Promise.resolve(tenantConfig).catch(() => {});
     return fn(tx as unknown as Db);
   });
 }

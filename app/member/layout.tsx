@@ -16,9 +16,11 @@ export default async function MemberLayout({
   children: React.ReactNode;
 }) {
   const user = await requireUser();
-  const unread = isDbConfigured() ? await unreadNotificationCount(user.id).catch(() => 0) : 0;
-  const gymSettings =
-    user.gymId && isDbConfigured() ? await getGymSettings(user.gymId).catch(() => null) : null;
+  const dbReady = isDbConfigured();
+  const [unread, gymSettings] = await Promise.all([
+    dbReady ? unreadNotificationCount(user.id).catch(() => 0) : Promise.resolve(0),
+    user.gymId && dbReady ? getGymSettings(user.gymId).catch(() => null) : Promise.resolve(null),
+  ]);
 
   return (
     <MemberChrome
@@ -29,7 +31,7 @@ export default async function MemberLayout({
       gymLogo={gymSettings?.logoUrl || "/images/logo-thumb.webp"}
     >
       <WelcomeSplash />
-      <AutoRefresh intervalMs={30000} />
+      <AutoRefresh intervalMs={120000} />
       {children}
     </MemberChrome>
   );

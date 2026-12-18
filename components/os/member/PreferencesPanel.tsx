@@ -7,6 +7,7 @@ import {
   requestAccountDeletionAction,
   updatePreferencesAction,
 } from "@/app/actions/preferences";
+import { MEMBER_LANGUAGES, type MemberLang } from "@/lib/os/i18n";
 import PushToggle from "@/components/os/member/PushToggle";
 
 export default function PreferencesPanel({
@@ -14,11 +15,11 @@ export default function PreferencesPanel({
   initialLanguage,
 }: {
   initialWeightUnit: "kg" | "lb";
-  initialLanguage: "en" | "hi" | "hinglish" | "pa" | "mr" | "gu" | "ta";
+  initialLanguage: MemberLang;
 }) {
   const router = useRouter();
   const [weightUnit, setWeightUnit] = useState<"kg" | "lb">(initialWeightUnit);
-  const [language, setLanguage] = useState<"en" | "hi" | "hinglish" | "pa" | "mr" | "gu" | "ta">(initialLanguage);
+  const [language, setLanguage] = useState<MemberLang>(initialLanguage);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -73,21 +74,22 @@ export default function PreferencesPanel({
           <select
             value={language}
             onChange={(e) => {
-              setLanguage(e.target.value as "en" | "hi" | "hinglish" | "pa" | "mr" | "gu" | "ta");
+              setLanguage(e.target.value as MemberLang);
               setSaved(false);
             }}
             className={selectCls}
           >
-            <option value="en">English</option>
-            <option value="hinglish">Hinglish</option>
-            <option value="pa">ਪੰਜਾਬੀ (Punjabi)</option>
-            <option value="mr">मराठी (Marathi)</option>
-            <option value="gu">ગુજરાતી (Gujarati)</option>
-            <option value="ta">தமிழ் (Tamil)</option>
-            <option value="hi">हिन्दी (Hindi)</option>
+            {MEMBER_LANGUAGES.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.label}
+              </option>
+            ))}
           </select>
         </label>
       </div>
+      <p className="text-[11px] text-os-muted">
+        AI Coach replies in English or Hindi only. Other app screens use your chosen language where available.
+      </p>
 
       <div className="flex items-center gap-3">
         <button
@@ -99,7 +101,7 @@ export default function PreferencesPanel({
           {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
           Save
         </button>
-        {saved && <span className="text-[11px] text-os-success">Saved ✓</span>}
+        {saved && <span className="text-[11px] text-os-success">Saved</span>}
         {error && <span className="text-[11px] text-os-danger">{error}</span>}
       </div>
 

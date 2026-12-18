@@ -45,41 +45,83 @@ export async function getMemberHome(userId: string): Promise<MemberHome | null> 
   if (!member) return null;
 
   const today = todayIST();
-
-  const [sub] = await db
-    .select({
-      start: subscriptions.start,
-      end: subscriptions.end,
-      planName: membershipPlans.name,
-    })
-    .from(subscriptions)
-    .leftJoin(membershipPlans, eq(membershipPlans.id, subscriptions.planId))
-    .where(
-      and(
-        eq(subscriptions.memberId, member.id),
-        eq(subscriptions.status, "active")
-      )
-    )
-    .orderBy(desc(subscriptions.end))
-    .limit(1);
-
   const monthStart = new Date(`${today.slice(0, 7)}-01T00:00:00+05:30`);
-  const [visitsRow] = await db
-    .select({ c: sql<number>`count(*)::int` })
-    .from(attendance)
-    .where(
-      and(
-        eq(attendance.memberId, member.id),
-        gte(attendance.checkIn, monthStart)
-      )
-    );
+  const { foodLogs, workoutSets, workoutSessions } = await import("@/lib/db/schema");
 
-  const recent = await db
-    .select({ checkIn: attendance.checkIn })
-    .from(attendance)
-    .where(eq(attendance.memberId, member.id))
-    .orderBy(desc(attendance.checkIn))
-    .limit(90);
+  // Independent reads run in parallel — previously 10 sequential round-trips
+  // (~3s on a remote DB) blocked the member dashboard.
+  const [
+    [sub],
+    [visitsRow],
+    recent,
+    openInvoices,
+    [ptRow],
+    [foodCountRow],
+    [setCountRow],
+    [attCountRow],
+  ] = await Promise.all([
+    db
+      .select({
+        start: subscriptions.start,
+        end: subscriptions.end,
+        planName: membershipPlans.name,
+      })
+      .from(subscriptions)
+      .leftJoin(membershipPlans, eq(membershipPlans.id, subscriptions.planId))
+      .where(
+        and(
+          eq(subscriptions.memberId, member.id),
+          eq(subscriptions.status, "active")
+        )
+      )
+      .orderBy(desc(subscriptions.end))
+      .limit(1),
+    db
+      .select({ c: sql<number>`count(*)::int` })
+      .from(attendance)
+      .where(
+        and(
+          eq(attendance.memberId, member.id),
+          gte(attendance.checkIn, monthStart)
+        )
+      ),
+    db
+      .select({ checkIn: attendance.checkIn })
+      .from(attendance)
+      .where(eq(attendance.memberId, member.id))
+      .orderBy(desc(attendance.checkIn))
+      .limit(90),
+    // Dues: fetch open invoices + their payments separately (the fancy
+    // coalesce/subquery version failed through drizzle on some drivers).
+    db
+      .select({ id: invoices.id, total: invoices.total })
+      .from(invoices)
+      .where(
+        and(
+          eq(invoices.memberId, member.id),
+          sql`${invoices.status} in ('issued','partially_paid')`
+        )
+      ),
+    db
+      .select({
+        bal: sql<number>`coalesce(sum(${ptPacks.sessionsTotal} - ${ptPacks.sessionsUsed}), 0)::int`,
+      })
+      .from(ptPacks)
+      .where(eq(ptPacks.memberId, member.id)),
+    db
+      .select({ c: sql<number>`count(*)::int` })
+      .from(foodLogs)
+      .where(eq(foodLogs.memberId, member.id)),
+    db
+      .select({ c: sql<number>`count(*)::int` })
+      .from(workoutSets)
+      .innerJoin(workoutSessions, eq(workoutSessions.id, workoutSets.sessionId))
+      .where(eq(workoutSessions.memberId, member.id)),
+    db
+      .select({ c: sql<number>`count(*)::int` })
+      .from(attendance)
+      .where(eq(attendance.memberId, member.id)),
+  ]);
 
   const allDates = Array.from(
     new Set(
@@ -105,17 +147,6 @@ export async function getMemberHome(userId: string): Promise<MemberHome | null> 
     }
   }
 
-  // Dues: fetch open invoices + their payments separately (the fancy
-  // coalesce/subquery version failed through drizzle on some drivers).
-  const openInvoices = await db
-    .select({ id: invoices.id, total: invoices.total })
-    .from(invoices)
-    .where(
-      and(
-        eq(invoices.memberId, member.id),
-        sql`${invoices.status} in ('issued','partially_paid')`
-      )
-    );
   let duesPending = 0;
   if (openInvoices.length > 0) {
     const { payments } = await import("@/lib/db/schema");
@@ -140,28 +171,6 @@ export async function getMemberHome(userId: string): Promise<MemberHome | null> 
     );
   }
   const duesCount = openInvoices.length;
-
-  const [ptRow] = await db
-    .select({
-      bal: sql<number>`coalesce(sum(${ptPacks.sessionsTotal} - ${ptPacks.sessionsUsed}), 0)::int`,
-    })
-    .from(ptPacks)
-    .where(eq(ptPacks.memberId, member.id));
-
-  const { foodLogs, workoutSets, workoutSessions } = await import("@/lib/db/schema");
-  const [foodCountRow] = await db
-    .select({ c: sql<number>`count(*)::int` })
-    .from(foodLogs)
-    .where(eq(foodLogs.memberId, member.id));
-  const [setCountRow] = await db
-    .select({ c: sql<number>`count(*)::int` })
-    .from(workoutSets)
-    .innerJoin(workoutSessions, eq(workoutSessions.id, workoutSets.sessionId))
-    .where(eq(workoutSessions.memberId, member.id));
-  const [attCountRow] = await db
-    .select({ c: sql<number>`count(*)::int` })
-    .from(attendance)
-    .where(eq(attendance.memberId, member.id));
 
   const xp =
     (attCountRow?.c ?? 0) * 10 + (foodCountRow?.c ?? 0) * 5 + (setCountRow?.c ?? 0) * 10;

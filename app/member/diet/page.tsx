@@ -11,6 +11,8 @@ import JoinGymCard from "@/components/os/member/JoinGymCard";
 import WaterTracker from "@/components/os/member/WaterTracker";
 import RequestPlanButton from "@/components/os/member/RequestPlanButton";
 import SwapMealButton from "@/components/os/member/SwapMealButton";
+import ThaliScanner from "@/components/os/member/ThaliScanner";
+import { getDietSyncView } from "@/lib/os/dietSync";
 
 export const metadata: Metadata = { title: "Diet" };
 
@@ -46,9 +48,10 @@ export default async function MemberDietPage() {
     );
   }
 
-  const [coaching, plan] = await Promise.all([
+  const [coaching, plan, sync] = await Promise.all([
     getCoaching(user.gymId, memberId),
     getActiveDietPlan(user.gymId, memberId),
+    getDietSyncView(user.gymId, memberId).catch(() => null),
   ]);
   const grocery = plan
     ? await getMemberGroceryList(user.gymId, memberId, plan.id).catch(() => [])
@@ -76,9 +79,9 @@ export default async function MemberDietPage() {
             Today&apos;s diet plan
           </h1>
           <p className="mt-1 text-[12px] text-white/70">
-            {coaching.goal?.goal ? `Goal: ${coaching.goal.goal.replace(/_/g, " ")} · ` : ""}
+            {coaching.goal?.goal ? `Goal: ${coaching.goal.goal.replace(/_/g, " ")} | ` : ""}
             {coaching.goal?.dietType ?? "veg"}
-            {coaching.goal?.allergies ? ` · allergies: ${coaching.goal.allergies}` : ""}
+            {coaching.goal?.allergies ? ` | allergies: ${coaching.goal.allergies}` : ""}
           </p>
         </div>
       </div>
@@ -89,7 +92,7 @@ export default async function MemberDietPage() {
             <Flame className="h-3.5 w-3.5 text-os-warning" /> Calories
           </div>
           <p className="mt-2 text-[22px] font-semibold text-os-text tabular-nums">
-            {coaching.todayKcal} <span className="text-[12px] font-normal text-os-muted">/ {kcalTarget || "—"} kcal</span>
+            {coaching.todayKcal} <span className="text-[12px] font-normal text-os-muted">/ {kcalTarget || "-"} kcal</span>
           </p>
           <p className="mt-1 text-[11px] text-os-muted">{remaining} kcal remaining</p>
         </div>
@@ -98,7 +101,7 @@ export default async function MemberDietPage() {
             <Apple className="h-3.5 w-3.5 text-os-accent" /> Protein
           </div>
           <p className="mt-2 text-[22px] font-semibold text-os-text tabular-nums">
-            {Math.round(coaching.todayProtein)} <span className="text-[12px] font-normal text-os-muted">/ {proteinTarget || "—"} g</span>
+            {Math.round(coaching.todayProtein)} <span className="text-[12px] font-normal text-os-muted">/ {proteinTarget || "-"} g</span>
           </p>
         </div>
         <div className="rounded-2xl border border-os-line bg-os-surface p-4">
@@ -107,10 +110,69 @@ export default async function MemberDietPage() {
           </div>
           <p className="mt-2 text-[22px] font-semibold text-os-text tabular-nums">{coaching.todayMeals.length}</p>
           <Link href="/member/onboarding" className="mt-1 inline-block text-[11px] font-semibold text-os-accent hover:underline">
-            Update goals →
+            Update goals
           </Link>
         </div>
       </div>
+
+      {sync && sync.hasBaseTarget && (
+        <section className="rounded-2xl border border-os-accent/30 bg-os-accent/5 p-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-os-accent">Gym-synced diet</p>
+            <span className="rounded-full border border-os-line bg-os-surface px-2 py-0.5 text-[10px] font-semibold text-os-secondary">
+              {sync.adjustment.dayLabel}
+            </span>
+            {sync.fastingLabel && (
+              <span className="rounded-full border border-os-warning/40 bg-os-warning/10 px-2 py-0.5 text-[10px] font-semibold text-os-warning">
+                {sync.fastingLabel} fasting mode
+              </span>
+            )}
+            <Link href="/member/wellness?tab=fasting" className="ml-auto text-[11px] font-semibold text-os-accent hover:underline">
+              Fasting planner
+            </Link>
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="rounded-xl border border-os-line bg-os-surface p-2.5">
+              <p className="text-[9px] uppercase tracking-wider text-os-muted">Calories today</p>
+              <p className="text-[16px] font-semibold tabular-nums text-os-text">
+                {sync.final.calories}
+                {sync.adjustment.deltaKcal !== 0 && (
+                  <span className={sync.adjustment.deltaKcal > 0 ? "ml-1 text-[10px] font-normal text-os-success" : "ml-1 text-[10px] font-normal text-os-warning"}>
+                    {sync.adjustment.deltaKcal > 0 ? "+" : ""}
+                    {sync.adjustment.deltaKcal}
+                  </span>
+                )}
+              </p>
+            </div>
+            <div className="rounded-xl border border-os-line bg-os-surface p-2.5">
+              <p className="text-[9px] uppercase tracking-wider text-os-muted">Protein</p>
+              <p className="text-[16px] font-semibold tabular-nums text-os-text">{sync.final.proteinG} g</p>
+            </div>
+            <div className="rounded-xl border border-os-line bg-os-surface p-2.5">
+              <p className="text-[9px] uppercase tracking-wider text-os-muted">Carbs</p>
+              <p className="text-[16px] font-semibold tabular-nums text-os-text">
+                {sync.final.carbsG} g
+                {sync.adjustment.deltaCarbs !== 0 && (
+                  <span className="ml-1 text-[10px] font-normal text-os-accent">
+                    {sync.adjustment.deltaCarbs > 0 ? "+" : ""}
+                    {sync.adjustment.deltaCarbs}
+                  </span>
+                )}
+              </p>
+            </div>
+            <div className="rounded-xl border border-os-line bg-os-surface p-2.5">
+              <p className="text-[9px] uppercase tracking-wider text-os-muted">Fat</p>
+              <p className="text-[16px] font-semibold tabular-nums text-os-text">{sync.final.fatG} g</p>
+            </div>
+          </div>
+          <p className="mt-2 text-[11px] leading-relaxed text-os-secondary">{sync.adjustment.note}</p>
+          {sync.fastingLabel && sync.fastingNote && <p className="mt-1 text-[11px] leading-relaxed text-os-accent">{sync.fastingMode ? sync.fastingLabel : ""}: {sync.fastingNote}</p>}
+          <p className="mt-1 text-[10.5px] text-os-muted">
+            Base target {sync.adjustment.base.calories} kcal is adjusted automatically from what you trained or logged today
+            {sync.workoutTitle ? " (" + sync.workoutTitle + ")" : ""}. Leg day gets the biggest carb top-up; rest days trim carbs.
+          </p>
+        </section>
+      )}
 
       <div className="grid gap-3 sm:grid-cols-2">
         <section className="rounded-2xl border border-os-line bg-os-surface p-4">
@@ -129,7 +191,7 @@ export default async function MemberDietPage() {
           ) : (
             <>
               <p className="mt-1.5 text-[11.5px] text-os-muted">
-                {grocery.length} items for the week · est. ₹{groceryTotal}
+                {grocery.length} items for the week | est. Rs.{groceryTotal}
               </p>
               <details className="mt-2 rounded-xl border border-os-line bg-os-raised px-3 py-2">
                 <summary className="cursor-pointer text-[11.5px] font-semibold text-os-accent">
@@ -140,7 +202,7 @@ export default async function MemberDietPage() {
                     <li key={g.foodName} className="flex items-center justify-between gap-2 py-1.5 text-[11.5px]">
                       <span className="text-os-secondary">{g.foodName}</span>
                       <span className="whitespace-nowrap tabular-nums text-os-muted">
-                        {g.qty} {g.unit} · ₹{g.cost}
+                        {g.qty} {g.unit} | Rs.{g.cost}
                       </span>
                     </li>
                   ))}
@@ -152,6 +214,11 @@ export default async function MemberDietPage() {
       </div>
 
       <section className="rounded-2xl border border-os-line bg-os-surface p-4">
+        <h2 className="text-[13px] font-semibold text-os-text">Photo-to-calories thali scanner</h2>
+        <p className="mt-0.5 mb-3 text-[11px] text-os-muted">Snap your plate, check the portions, confirm - the scanner learns your corrections.</p>
+        <div className="mb-4 border-b border-os-line pb-4">
+          <ThaliScanner />
+        </div>
         <h2 className="text-[13px] font-semibold text-os-text">Food log</h2>
         <p className="mt-0.5 mb-3 text-[11px] text-os-muted">Search and add the food you ate.</p>
         <FoodLogPanel />
@@ -162,7 +229,7 @@ export default async function MemberDietPage() {
                 <span className="text-os-secondary">{m.label}</span>
                 <span className="flex items-center gap-2">
                   <span className="tabular-nums text-os-text">
-                    {m.kcal} kcal · {Math.round(Number(m.protein))} g
+                    {m.kcal} kcal | {Math.round(Number(m.protein))} g
                   </span>
                   <DeleteFoodButton logId={m.id} />
                 </span>
@@ -180,7 +247,7 @@ export default async function MemberDietPage() {
           <div className="px-5 py-8 text-center">
             <p className="text-[12.5px] font-semibold text-os-text">No approved plan yet</p>
             <p className="mx-auto mt-1 max-w-sm text-[11.5px] leading-relaxed text-os-muted">
-              Your trainer will create and approve a plan. Until then, track with the food log — or ask for a fresh draft now.
+              Your trainer will create and approve a plan. Until then, track with the food log - or ask for a fresh draft now.
             </p>
             <RequestPlanButton />
           </div>
@@ -205,7 +272,7 @@ export default async function MemberDietPage() {
                         <span className="text-os-secondary">
                           {m.foodName} <span className="text-os-muted">× {Number(m.qty)}</span>
                           <span className="block text-[10px] text-os-muted">
-                            {m.kcal} kcal · {Math.round(Number(m.protein))} g protein
+                            {m.kcal} kcal | {Math.round(Number(m.protein))} g protein
                           </span>
                         </span>
                         {day.dayIndex === todayIdx && m.id && <SwapMealButton mealId={m.id} />}

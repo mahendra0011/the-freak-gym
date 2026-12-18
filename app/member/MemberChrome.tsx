@@ -40,6 +40,7 @@ const NAV = [
   { href: "/member/diet", labelKey: "diet", icon: Apple },
   { href: "/member/workout", labelKey: "workout", icon: Dumbbell },
   { href: "/member/progress", labelKey: "progress", icon: TrendingUp },
+  { href: "/member/wellness", labelKey: "wellness", icon: Activity },
   { href: "/member/classes", labelKey: "classes", icon: CalendarDays },
   { href: "/member/challenges", labelKey: "challenges", icon: Trophy },
   { href: "/member/community", labelKey: "community", icon: Users },
@@ -228,7 +229,7 @@ export default function MemberChrome({
         <div className="mt-6 rounded-2xl border border-os-line bg-gradient-to-br from-os-accent-soft to-transparent p-4">
           <p className="text-[12px] font-semibold text-os-text">Show QR at the gate</p>
           <p className="mt-1 text-[11px] leading-relaxed text-os-muted">
-            Scan your QR on the Check-in page to enter — attendance is marked automatically.
+            Scan your QR on the Check-in page to enter - attendance is marked automatically.
           </p>
           <Link
             href="/member/qr"

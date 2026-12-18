@@ -6,6 +6,7 @@ import { getReports } from "@/lib/os/reports";
 import { getRetentionStats } from "@/lib/os/insights";
 import { formatINR } from "@/lib/os/format";
 import CopilotChat from "@/components/os/owner/CopilotChat";
+import OwnerBriefPanel from "@/components/os/owner/OwnerBriefPanel";
 import { ModuleHeader, StatGrid } from "@/components/os/owner/OwnerModule";
 
 export const metadata: Metadata = { title: "AI Copilot" };
@@ -13,7 +14,6 @@ export const metadata: Metadata = { title: "AI Copilot" };
 export default async function CopilotPage() {
   const user = await requireStaff();
   const perms = await currentPermissions(user);
-  // Copilot API khud reports.revenue maangta is - page also wahi respect kare.
   const canRevenue = hasPermission({ role: user.role, perms }, "reports.revenue");
   const configured = Boolean(process.env.GEMINI_API_KEY);
   let stats: { label: string; value: string | number; hint?: string }[] = [];
@@ -28,7 +28,7 @@ export default async function CopilotPage() {
           ]
         : []),
       { label: "Active members", value: reports.activeMembers, hint: `${reports.newJoinsMonth} new this month` },
-      { label: "Retention", value: retention.retentionRate != null ? `${retention.retentionRate}%` : "—" },
+      { label: "Retention", value: retention.retentionRate != null ? `${retention.retentionRate}%` : "-" },
     ];
   }
 
@@ -36,7 +36,7 @@ export default async function CopilotPage() {
     <div className="mx-auto max-w-4xl space-y-4">
       <ModuleHeader
         title="AI Copilot"
-        desc="Ask about your gym's live numbers — collection, dues, churn and growth. The AI only receives server-side aggregate data."
+        desc="Ask about your gym's live numbers - collection, dues, churn and growth. The AI only receives server-side aggregate data."
       />
       {stats.length > 0 && <StatGrid items={stats} />}
       {!canRevenue ? (
@@ -50,6 +50,7 @@ export default async function CopilotPage() {
       ) : (
         <CopilotChat />
       )}
+      <OwnerBriefPanel />
     </div>
   );
 }

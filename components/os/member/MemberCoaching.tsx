@@ -464,8 +464,13 @@ export default function MemberCoaching({
                 <Label htmlFor="pref-lang">Language</Label>
                 <select id="pref-lang" value={language} onChange={(e) => setLanguage(e.target.value)} className={SELECT_CLASS}>
                   <option value="en">English</option>
-                  <option value="hi">Hindi</option>
-                  <option value="hinglish">Hinglish</option>
+                  <option value="hi">हिंदी (Hindi)</option>
+                  <option value="mr">मराठी (Marathi)</option>
+                  <option value="gu">ગુજરાતી (Gujarati)</option>
+                  <option value="ta">தமிழ் (Tamil)</option>
+                  <option value="te">తెలుగు (Telugu)</option>
+                  <option value="bn">বাংলা (Bengali)</option>
+                  <option value="pa">ਪੰਜਾਬੀ (Punjabi)</option>
                 </select>
               </div>
             </div>
@@ -476,8 +481,7 @@ export default function MemberCoaching({
               disabled={pending}
               onClick={() =>
                 run(
-                  () => updateMemberPrefsAction({ weightUnit: weightUnit as "kg" | "lbs", language }),
-                  "Preferences save ✓"
+                  () => updateMemberPrefsAction({ weightUnit: weightUnit as "kg" | "lbs", language }), "Preferences saved"
                 )
               }
             >

@@ -4,12 +4,24 @@ import {
   attendance,
   challengeParticipants,
   challenges,
+  healthSamples,
   members,
   users,
+  wellnessLogs,
   workoutSets,
   workoutSessions,
 } from "@/lib/db/schema";
 import { todayIST } from "./membership";
+import { monthlyChallengeTemplates } from "./gamification";
+
+export type ChallengeMetric = "visits" | "prs" | "steps" | "plank";
+
+export function metricLabel(metric: string): string {
+  if (metric === "steps") return "Steps";
+  if (metric === "plank") return "Plank (sec)";
+  if (metric === "prs") return "PRs";
+  return "Visits";
+}
 
 export class ChallengeError extends Error {}
 
@@ -17,7 +29,7 @@ export type ChallengeRow = {
   id: string;
   title: string;
   description: string | null;
-  metric: "visits" | "prs";
+  metric: ChallengeMetric;
   startsOn: string;
   endsOn: string;
   status: "upcoming" | "live" | "ended";
@@ -43,7 +55,7 @@ function statusOf(startsOn: string, endsOn: string): ChallengeRow["status"] {
 export async function createChallenge(
   gymId: string,
   createdBy: string,
-  input: { title: string; description?: string; metric: "visits" | "prs"; startsOn: string; endsOn: string }
+  input: { title: string; description?: string; metric: ChallengeMetric; startsOn: string; endsOn: string }
 ): Promise<{ id: string }> {
   if (input.endsOn < input.startsOn) throw new Error("End date must be after start date");
   return withTenant(gymId, async (tx) => {
@@ -77,7 +89,7 @@ async function metricCounts(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   tx: any,
   gymId: string,
-  metric: "visits" | "prs",
+  metric: ChallengeMetric,
   startsOn: string,
   endsOn: string
 ): Promise<Map<string, number>> {
@@ -97,6 +109,42 @@ async function metricCounts(
       )
       .groupBy(attendance.memberId)) as { memberId: string; c: number }[];
     return new Map(rows.map((r) => [r.memberId, Number(r.c)]));
+  }
+  if (metric === "steps" || metric === "plank") {
+    if (metric === "steps") {
+      const rows = (await tx
+        .select({
+          memberId: healthSamples.memberId,
+          total: sql<number>`coalesce(sum(${healthSamples.steps}), 0)::int`,
+        })
+        .from(healthSamples)
+        .innerJoin(members, eq(members.id, healthSamples.memberId))
+        .where(
+          and(
+            eq(members.gymId, gymId),
+            gte(healthSamples.date, startsOn),
+            lte(healthSamples.date, endsOn)
+          )
+        )
+        .groupBy(healthSamples.memberId)) as { memberId: string; total: number }[];
+      return new Map(rows.map((r) => [r.memberId, Number(r.total)]));
+    }
+    const rows = (await tx
+      .select({
+        memberId: wellnessLogs.memberId,
+        total: sql<number>`coalesce(sum(${wellnessLogs.plankSec}), 0)::int`,
+      })
+      .from(wellnessLogs)
+      .innerJoin(members, eq(members.id, wellnessLogs.memberId))
+      .where(
+        and(
+          eq(members.gymId, gymId),
+          gte(wellnessLogs.date, startsOn),
+          lte(wellnessLogs.date, endsOn)
+        )
+      )
+      .groupBy(wellnessLogs.memberId)) as { memberId: string; total: number }[];
+    return new Map(rows.map((r) => [r.memberId, Number(r.total)]));
   }
   const rows = (await tx
     .select({ memberId: workoutSessions.memberId, c: sql<number>`count(*)::int` })
@@ -154,7 +202,7 @@ export async function listChallenges(gymId: string): Promise<ChallengeRow[]> {
     const out: ChallengeRow[] = [];
     for (const c of rows) {
       const joined = await participantIds(tx, c.id);
-      const counts = await metricCounts(tx, gymId, c.metric as "visits" | "prs", c.startsOn, c.endsOn);
+      const counts = await metricCounts(tx, gymId, c.metric as ChallengeMetric, c.startsOn, c.endsOn);
       let leaderName: string | null = null;
       let leaderValue = 0;
       if (joined.length > 0) {
@@ -171,7 +219,7 @@ export async function listChallenges(gymId: string): Promise<ChallengeRow[]> {
         id: c.id,
         title: c.title,
         description: c.description,
-        metric: c.metric as "visits" | "prs",
+        metric: c.metric as ChallengeMetric,
         startsOn: c.startsOn,
         endsOn: c.endsOn,
         status: statusOf(c.startsOn, c.endsOn),
@@ -199,7 +247,7 @@ export async function getChallengeLeaders(
     if (!c) return [];
     const joined = await participantIds(tx, c.id);
     if (joined.length === 0) return [];
-    const counts = await metricCounts(tx, gymId, c.metric as "visits" | "prs", c.startsOn, c.endsOn);
+    const counts = await metricCounts(tx, gymId, c.metric as ChallengeMetric, c.startsOn, c.endsOn);
     const names = await namesById(tx, joined);
     return joined
       .map((id) => ({
@@ -274,4 +322,36 @@ export async function leaveChallenge(gymId: string, memberId: string, challengeI
         )
       );
   });
+}
+
+/**
+ * Create the monthly gym challenges (Plank-off + 10K Steps) for the current
+ * month if they do not exist yet. Idempotent and safe to call on page load.
+ */
+export async function ensureMonthlyChallenges(gymId: string): Promise<void> {
+  const today = todayIST();
+  const templates = monthlyChallengeTemplates(today);
+  try {
+    await withTenant(gymId, async (tx) => {
+      for (const t of templates) {
+        const [existing] = await tx
+          .select({ id: challenges.id })
+          .from(challenges)
+          .where(and(eq(challenges.gymId, gymId), eq(challenges.title, t.title)))
+          .limit(1);
+        if (existing) continue;
+        await tx.insert(challenges).values({
+          gymId,
+          title: t.title,
+          description: t.description,
+          metric: t.metric,
+          startsOn: t.startsOn,
+          endsOn: t.endsOn,
+          createdBy: null,
+        });
+      }
+    });
+  } catch {
+    // best effort - the page still renders existing challenges
+  }
 }

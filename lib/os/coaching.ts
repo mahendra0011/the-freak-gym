@@ -1485,9 +1485,114 @@ export async function applyAdaptiveTdee(
         validFrom: todayIST(),
       })
       .where(eq(nutritionTargets.memberId, memberId));
+    await tx
+      .update(memberGoals)
+      .set({ tdeeAdaptiveKcal: calories, tdeeCalcAt: new Date(), updatedAt: new Date() })
+      .where(eq(memberGoals.memberId, memberId));
   });
 
   return { calories, maintenance };
+}
+
+export type AdaptiveEngineResult = {
+  checked: boolean;
+  changed: boolean;
+  calories: number | null;
+  maintenance: number | null;
+  reason: string;
+  calcAt: string | null;
+  nextReviewOn: string | null;
+};
+
+/**
+ * Adaptive TDEE engine: every 14 days it re-estimates maintenance from the
+ * weight trend + logged intake and, when the plan is clearly off, updates the
+ * target by at most one safe step. Called when the member opens Progress.
+ */
+export async function autoRecalculateAdaptiveTdee(gymId: string, memberId: string): Promise<AdaptiveEngineResult> {
+  const { getTdeeEngineState } = await import("./wellness");
+  const { addDaysISO } = await import("./wellnessDates");
+  const state = await getTdeeEngineState(gymId, memberId);
+  const today = todayIST();
+  const due = !state.calcAt || !state.nextReviewOn || state.nextReviewOn <= today;
+  if (!due) {
+    return {
+      checked: false,
+      changed: false,
+      calories: state.adaptiveKcal,
+      maintenance: null,
+      reason: "Next automatic review is due soon.",
+      calcAt: state.calcAt ? state.calcAt.toISOString() : null,
+      nextReviewOn: state.nextReviewOn,
+    };
+  }
+  const view = await getAdaptiveTdee(gymId, memberId);
+  const calcAt = new Date();
+  const nextReviewOn = addDaysISO(today, 14);
+  if (view.result.status !== "ok" || view.result.recommendedKcal == null || view.result.maintenanceKcal == null) {
+    await withTenant(gymId, async (tx) => {
+      await tx
+        .update(memberGoals)
+        .set({ tdeeCalcAt: calcAt, updatedAt: calcAt })
+        .where(eq(memberGoals.memberId, memberId));
+    });
+    return {
+      checked: true,
+      changed: false,
+      calories: view.currentTarget,
+      maintenance: null,
+      reason: view.result.reason || "Not enough data yet for an automatic adjustment.",
+      calcAt: calcAt.toISOString(),
+      nextReviewOn,
+    };
+  }
+  const recommended = view.result.recommendedKcal;
+  const maintenance = view.result.maintenanceKcal;
+  if (view.currentTarget === recommended) {
+    await withTenant(gymId, async (tx) => {
+      await tx
+        .update(memberGoals)
+        .set({ tdeeAdaptiveKcal: recommended, tdeeCalcAt: calcAt, updatedAt: calcAt })
+        .where(eq(memberGoals.memberId, memberId));
+    });
+    return {
+      checked: true,
+      changed: false,
+      calories: recommended,
+      maintenance,
+      reason: "Your target already matches your estimated maintenance - no change needed.",
+      calcAt: calcAt.toISOString(),
+      nextReviewOn,
+    };
+  }
+  await withTenant(gymId, async (tx) => {
+    const [target] = await tx
+      .select()
+      .from(nutritionTargets)
+      .where(eq(nutritionTargets.memberId, memberId))
+      .limit(1);
+    if (!target) return;
+    const proteinG = target.proteinG;
+    const fatG = Math.round((recommended * 0.25) / 9);
+    const carbsG = Math.max(0, Math.round((recommended - proteinG * 4 - fatG * 9) / 4));
+    await tx
+      .update(nutritionTargets)
+      .set({ calories: recommended, tdee: maintenance, proteinG, carbsG, fatG, method: "adaptive", validFrom: today })
+      .where(eq(nutritionTargets.memberId, memberId));
+    await tx
+      .update(memberGoals)
+      .set({ tdeeAdaptiveKcal: recommended, tdeeCalcAt: calcAt, updatedAt: calcAt })
+      .where(eq(memberGoals.memberId, memberId));
+  });
+  return {
+    checked: true,
+    changed: true,
+    calories: recommended,
+    maintenance,
+    reason: view.result.reason,
+    calcAt: calcAt.toISOString(),
+    nextReviewOn,
+  };
 }
 /* ------------------------------------------------------------------ */
 /* Member app extras: hydration, swaps, grocery, custom logs, photos  */

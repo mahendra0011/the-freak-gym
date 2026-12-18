@@ -3,15 +3,21 @@ import { requirePermission } from "@/lib/auth/session";
 import { isDbConfigured } from "@/lib/db/client";
 import { listDietPlans, listMemberCoaching } from "@/lib/os/coaching";
 import DietPlansBoard from "@/components/os/owner/DietPlansBoard";
+import HealthReviewQueue from "@/components/os/owner/HealthReviewQueue";
+import { listFlaggedHealthReports } from "@/lib/os/wellness";
 import { ModuleHeader, StatGrid } from "@/components/os/owner/OwnerModule";
 
 export const metadata: Metadata = { title: "Diet Plans" };
 
 export default async function DietPage() {
   const user = await requirePermission("training.assign");
-  const [members, plans] = user.gymId && isDbConfigured()
-    ? await Promise.all([listMemberCoaching(user.gymId), listDietPlans(user.gymId)])
-    : [[], []];
+  const [members, plans, flaggedReports] = user.gymId && isDbConfigured()
+    ? await Promise.all([
+        listMemberCoaching(user.gymId),
+        listDietPlans(user.gymId),
+        listFlaggedHealthReports(user.gymId, 20).catch(() => []),
+      ])
+    : [[], [], []];
 
   const approved = plans.filter((p) => p.status === "approved").length;
   const drafts = plans.filter((p) => p.status === "draft").length;
@@ -28,8 +34,10 @@ export default async function DietPage() {
           { label: "Approved plans", value: approved, hint: "Visible to members" },
           { label: "Draft plans", value: drafts, hint: "Waiting for approval" },
           { label: "Allergy flags", value: members.filter((m) => m.allergies).length, hint: "Hard-blocked in generator" },
+          { label: "Reports to review", value: flaggedReports.filter((r) => r.status !== "reviewed").length, hint: "Flagged health reports" },
         ]}
       />
+      <HealthReviewQueue reports={flaggedReports} />
       <DietPlansBoard members={members} plans={plans} />
     </div>
   );

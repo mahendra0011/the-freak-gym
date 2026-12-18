@@ -3,11 +3,13 @@ import { currentPermissions, requirePermission } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { isDbConfigured } from "@/lib/db/client";
 import { listDietPlans } from "@/lib/os/coaching";
-import { listJoinRequests } from "@/lib/os/members";
+import { listJoinRequests, listRecentApprovals } from "@/lib/os/members";
 import PageHeader from "@/components/os/PageHeader";
 import ApprovalsBoard from "@/components/os/owner/ApprovalsBoard";
 import JoinRequestsBoard from "@/components/os/owner/JoinRequestsBoard";
 import GymQrCard from "@/components/os/owner/GymQrCard";
+import RecentApprovalsCard from "@/components/os/owner/RecentApprovalsCard";
+import ApprovalsTabs from "@/components/os/owner/ApprovalsTabs";
 
 export const metadata: Metadata = { title: "Approvals" };
 
@@ -20,6 +22,7 @@ export default async function ApprovalsPage() {
 
   let pending = [] as Awaited<ReturnType<typeof listDietPlans>>;
   let joinRequests: Awaited<ReturnType<typeof listJoinRequests>> = [];
+  let recentApprovals: Awaited<ReturnType<typeof listRecentApprovals>> = [];
   if (user.gymId && isDbConfigured()) {
     try {
       const plans = await listDietPlans(user.gymId);
@@ -29,6 +32,9 @@ export default async function ApprovalsPage() {
     }
     joinRequests = canSeeJoins
       ? await listJoinRequests(user.gymId).catch(() => [])
+      : [];
+    recentApprovals = canSeeJoins
+      ? await listRecentApprovals(user.gymId).catch(() => [])
       : [];
   }
 
@@ -40,8 +46,17 @@ export default async function ApprovalsPage() {
         subtitle="Approve new member joins and AI-generated diet plans. Diet plans go live for the member instantly after approval."
       />
       {canSeeJoins && <GymQrCard />}
-      {canSeeJoins && <JoinRequestsBoard requests={joinRequests} />}
-      <ApprovalsBoard plans={pending} />
+      <ApprovalsTabs
+        pendingCount={(canSeeJoins ? joinRequests.length : 0) + pending.length}
+        recentCount={recentApprovals.length}
+        pendingContent={
+          <div className="space-y-5">
+            {canSeeJoins && <JoinRequestsBoard requests={joinRequests} />}
+            <ApprovalsBoard plans={pending} />
+          </div>
+        }
+        recentContent={<RecentApprovalsCard items={recentApprovals} />}
+      />
     </div>
   );
 }

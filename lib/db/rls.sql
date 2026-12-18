@@ -431,3 +431,19 @@ drop policy if exists cardio_sessions_tenant on cardio_sessions;
 create policy cardio_sessions_tenant on cardio_sessions
   using (exists (select 1 from members m where m.id = cardio_sessions.member_id and m.gym_id = app_gym_id()))
   with check (exists (select 1 from members m where m.id = cardio_sessions.member_id and m.gym_id = app_gym_id()));
+-- Member app: wellness engine (migration 0025) ----------------------------
+do $$
+declare t text;
+begin
+  foreach t in array array[
+    'wellness_logs', 'injuries', 'body_scans', 'health_reports',
+    'thali_corrections', 'wearable_connections'
+  ] loop
+    execute format('alter table %I enable row level security', t);
+    execute format('drop policy if exists %I on %I', t || '_tenant', t);
+    execute format(
+      'create policy %I on %I using (exists (select 1 from members m where m.id = %I.member_id and m.gym_id = app_gym_id())) with check (exists (select 1 from members m where m.id = %I.member_id and m.gym_id = app_gym_id()))',
+      t || '_tenant', t, t, t
+    );
+  end loop;
+end $$;

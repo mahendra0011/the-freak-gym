@@ -13,7 +13,7 @@ type Result = { ok: boolean; error?: string };
 
 const prefsSchema = z.object({
   weightUnit: z.enum(["kg", "lb"]),
-  language: z.enum(["en", "hi", "hinglish", "pa", "mr", "gu", "ta"]),
+  language: z.enum(["en", "hi", "pa", "mr", "gu", "ta", "te", "bn"]),
 });
 
 /** Save member preferences (units + language) on the user row. */

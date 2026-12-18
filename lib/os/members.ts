@@ -1,4 +1,5 @@
 import { randomInt } from "node:crypto";
+import { cache } from "react";
 import { and, asc, count, desc, eq, isNull, sql } from "drizzle-orm";
 import { withTenant, type Db } from "@/lib/db/client";
 import {
@@ -50,7 +51,9 @@ export type MemberListRow = {
   updatedAt?: string | null;
 };
 
-export async function listMembers(
+// React cache(): dedupes identical reads within one server render (e.g. the
+// owner layout's attention engine and the dashboard page both load members).
+export const listMembers = cache(async function listMembers(
   gymId: string,
   opts?: { includeDeleted?: boolean }
 ): Promise<MemberListRow[]> {
@@ -116,7 +119,7 @@ export async function listMembers(
       isDeleted: Boolean(r.isDeleted),
     }));
   });
-}
+});
 
 export async function listPlans(gymId: string) {
   return withTenant(gymId, async (tx) => {
@@ -659,6 +662,50 @@ export async function listJoinRequests(gymId: string): Promise<JoinRequestRow[]>
         medicalNotes: (r.medicalFlagsJson as Record<string, string> | null)?.conditions ?? null,
         dob: r.dob ? String(r.dob).slice(0, 10) : null,
         gender: r.gender ?? null,
+      };
+    });
+  });
+}
+
+export type RecentApprovalRow = {
+  memberId: string;
+  name: string;
+  phone: string | null;
+  memberCode: string;
+  planName: string | null;
+  paidAmount: string | null;
+  approvedAt: string;
+};
+
+/** Recently approved / activated members with approval date & time. */
+export async function listRecentApprovals(gymId: string, limit = 50): Promise<RecentApprovalRow[]> {
+  return withTenant(gymId, async (tx) => {
+    const rows = await tx
+      .select({
+        memberId: members.id,
+        name: users.name,
+        phone: users.phone,
+        memberCode: members.memberCode,
+        customFieldsJson: members.customFieldsJson,
+        updatedAt: members.updatedAt,
+      })
+      .from(members)
+      .innerJoin(users, eq(users.id, members.userId))
+      .where(
+        sql`${members.status} = 'active' and ${members.deletedAt} is null`
+      )
+      .orderBy(desc(members.updatedAt))
+      .limit(limit);
+    return rows.map((r) => {
+      const cf = (r.customFieldsJson as Record<string, string> | null) ?? {};
+      return {
+        memberId: r.memberId,
+        name: r.name ?? "Member",
+        phone: r.phone,
+        memberCode: r.memberCode,
+        planName: cf.joinPlanName || null,
+        paidAmount: cf.paidAmount || null,
+        approvedAt: r.updatedAt.toISOString(),
       };
     });
   });

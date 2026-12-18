@@ -55,10 +55,21 @@ export async function listLeads(gymId: string): Promise<LeadRow[]> {
 
 export async function leadSummary(gymId: string): Promise<LeadSummary> {
   return withTenant(gymId, async (tx) => {
-    const rows = await tx
-      .select({ stage: leads.stage, c: sql<number>`count(*)::int` })
-      .from(leads)
-      .groupBy(leads.stage);
+    const [rows, [followUpRow]] = await Promise.all([
+      tx
+        .select({ stage: leads.stage, c: sql<number>`count(*)::int` })
+        .from(leads)
+        .groupBy(leads.stage),
+      tx
+        .select({ c: sql<number>`count(*)::int` })
+        .from(leads)
+        .where(
+          and(
+            lte(leads.followUpDate, todayIST()),
+            sql`${leads.stage} not in ('joined', 'lost')`
+          )
+        ),
+    ]);
 
     const byStage: Record<string, number> = {};
     let total = 0;
@@ -66,16 +77,6 @@ export async function leadSummary(gymId: string): Promise<LeadSummary> {
       byStage[r.stage] = r.c;
       total += r.c;
     }
-
-    const [followUpRow] = await tx
-      .select({ c: sql<number>`count(*)::int` })
-      .from(leads)
-      .where(
-        and(
-          lte(leads.followUpDate, todayIST()),
-          sql`${leads.stage} not in ('joined', 'lost')`
-        )
-      );
 
     return { byStage, followUps: followUpRow?.c ?? 0, total };
   });

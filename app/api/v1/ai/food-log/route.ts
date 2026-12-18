@@ -133,7 +133,34 @@ export async function POST(req: Request) {
     );
   }
 
-  const parts: Record<string, unknown>[] = [{ text: SYSTEM_PROMPT }];
+  // Personalised learning: feed the member's recent thali corrections back as
+  // few-shot examples so portions get closer to how they actually eat.
+  let learnedBlock = "";
+  if (image && user.gymId) {
+    try {
+      const { isDbConfigured } = await import("@/lib/db/client");
+      const { getMemberIdByUserId } = await import("@/lib/os/members");
+      const { recentThaliCorrections } = await import("@/lib/os/wellness");
+      if (isDbConfigured()) {
+        const memberId = await getMemberIdByUserId(user.gymId, user.id);
+        if (memberId) {
+          const corrections = await recentThaliCorrections(user.gymId, memberId, 5);
+          if (corrections.length > 0) {
+            const lines = corrections.map((c) => {
+              const pred = c.predicted.map((i) => `${i.name} x${i.qty} (${i.kcal} kcal)`).join(", ") || "nothing";
+              const corr = c.corrected.map((i) => `${i.name} x${i.qty} (${i.kcal} kcal, ${i.protein} g protein)`).join(", ");
+              return `- AI guessed [${pred}] but the member corrected it to [${corr}].`;
+            });
+            learnedBlock = `\n\nLearned corrections from this member (match these portion habits when similar foods appear; if a correction says the member's usual portion is smaller, use the smaller amount):\n${lines.join("\n")}`;
+          }
+        }
+      }
+    } catch {
+      // learning is best effort
+    }
+  }
+
+  const parts: Record<string, unknown>[] = [{ text: SYSTEM_PROMPT + learnedBlock }];
   if (image) {
     const base64 = image.includes(",") ? image.split(",").pop() ?? "" : image;
     parts.push({ inlineData: { mimeType, data: base64 } });
@@ -143,7 +170,7 @@ export async function POST(req: Request) {
   }
 
   let res: Response;
-  let model = "gemini-flash-latest";
+  let model = "gemini-3.5-flash-lite";
   try {
     const out = await fetchGemini(apiKey, {
       contents: [{ role: "user", parts }],

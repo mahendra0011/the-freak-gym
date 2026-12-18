@@ -6,6 +6,7 @@ import { isDbConfigured } from "@/lib/db/client";
 import { getMemberIdByUserId, getMember } from "@/lib/os/members";
 import { getGymSettings } from "@/lib/os/settings";
 import { formatDateIST } from "@/lib/os/format";
+import { normalizeLang } from "@/lib/os/i18n";
 import PreferencesPanel from "@/components/os/member/PreferencesPanel";
 import ProfileEditPanel from "@/components/os/member/ProfileEditPanel";
 
@@ -51,15 +52,7 @@ export default async function ProfilePage() {
 
   const units = (sessionUser.unitsJson ?? {}) as { weight?: string };
   const weightUnit: "kg" | "lb" = units.weight === "lb" ? "lb" : "kg";
-  const language: "en" | "hi" | "hinglish" | "pa" | "mr" | "gu" | "ta" =
-    sessionUser.language === "hi" ||
-    sessionUser.language === "hinglish" ||
-    sessionUser.language === "pa" ||
-    sessionUser.language === "mr" ||
-    sessionUser.language === "gu" ||
-    sessionUser.language === "ta"
-      ? sessionUser.language
-      : "en";
+  const language = normalizeLang(sessionUser.language);
 
   return (
     <div className="mx-auto max-w-2xl space-y-5">

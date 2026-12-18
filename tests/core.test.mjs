@@ -717,3 +717,202 @@ test("pickAlternatives prefers same muscle and same equipment", () => {
   // No alternatives for a muscle that has only the current exercise.
   assert.deepEqual(pickAlternatives(all, all[4], 3), []);
 });
+
+/* ------------------------------------------------------------------ */
+/* Wellness engine pure helpers                                        */
+/* ------------------------------------------------------------------ */
+import { computeRecovery, sessionLoadScore } from "../lib/os/recovery.ts";
+import { detectWorkoutKind, gymSyncTargets } from "../lib/os/gymSyncDiet.ts";
+import { FASTING_MODES, getFastingPlan, adjustFastingTargets, isFastingMode } from "../lib/os/fasting.ts";
+import { buildInjuryPlan, isExerciseContraindicated, adaptExercisesForInjury } from "../lib/os/injuryPlan.ts";
+import {
+  levelForXp,
+  computeStreak,
+  computeXp,
+  computeBadges,
+  monthRange,
+  monthlyChallengeTemplates,
+} from "../lib/os/gamification.ts";
+
+const shiftDay = (iso, delta) => {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + delta);
+  return d.toISOString().slice(0, 10);
+};
+
+test("recovery score rewards good sleep and flags overtraining", () => {
+  const good = computeRecovery({
+    sleepHours: 8,
+    sleepQuality: 5,
+    hrvMs: 70,
+    restingHr: 55,
+    soreness: 1,
+    stress: 1,
+    mood: 5,
+    hardSets48h: 0,
+  });
+  assert.equal(good.band, "green");
+  assert.ok(good.score >= 85 && good.score <= 100);
+  assert.equal(good.trainingAdvice, "heavy");
+  assert.ok(good.factors.length >= 4);
+
+  const bad = computeRecovery({
+    sleepHours: 4,
+    sleepQuality: 1,
+    hrvMs: 20,
+    restingHr: 85,
+    soreness: 5,
+    stress: 5,
+    mood: 1,
+    hardSets48h: 25,
+  });
+  assert.equal(bad.band, "red");
+  assert.ok(bad.score < 45);
+  assert.ok(["rest", "light"].includes(bad.trainingAdvice));
+
+  const empty = computeRecovery({});
+  assert.ok(empty.score >= 0 && empty.score <= 100);
+  assert.ok(empty.factors.length === 0);
+});
+
+test("session load ignores warm-up sets and scales with RPE", () => {
+  assert.equal(sessionLoadScore([]), 0);
+  assert.equal(sessionLoadScore([{ setType: "warmup", rpe: 10 }]), 0);
+  assert.equal(sessionLoadScore([{ reps: 8, rpe: 7 }]), 1);
+  assert.equal(sessionLoadScore([{ reps: 5, rpe: 8 }, { reps: 5, rpe: 9 }]), 2.7);
+  assert.equal(sessionLoadScore([{ reps: 5, rpe: null }, { reps: 5 }]), 2);
+});
+
+test("gym-synced diet detects the training kind and scales macros", () => {
+  assert.equal(detectWorkoutKind({ hasWorkout: false }), "rest");
+  assert.equal(detectWorkoutKind({ hasWorkout: false, cardioKm: 4 }), "cardio");
+  assert.equal(detectWorkoutKind({ hasWorkout: true, title: "Leg Day", muscleGroups: ["legs"] }), "legs");
+  assert.equal(detectWorkoutKind({ hasWorkout: true, title: "Push", muscleGroups: ["chest", "shoulders"] }), "push");
+  assert.equal(detectWorkoutKind({ hasWorkout: true, title: "Pull", muscleGroups: ["back", "biceps"] }), "pull");
+
+  const base = { calories: 2000, proteinG: 140, carbsG: 200, fatG: 55 };
+  const legs = gymSyncTargets(base, "legs");
+  assert.equal(legs.deltaKcal, 250);
+  assert.equal(legs.deltaCarbs, 55);
+  assert.equal(legs.targets.proteinG, 140);
+  assert.equal(legs.targets.fatG, 55);
+  assert.equal(legs.targets.calories, 2250);
+
+  const rest = gymSyncTargets(base, "rest");
+  assert.ok(rest.deltaKcal < 0);
+  assert.ok(rest.targets.calories < 2000);
+  assert.equal(rest.targets.proteinG, 140);
+
+  const unknown = gymSyncTargets(base, "unknown");
+  assert.equal(unknown.deltaKcal, 0);
+  assert.deepEqual(unknown.targets, base);
+});
+
+test("fasting planner modes and safe calorie floor", () => {
+  assert.equal(getFastingPlan("none"), null);
+  assert.equal(getFastingPlan(null), null);
+  assert.ok(isFastingMode("navratri"));
+  assert.ok(isFastingMode("ramzan"));
+  assert.equal(isFastingMode("keto"), false);
+  for (const p of FASTING_MODES) {
+    assert.ok(p.label.length > 2);
+    assert.ok(p.mealIdeas.length >= 2);
+    assert.ok(p.allowed.length >= 2 && p.avoid.length >= 2);
+    assert.ok(p.medicalNote.length > 10);
+  }
+  const base = { calories: 2000, proteinG: 140 };
+  assert.equal(adjustFastingTargets(base, "navratri").calories, 1850);
+  assert.equal(adjustFastingTargets(base, "ekadashi").calories, 1300);
+  assert.equal(adjustFastingTargets(base, "ramzan").calories, 2000);
+  assert.equal(adjustFastingTargets(base, "karva_chauth").calories, 1700);
+  // Never below the 1200 kcal floor.
+  assert.equal(adjustFastingTargets({ calories: 1200, proteinG: 90 }, "ekadashi").calories, 1200);
+  assert.equal(adjustFastingTargets({ calories: 1300, proteinG: 90 }, "navratri").calories, 1200);
+});
+
+test("injury mode builds a phased plan and swaps contraindicated exercises", () => {
+  const plan = buildInjuryPlan("knee", 4, 4);
+  assert.equal(plan.area, "knee");
+  assert.equal(plan.areaLabel, "Knee");
+  assert.equal(plan.schedule.length,4);
+  assert.ok(plan.physio.length >= 3);
+  assert.ok(plan.redFlags.length >= 4);
+  assert.ok(plan.avoidExercises.some((e) => /squat/i.test(e)));
+  assert.ok(isExerciseContraindicated("Barbell Back Squat", plan));
+  assert.equal(isExerciseContraindicated("Barbell Bench Press", plan), false);
+  assert.equal(isExerciseContraindicated("Barbell Back Squat", null), false);
+
+  const list = [
+    { name: "Barbell Back Squat", musclePrimary: "legs" },
+    { name: "Barbell Bench Press", musclePrimary: "chest" },
+  ];
+  const pool = [
+    { name: "Leg Press", musclePrimary: "legs" },
+    { name: "Glute Bridge", musclePrimary: "legs" },
+  ];
+  const adapted = adaptExercisesForInjury(list, pool, plan);
+  assert.equal(adapted.allowed.length, 2);
+  assert.equal(adapted.allowed[0].name, "Glute Bridge");
+  assert.equal(adapted.allowed[1].name, "Barbell Bench Press");
+  assert.deepEqual(adapted.replaced, [{ from: "Barbell Back Squat", to: "Glute Bridge" }]);
+  // No safe alternative in the pool -> exercise is removed and reported.
+  const noAlt = adaptExercisesForInjury(list, [pool[0]], plan);
+  assert.equal(noAlt.allowed.length, 1);
+  assert.deepEqual(noAlt.replaced, [{ from: "Barbell Back Squat", to: null }]);
+  // No plan -> untouched.
+  assert.equal(adaptExercisesForInjury(list, pool, null).allowed, list);
+  // High pain plan warns to see a doctor first.
+  const severe = buildInjuryPlan("lower_back", 9, 2);
+  assert.match(severe.schedule[0].focus, /doctor|physiotherapist/i);
+});
+
+test("gamification levels, streak, XP, badges and monthly challenges", () => {
+  assert.equal(levelForXp(0).name, "Rookie");
+  assert.equal(levelForXp(499).name, "Rookie");
+  assert.equal(levelForXp(500).name, "Regular");
+  assert.equal(levelForXp(1500).name, "Beast");
+  const top = levelForXp(9999);
+  assert.equal(top.name, "Legend");
+  assert.equal(top.next, null);
+  assert.equal(top.pct, 100);
+
+  assert.equal(computeStreak([], "2026-03-10", shiftDay), 0);
+  assert.equal(computeStreak(["2026-03-08", "2026-03-09", "2026-03-10"], "2026-03-10", shiftDay), 3);
+  // Today not logged yet, but yesterday and before are: streak still counts.
+  assert.equal(computeStreak(["2026-03-08", "2026-03-09"], "2026-03-10", shiftDay), 2);
+  // Gap breaks the streak.
+  assert.equal(computeStreak(["2026-03-07", "2026-03-09", "2026-03-10"], "2026-03-10", shiftDay), 2);
+
+  const stats = {
+    attendanceDays: 10,
+    workoutDays: 8,
+    foodLogDays: 5,
+    cardioDays: 2,
+    wellnessDays: 6,
+    prCount: 3,
+    challengeJoins: 1,
+    posts: 2,
+    workingSets: 40,
+  };
+  const xp = computeXp(stats);
+  assert.equal(xp.total, xp.breakdown.reduce((a, b) => a + b.xp, 0));
+  assert.equal(xp.total, 10 * 15 + 8 * 20 + 5 * 10 + 2 * 15 + 6 * 10 + 3 * 25 + 1 * 20 + 2 * 10 + 40 * 2);
+
+  const badges = computeBadges({ ...stats, prCount: 5, cardioDays: 5, xp: xp.total, streakDays: 7, visitsThisMonth: 8, maxSteps: 10500, plankTotalSec: 320 });
+  const earned = new Set(badges.filter((b) => b.earned).map((b) => b.id));
+  for (const id of ["first_step", "first_workout", "pr_hunter", "streak_7", "visits_8", "steps_10k", "plank_5", "challenger", "cardio_5"]) {
+    assert.ok(earned.has(id), `expected badge ${id}`);
+  }
+  assert.ok(badges.some((b) => b.id === "freak" && !b.earned));
+
+  assert.deepEqual(monthRange("2026-02-15"), { start: "2026-02-01", end: "2026-02-28", label: "February 2026" });
+  assert.deepEqual(monthRange("2024-02-10").end, "2024-02-29");
+  const templates = monthlyChallengeTemplates("2026-02-15");
+  assert.equal(templates.length, 2);
+  assert.deepEqual(templates.map((t) => t.metric).sort(), ["plank", "steps"]);
+  for (const t of templates) {
+    assert.equal(t.startsOn, "2026-02-01");
+    assert.equal(t.endsOn, "2026-02-28");
+    assert.match(t.title, /February 2026/);
+  }
+});

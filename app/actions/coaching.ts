@@ -64,6 +64,8 @@ function refreshMemberViews() {
     "/member/inbox",
     "/member/workout/library",
     "/member/ai-coach",
+    "/member/wellness",
+    "/member/wearables",
   ]) {
     revalidatePath(p);
   }
@@ -587,7 +589,7 @@ export async function updateMemberPrefsAction(input: {
   const parsed = z
     .object({
       weightUnit: z.enum(["kg", "lbs", "lb"]),
-      language: z.enum(["en", "hi", "hinglish", "pa", "mr", "gu", "ta"]),
+      language: z.enum(["en", "hi", "pa", "mr", "gu", "ta", "te", "bn"]),
     })
     .safeParse(input);
   if (!parsed.success) return { ok: false, error: "Invalid preferences" };

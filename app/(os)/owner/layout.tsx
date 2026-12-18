@@ -70,7 +70,7 @@ export default async function OwnerLayout({
       unreadNotifCount={unreadNotifCount}
     >
       <WelcomeSplash />
-      <AutoRefresh intervalMs={120000} />
+      <AutoRefresh intervalMs={300000} />
       {children}
     </OwnerShell>
   );

@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { and, asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { withTenant } from "@/lib/db/client";
 import {
@@ -251,23 +252,23 @@ export async function billingSummary(gymId: string): Promise<BillingSummary> {
     const dayStart = new Date(`${today}T00:00:00+05:30`);
     const monthStart = new Date(`${today.slice(0, 7)}-01T00:00:00+05:30`);
 
-    const [todayRow] = await tx
-      .select({ v: sql<string>`coalesce(sum(${payments.amount}), 0)::text` })
-      .from(payments)
-      .where(and(gte(payments.paidAt, dayStart), eq(payments.status, "paid")));
-
-    const [monthRow] = await tx
-      .select({ v: sql<string>`coalesce(sum(${payments.amount}), 0)::text` })
-      .from(payments)
-      .where(and(gte(payments.paidAt, monthStart), eq(payments.status, "paid")));
-
-    const [duesRow] = await tx
-      .select({
-        v: sql<string>`coalesce(sum(${dues.amount}), 0)::text`,
-        c: sql<number>`count(*)::int`,
-      })
-      .from(dues)
-      .where(eq(dues.status, "pending"));
+    const [[todayRow], [monthRow], [duesRow]] = await Promise.all([
+      tx
+        .select({ v: sql<string>`coalesce(sum(${payments.amount}), 0)::text` })
+        .from(payments)
+        .where(and(gte(payments.paidAt, dayStart), eq(payments.status, "paid"))),
+      tx
+        .select({ v: sql<string>`coalesce(sum(${payments.amount}), 0)::text` })
+        .from(payments)
+        .where(and(gte(payments.paidAt, monthStart), eq(payments.status, "paid"))),
+      tx
+        .select({
+          v: sql<string>`coalesce(sum(${dues.amount}), 0)::text`,
+          c: sql<number>`count(*)::int`,
+        })
+        .from(dues)
+        .where(eq(dues.status, "pending")),
+    ]);
 
     return {
       todayCollection: Number(todayRow?.v ?? 0),
@@ -278,7 +279,7 @@ export async function billingSummary(gymId: string): Promise<BillingSummary> {
   });
 }
 
-export async function listDues(gymId: string): Promise<DueRow[]> {
+export const listDues = cache(async function listDues(gymId: string): Promise<DueRow[]> {
   return withTenant(gymId, async (tx) => {
     return tx
       .select({
@@ -300,7 +301,7 @@ export async function listDues(gymId: string): Promise<DueRow[]> {
       .where(eq(dues.status, "pending"))
       .orderBy(asc(dues.dueDate));
   });
-}
+});
 
 export async function listRecentPayments(gymId: string): Promise<PaymentRow[]> {
   return withTenant(gymId, async (tx) => {

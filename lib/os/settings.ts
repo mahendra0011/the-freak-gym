@@ -1,3 +1,4 @@
+import { unstable_cache, revalidateTag } from "next/cache";
 import { asc, eq } from "drizzle-orm";
 import { withTenant } from "@/lib/db/client";
 import { branches, gyms } from "@/lib/db/schema";
@@ -255,21 +256,33 @@ export async function getPublicHeroHeading(): Promise<string | null> {
 /** Public-site lookup (no tenant): the oldest gym's CMS sections — the same
  *  deterministic convention getPublicPlans uses, so the choice never depends
  *  on undefined row order. Single-gym deployments are unaffected. */
+export const WEBSITE_SECTIONS_TAG = "public-website-sections";
+
+// Called from the root layout on EVERY page render. Cached so each navigation
+// doesn't pay a cross-region DB round-trip before any HTML can stream.
+const getCachedPublicWebsiteSections = unstable_cache(
+  async (): Promise<Partial<WebsiteSections>> => {
+    const { getDb } = await import("@/lib/db/client");
+    const db = getDb();
+    if (!db) return {};
+    try {
+      const [gym] = await db
+        .select({ brandingJson: gyms.brandingJson })
+        .from(gyms)
+        .orderBy(asc(gyms.createdAt))
+        .limit(1);
+      const branding = (gym?.brandingJson ?? {}) as Record<string, unknown>;
+      return normalizeSections(branding.website);
+    } catch {
+      return {};
+    }
+  },
+  ["public-website-sections"],
+  { revalidate: 300, tags: [WEBSITE_SECTIONS_TAG] }
+);
+
 export async function getPublicWebsiteSections(): Promise<Partial<WebsiteSections>> {
-  const { getDb } = await import("@/lib/db/client");
-  const db = getDb();
-  if (!db) return {};
-  try {
-    const [gym] = await db
-      .select({ brandingJson: gyms.brandingJson })
-      .from(gyms)
-      .orderBy(asc(gyms.createdAt))
-      .limit(1);
-    const branding = (gym?.brandingJson ?? {}) as Record<string, unknown>;
-    return normalizeSections(branding.website);
-  } catch {
-    return {};
-  }
+  return getCachedPublicWebsiteSections();
 }
 
 export async function updateWebsiteSections(
@@ -289,4 +302,6 @@ export async function updateWebsiteSections(
     };
     await tx.update(gyms).set({ brandingJson: branding }).where(eq(gyms.id, gymId));
   });
+  // Expire immediately so the owner sees the new copy on the next page load.
+  revalidateTag(WEBSITE_SECTIONS_TAG, { expire: 0 });
 }
