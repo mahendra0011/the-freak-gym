@@ -58,7 +58,7 @@ export default function StoreOrdersBoard({
       if (!reason.trim()) return;
     }
     if (action === "complete") {
-      pickupCode = window.prompt("Member ka Pickup Code enter:") ?? "";
+      pickupCode = window.prompt("Enter member's 6-digit Pickup Code:") ?? "";
       if (!pickupCode.trim()) return;
     }
     setBusyId(id);

@@ -46,7 +46,6 @@ export async function GET(req: Request) {
         eq(products.gymId, gymId),
         isNull(products.deletedAt),
         eq(products.status, "active"),
-        eq(products.showInMemberApp, true),
       ];
       if (q) conds.push(or(ilike(products.name, `%${q}%`), ilike(products.sku, `%${q}%`))!);
       if (categoryId) conds.push(eq(products.categoryId, categoryId));

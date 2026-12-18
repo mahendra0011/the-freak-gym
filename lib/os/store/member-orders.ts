@@ -163,6 +163,10 @@ async function expireStaleTx(tx: Db, gymId: string): Promise<void> {
     .returning({ id: orders.id, memberId: orders.memberId, loyaltyPoints: orders.loyaltyPoints });
   for (const o of stale) {
     await releaseReservations(tx, gymId, o.id);
+    await tx
+      .update(orderPayments)
+      .set({ status: "rejected" })
+      .where(and(eq(orderPayments.orderId, o.id), eq(orderPayments.status, "submitted")));
     const refunded = o.loyaltyPoints > 0 ? await refundLoyalty(tx, gymId, { memberId: o.memberId, points: o.loyaltyPoints }) : 0;
     if (refunded > 0) await tx.update(orders).set({ loyaltyPoints: 0 }).where(eq(orders.id, o.id));
     await addHistory(
@@ -277,6 +281,19 @@ export async function placeMemberOrder(
           .where(and(eq(productVariants.gymId, gymId), inArray(productVariants.id, variantIds), isNull(productVariants.deletedAt)))
       : [];
     const varMap = new Map(varRows.map((v) => [v.id, v]));
+    // Variant-wale products ke liye variant mandatory - warna checkout confirm par fail hoga.
+    const allVariantRows = await tx
+      .select({ productId: productVariants.productId })
+      .from(productVariants)
+      .where(
+        and(
+          eq(productVariants.gymId, gymId),
+          inArray(productVariants.productId, productIds),
+          isNull(productVariants.deletedAt),
+          eq(productVariants.isActive, true)
+        )
+      );
+    const hasVarByProduct = new Set(allVariantRows.map((v) => v.productId));
     const reserved = await reservedByProduct(tx, gymId, productIds);
 
     const reserveMinutes = Math.min(24 * 60, Math.max(5, Number(settings.orderReserveMinutes) || 45));
@@ -305,6 +322,9 @@ export async function placeMemberOrder(
       const variant = it.variantId ? varMap.get(it.variantId) ?? null : null;
       if (it.variantId && (!variant || variant.productId !== p.id || !variant.isActive)) {
         throw new StoreError("VARIANT_NOT_FOUND", "Variant is not available", 404);
+      }
+      if (!it.variantId && hasVarByProduct.has(p.id)) {
+        throw new StoreError("VARIANT_REQUIRED", `Select a flavour/size for "${p.name}"`, 422);
       }
       const key = `${p.id}:${it.variantId ?? ""}`;
       const stockLeft = (variant ? toNum(variant.stock) : toNum(p.stock)) - (reserved.get(key) ?? 0);
@@ -676,7 +696,13 @@ export async function submitOrderProof(
     }
     await tx
       .update(orders)
-      .set({ status: "payment_submitted", paymentStatus: "submitted", amountPaid: money0(amount), updatedAt: new Date() })
+      .set({
+        status: "payment_submitted",
+        paymentStatus: "submitted",
+        amountPaid: money0(Math.max(toNum(o.amountPaid), amount)),
+        rejectionReason: null,
+        updatedAt: new Date(),
+      })
       .where(eq(orders.id, orderId));
     await addHistory(tx, gymId, orderId, "payment_submitted", null, `Proof submitted - UTR ${utr}`);
   });
@@ -695,6 +721,10 @@ export async function cancelMemberOrder(gymId: string, memberId: string, orderId
       throw new StoreError("INVALID_STATE", "Ab order cancel cannot be done - support se baat do", 409);
     }
     await releaseReservations(tx, gymId, orderId);
+    await tx
+      .update(orderPayments)
+      .set({ status: "rejected" })
+      .where(and(eq(orderPayments.orderId, orderId), eq(orderPayments.status, "submitted")));
     if (o.loyaltyPoints > 0) await refundLoyalty(tx, gymId, { memberId: o.memberId, points: o.loyaltyPoints });
     await tx
       .update(orders)

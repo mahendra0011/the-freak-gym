@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Barcode, Minus, PauseCircle, Plus, Search, ShoppingCart, Trash2, UserRound, X } from "lucide-react";
+import { Barcode, Camera, Minus, PauseCircle, Plus, Search, ShoppingCart, Trash2, UserRound, X } from "lucide-react";
 import {
   barcodeLookupAction,
   checkoutAction,
@@ -241,6 +241,73 @@ export default function PosClient({
   const [heldOpen, setHeldOpen] = useState(false);
   const [held, setHeld] = useState<HeldBillRow[]>(initialHeld);
   const [holdLabel, setHoldLabel] = useState("");
+  const [camOpen, setCamOpen] = useState(false);
+  const [camError, setCamError] = useState<string | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+
+  useEffect(() => {
+    if (!camOpen) return;
+    let cancelled = false;
+    let stream: MediaStream | null = null;
+    let rafId = 0;
+
+    (async () => {
+      setCamError(null);
+      if (!navigator.mediaDevices?.getUserMedia) {
+        setCamError("Camera access is not supported in this browser.");
+        return;
+      }
+      const BD = (window as unknown as { BarcodeDetector?: new (opts?: { formats?: string[] }) => { detect: (src: HTMLVideoElement) => Promise<{ rawValue?: string }[]> } }).BarcodeDetector;
+      if (!BD) {
+        setCamError("Camera barcode detection is supported in Chrome / Edge / Android.");
+        return;
+      }
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+        if (cancelled) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          await videoRef.current.play();
+        }
+        const detector = new BD({ formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "qr_code"] });
+        const tick = async () => {
+          if (cancelled) return;
+          if (videoRef.current && videoRef.current.readyState >= 2) {
+            try {
+              const codes = await detector.detect(videoRef.current);
+              const hit = codes.find((c) => c.rawValue)?.rawValue?.trim();
+              if (hit) {
+                setCamOpen(false);
+                setQ(hit);
+                const res = await barcodeLookupAction(hit).catch(() => null);
+                if (res && res.ok && res.data?.product) {
+                  addProduct(toCatalogItem(res.data.product, canCost));
+                  setQ("");
+                }
+                return;
+              }
+            } catch {
+              // ignore frame errors
+            }
+          }
+          rafId = requestAnimationFrame(() => void tick());
+        };
+        rafId = requestAnimationFrame(() => void tick());
+      } catch {
+        setCamError("Camera permission denied or no camera found.");
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      if (rafId) cancelAnimationFrame(rafId);
+      if (stream) stream.getTracks().forEach((t) => t.stop());
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [camOpen]);
 
   const enabledModes = useMemo(
     () => (["cash", "upi", "card", "netbanking", "cheque", "online"] as const).filter((m) => settings.payModes?.[m] !== false),
@@ -736,6 +803,9 @@ export default function PosClient({
               autoFocus
             />
           </div>
+          <Btn variant="secondary" size="md" onClick={() => setCamOpen(true)}>
+            <Camera className="h-4 w-4" /> Scan
+          </Btn>
           <Btn variant="secondary" size="md" onClick={() => void openHeld()}>
             <PauseCircle className="h-4 w-4" /> Held bills ({held.length})
           </Btn>
@@ -1271,6 +1341,30 @@ export default function PosClient({
             })}
           </ul>
         )}
+      </Modal>
+      <Modal open={camOpen} onClose={() => setCamOpen(false)} title="Scan Product Barcode">
+        <div className="space-y-3">
+          {camError ? (
+            <p className="rounded-xl border border-os-danger/30 bg-os-danger-soft px-3 py-2 text-xs text-os-danger">{camError}</p>
+          ) : (
+            <div className="overflow-hidden rounded-xl border border-os-line bg-black">
+              <video ref={videoRef} playsInline muted className="h-64 w-full object-cover" />
+            </div>
+          )}
+          <p className="text-[11px] text-os-muted">Point your camera at the product barcode — it will auto-add to the bill.</p>
+        </div>
+      </Modal>
+      <Modal open={camOpen} onClose={() => setCamOpen(false)} title="Scan Product Barcode">
+        <div className="space-y-3">
+          {camError ? (
+            <p className="rounded-xl border border-os-danger/30 bg-os-danger-soft px-3 py-2 text-xs text-os-danger">{camError}</p>
+          ) : (
+            <div className="overflow-hidden rounded-xl border border-os-line bg-black">
+              <video ref={videoRef} playsInline muted className="h-64 w-full object-cover" />
+            </div>
+          )}
+          <p className="text-[11px] text-os-muted">Point your camera at the product barcode — it will auto-add to the bill.</p>
+        </div>
       </Modal>
     </div>
   );
