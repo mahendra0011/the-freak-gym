@@ -3,6 +3,8 @@
 import { useRef, useState, useTransition } from "react";
 import { Check, Link2, Loader2, RefreshCw, Unlink, Upload } from "lucide-react";
 import { connectWearableAction, disconnectWearableAction } from "@/app/actions/wellness";
+import { parseHealthExport } from "@/lib/os/health-import";
+import { istDate } from "@/lib/os/format";
 import { cn } from "@/lib/utils";
 
 type Connection = { provider: string; status: string; deviceName: string | null; lastSyncAt: string | null };
@@ -16,99 +18,6 @@ const PROVIDERS: { id: string; label: string; source: string; note: string }[] =
   { id: "noise", label: "Noise", source: "csv", note: "Export from the NoiseFit app as CSV or JSON." },
   { id: "boat", label: "boAt", source: "csv", note: "Export from the boAt Wearables app as CSV or JSON." },
 ];
-
-type Sample = {
-  date: string;
-  source: string;
-  steps: number | null;
-  activeKcal: number | null;
-  restingHr: number | null;
-  sleepHours: number | null;
-  distanceKm: number | null;
-};
-
-function pick(obj: Record<string, unknown>, keys: string[]): unknown {
-  for (const k of Object.keys(obj)) {
-    if (keys.includes(k.toLowerCase().replace(/[^a-z]/g, ""))) return obj[k];
-  }
-  return undefined;
-}
-
-function toNum(v: unknown): number | null {
-  if (v == null || v === "") return null;
-  const n = Number(String(v).replace(/,/g, ""));
-  return Number.isFinite(n) ? n : null;
-}
-
-function toDate(v: unknown): string | null {
-  if (v == null) return null;
-  const s = String(v).trim();
-  const m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
-  if (m) return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
-  const m2 = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/);
-  if (m2) return `${m2[3]}-${m2[2].padStart(2, "0")}-${m2[1].padStart(2, "0")}`;
-  const d = new Date(s);
-  if (!Number.isNaN(d.getTime())) return d.toISOString().slice(0, 10);
-  return null;
-}
-
-/** Parse CSV (comma or semicolon) or JSON array/object export into health samples. */
-export function parseHealthExport(text: string, source: string): { samples: Sample[]; error?: string } {
-  const trimmed = text.trim();
-  if (!trimmed) return { samples: [], error: "File is empty" };
-  let rows: Record<string, unknown>[] = [];
-
-  if (trimmed.startsWith("[") || trimmed.startsWith("{")) {
-    try {
-      const parsed = JSON.parse(trimmed) as unknown;
-      const arr = Array.isArray(parsed)
-        ? parsed
-        : Array.isArray((parsed as { samples?: unknown }).samples)
-          ? ((parsed as { samples: unknown[] }).samples)
-          : Array.isArray((parsed as { data?: unknown }).data)
-            ? ((parsed as { data: unknown[] }).data)
-            : [parsed];
-      rows = arr.filter((r): r is Record<string, unknown> => Boolean(r) && typeof r === "object");
-    } catch {
-      return { samples: [], error: "JSON could not be parsed" };
-    }
-  } else {
-    const lines = trimmed.split(/\r?\n/).filter((l) => l.trim().length > 0);
-    if (lines.length < 2) return { samples: [], error: "CSV needs a header row and at least one data row" };
-    const delim = (lines[0].match(/;/g)?.length ?? 0) > (lines[0].match(/,/g)?.length ?? 0) ? ";" : ",";
-    const headers = lines[0].split(delim).map((h) => h.trim().replace(/^"|"$/g, ""));
-    for (const line of lines.slice(1)) {
-      const cells = line.split(delim).map((c) => c.trim().replace(/^"|"$/g, ""));
-      if (cells.every((c) => c === "")) continue;
-      const obj: Record<string, unknown> = {};
-      headers.forEach((h, i) => {
-        obj[h] = cells[i] ?? "";
-      });
-      rows.push(obj);
-    }
-  }
-
-  const samples: Sample[] = [];
-  for (const r of rows.slice(0, 366)) {
-    const date = toDate(pick(r, ["date", "day", "datetime", "timestamp", "startdate", "time"]));
-    if (!date) continue;
-    const s: Sample = {
-      date,
-      source,
-      steps: toNum(pick(r, ["steps", "stepcount", "totalsteps"])),
-      activeKcal: toNum(pick(r, ["activekcal", "activecalories", "calories", "caloriesburned", "kcal", "activeenergy"])),
-      restingHr: toNum(pick(r, ["restinghr", "restingheartrate", "restingheartratebpm", "hr", "heartrate"])),
-      sleepHours: toNum(pick(r, ["sleephours", "sleep", "sleeptime", "sleepduration", "hourslept"])),
-      distanceKm: toNum(pick(r, ["distancekm", "distance", "km", "distanceinkm"])),
-    };
-    if (s.steps == null && s.activeKcal == null && s.restingHr == null && s.sleepHours == null && s.distanceKm == null) continue;
-    samples.push(s);
-  }
-  if (samples.length === 0) {
-    return { samples: [], error: "No rows with a date and steps/sleep/HR were found. Check the column names." };
-  }
-  return { samples };
-}
 
 export default function WearableProviders({ connections }: { connections: Connection[] }) {
   const fileRef = useRef<HTMLInputElement>(null);
@@ -236,7 +145,7 @@ export default function WearableProviders({ connections }: { connections: Connec
               {isConnected && (
                 <p className="mt-1 text-[10px] text-os-muted">
                   {conn?.deviceName ? `${conn.deviceName} - ` : ""}
-                  {conn?.lastSyncAt ? `Last sync ${conn.lastSyncAt.slice(0, 10)}` : "Not synced yet"}
+                  {conn?.lastSyncAt ? `Last sync ${istDate(conn.lastSyncAt)}` : "Not synced yet"}
                 </p>
               )}
             </div>

@@ -20,7 +20,7 @@ import { getMemberIdByUserId, getMember } from "@/lib/os/members";
 import { getMemberHome } from "@/lib/os/memberView";
 import { attendanceSummary } from "@/lib/os/attendance";
 import { getCoaching, type CoachingView } from "@/lib/os/coaching";
-import { formatINR, formatDateIST, formatTimeIST } from "@/lib/os/format";
+import { formatINR, formatDateIST, formatTimeIST, istDate } from "@/lib/os/format";
 import { todayIST } from "@/lib/os/membership";
 import { cn } from "@/lib/utils";
 import OneTapCheckInButton from "@/components/os/member/OneTapCheckInButton";
@@ -449,7 +449,7 @@ export default async function MemberDashboardPage() {
                 <li key={i} className="flex items-center justify-between py-1.5 text-[12px]">
                   <span className="inline-flex items-center gap-1.5 text-os-secondary">
                     <CalendarClock className="h-3.5 w-3.5 text-os-muted" />
-                    {formatDateIST(v.slice(0, 10))}
+                    {formatDateIST(istDate(v))}
                   </span>
                   <span className="tabular-nums text-os-muted">{formatTimeIST(v)}</span>
                 </li>

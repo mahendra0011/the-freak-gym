@@ -121,7 +121,7 @@ export default function ProgressPhotosPanel({ photos }: { photos: ProgressPhotoV
         {error && <span className="text-[11px] text-os-danger">{error}</span>}
       </div>
 
-      {list.length > 0 ? (
+      {normalized.length > 0 ? (
         <div className="space-y-3">
           <div className="flex flex-wrap gap-1.5">
             {(["front", "back", "side"] as const).map((k) => (
@@ -140,55 +140,62 @@ export default function ProgressPhotosPanel({ photos }: { photos: ProgressPhotoV
             ))}
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="overflow-hidden rounded-xl border border-os-line bg-os-raised">
-              <div className="flex items-center justify-between px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-os-muted">
-                <span>Before</span>
-                <span className="tabular-nums">{before?.date}</span>
-              </div>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={before.url} alt={`${compareKind} before`} className="h-56 w-full object-cover" />
-            </div>
-            {after ? (
+          {list.length === 0 || !before ? (
+            <p className="rounded-xl border border-dashed border-os-line px-4 py-6 text-center text-[11.5px] text-os-muted">
+              No {compareKind} photos yet. Upload one above with {compareKind} selected - the before/after
+              comparison unlocks once that side has two photos.
+            </p>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2">
               <div className="overflow-hidden rounded-xl border border-os-line bg-os-raised">
                 <div className="flex items-center justify-between px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-os-muted">
-                  <span>Latest</span>
-                  <span className="tabular-nums">{after.date}</span>
+                  <span>Before</span>
+                  <span className="tabular-nums">{before?.date}</span>
                 </div>
-                <div className="relative h-56 w-full overflow-hidden">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={before.url} alt={`${compareKind} before`} className="absolute inset-0 h-full w-full object-cover" />
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={after.url}
-                    alt={`${compareKind} latest`}
-                    className="absolute inset-0 h-full w-full object-cover"
-                    style={{ clipPath: `inset(0 0 0 ${split}%)` }}
-                  />
-                  <div
-                    className="pointer-events-none absolute inset-y-0 w-0.5 bg-white/80"
-                    style={{ left: `${split}%` }}
-                  />
-                </div>
-                <div className="px-3 py-2">
-                  <input
-                    type="range"
-                    min={5}
-                    max={95}
-                    value={split}
-                    onChange={(e) => setSplit(Number(e.target.value))}
-                    aria-label="Drag to compare before and after"
-                    className="w-full accent-[var(--os-accent,#38bdf8)]"
-                  />
-                  <p className="mt-1 text-[9.5px] text-os-muted">Drag to compare before (left) and latest (right).</p>
-                </div>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={before.url} alt={`${compareKind} before`} className="h-56 w-full object-cover" />
               </div>
-            ) : (
-              <div className="flex h-full min-h-[220px] items-center justify-center rounded-xl border border-dashed border-os-line px-4 text-center text-[11.5px] text-os-muted">
-                Upload another {compareKind} photo on a later date to unlock the before/after comparison.
-              </div>
-            )}
-          </div>
+              {after ? (
+                <div className="overflow-hidden rounded-xl border border-os-line bg-os-raised">
+                  <div className="flex items-center justify-between px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-os-muted">
+                    <span>Latest</span>
+                    <span className="tabular-nums">{after.date}</span>
+                  </div>
+                  <div className="relative h-56 w-full overflow-hidden">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={before.url} alt={`${compareKind} before`} className="absolute inset-0 h-full w-full object-cover" />
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={after.url}
+                      alt={`${compareKind} latest`}
+                      className="absolute inset-0 h-full w-full object-cover"
+                      style={{ clipPath: `inset(0 0 0 ${split}%)` }}
+                    />
+                    <div
+                      className="pointer-events-none absolute inset-y-0 w-0.5 bg-white/80"
+                      style={{ left: `${split}%` }}
+                    />
+                  </div>
+                  <div className="px-3 py-2">
+                    <input
+                      type="range"
+                      min={5}
+                      max={95}
+                      value={split}
+                      onChange={(e) => setSplit(Number(e.target.value))}
+                      aria-label="Drag to compare before and after"
+                      className="w-full accent-[var(--os-accent,#38bdf8)]"
+                    />
+                    <p className="mt-1 text-[9.5px] text-os-muted">Drag to compare before (left) and latest (right).</p>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex h-full min-h-[220px] items-center justify-center rounded-xl border border-dashed border-os-line px-4 text-center text-[11.5px] text-os-muted">
+                  Upload another {compareKind} photo on a later date to unlock the before/after comparison.
+                </div>
+              )}
+            </div>
+          )}
         </div>
       ) : (
         <p className="text-[11.5px] text-os-muted">

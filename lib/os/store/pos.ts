@@ -403,7 +403,11 @@ export async function checkout(gymId: string, actor: StoreActor, input: Checkout
     void subtotalGross;
 
     // 5. Discount limit → manager approval
-    const effectiveDiscPct = grossValue > 0 ? ((grossValue - (totalBeforeBillDisc - billDisc)) / grossValue) * 100 : 0;
+    // Measure the actual discount given against the pre-discount gross. The
+    // old formula compared gross with the tax-inclusive line total, so with
+    // exclusive GST it under-reported (a 20% limit allowed ~32% discount).
+    const effectiveDiscPct =
+      grossValue > 0 ? ((lineDiscountTotal + billDisc) / grossValue) * 100 : 0;
     let discountApprovedBy: string | null = null;
     let discountReason: string | null = null;
     if (effectiveDiscPct > actor.discountLimit + 0.001 && actor.role !== "owner") {

@@ -253,7 +253,7 @@ export default async function OwnerDashboardPage() {
       urgentDues.slice(0, 2).forEach((d) =>
         items.push({
           name: d.memberName,
-          reason: `${formatINR(Number(d.total) - Number(d.paid))} dues · ${daysBetween(d.dueDate, today)} days overdue`,
+          reason: `${formatINR(Number(d.balance))} dues · ${daysBetween(d.dueDate, today)} days overdue`,
           action: "Call / Collect",
           tone: "red",
           href: `/owner/billing/invoices/${d.invoiceId}`,
@@ -282,7 +282,7 @@ export default async function OwnerDashboardPage() {
             name: m.name,
             plan: m.memberCode,
             till: m.planEnd!,
-            dues: due ? Math.max(0, Number(due.total) - Number(due.paid)) : 0,
+            dues: due ? Number(due.balance) : 0,
           };
         });
 
@@ -478,11 +478,11 @@ export default async function OwnerDashboardPage() {
 
       {/* Hero Control Card (5 cols) + Collection Trend (7 cols) */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="relative flex flex-col justify-between overflow-hidden rounded-2xl bg-gradient-to-br from-[#0A3BFF] via-[#0A8CFF] to-[#00C8FF] p-6 text-white shadow-[0_24px_60px_-24px_rgba(10,140,255,0.65)] ring-1 ring-white/15 lg:col-span-5">
+        <div className="relative flex flex-col justify-between overflow-hidden rounded-2xl border border-blue-200/80 bg-gradient-to-br from-[#f0f7ff] via-[#e8f2ff] to-[#ffffff] p-6 text-slate-900 shadow-sm dark:border-transparent dark:from-[#0A3BFF] dark:via-[#0A8CFF] dark:to-[#00C8FF] dark:text-white dark:shadow-[0_24px_60px_-24px_rgba(10,140,255,0.65)] dark:ring-1 dark:ring-white/15 lg:col-span-5">
           <img
             src="/images/generated/dashboard-hero.jpg"
             alt="The Freak Gym"
-            className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-25 mix-blend-overlay"
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-15 mix-blend-multiply dark:opacity-25 dark:mix-blend-overlay"
           />
           <span
             aria-hidden
@@ -503,33 +503,55 @@ export default async function OwnerDashboardPage() {
           />
           <div className="relative">
             <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold backdrop-blur-sm">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#00E676]" />
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-100/80 px-3 py-1 text-[11px] font-semibold text-blue-900 backdrop-blur-sm dark:bg-white/15 dark:text-white">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#00C853] dark:bg-[#00E676]" />
                 {insideNow} live on floor
               </span>
-              <span className="text-[11px] font-medium text-white/80">
+              <span className="text-[11px] font-medium text-slate-600 dark:text-white/90">
                 {expiringCount} renewals due
               </span>
             </div>
-            <h2 className="mt-4 text-2xl font-semibold tracking-[-0.02em]">
+            <h2 className="mt-4 text-2xl font-semibold tracking-[-0.02em] text-slate-900 dark:text-white">
               {checkinsToday} check-ins today
             </h2>
-            <p className="mt-2 text-sm text-white/85">
-              {followUps} lead follow-ups due · {trialsBooked} trial booked · {expiredCount} expired win-backs ready.
+            <p className="mt-1.5 text-sm text-slate-600 dark:text-white/90">
+              {checkinsToday === 0
+                ? "Abhi koi gym me nahi hai. Gate screen kholo ya members ko reminder bhejo."
+                : `${insideNow} members currently inside the gym.`}
             </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Link
+                href="/owner/leads"
+                className="rounded-full border border-slate-200 bg-white/80 px-2.5 py-1 text-[11px] font-medium text-slate-700 transition hover:bg-white dark:border-white/20 dark:bg-white/15 dark:text-white dark:hover:bg-white/25"
+              >
+                {followUps} follow-ups due
+              </Link>
+              <Link
+                href="/owner/members?filter=expiring"
+                className="rounded-full border border-slate-200 bg-white/80 px-2.5 py-1 text-[11px] font-medium text-slate-700 transition hover:bg-white dark:border-white/20 dark:bg-white/15 dark:text-white dark:hover:bg-white/25"
+              >
+                {expiringCount} renewals due
+              </Link>
+              <Link
+                href="/owner/retention"
+                className="rounded-full border border-slate-200 bg-white/80 px-2.5 py-1 text-[11px] font-medium text-slate-700 transition hover:bg-white dark:border-white/20 dark:bg-white/15 dark:text-white dark:hover:bg-white/25"
+              >
+                {expiredCount} win-backs ready
+              </Link>
+            </div>
           </div>
 
           <div className="relative mt-6 flex flex-wrap gap-2.5">
             <Link
               href="/owner/billing"
-              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-white px-4 text-xs font-semibold text-[#031018] shadow-sm transition hover:bg-white/90"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-os-accent px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-os-accent-strong dark:bg-white dark:text-[#031018] dark:hover:bg-white/90"
             >
               Collect payment
               <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
             <Link
               href="/owner/attendance/gate"
-              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-white/25 bg-white/15 px-4 text-xs font-semibold text-white backdrop-blur-sm transition hover:bg-white/25"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 text-xs font-semibold text-slate-800 backdrop-blur-sm transition hover:bg-slate-50 dark:border-white/25 dark:bg-white/15 dark:text-white dark:hover:bg-white/25"
             >
               <QrCode className="h-3.5 w-3.5" />
               Gate screen

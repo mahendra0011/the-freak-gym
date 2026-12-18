@@ -64,7 +64,7 @@ export async function getAttentionItems(gymId: string): Promise<AttentionItem[]>
         memberId: d.invoiceId,
         name: d.memberName,
         phone: d.phone,
-        reason: `${formatINR(Math.max(0, Number(d.total) - Number(d.paid)))} dues · ${overdue} days overdue`,
+        reason: `${formatINR(Number(d.balance))} dues · ${overdue} days overdue`,
         actionLabel: "Collect / Call",
         href: `/owner/billing/invoices/${d.invoiceId}`,
         tone: "red",

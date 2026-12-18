@@ -4,8 +4,13 @@ const nextConfig: NextConfig = {
   // Self-contained server bundle for Docker/AWS (App Runner, ECS, EC2).
   output: "standalone",
   poweredByHeader: false,
+  devIndicators: false,
   experimental: {
     optimizePackageImports: ["lucide-react"],
+    // Default is (CPU cores - 1) static-generation workers (15 on a 16-core
+    // box, ~11 in CI/Render containers) — each loads the whole app and can
+    // OOM small build machines/low-memory laptops. 4 is plenty for 190 routes.
+    cpus: Number(process.env.NEXT_BUILD_CPUS) || 4,
   },
   async headers() {
     const isProd = process.env.NODE_ENV === "production";

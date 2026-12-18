@@ -28,28 +28,50 @@ export default function ThemeToggle({ className }: { className?: string }) {
 
   const current = (mounted && theme) || "obsidian";
   const [customColor, setCustomColor] = useState("#0a8cff");
+  const [hasCustom, setHasCustom] = useState(false);
+  const [isCustomActive, setIsCustomActive] = useState(false);
 
   useEffect(() => {
     try {
       const saved = localStorage.getItem("freak-custom-accent");
+      const active = localStorage.getItem("freak-custom-theme-active") === "1";
       if (saved) {
         setCustomColor(saved);
-        document.documentElement.style.setProperty("--os-accent", saved);
-        document.documentElement.style.setProperty("--os-accent-strong", saved);
-        document.documentElement.style.setProperty("--primary", saved);
+        setHasCustom(true);
+        if (active) {
+          setIsCustomActive(true);
+          document.documentElement.style.setProperty("--os-accent", saved);
+          document.documentElement.style.setProperty("--os-accent-strong", saved);
+          document.documentElement.style.setProperty("--primary", saved);
+        }
       }
     } catch {
       // ignore
     }
   }, []);
 
+  const deactivateCustomTheme = () => {
+    setIsCustomActive(false);
+    document.documentElement.style.removeProperty("--os-accent");
+    document.documentElement.style.removeProperty("--os-accent-strong");
+    document.documentElement.style.removeProperty("--primary");
+    try {
+      localStorage.setItem("freak-custom-theme-active", "0");
+    } catch {
+      // ignore
+    }
+  };
+
   const applyCustomColor = (hex: string) => {
     setCustomColor(hex);
+    setHasCustom(true);
+    setIsCustomActive(true);
     document.documentElement.style.setProperty("--os-accent", hex);
     document.documentElement.style.setProperty("--os-accent-strong", hex);
     document.documentElement.style.setProperty("--primary", hex);
     try {
       localStorage.setItem("freak-custom-accent", hex);
+      localStorage.setItem("freak-custom-theme-active", "1");
     } catch {
       // ignore
     }
@@ -76,12 +98,13 @@ export default function ThemeToggle({ className }: { className?: string }) {
           onMouseLeave={() => setOpen(false)}
         >
           {THEMES.map((t) => {
-            const active = current === t.id;
+            const active = !isCustomActive && current === t.id;
             return (
               <button
                 key={t.id}
                 type="button"
                 onClick={() => {
+                  deactivateCustomTheme();
                   setTheme(t.id);
                   setOpen(false);
                 }}
@@ -100,6 +123,27 @@ export default function ThemeToggle({ className }: { className?: string }) {
               </button>
             );
           })}
+          {hasCustom && (
+            <button
+              type="button"
+              onClick={() => {
+                applyCustomColor(customColor);
+                setOpen(false);
+              }}
+              className={cn(
+                "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium transition",
+                isCustomActive
+                  ? "bg-os-accent-soft text-os-text font-semibold"
+                  : "text-os-secondary hover:bg-os-raised"
+              )}
+            >
+              <span
+                className="h-2.5 w-2.5 shrink-0 rounded-full"
+                style={{ backgroundColor: customColor }}
+              />
+              <span className="truncate">Custom Theme</span>
+            </button>
+          )}
           <div className="mt-1.5 flex items-center justify-between border-t border-os-line px-2 pt-2">
             <span className="text-[11px] font-medium text-os-muted">Custom Color</span>
             <input

@@ -95,6 +95,15 @@ export async function createStoreExpense(
           .update(cashBook)
           .set({ closing: (toNum(book.closing) - amount).toFixed(2) })
           .where(eq(cashBook.id, book.id));
+      } else {
+        // Same as the gym expense path: never lose a cash expense from the
+        // day's cash-book reconciliation.
+        await tx.insert(cashBook).values({
+          gymId,
+          date: today,
+          opening: "0",
+          closing: (-amount).toFixed(2),
+        });
       }
     }
     await audit(tx, gymId, actorId, "store.expense.create", "expenses", row.id, null, { category, amount });

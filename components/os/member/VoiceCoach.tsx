@@ -108,8 +108,9 @@ export default function VoiceCoach({ exercises, lang = "en" }: { exercises: Exer
       setRestLeft(null);
       restRef.current = null;
       beep();
-      const c = cues[idxRef.current];
-      if (c && activeRef.current) announce(c, "Rest over.");
+      // Rest finished: move to the next set (same as Skip rest / Next), so
+      // "Set done" never restarts the timer for the set just completed.
+      if (activeRef.current) advance("Rest over.");
       return;
     }
     const t = setTimeout(() => setRestLeft((v) => (v == null ? null : v - 1)), 1000);
@@ -132,10 +133,12 @@ export default function VoiceCoach({ exercises, lang = "en" }: { exercises: Exer
     if (cues.length === 0) return;
     setActive(true);
     setRestLeft(null);
-    const first = cues[idxRef.current] ?? cues[0];
-    setIdx(0);
-    idxRef.current = 0;
-    announce(first, lang === "hi" ? "वॉइस कोच शुरू।" : "Voice coach on.");
+    // Resume mid-workout; after the last cue, start the workout over.
+    const atEnd = idxRef.current >= cues.length - 1;
+    const startIdx = atEnd ? 0 : idxRef.current;
+    setIdx(startIdx);
+    idxRef.current = startIdx;
+    announce(cues[startIdx], lang === "hi" ? "वॉइस कोच शुरू।" : "Voice coach on.");
   };
 
   const stop = () => {
@@ -154,7 +157,8 @@ export default function VoiceCoach({ exercises, lang = "en" }: { exercises: Exer
     if (c) announce(c);
   };
 
-  const next = () => {
+  /** Move to the next set and announce it; ends the workout after the last cue. */
+  const advance = (prefix: string) => {
     if (idxRef.current >= cues.length - 1) {
       stop();
       speak(lang === "hi" ? "वर्कआउट पूरा। बहुत बढ़िया।" : "Workout complete. Great work.", lang, !mutedRef.current);
@@ -164,7 +168,11 @@ export default function VoiceCoach({ exercises, lang = "en" }: { exercises: Exer
     setIdx(n);
     idxRef.current = n;
     setRestLeft(null);
-    announce(cues[n], lang === "hi" ? "अगला।" : "Next.");
+    announce(cues[n], prefix);
+  };
+
+  const next = () => {
+    advance(lang === "hi" ? "अगला।" : "Next.");
   };
 
   const completeSet = () => {

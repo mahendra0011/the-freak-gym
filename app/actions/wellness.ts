@@ -185,25 +185,33 @@ export async function confirmThaliAction(input: z.infer<typeof thaliSchema>): Pr
   if ("error" in ctx) return { ok: false, error: ctx.error };
   const parsed = thaliSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Check the items - each needs a name and valid values" };
-  const items = parsed.data.corrected.map((i) => ({
+  const norm = (i: { name: string; qty: number; kcal: number; protein: number }) => ({
     name: i.name.trim(),
     qty: Math.round(i.qty * 100) / 100,
     kcal: Math.round(i.kcal),
     protein: Math.round(i.protein * 10) / 10,
-  }));
+  });
+  // Round both sides before diffing: the AI estimate is raw while the
+  // corrected list is rounded, so a raw compare would report fake edits.
+  const predicted = parsed.data.predicted.map(norm);
+  const items = parsed.data.corrected.map(norm);
   try {
     const { logAiFoodItems } = await import("@/lib/os/coaching");
     const { saveThaliCorrection } = await import("@/lib/os/wellness");
     const count = await logAiFoodItems(ctx.gymId, ctx.memberId, items, "photo");
     const changed =
       parsed.data.edited ||
-      JSON.stringify(parsed.data.predicted) !== JSON.stringify(parsed.data.corrected);
+      JSON.stringify(predicted) !== JSON.stringify(items);
     if (changed) {
-      await saveThaliCorrection(ctx.gymId, ctx.memberId, {
-        description: parsed.data.description ?? null,
-        predicted: parsed.data.predicted,
-        corrected: items,
-      });
+      try {
+        await saveThaliCorrection(ctx.gymId, ctx.memberId, {
+          description: parsed.data.description ?? null,
+          predicted,
+          corrected: items,
+        });
+      } catch {
+        // Learning is best-effort - the meal is already logged, never fail it.
+      }
     }
     refresh();
     return { ok: true, count };

@@ -180,7 +180,7 @@ export default function FoodLogPanel() {
   const lookupBarcode = async () => {
     const clean = barcode.replace(/\D/g, "");
     if (clean.length < 6) {
-      setError("Enter a valid 8–14 digit barcode");
+      setError("Enter a valid 6-14 digit barcode");
       return;
     }
     setError(null);

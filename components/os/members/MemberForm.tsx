@@ -111,7 +111,9 @@ export default function MemberForm({
       consent: false,
     },
   });
+  const [discount, setDiscount] = useState("");
   const photoUrl = watch("photoUrl");
+  const selectedPlanId = watch("planId");
 
   const uploadPhoto = async (file: File) => {
     setPhotoError(null);
@@ -235,6 +237,26 @@ export default function MemberForm({
                   if (file) void uploadPhoto(file);
                 }}
               />
+              <input
+                type="file"
+                accept="image/*"
+                capture="user"
+                id="member-camera-input"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) void uploadPhoto(file);
+                }}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={uploading}
+                onClick={() => document.getElementById("member-camera-input")?.click()}
+              >
+                Camera
+              </Button>
               <Button
                 type="button"
                 variant="outline"
@@ -268,6 +290,31 @@ export default function MemberForm({
               ))}
             </select>
           </FormRow>
+
+          {selectedPlanId && (
+            <FormRow label="Discount (₹)" htmlFor="admission-discount">
+              <div className="space-y-1">
+                <Input
+                  id="admission-discount"
+                  type="number"
+                  min={0}
+                  placeholder="0 (e.g. 200)"
+                  value={discount}
+                  onChange={(e) => setDiscount(e.target.value)}
+                />
+                {(() => {
+                  const p = plans.find((x) => x.id === selectedPlanId);
+                  if (!p) return null;
+                  const finalAmt = Math.max(0, Number(p.price) - (Number(discount) || 0));
+                  return (
+                    <p className="text-[11px] font-semibold text-emerald-500">
+                      Final Payable: ₹{finalAmt.toLocaleString("en-IN")}
+                    </p>
+                  );
+                })()}
+              </div>
+            </FormRow>
+          )}
 
           <FormRow label="Batch" htmlFor="batchId" error={errors.batchId?.message}>
             <select id="batchId" className={SELECT_CLASS} {...register("batchId")}>

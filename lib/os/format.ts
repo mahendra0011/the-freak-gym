@@ -55,3 +55,15 @@ export function formatTimeIST(iso: string): string {
     timeZone: "Asia/Kolkata",
   }).format(new Date(iso));
 }
+
+/** IST calendar date (YYYY-MM-DD) for an ISO timestamp or Date. */
+export function istDate(value: string | Date): string {
+  const d = typeof value === "string" ? new Date(value) : value;
+  if (Number.isNaN(d.getTime())) return typeof value === "string" ? value.slice(0, 10) : "";
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(d);
+}

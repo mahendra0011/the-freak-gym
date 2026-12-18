@@ -138,7 +138,7 @@ export async function createCoupon(
     const [dup] = await tx
       .select({ id: coupons.id })
       .from(coupons)
-      .where(eq(coupons.code, input.code.trim().toUpperCase()))
+      .where(and(eq(coupons.gymId, gymId), eq(coupons.code, input.code.trim().toUpperCase())))
       .limit(1);
     if (dup) throw new Error("This coupon code already exists");
 

@@ -49,10 +49,12 @@ export default function MemberActions({
   const [freezeReason, setFreezeReason] = useState("");
   const [renewPlan, setRenewPlan] = useState("");
   const [renewMode, setRenewMode] = useState<"continue" | "today" | "custom">("continue");
+  const [renewDiscount, setRenewDiscount] = useState("");
   const [customStartDate, setCustomStartDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [customEndDate, setCustomEndDate] = useState("");
   const [transferTo, setTransferTo] = useState("");
   const [upgradePlan, setUpgradePlan] = useState("");
+  const [upgradeDiscount, setUpgradeDiscount] = useState("");
 
   const activeSubs = subscriptions.filter((s) => s.status === "active");
   const frozenSubs = subscriptions.filter((s) => s.status === "frozen");
@@ -241,6 +243,7 @@ export default function MemberActions({
                         onClick={() => {
                           const base = customStartDate ? new Date(`${customStartDate}T00:00:00Z`) : new Date();
                           base.setUTCMonth(base.getUTCMonth() + p.months);
+                          base.setUTCDate(base.getUTCDate() - 1);
                           setCustomEndDate(base.toISOString().slice(0, 10));
                         }}
                         className="rounded-md border border-[#0a8cff]/30 bg-[#0a8cff]/15 px-2 py-0.5 text-[10px] font-semibold text-[#7cc4ff] transition hover:bg-[#0a8cff]/30"
@@ -274,6 +277,31 @@ export default function MemberActions({
                 </div>
               </div>
             )}
+            <div>
+              <div className="flex items-center justify-between">
+                <Label htmlFor="renew-discount">Discount (₹)</Label>
+                {(() => {
+                  const selectedPlan = plans.find((p) => p.id === renewPlan);
+                  const basePrice = Number(selectedPlan?.price ?? 0);
+                  const disc = Math.max(0, Number(renewDiscount) || 0);
+                  const finalAmt = Math.max(0, basePrice - disc);
+                  return selectedPlan ? (
+                    <span className="text-[11px] font-semibold text-emerald-400">
+                      Final: ₹{finalAmt.toLocaleString("en-IN")}
+                    </span>
+                  ) : null;
+                })()}
+              </div>
+              <Input
+                id="renew-discount"
+                type="number"
+                min={0}
+                placeholder="0 (e.g. 200)"
+                value={renewDiscount}
+                onChange={(e) => setRenewDiscount(e.target.value)}
+                className="mt-1"
+              />
+            </div>
             <Button
               className="w-full"
               size="lg"
@@ -287,6 +315,7 @@ export default function MemberActions({
                       mode: renewMode === "custom" ? "today" : renewMode,
                       startDate: renewMode === "custom" ? customStartDate : undefined,
                       endDate: renewMode === "custom" && customEndDate ? customEndDate : undefined,
+                      discount: Number(renewDiscount) > 0 ? Number(renewDiscount) : undefined,
                     }),
                   "Renewal done — invoice created in Billing ✓"
                 )
@@ -365,6 +394,30 @@ export default function MemberActions({
                   </option>
                 ))}
               </select>
+            </div>
+            <div>
+              <div className="flex items-center justify-between">
+                <Label htmlFor="upgrade-discount">Discount (₹)</Label>
+                {(() => {
+                  const p = plans.find((x) => x.id === upgradePlan);
+                  if (!p) return null;
+                  const finalAmt = Math.max(0, Number(p.price) - (Number(upgradeDiscount) || 0));
+                  return (
+                    <span className="text-[11px] font-semibold text-emerald-400">
+                      Final: ₹{finalAmt.toLocaleString("en-IN")}
+                    </span>
+                  );
+                })()}
+              </div>
+              <Input
+                id="upgrade-discount"
+                type="number"
+                min={0}
+                placeholder="0 (e.g. 200)"
+                value={upgradeDiscount}
+                onChange={(e) => setUpgradeDiscount(e.target.value)}
+                className="mt-1"
+              />
             </div>
             <Button
               className="w-full"

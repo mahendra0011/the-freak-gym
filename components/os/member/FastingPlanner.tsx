@@ -19,13 +19,17 @@ export default function FastingPlanner({
   const [pending, startTransition] = useTransition();
 
   const choose = (next: string) => {
+    const prev = mode;
     setMode(next);
     setSaved(false);
     setError(null);
     startTransition(async () => {
       const res = await setFastingModeAction(next);
       if (res.ok) setSaved(true);
-      else setError(res.error ?? "Could not save fasting plan");
+      else {
+        setMode(prev);
+        setError(res.error ?? "Could not save fasting plan");
+      }
     });
   };
 

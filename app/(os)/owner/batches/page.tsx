@@ -4,6 +4,7 @@ import { isDbConfigured } from "@/lib/db/client";
 import { listBatches, listMembers } from "@/lib/os/members";
 import { listStaff } from "@/lib/os/staff";
 import BatchForm from "@/components/os/owner/BatchForm";
+import DeleteBatchButton from "@/components/os/owner/DeleteBatchButton";
 import { Empty, ModuleHeader, Panel, Table } from "@/components/os/owner/OwnerModule";
 
 export const metadata: Metadata = { title: "Batches" };
@@ -30,7 +31,7 @@ export default async function BatchesPage() {
         {batches.length === 0 ? (
           <Empty title="No batches yet" hint="Create your first batch above — morning, ladies-only, crossfit, etc." />
         ) : (
-          <Table head={["Name", "Timing", "Trainer", "Members"]}>
+          <Table head={["Name", "Timing", "Trainer", "Members", "Action"]}>
             {batches.map((b) => (
               <tr key={b.id}>
                 <td className="px-4 py-2.5 font-medium text-os-text">{b.name}</td>
@@ -38,6 +39,9 @@ export default async function BatchesPage() {
                 <td className="px-4 py-2.5 text-os-secondary">{b.trainerName ?? "Unassigned"}</td>
                 <td className="px-4 py-2.5 text-os-secondary tabular-nums">
                   {memberRows.filter((m) => m.batchName === b.name).length}
+                </td>
+                <td className="px-4 py-2.5">
+                  <DeleteBatchButton batchId={b.id} batchName={b.name} />
                 </td>
               </tr>
             ))}

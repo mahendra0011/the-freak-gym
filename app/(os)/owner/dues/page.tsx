@@ -13,13 +13,13 @@ export default async function DuesPage() {
   const user = await requirePermission("billing.collect");
   const rows = user.gymId && isDbConfigured() ? await listDues(user.gymId) : [];
   const pending = rows.filter((r) => r.status !== "paid");
-  const total = pending.reduce((a, r) => a + Number(r.amount) - Number(r.paid), 0);
+  const total = pending.reduce((a, r) => a + Number(r.balance), 0);
   const overdue = pending.filter((r) => daysOverdue(r.dueDate) > 0);
   const buckets = ["0-7", "8-15", "16-30", "30+"].map((label) => ({
     label,
     amount: pending
       .filter((r) => duesAgingBucket(daysOverdue(r.dueDate)) === label)
-      .reduce((a, r) => a + Number(r.amount) - Number(r.paid), 0),
+      .reduce((a, r) => a + Number(r.balance), 0),
   }));
 
   return (
@@ -36,7 +36,7 @@ export default async function DuesPage() {
       <StatGrid
         items={[
           { label: "Pending amount", value: formatINR(total), hint: `${pending.length} invoices` },
-          { label: "Overdue", value: formatINR(overdue.reduce((a, r) => a + Number(r.amount) - Number(r.paid), 0)), hint: `${overdue.length} past due date` },
+          { label: "Overdue", value: formatINR(overdue.reduce((a, r) => a + Number(r.balance), 0)), hint: `${overdue.length} past due date` },
           ...buckets.slice(2).map((b) => ({ label: `${b.label} days`, value: formatINR(b.amount) })),
         ]}
       />
@@ -56,7 +56,7 @@ export default async function DuesPage() {
         ) : (
           <Table head={["Invoice", "Member", "Due date", "Amount", "Paid", "Balance", "Bucket", "Action"]}>
             {pending.map((r) => {
-              const balance = Number(r.amount) - Number(r.paid);
+              const balance = Number(r.balance);
               const days = daysOverdue(r.dueDate);
               return (
                 <tr key={r.id}>

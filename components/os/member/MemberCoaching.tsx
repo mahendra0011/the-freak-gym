@@ -195,10 +195,10 @@ export default function MemberCoaching({
           <p className="mt-2 text-[10px] text-white/30">AI estimates carry an &quot;estimate&quot; label — enter the correct quantity if wrong; the system learns from feedback.</p>
           <button
             type="button"
-            onClick={() => setFoodLabelFromToday()}
+            onClick={() => copyLastMeal()}
             className="mt-1 text-[10px] text-white/35 underline underline-offset-2 hover:text-white/60"
           >
-            Same as yesterday (copy shortcut)
+            Copy last logged meal
           </button>
         </div>
 
@@ -493,7 +493,8 @@ export default function MemberCoaching({
     </div>
   );
 
-  function setFoodLabelFromToday() {
-    if (coaching.todayMeals[0]) setFoodLabel(coaching.todayMeals[0].label);
+  function copyLastMeal() {
+    const last = coaching.todayMeals[coaching.todayMeals.length - 1];
+    if (last) setFoodLabel(last.label);
   }
 }

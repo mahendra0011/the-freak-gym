@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import Lenis from "lenis";
 import {
   AlertTriangle,
   BarChart3,
@@ -151,12 +152,38 @@ export default function OwnerShell({
 
   const mainRef = useRef<HTMLElement>(null);
   const mainContentRef = useRef<HTMLDivElement>(null);
-  // NOTE: the <main> pane uses native scrolling on purpose. A dedicated Lenis
-  // instance here ran a second smooth-scroll loop on top of the root one and
-  // made wheel scrolling in the dashboard feel sluggish.
+  const mainLenisRef = useRef<Lenis | null>(null);
 
   useEffect(() => {
-    if (mainRef.current) mainRef.current.scrollTop = 0;
+    const main = mainRef.current;
+    const content = mainContentRef.current;
+    if (!main || !content) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (getComputedStyle(main).overflowY !== "auto") return;
+
+    const lenis = new Lenis({
+      wrapper: main,
+      content,
+      autoRaf: true,
+      lerp: 0.08,
+      smoothWheel: true,
+      wheelMultiplier: 1.1,
+      syncTouch: false,
+      overscroll: false,
+    });
+    mainLenisRef.current = lenis;
+    return () => {
+      mainLenisRef.current = null;
+      lenis.destroy();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (mainLenisRef.current) {
+      mainLenisRef.current.scrollTo(0, { immediate: true });
+    } else if (mainRef.current) {
+      mainRef.current.scrollTop = 0;
+    }
   }, [pathname]);
 
   // Keyboard: "/" focus search, "[" toggle rail
@@ -794,8 +821,7 @@ export default function OwnerShell({
 
         <main
           ref={mainRef}
-          data-lenis-prevent
-          className="flex-1 px-4 pb-10 pt-5 sm:px-6 lg:overflow-y-auto lg:overscroll-contain lg:px-8"
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-10 pt-5 sm:px-6 lg:px-8"
         >
           <div ref={mainContentRef}>{children}</div>
         </main>

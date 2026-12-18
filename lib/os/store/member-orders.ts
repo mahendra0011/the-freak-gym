@@ -17,7 +17,7 @@ import {
   users,
 } from "@/lib/db/schema";
 import { cancelSale, checkout } from "./pos";
-import { createRazorpayOrder } from "@/lib/os/razorpay";
+import { createRazorpayOrder, fetchRazorpayOrderAmountPaise } from "@/lib/os/razorpay";
 import { todayIST } from "@/lib/os/membership";
 import { audit, getStoreSettings, money, nextDocNo, qty3, round2, StoreError, toNum } from "./core";
 import { validateCoupon } from "./coupons";
@@ -652,6 +652,7 @@ export async function submitOrderProof(
   if (!(amount > 0)) throw new StoreError("INVALID_AMOUNT", "Enter the amount paid", 422);
 
   await withTenant(gymId, async (tx) => {
+    await expireStaleTx(tx, gymId);
     const [o] = await tx
       .select()
       .from(orders)
@@ -710,6 +711,7 @@ export async function submitOrderProof(
 
 export async function cancelMemberOrder(gymId: string, memberId: string, orderId: string): Promise<void> {
   await withTenant(gymId, async (tx) => {
+    await expireStaleTx(tx, gymId);
     const [o] = await tx
       .select()
       .from(orders)
@@ -1248,6 +1250,13 @@ export async function verifyOrderGatewayPayment(
     throw new StoreError("INVALID_SIGNATURE", "Payment signature is invalid", 400);
   }
 
+  // Bind the credited amount to what Razorpay actually charged: a valid
+  // signature for a tiny order must never settle a large store order.
+  const chargedPaise = await fetchRazorpayOrderAmountPaise(input.razorpayOrderId);
+  if (chargedPaise == null) {
+    throw new StoreError("GATEWAY_ERROR", "Could not verify payment amount with the provider", 502);
+  }
+
   await withTenant(gymId, async (tx) => {
     const o = await lockOrder(tx, gymId, input.orderId);
     if (o.memberId !== memberId) throw new StoreError("NOT_FOUND", "Order not found", 404);
@@ -1261,10 +1270,15 @@ export async function verifyOrderGatewayPayment(
       .where(and(eq(orderPayments.gymId, gymId), eq(orderPayments.utr, input.razorpayPaymentId)))
       .limit(1);
     if (existing) return;
+    const payable = round2(toNum(o.total) - toNum(o.amountPaid));
+    const charged = round2(Math.min(chargedPaise / 100, Math.max(0, payable)));
+    if (charged <= 0.01) {
+      throw new StoreError("INVALID_AMOUNT", "Payment amount does not match the order balance", 422);
+    }
     await tx.insert(orderPayments).values({
       gymId,
       orderId: input.orderId,
-      amount: money0(toNum(o.total)),
+      amount: money0(charged),
       utr: input.razorpayPaymentId,
       paidAt: new Date(),
       proofUrl: null,
@@ -1273,11 +1287,25 @@ export async function verifyOrderGatewayPayment(
       note: `Razorpay order ${input.razorpayOrderId}`,
       verifiedAt: new Date(),
     });
+    const newPaid = round2(toNum(o.amountPaid) + charged);
+    const fullyPaid = newPaid >= toNum(o.total) - 0.005;
     await tx
       .update(orders)
-      .set({ status: "payment_submitted", paymentStatus: "verified", amountPaid: money0(toNum(o.total)), updatedAt: new Date() })
+      .set({
+        status: "payment_submitted",
+        paymentStatus: fullyPaid ? "verified" : "partial",
+        amountPaid: money0(newPaid),
+        updatedAt: new Date(),
+      })
       .where(eq(orders.id, input.orderId));
-    await addHistory(tx, gymId, input.orderId, "payment_submitted", null, `Online payment received (Razorpay ${input.razorpayPaymentId})`);
+    await addHistory(
+      tx,
+      gymId,
+      input.orderId,
+      "payment_submitted",
+      null,
+      `Online payment received (Razorpay ${input.razorpayPaymentId}, ₹${charged})`
+    );
   });
 }
 

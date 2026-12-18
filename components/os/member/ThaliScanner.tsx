@@ -17,6 +17,9 @@ export default function ThaliScanner() {
   const [photo, setPhoto] = useState<string | null>(null);
   const [description, setDescription] = useState("");
   const [items, setItems] = useState<Item[] | null>(null);
+  // Snapshot of the AI estimate as returned by /thali, kept so the server can
+  // diff it against the member's edits and learn the corrected portions.
+  const [aiItems, setAiItems] = useState<Item[] | null>(null);
   const [learned, setLearned] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -28,6 +31,7 @@ export default function ThaliScanner() {
     setError(null);
     setNote(null);
     setItems(null);
+    setAiItems(null);
     setLogged(null);
     if (!file) return;
     if (!/^image\/(png|jpeg|webp)$/i.test(file.type)) {
@@ -50,6 +54,7 @@ export default function ThaliScanner() {
     setError(null);
     setNote(null);
     setItems(null);
+    setAiItems(null);
     setLogged(null);
     try {
       const res = await fetch("/api/v1/ai/thali", {
@@ -64,6 +69,7 @@ export default function ThaliScanner() {
         setError(data?.error || "Could not scan that photo. Try a top-down photo in good light.");
       } else {
         setItems(data.items);
+        setAiItems(data.items.map((i) => ({ ...i })));
         setLearned(Boolean(data.learned));
       }
     } catch {
@@ -102,16 +108,17 @@ export default function ThaliScanner() {
     }
     setError(null);
     startTransition(async () => {
-      const original = items.map((i) => ({ ...i }));
+      const predicted = (aiItems ?? items).map((i) => ({ ...i }));
       const res = await confirmThaliAction({
         description: description.trim() || undefined,
-        predicted: items.map((i) => ({ ...i })),
-        corrected: original,
+        predicted,
+        corrected: items.map((i) => ({ ...i })),
         edited: false,
       });
       if (res.ok) {
         setLogged(res.count ?? items.length);
         setItems(null);
+        setAiItems(null);
         setPhoto(null);
         setDescription("");
         setNote("Added to today's food log. Future scans will remember your corrected portions.");
@@ -167,6 +174,7 @@ export default function ThaliScanner() {
             onClick={() => {
               setPhoto(null);
               setItems(null);
+              setAiItems(null);
             }}
             className="absolute right-2 top-2 rounded-lg bg-black/70 px-2 py-1 text-[10px] font-semibold text-white"
           >

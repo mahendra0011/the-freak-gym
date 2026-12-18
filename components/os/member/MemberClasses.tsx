@@ -51,7 +51,7 @@ export default function MemberClasses({
   const today = todayIST();
   const [selDate, setSelDate] = useState(today);
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(today, i));
-  const upcoming = bookings.filter((b) => b.date >= today && b.status !== "cancelled");
+  const upcoming = bookings.filter((b) => b.date >= today && b.status !== "cancelled" && b.status !== "done");
 
   const loadChat = async () => {
     const res = await memberThreadAction();
@@ -174,7 +174,7 @@ export default function MemberClasses({
                   </p>
                 </div>
                 <Button size="sm" disabled={(pending && busyId === c.id) || !runs} onClick={() => book(c.id)}>
-                  {!runs ? "Not this day" : full ? "Waitlist" : "Book"}
+                  {!runs ? "Not this day" : selDate === today && full ? "Waitlist" : "Book"}
                 </Button>
               </div>
             );

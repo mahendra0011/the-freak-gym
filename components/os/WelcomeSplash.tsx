@@ -2,24 +2,24 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { X } from "lucide-react";
+import { Loader2, X } from "lucide-react";
 
 const SEEN_KEY = "freak:welcome_shown";
 /** Hard cap so a stalled/blocked video can never leave a black screen up. */
 const MAX_VISIBLE_MS = 12000;
 
 /**
- * Intro video overlay. Shown once per device (localStorage) — previously it
- * replayed on every new session/tab and could sit on a black screen while the
- * 3 MB video buffered, which read as "app hang".
+ * Intro video overlay. Shown once per login session (sessionStorage) with a
+ * genuine buffering spinner while the video loads/buffers.
  */
 export default function WelcomeSplash() {
   const [show, setShow] = useState(false);
+  const [buffering, setBuffering] = useState(true);
 
   useEffect(() => {
     try {
-      if (!localStorage.getItem(SEEN_KEY)) {
-        localStorage.setItem(SEEN_KEY, "1");
+      if (!sessionStorage.getItem(SEEN_KEY)) {
+        sessionStorage.setItem(SEEN_KEY, "1");
         setShow(true);
       }
     } catch {
@@ -43,10 +43,19 @@ export default function WelcomeSplash() {
         muted
         playsInline
         preload="auto"
+        onCanPlay={() => setBuffering(false)}
+        onPlaying={() => setBuffering(false)}
+        onWaiting={() => setBuffering(true)}
         onEnded={() => setShow(false)}
         onError={() => setShow(false)}
         className="h-full w-full object-contain"
       />
+      {buffering && (
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/50 text-white">
+          <Loader2 className="h-8 w-8 animate-spin text-[#0a8cff]" />
+          <span className="text-xs font-medium tracking-wide text-white/80">Loading...</span>
+        </div>
+      )}
       <button
         type="button"
         onClick={() => setShow(false)}

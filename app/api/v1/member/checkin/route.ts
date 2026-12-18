@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
-import { and, eq } from "drizzle-orm";
 import { getSessionUser } from "@/lib/auth/session";
-import { isDbConfigured, withTenant } from "@/lib/db/client";
-import { attendance, members } from "@/lib/db/schema";
+import { isDbConfigured } from "@/lib/db/client";
 import { haversineMeters } from "@/lib/os/geo";
 import { getGymSettings } from "@/lib/os/settings";
+import { getMemberIdByUserId } from "@/lib/os/members";
+import { AttendanceError, checkInMember, getGateMemberInfo } from "@/lib/os/attendance";
 
 export async function POST(req: Request) {
   const user = await getSessionUser();
@@ -36,27 +36,33 @@ export async function POST(req: Request) {
     }
   }
 
-  const memberId = await withTenant(user.gymId, async (tx) => {
-    const [m] = await tx
-      .select({ id: members.id, status: members.status })
-      .from(members)
-      .where(and(eq(members.gymId, user.gymId!), eq(members.userId, user.id)))
-      .limit(1);
-    return m ?? null;
-  });
-
+  const memberId = await getMemberIdByUserId(user.gymId, user.id);
   if (!memberId) {
     return NextResponse.json({ message: "Member profile not found" }, { status: 404 });
   }
-  if (memberId.status === "blocked" || memberId.status === "cancelled") {
-    return NextResponse.json({ message: "Membership is not active" }, { status: 403 });
+
+  // Dues auto-block: same rule as gate QR check-in.
+  if (settings?.autoBlockExpired) {
+    const info = await getGateMemberInfo(user.gymId, memberId);
+    if (info && info.duesPending > 0) {
+      return NextResponse.json(
+        { message: "Dues pending - please pay at reception." },
+        { status: 403 }
+      );
+    }
   }
 
-  await withTenant(user.gymId, async (tx) => {
-    await tx.insert(attendance).values({
-      memberId: memberId.id,
-    });
-  });
+  try {
+    // Same entry rules as staff/gate check-in: plan expiry, trial approval,
+    // blocked/cancelled and the duplicate open-session guard. A raw insert
+    // here used to bypass all of them and mint repeat visits.
+    await checkInMember(user.gymId, memberId, null, "geo");
+  } catch (e) {
+    return NextResponse.json(
+      { message: e instanceof AttendanceError ? e.message : "Check-in failed. Please try again" },
+      { status: 403 }
+    );
+  }
 
   return NextResponse.json({ ok: true, message: "Checked in ✓" });
 }

@@ -601,6 +601,7 @@ export async function createPurchase(
             and(
               eq(purchaseOrderItems.purchaseOrderId, input.purchaseOrderId),
               eq(purchaseOrderItems.productId, l.productId),
+              l.variantId ? eq(purchaseOrderItems.variantId, l.variantId) : sql`true`,
               eq(purchaseOrderItems.gymId, gymId)
             )
           );

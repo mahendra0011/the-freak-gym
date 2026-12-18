@@ -56,3 +56,26 @@ community/cardio follow-up (migration 0024).
 - [x] `tsc`, `npm run build` pass
 - [x] Live E2E: member wellness tabs, diet, workout, progress, wearables, challenges, AI coach (en/hi/guardrail), owner brief, flagged health report queue, thali/body-scan graceful errors
 - [x] Temp live scripts removed after verification
+
+## Member-side bug hunt (manual line-by-line audit)
+
+Fixed after reading the full files (no scripted scanning):
+- [x] Thali Scanner learning loop: the AI estimate was never snapshotted, so `predicted` and `corrected` were identical and no correction was ever saved. Client now sends the AI snapshot; the server rounds both sides before diffing and never fails a logged meal because the learning write failed.
+- [x] Voice Coach: when the rest timer reached zero it announced the same set again instead of moving on. Rest-end now advances like "Next", and Start resumes the cue actually displayed.
+- [x] Wearable CSV/JSON import: fallback date parsing used `toISOString()`, shifting dates one day back in IST. `lib/os/health-import.ts` now formats local calendar fields (with unit tests); last-sync label is IST.
+- [x] One-tap check-in API inserted attendance directly, bypassing plan expiry, trial approval, block/cancel, dues auto-block and the duplicate open-session guard. It now uses `checkInMember` with the same rules as the gate.
+- [x] Attendance history dates were sliced from UTC (previous day before 05:30 IST); now IST.
+- [x] Body measurements could create duplicate rows per day; `recordMetric` now merges into today's row (keeping photos).
+- [x] Adaptive TDEE updated an arbitrary `nutrition_targets` row when history existed; now updates the latest row by `valid_from` / `created_at`.
+- [x] Member store Razorpay verify trusted a valid signature without checking the charged amount; the credited amount is now capped to the Razorpay order amount and the outstanding balance.
+- [x] Progress photos panel hid all photo types when the selected type was empty (and could render an undefined image); tabs now use all photos and the grid is guarded.
+- [x] Recovery score could read future-dated wearable samples; query is bounded to today.
+- [x] Fasting save silently no-op'd without an onboarding row; it now returns an error and the UI reverts the optimistic choice.
+- [x] Self-signup member code used `count+1` (collides after gaps); it now uses the serialized `nextMemberCode`.
+- [x] Copy fixes: "Copy last logged meal" now copies the last meal, barcode message matches the 6-14 digit check.
+- [x] Nutrition target reads and adaptive updates always use the latest row (`valid_from`, then `created_at`) instead of an arbitrary one.
+- [x] Dashboard recent-visits list formats the date in IST (shared `istDate` helper) instead of slicing UTC.
+- [x] Classes: "Waitlist" is only shown for today's seat count (the server decides for other dates), and completed bookings no longer offer Cancel.
+- [x] Store orders: proof submission and cancellation run the reservation timeout sweep first, so an expired order cannot be kept alive.
+
+Verification: `npm test` 85/85 pass, `npx tsc --noEmit` clean, guarded `npm run build` passes. Changes left uncommitted.

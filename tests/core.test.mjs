@@ -46,7 +46,7 @@ import { toCsv, neutralizeCell } from "../lib/os/csv.ts";
 import { isSafePushEndpoint } from "../lib/os/pushEndpoint.ts";
 import { checkCronSecret } from "../lib/auth/cron-secret.ts";
 import { isDemoAccountEmail } from "../lib/auth/demo.ts";
-import { formatMoney, formatINR } from "../lib/os/format.ts";
+import { formatMoney, formatINR, istDate } from "../lib/os/format.ts";
 import { goalCalorieAdjustment } from "../lib/os/tdee.ts";
 import { rateLimited } from "../lib/auth/rate-limit.ts";
 import { emailConfigured, sendOtpEmail } from "../lib/auth/email.ts";
@@ -915,4 +915,54 @@ test("gamification levels, streak, XP, badges and monthly challenges", () => {
     assert.equal(t.endsOn, "2026-02-28");
     assert.match(t.title, /February 2026/);
   }
+});
+
+/* ---------------- Health export import ---------------- */
+import { parseHealthExport, toDate } from "../lib/os/health-import.ts";
+
+test("health export dates keep the calendar day (no UTC shift)", () => {
+  assert.equal(toDate("2026-12-18"), "2026-12-18");
+  assert.equal(toDate("18/12/2026"), "2026-12-18");
+  assert.equal(toDate("Dec 18, 2026"), "2026-12-18");
+  assert.equal(toDate("not a date"), null);
+  assert.equal(toDate(null), null);
+});
+
+test("health export parses CSV and JSON rows", () => {
+  const csv = parseHealthExport(
+    "date,steps,sleepHours,restingHr\n2026-12-17,8500,7.5,64\n2026-12-18,9200,6,66\n",
+    "csv"
+  );
+  assert.equal(csv.error, undefined);
+  assert.equal(csv.samples.length, 2);
+  assert.deepEqual(csv.samples[0], {
+    date: "2026-12-17",
+    source: "csv",
+    steps: 8500,
+    activeKcal: null,
+    restingHr: 64,
+    sleepHours: 7.5,
+    distanceKm: null,
+  });
+
+  const json = parseHealthExport(
+    JSON.stringify({ samples: [{ day: "2026-12-18", steps: "9,100", activeKcal: 320 }] }),
+    "fitbit"
+  );
+  assert.equal(json.samples.length, 1);
+  assert.equal(json.samples[0].steps, 9100);
+  assert.equal(json.samples[0].activeKcal, 320);
+  assert.equal(json.samples[0].source, "fitbit");
+
+  assert.match(parseHealthExport("", "csv").error ?? "", /empty/i);
+  assert.match(parseHealthExport("date,steps\n", "csv").error ?? "", /header/i);
+  assert.match(parseHealthExport("date,notes\n2026-12-18,ok\n", "csv").error ?? "", /No rows/);
+});
+
+test("istDate keeps the IST calendar day", () => {
+  // 18:30 UTC = 00:00 IST next day.
+  assert.equal(istDate("2026-12-17T18:30:00.000Z"), "2026-12-18");
+  assert.equal(istDate("2026-12-18T04:59:00.000Z"), "2026-12-18");
+  assert.equal(istDate("2026-12-18T18:30:00.000Z"), "2026-12-19");
+  assert.equal(istDate("not-a-date"), "not-a-date");
 });

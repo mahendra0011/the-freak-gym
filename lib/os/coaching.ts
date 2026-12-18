@@ -26,6 +26,7 @@ import {
   type LoggedSet,
 } from "./workout";
 import { todayIST } from "./membership";
+import { nextMemberCode } from "./members";
 
 export class CoachingError extends Error {}
 
@@ -327,7 +328,7 @@ export async function getCoaching(
         .select()
         .from(nutritionTargets)
         .where(eq(nutritionTargets.memberId, memberId))
-        .orderBy(desc(nutritionTargets.validFrom))
+        .orderBy(desc(nutritionTargets.validFrom), desc(nutritionTargets.createdAt))
         .limit(1),
       tx
         .select()
@@ -894,7 +895,7 @@ export async function generateDietPlan(
       .select()
       .from(nutritionTargets)
       .where(eq(nutritionTargets.memberId, memberId))
-      .orderBy(desc(nutritionTargets.validFrom))
+      .orderBy(desc(nutritionTargets.validFrom), desc(nutritionTargets.createdAt))
       .limit(1);
 
     // Medical guardrail: without a profile we cannot safely personalise a plan.
@@ -1309,16 +1310,28 @@ export async function recordMetric(
   memberId: string,
   input: { weightKg?: number; waistCm?: number; chestCm?: number; armsCm?: number; thighsCm?: number }
 ): Promise<void> {
+  const date = todayIST();
+  const patch: Partial<typeof bodyMetrics.$inferInsert> = {};
+  if (input.weightKg != null) patch.weightKg = input.weightKg.toString();
+  if (input.waistCm != null) patch.waistCm = input.waistCm.toString();
+  if (input.chestCm != null) patch.chestCm = input.chestCm.toString();
+  if (input.armsCm != null) patch.armsCm = input.armsCm.toString();
+  if (input.thighsCm != null) patch.thighsCm = input.thighsCm.toString();
+
   await withTenant(gymId, async (tx) => {
-    await tx.insert(bodyMetrics).values({
-      memberId,
-      date: todayIST(),
-      weightKg: input.weightKg?.toString() ?? null,
-      waistCm: input.waistCm?.toString() ?? null,
-      chestCm: input.chestCm?.toString() ?? null,
-      armsCm: input.armsCm?.toString() ?? null,
-      thighsCm: input.thighsCm?.toString() ?? null,
-    });
+    // One body-metric row per day: merge into today's row (keeping saved
+    // progress photos and fields not re-entered) instead of duplicating it.
+    const [row] = await tx
+      .select({ id: bodyMetrics.id })
+      .from(bodyMetrics)
+      .where(and(eq(bodyMetrics.memberId, memberId), eq(bodyMetrics.date, date)))
+      .orderBy(desc(bodyMetrics.createdAt))
+      .limit(1);
+    if (row) {
+      await tx.update(bodyMetrics).set(patch).where(eq(bodyMetrics.id, row.id));
+    } else {
+      await tx.insert(bodyMetrics).values({ memberId, date, ...patch });
+    }
   });
 }
 
@@ -1358,8 +1371,9 @@ export async function joinGymForUser(
     if (existing) return { gymId, memberId: existing.id };
     await tx.update(users).set({ gymId, role: "member" }).where(eq(users.id, userId));
 
-    const [countRow] = await tx.select({ n: count() }).from(members);
-    const memberCode = `FRK-${String(Number(countRow?.n ?? 0) + 1).padStart(4, "0")}`;
+    // Same serialized sequence as staff-created members: count+1 collides
+    // once codes have gaps (approved APP- applications, deleted members).
+    const memberCode = await nextMemberCode(tx, gymId);
 
     const [member] = await tx
       .insert(members)
@@ -1417,7 +1431,7 @@ export async function getAdaptiveTdee(
         .from(foodLogs)
         .where(and(eq(foodLogs.memberId, memberId), gte(foodLogs.loggedAt, since))),
       tx.select().from(memberGoals).where(eq(memberGoals.memberId, memberId)).limit(1),
-      tx.select().from(nutritionTargets).where(eq(nutritionTargets.memberId, memberId)).limit(1),
+      tx.select().from(nutritionTargets).where(eq(nutritionTargets.memberId, memberId)).orderBy(desc(nutritionTargets.validFrom), desc(nutritionTargets.createdAt)).limit(1),
       tx
         .select({ gender: users.gender })
         .from(members)
@@ -1470,6 +1484,7 @@ export async function applyAdaptiveTdee(
       .select()
       .from(nutritionTargets)
       .where(eq(nutritionTargets.memberId, memberId))
+      .orderBy(desc(nutritionTargets.validFrom), desc(nutritionTargets.createdAt))
       .limit(1);
     if (!target) {
       throw new CoachingError("Complete onboarding first — a nutrition target adjusts only after that.");
@@ -1488,7 +1503,7 @@ export async function applyAdaptiveTdee(
         method: "adaptive",
         validFrom: todayIST(),
       })
-      .where(eq(nutritionTargets.memberId, memberId));
+      .where(eq(nutritionTargets.id, target.id));
     await tx
       .update(memberGoals)
       .set({ tdeeAdaptiveKcal: calories, tdeeCalcAt: new Date(), updatedAt: new Date() })
@@ -1574,6 +1589,7 @@ export async function autoRecalculateAdaptiveTdee(gymId: string, memberId: strin
       .select()
       .from(nutritionTargets)
       .where(eq(nutritionTargets.memberId, memberId))
+      .orderBy(desc(nutritionTargets.validFrom), desc(nutritionTargets.createdAt))
       .limit(1);
     if (!target) return;
     const proteinG = target.proteinG;
@@ -1582,7 +1598,7 @@ export async function autoRecalculateAdaptiveTdee(gymId: string, memberId: strin
     await tx
       .update(nutritionTargets)
       .set({ calories: recommended, tdee: maintenance, proteinG, carbsG, fatG, method: "adaptive", validFrom: today })
-      .where(eq(nutritionTargets.memberId, memberId));
+      .where(eq(nutritionTargets.id, target.id));
     await tx
       .update(memberGoals)
       .set({ tdeeAdaptiveKcal: recommended, tdeeCalcAt: calcAt, updatedAt: calcAt })

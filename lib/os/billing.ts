@@ -29,6 +29,8 @@ export type DueRow = {
   total: string;
   dueDate: string;
   status: string;
+  /** Remaining on this installment after allocating invoice-level paid (oldest first). */
+  balance: string;
 };
 
 export type PaymentRow = {
@@ -281,7 +283,7 @@ export async function billingSummary(gymId: string): Promise<BillingSummary> {
 
 export const listDues = cache(async function listDues(gymId: string): Promise<DueRow[]> {
   return withTenant(gymId, async (tx) => {
-    return tx
+    const rows = await tx
       .select({
         id: dues.id,
         invoiceId: dues.invoiceId,
@@ -300,6 +302,18 @@ export const listDues = cache(async function listDues(gymId: string): Promise<Du
       .innerJoin(users, eq(users.id, members.userId))
       .where(eq(dues.status, "pending"))
       .orderBy(asc(dues.dueDate));
+
+    // `paid` is invoice-level, so subtracting it from every installment row
+    // double-counts. Allocate it over the pending installments (oldest first)
+    // and expose each row's real remaining balance.
+    const paidLeft = new Map<string, number>();
+    for (const r of rows) if (!paidLeft.has(r.invoiceId)) paidLeft.set(r.invoiceId, Number(r.paid));
+    return rows.map((r) => {
+      const left = paidLeft.get(r.invoiceId) ?? 0;
+      const allocated = Math.min(left, Number(r.amount));
+      paidLeft.set(r.invoiceId, left - allocated);
+      return { ...r, balance: Math.max(0, Number(r.amount) - allocated).toFixed(2) };
+    });
   });
 });
 

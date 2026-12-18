@@ -100,9 +100,9 @@ export default async function OwnerOverviewPage() {
       dueCards = rep?.dueCards ?? [];
 
       const planLeft = (d: string | null | undefined) =>
-        d && d > today ? daysBetween(today, d) - 1 : null;
+        d && d > today ? daysBetween(today, d) : null;
       const planAgo = (d: string | null | undefined) =>
-        d && d < today ? daysBetween(d, today) - 1 : null;
+        d && d < today ? daysBetween(d, today) : null;
 
       counts = {
         attendanceToday: att.today,

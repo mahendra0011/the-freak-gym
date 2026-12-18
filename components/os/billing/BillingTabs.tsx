@@ -66,7 +66,7 @@ export default function BillingTabs({
 
   const openCollect = (row: DueRow) => {
     setCollectFor(row);
-    setAmount(String(Math.max(0, Number(row.total) - Number(row.paid))));
+    setAmount(String(Number(row.balance)));
     setMode("cash");
     setError(null);
   };
@@ -121,7 +121,7 @@ export default function BillingTabs({
                     {dues.map((row) => {
                       const overdue = daysOverdue(row.dueDate);
                       const bucket = duesAgingBucket(overdue);
-                      const remaining = Math.max(0, Number(row.total) - Number(row.paid));
+                      const remaining = Number(row.balance);
                       return (
                         <tr key={row.id} className="transition-colors hover:bg-white/[0.02]">
                           <td className="px-4 py-3">

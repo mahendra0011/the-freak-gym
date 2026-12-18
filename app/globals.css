@@ -526,8 +526,29 @@ h3 {
 }
 
 html.light {
-  --background: #ffffff;
-  --foreground: #0f172a;
+  --os-bg: #F3F5F9;
+  --os-bg-deep: #EEF1F6;
+  --os-surface: #FFFFFF;
+  --os-surface-raised: #FFFFFF;
+  --os-surface-inset: #EEF1F6;
+  --os-nav: #FFFFFF;
+
+  --os-text: #0F172A;
+  --os-text-secondary: #475569;
+  --os-text-muted: #64748B;
+
+  --os-accent: #2563EB;
+  --os-accent-strong: #1D4ED8;
+  --os-accent-soft: #E8EFFE;
+
+  --os-border: #E2E6EE;
+  --os-border-strong: #CBD2DE;
+  --os-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --os-shadow-md: 0 4px 16px rgba(15, 23, 42, 0.08);
+  --os-shadow-lg: 0 20px 50px -20px rgba(15, 23, 42, 0.16);
+
+  --background: #F3F5F9;
+  --foreground: #0F172A;
 }
 
 .dark {

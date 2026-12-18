@@ -1,4 +1,4 @@
-import { and, count, desc, eq, lte, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, lte, sql } from "drizzle-orm";
 import { withTenant } from "@/lib/db/client";
 import {
   leadActivities,
@@ -9,6 +9,7 @@ import {
   users,
 } from "@/lib/db/schema";
 import { addDays, todayIST } from "./membership";
+import { nextMemberCode } from "./members";
 import type { LeadValues } from "./lead-schema";
 
 export type LeadRow = {
@@ -200,8 +201,18 @@ export async function startTrial(
       userId = created.id;
     }
 
-    const [countRow] = await tx.select({ n: count() }).from(members);
-    const memberCode = `FRK-${String(Number(countRow?.n ?? 0) + 1).padStart(4, "0")}`;
+    // One member record per user: a trial must never shadow an existing
+    // membership for the same phone.
+    const [alreadyMember] = await tx
+      .select({ id: members.id })
+      .from(members)
+      .where(and(eq(members.userId, userId), eq(members.gymId, gymId), isNull(members.deletedAt)))
+      .limit(1);
+    if (alreadyMember) {
+      throw new Error("This phone is already a member of this gym. Open the member profile instead.");
+    }
+
+    const memberCode = await nextMemberCode(tx, gymId);
 
     const [member] = await tx
       .insert(members)

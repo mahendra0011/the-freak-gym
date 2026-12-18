@@ -87,7 +87,7 @@ export async function createRazorpayOrder(
 }
 
 /** Fetch the authoritative order amount from Razorpay (server-to-server). */
-async function fetchRazorpayOrderAmountPaise(orderId: string): Promise<number | null> {
+export async function fetchRazorpayOrderAmountPaise(orderId: string): Promise<number | null> {
   const keyId = process.env.RAZORPAY_KEY_ID;
   const keySecret = process.env.RAZORPAY_KEY_SECRET;
   if (!keyId || !keySecret) return null;

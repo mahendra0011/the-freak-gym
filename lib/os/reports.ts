@@ -126,8 +126,10 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 function monthKey(offset: number): string {
-  const d = new Date(`${todayIST()}T00:00:00`);
-  d.setMonth(d.getMonth() - offset);
+  // Build from the IST date parts in UTC - parsing local midnight and slicing
+  // the UTC ISO would return the previous month on the 1st in positive offsets.
+  const [y, m] = todayIST().split("-").map(Number);
+  const d = new Date(Date.UTC(y, m - 1 - offset, 1));
   return d.toISOString().slice(0, 7);
 }
 
@@ -450,7 +452,7 @@ export async function getReports(
           id: membershipPlans.id,
           name: membershipPlans.name,
           members: sql<number>`count(distinct ${subscriptions.memberId})::int`,
-          revenue: sql<string>`coalesce(sum(${membershipPlans.price} + ${membershipPlans.joiningFee}), 0)::text`,
+          revenue: sql<string>`coalesce(sum(case when ${subscriptions.id} is not null then ${membershipPlans.price} + ${membershipPlans.joiningFee} else 0 end), 0)::text`,
         })
         .from(membershipPlans)
         .leftJoin(
@@ -468,7 +470,7 @@ export async function getReports(
             : eq(membershipPlans.gymId, gymId)
         )
         .groupBy(membershipPlans.id, membershipPlans.name)
-        .orderBy(desc(sql`coalesce(sum(${membershipPlans.price} + ${membershipPlans.joiningFee}), 0)`)),
+        .orderBy(desc(sql`coalesce(sum(case when ${subscriptions.id} is not null then ${membershipPlans.price} + ${membershipPlans.joiningFee} else 0 end), 0)`)),
       tx
         .select({
           name: users.name,
@@ -579,6 +581,7 @@ export async function getReports(
         tx
           .select({
             id: payments.id,
+            invoiceId: payments.invoiceId,
             memberId: invoices.memberId,
             memberName: sql<string>`coalesce(${users.name}, 'Walk-in')`,
             memberCode: members.memberCode,
@@ -641,7 +644,7 @@ export async function getReports(
           })
           .from(subscriptions)
           .innerJoin(members, eq(members.id, subscriptions.memberId))
-          .innerJoin(membershipPlans, eq(membershipPlans.id, subscriptions.planId))
+          .leftJoin(membershipPlans, eq(membershipPlans.id, subscriptions.planId))
           .where(eq(members.gymId, gymId))
           .orderBy(desc(subscriptions.end)),
         tx
@@ -687,7 +690,7 @@ export async function getReports(
           paidOn: r.paidOn,
           mode: r.mode,
           invoiceNumber: r.invoiceNumber,
-          stillDue: pendingByInvoice.get(r.id) ?? 0,
+          stillDue: (r.invoiceId ? pendingByInvoice.get(r.invoiceId) : 0) ?? 0,
           planName: sub?.planName ?? r.notes ?? null,
           planType: sub?.isPt ? "pt" : "membership",
         };

@@ -98,6 +98,15 @@ export async function createExpense(
           .update(cashBook)
           .set({ closing: (Number(book.closing) - input.amount).toFixed(2) })
           .where(eq(cashBook.id, book.id));
+      } else {
+        // Mirror recordPayment: create today's book so the expense is not
+        // lost from the day's cash reconciliation.
+        await tx.insert(cashBook).values({
+          gymId,
+          date: today,
+          opening: "0",
+          closing: (-input.amount).toFixed(2),
+        });
       }
     }
 

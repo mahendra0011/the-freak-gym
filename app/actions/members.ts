@@ -148,6 +148,7 @@ export async function renewAction(input: {
   mode: "continue" | "today";
   startDate?: string;
   endDate?: string;
+  discount?: number;
 }): Promise<MemberResult> {
   const g = await memberGuard("members.edit");
   if ("error" in g) return { ok: false, error: g.error };
@@ -157,12 +158,20 @@ export async function renewAction(input: {
       memberId: z.string().uuid("Invalid member"),
       planId: z.string().uuid("Please select a plan"),
       mode: z.enum(["continue", "today"]),
+      startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid start date").optional(),
+      endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid end date").optional(),
+      discount: z.number().min(0).optional(),
     })
     .safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message };
 
   try {
-    const res = await renewSubscription(g.gymId, parsed.data.memberId, parsed.data.planId, parsed.data.mode, { staffInitiated: true });
+    const res = await renewSubscription(g.gymId, parsed.data.memberId, parsed.data.planId, parsed.data.mode, {
+      staffInitiated: true,
+      startDate: parsed.data.startDate,
+      endDate: parsed.data.endDate,
+      ...(parsed.data.discount !== undefined ? { discount: parsed.data.discount } : {}),
+    } as Parameters<typeof renewSubscription>[4]);
     revalidatePath("/owner/members");
     revalidatePath("/owner/billing");
     return { ok: true, invoiceNo: res.invoiceNo };
@@ -342,6 +351,64 @@ export async function deleteSubscriptionAction(
     return { ok: true };
   } catch {
     return { ok: false, error: "Could not delete membership. Please try again." };
+  }
+}
+
+export async function updateMemberPhotoAction(
+  memberId: string,
+  photoUrl: string
+): Promise<MemberResult> {
+  const g = await memberGuard("members.edit");
+  if ("error" in g) return { ok: false, error: g.error };
+
+  const parsed = z
+    .object({
+      memberId: z.string().uuid("Invalid member"),
+      photoUrl: z.string().min(1, "Invalid photo"),
+    })
+    .safeParse({ memberId, photoUrl });
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message };
+
+  try {
+    const { withTenant } = await import("@/lib/db/client");
+    const { members, users } = await import("@/lib/db/schema");
+    const { and, eq } = await import("drizzle-orm");
+    await withTenant(g.gymId, async (tx) => {
+      const [row] = await tx
+        .select({ userId: members.userId })
+        .from(members)
+        .where(and(eq(members.id, parsed.data.memberId), eq(members.gymId, g.gymId)))
+        .limit(1);
+      if (!row?.userId) throw new Error("Member not found");
+      // Photo lives on the login user row, not the member row.
+      await tx
+        .update(users)
+        .set({ photoUrl: parsed.data.photoUrl, updatedAt: new Date() })
+        .where(eq(users.id, row.userId));
+    });
+    revalidatePath(`/owner/members/${parsed.data.memberId}`);
+    revalidatePath("/owner/members");
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "Could not update photo. Please try again." };
+  }
+}
+
+export async function deleteBatchAction(batchId: string): Promise<MemberResult> {
+  const g = await memberGuard("members.edit");
+  if ("error" in g) return { ok: false, error: g.error };
+
+  const parsed = z.string().uuid("Invalid batch").safeParse(batchId);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message };
+
+  try {
+    const { deleteBatch } = await import("@/lib/os/members");
+    const res = await deleteBatch(g.gymId, parsed.data);
+    if (!res.ok) return { ok: false, error: res.error };
+    revalidatePath("/owner/batches");
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "Could not delete batch. Please try again." };
   }
 }
 

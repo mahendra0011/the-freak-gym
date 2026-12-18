@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { withTenant } from "@/lib/db/client";
 import {
   attendance,
@@ -174,7 +174,7 @@ export async function getRecoveryToday(
     const [sample] = await tx
       .select({ sleepHours: healthSamples.sleepHours, restingHr: healthSamples.restingHr })
       .from(healthSamples)
-      .where(and(eq(healthSamples.memberId, memberId), gte(healthSamples.date, sinceDay)))
+      .where(and(eq(healthSamples.memberId, memberId), gte(healthSamples.date, sinceDay), lte(healthSamples.date, today)))
       .orderBy(desc(healthSamples.date))
       .limit(1);
 
@@ -705,10 +705,14 @@ export async function disconnectWearable(gymId: string, memberId: string, provid
 
 export async function setFastingMode(gymId: string, memberId: string, mode: string): Promise<void> {
   await withTenant(gymId, async (tx) => {
-    await tx
+    const updated = await tx
       .update(memberGoals)
       .set({ fastingMode: mode === "none" ? null : mode, updatedAt: new Date() })
-      .where(eq(memberGoals.memberId, memberId));
+      .where(eq(memberGoals.memberId, memberId))
+      .returning({ id: memberGoals.id });
+    if (updated.length === 0) {
+      throw new WellnessError("Complete onboarding first - then your fasting plan can be saved.");
+    }
   });
 }
 

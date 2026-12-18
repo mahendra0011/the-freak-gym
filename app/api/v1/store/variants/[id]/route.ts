@@ -69,17 +69,27 @@ export async function DELETE(_req: Request, { params }: Ctx) {
   if (!isUuid(id)) return apiError(400, "INVALID_ID", "Invalid id");
   try {
     await withTenant(ctx.gymId, async (tx) => {
-      const updated = await tx
+      const [existing] = await tx
+        .select({ id: productVariants.id, stock: productVariants.stock })
+        .from(productVariants)
+        .where(and(eq(productVariants.id, id), eq(productVariants.gymId, ctx.gymId), isNull(productVariants.deletedAt)))
+        .limit(1);
+      if (!existing) throw Object.assign(new Error("Variant not found"), {});
+      // Never hide stock: its batches would stay behind while the variant
+      // leaves the catalog. Zero it with an inventory adjustment first.
+      if (Number(existing.stock) > 0.0005) {
+        throw Object.assign(new Error("Variant still has stock - adjust it to 0 first"), {});
+      }
+      await tx
         .update(productVariants)
         .set({ deletedAt: new Date(), isActive: false, updatedAt: new Date() })
-        .where(and(eq(productVariants.id, id), eq(productVariants.gymId, ctx.gymId), isNull(productVariants.deletedAt)))
-        .returning({ id: productVariants.id, productId: productVariants.productId });
-      if (!updated.length) throw Object.assign(new Error("Variant not found"), {});
-      await audit(tx, ctx.gymId, ctx.user.id, "store.variant.delete", "product_variants", id, updated[0], null);
+        .where(eq(productVariants.id, id));
+      await audit(tx, ctx.gymId, ctx.user.id, "store.variant.delete", "product_variants", id, existing, null);
     });
     return okJson({ id, deleted: true });
   } catch (e) {
     if (e instanceof Error && e.message === "Variant not found") return apiError(404, "NOT_FOUND", "Variant not found");
+    if (e instanceof Error && e.message.includes("still has stock")) return apiError(409, "VARIANT_HAS_STOCK", e.message);
     return storeApiError(e, "Variant could not be deleted");
   }
 }

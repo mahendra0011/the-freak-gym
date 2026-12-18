@@ -277,7 +277,7 @@ export async function listTodayStaffAttendance(gymId: string): Promise<StaffAtte
         .where(
           and(
             eq(staffAttendance.staffId, r.staffId),
-            sql`${staffAttendance.inAt}::date = ${today}::date`
+            sql`(${staffAttendance.inAt} at time zone 'Asia/Kolkata')::date = ${today}::date`
           )
         )
         .orderBy(desc(staffAttendance.inAt))
@@ -302,7 +302,7 @@ export async function staffCheckIn(gymId: string, staffId: string): Promise<void
       .where(
         and(
           eq(staffAttendance.staffId, staffId),
-          sql`${staffAttendance.inAt}::date = ${today}::date`,
+          sql`(${staffAttendance.inAt} at time zone 'Asia/Kolkata')::date = ${today}::date`,
           sql`${staffAttendance.outAt} is null`
         )
       )
@@ -346,7 +346,7 @@ export async function staffCheckOut(gymId: string, staffId: string): Promise<voi
       .where(
         and(
           eq(staffAttendance.staffId, staffId),
-          sql`${staffAttendance.inAt}::date = ${today}::date`,
+          sql`(${staffAttendance.inAt} at time zone 'Asia/Kolkata')::date = ${today}::date`,
           sql`${staffAttendance.outAt} is null`
         )
       )
@@ -399,6 +399,12 @@ export async function assignLocker(
   dueDate?: string
 ): Promise<void> {
   await withTenant(gymId, async (tx) => {
+    const [member] = await tx
+      .select({ id: members.id })
+      .from(members)
+      .where(and(eq(members.id, memberId), eq(members.gymId, gymId)))
+      .limit(1);
+    if (!member) throw new OpsError("Member not found");
     const updated = await tx
       .update(lockers)
       .set({ memberId, status: "occupied", dueDate: dueDate || null })

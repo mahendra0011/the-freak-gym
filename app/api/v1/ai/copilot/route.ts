@@ -65,7 +65,7 @@ export async function POST(req: Request) {
 
     const pendingDues = dues
       .filter((d) => d.status !== "paid")
-      .reduce((a, d) => a + Number(d.amount) - Number(d.paid), 0);
+      .reduce((a, d) => a + Number(d.balance), 0);
 
     const context = [
       `Collection today: ${formatINR(reports.collectionToday)}`,

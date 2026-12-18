@@ -430,7 +430,7 @@ export async function lookupBarcodeAction(code: string): Promise<{ ok: boolean; 
   const ctx = await memberContext();
   if ("error" in ctx) return { ok: false, error: ctx.error };
   const clean = code.replace(/\D/g, "");
-  if (clean.length < 6 || clean.length > 14) return { ok: false, error: "Enter a valid 8–14 digit barcode" };
+  if (clean.length < 6 || clean.length > 14) return { ok: false, error: "Enter a valid 6-14 digit barcode" };
   try {
     const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${clean}.json`, {
       headers: { "User-Agent": "TheFreakGym/1.0 (member food log)" },

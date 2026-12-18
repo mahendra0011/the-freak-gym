@@ -13,12 +13,12 @@ declare global {
 }
 
 /**
- * Marketing-site only. The owner OS and member app are dense, scrollable
- * workspaces (tables, forms, sidebars) — hijacking their wheel with Lenis
- * and running a permanent GSAP ticker + ScrollTrigger measurement loop made
- * them feel laggy/hung. They use native scrolling instead.
+ * Window-level smooth scrolling for every route whose page scrolls the
+ * window (marketing, member app, auth, join). The owner OS is excluded on
+ * purpose: its desktop layout scrolls inside <main> (h-dvh, overflow hidden
+ * on the window), so OwnerShell runs its own Lenis on that pane instead.
  */
-const APP_PREFIXES = ["/owner", "/member", "/auth", "/join"];
+const APP_PREFIXES = ["/owner"];
 
 export default function SmoothScroll({
   children,
@@ -33,10 +33,6 @@ export default function SmoothScroll({
   useEffect(() => {
     if (isApp) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      return;
-    }
-    // Touch devices: native momentum scrolling is smoother than syncTouch.
-    if (window.matchMedia("(pointer: coarse)").matches) {
       return;
     }
 

@@ -42,6 +42,7 @@ const DEMO_DUES: DueRow[] = [
     total: "2500.00",
     dueDate: "2026-11-30",
     status: "pending",
+    balance: "2500.00",
   },
   {
     id: "demo-due-2",
@@ -54,6 +55,7 @@ const DEMO_DUES: DueRow[] = [
     total: "1800.00",
     dueDate: "2026-12-10",
     status: "pending",
+    balance: "1200.00",
   },
 ];
 

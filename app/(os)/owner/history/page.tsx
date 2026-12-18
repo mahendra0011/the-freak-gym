@@ -7,7 +7,7 @@ import { isDbConfigured } from "@/lib/db/client";
 import { listTodayAttendance } from "@/lib/os/attendance";
 import { listRecentPayments, listRecentPlanEvents } from "@/lib/os/billing";
 import { listAuditLogs } from "@/lib/os/staff";
-import { formatDateIST, formatDateTimeIST, formatINR } from "@/lib/os/format";
+import { formatDateIST, formatDateTimeIST, formatINR, istDate } from "@/lib/os/format";
 
 export const metadata: Metadata = { title: "History" };
 
@@ -75,7 +75,7 @@ export default async function OwnerHistoryPage() {
               member: p.memberName,
               amount: formatINR(Number(p.amount)),
               mode: p.mode.toUpperCase(),
-              date: formatDateIST(String(p.paidAt).slice(0, 10)),
+              date: formatDateIST(istDate(p.paidAt)),
             }))
           : [],
         plans: planRows.map((pl) => ({

@@ -257,7 +257,7 @@ export async function setMemberPinHash(
  * existing FRK-#### number, so gaps, APP- codes and concurrent approvals never
  * hand out a duplicate code.
  */
-async function nextMemberCode(tx: Db, gymId: string): Promise<string> {
+export async function nextMemberCode(tx: Db, gymId: string): Promise<string> {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`member-code:${gymId}`}))`);
   const rows = (await tx.execute(sql`
     select coalesce(max((substring(${members.memberCode} from '^FRK-([0-9]+)$'))::int), 0) as n
@@ -1005,7 +1005,7 @@ export async function renewSubscription(
   memberId: string,
   planId: string,
   mode: RenewalMode = "continue",
-  opts?: { staffInitiated?: boolean }
+  opts?: { staffInitiated?: boolean; startDate?: string; endDate?: string }
 ): Promise<{ invoiceNo: string; start: string; end: string }> {
   return withTenant(gymId, async (tx) => {
     const [plan] = await tx
@@ -1038,14 +1038,31 @@ export async function renewSubscription(
       .orderBy(desc(subscriptions.end))
       .limit(1);
 
-    const start = renewalStartDate(subs[0]?.end ?? null, todayIST(), mode);
+    const defaultStart = renewalStartDate(subs[0]?.end ?? null, todayIST(), mode);
     // Early renewal bonus (B12): renewing before expiry earns plan bonus days;
     // renewing after expiry starts today without bonus.
     const renewingEarly = subs[0] ? subs[0].end >= todayIST() : false;
-    const end = addDays(
-      start,
-      plan.durationDays + (renewingEarly ? plan.bonusDays : 0)
-    );
+    const planDays = plan.durationDays + (renewingEarly ? plan.bonusDays : 0);
+
+    // Staff can override the period from the member Renew dialog. A custom
+    // start recomputes the end from the plan; an explicit end always wins.
+    let start = defaultStart;
+    let end = addDays(defaultStart, planDays);
+    const customStart = opts?.startDate?.trim() ?? "";
+    const customEnd = opts?.endDate?.trim() ?? "";
+    if (customStart || customEnd) {
+      if (!opts?.staffInitiated) throw new MemberError("Custom membership dates are staff-only");
+      if (customStart) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(customStart)) throw new MemberError("Enter a valid start date");
+        start = customStart;
+        end = addDays(start, planDays);
+      }
+      if (customEnd) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(customEnd)) throw new MemberError("Enter a valid end date");
+        end = customEnd;
+      }
+      if (end < start) throw new MemberError("End date cannot be before the start date");
+    }
 
     await tx.insert(subscriptions).values({
       memberId,
@@ -1180,7 +1197,8 @@ export async function getMemberAttendance(
 
     return rows.map((r) => ({
       checkIn: r.checkIn.toISOString(),
-      date: r.checkIn.toISOString().slice(0, 10),
+      // IST calendar date - a UTC slice shows the previous day before 05:30 IST.
+      date: new Date(r.checkIn.getTime() + 330 * 60 * 1000).toISOString().slice(0, 10),
     }));
   });
 }
@@ -1699,5 +1717,16 @@ export async function deleteSubscription(gymId: string, subscriptionId: string) 
       .returning({ id: subscriptions.id, memberId: subscriptions.memberId });
     if (!deleted) return { ok: false as const, error: "Membership not found" };
     return { ok: true as const, memberId: deleted.memberId };
+  });
+}
+
+export async function deleteBatch(gymId: string, batchId: string) {
+  return withTenant(gymId, async (tx) => {
+    const [deleted] = await tx
+      .delete(batches)
+      .where(and(eq(batches.id, batchId), eq(batches.gymId, gymId)))
+      .returning({ id: batches.id });
+    if (!deleted) return { ok: false as const, error: "Batch not found" };
+    return { ok: true as const };
   });
 }

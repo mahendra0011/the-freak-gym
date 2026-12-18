@@ -871,6 +871,13 @@ export async function updateProduct(
       const keepIds = new Set(incoming.map((v) => v.id).filter(Boolean) as string[]);
       for (const ev of existingVars) {
         if (!keepIds.has(ev.id) && !ev.deletedAt) {
+          if (toNum(ev.stock) > 0.0005) {
+            throw new StoreError(
+              "VARIANT_HAS_STOCK",
+              `Variant "${ev.name}" still has stock - adjust it to 0 before removing it`,
+              409
+            );
+          }
           await tx
             .update(productVariants)
             .set({ deletedAt: new Date(), isActive: false, updatedAt: new Date() })
