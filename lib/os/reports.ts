@@ -571,7 +571,11 @@ export async function getReports(
       return { heatmap, inactiveMembers, retention };
     })(),
     (async () => {
-      const [rawSales, rawDues] = await Promise.all([
+      // Card data used to run 5 correlated subqueries PER ROW (still-due,
+      // plan name, PT flag) — ~4.6s for the sales cards alone on the remote
+      // DB. Now the base rows and the lookup maps are fetched as 5 parallel
+      // set queries and joined in memory.
+      const [rawSales, rawDues, subRows, ptRows, pendingDueRows] = await Promise.all([
         tx
           .select({
             id: payments.id,
@@ -584,12 +588,7 @@ export async function getReports(
             paidOn: sql<string>`to_char(${payments.paidAt} AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD')`,
             mode: payments.mode,
             invoiceNumber: invoices.invoiceNo,
-            stillDue: sql<number>`coalesce((select sum(d.amount) from dues d where d.invoice_id = ${invoices.id} and d.status = 'pending'), 0)::float8`,
-            planName: sql<string | null>`coalesce(
-              (select mp.name from ${subscriptions} s join membership_plans mp on mp.id = s.plan_id where s.member_id = ${invoices.memberId} order by s.end desc limit 1),
-              ${invoices.notes}
-            )`,
-            isPt: sql<boolean>`coalesce((select (mp.type in ('pt', 'personal_training') or mp.name ~* '(^|[^a-z])pt([^a-z]|$)|personal') from ${subscriptions} s join membership_plans mp on mp.id = s.plan_id where s.member_id = ${invoices.memberId} order by s.end desc limit 1), false)`,
+            notes: invoices.notes,
           })
           .from(payments)
           .innerJoin(invoices, eq(invoices.id, payments.invoiceId))
@@ -617,15 +616,7 @@ export async function getReports(
             totalAmount: invoices.total,
             dueAmount: dues.amount,
             purchasedOn: sql<string>`to_char(${invoices.issuedAt} AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD')`,
-            planName: sql<string | null>`coalesce(
-              (select mp.name from ${subscriptions} s join membership_plans mp on mp.id = s.plan_id where s.member_id = ${members.id} order by s.end desc limit 1),
-              ${invoices.notes}
-            )`,
-            expiresOn: sql<string | null>`(select to_char(max(s.end), 'YYYY-MM-DD') from ${subscriptions} s where s.member_id = ${members.id})`,
-            isPt: sql<boolean>`coalesce(
-              (select (mp.type in ('pt', 'personal_training') or mp.name ~* '(^|[^a-z])pt([^a-z]|$)|personal') from ${subscriptions} s join membership_plans mp on mp.id = s.plan_id where s.member_id = ${members.id} order by s.end desc limit 1),
-              exists(select 1 from ${ptPacks} p where p.member_id = ${members.id})
-            )`,
+            notes: invoices.notes,
           })
           .from(dues)
           .innerJoin(invoices, eq(invoices.id, dues.invoiceId))
@@ -640,27 +631,51 @@ export async function getReports(
           )
           .orderBy(desc(invoices.issuedAt))
           .limit(200),
+        // Latest subscription per member (plan name, PT flag, latest end date)
+        tx
+          .select({
+            memberId: subscriptions.memberId,
+            planName: membershipPlans.name,
+            planType: membershipPlans.type,
+            end: subscriptions.end,
+          })
+          .from(subscriptions)
+          .innerJoin(members, eq(members.id, subscriptions.memberId))
+          .innerJoin(membershipPlans, eq(membershipPlans.id, subscriptions.planId))
+          .where(eq(members.gymId, gymId))
+          .orderBy(desc(subscriptions.end)),
+        tx
+          .select({ memberId: ptPacks.memberId })
+          .from(ptPacks)
+          .innerJoin(members, eq(members.id, ptPacks.memberId))
+          .where(eq(members.gymId, gymId)),
+        tx
+          .select({
+            invoiceId: dues.invoiceId,
+            amount: sql<string>`sum(${dues.amount})::text`,
+          })
+          .from(dues)
+          .innerJoin(invoices, eq(invoices.id, dues.invoiceId))
+          .where(and(eq(invoices.gymId, gymId), eq(dues.status, "pending")))
+          .groupBy(dues.invoiceId),
       ]);
 
-      const salesRows: SalesCardRow[] = rawSales.map((r) => ({
-        id: r.id,
-        memberId: r.memberId,
-        memberName: r.memberName,
-        memberCode: r.memberCode,
-        phone: r.phone,
-        photoUrl: r.photoUrl,
-        amount: Number(r.amount),
-        paidOn: r.paidOn,
-        mode: r.mode,
-        invoiceNumber: r.invoiceNumber,
-        stillDue: Number(r.stillDue ?? 0),
-        planName: r.planName,
-        planType: r.isPt ? "pt" : "membership",
-      }));
+      const hasPtPlan = (type: string | null, name: string | null) =>
+        type === "pt" || type === "personal_training" || /(^|[^a-z])pt([^a-z]|$)|personal/i.test(name ?? "");
+      const latestSub = new Map<string, { planName: string | null; isPt: boolean; end: string }>();
+      for (const s of subRows) {
+        if (latestSub.has(s.memberId)) continue;
+        latestSub.set(s.memberId, {
+          planName: s.planName,
+          isPt: hasPtPlan(s.planType, s.planName),
+          end: s.end,
+        });
+      }
+      const ptMembers = new Set(ptRows.map((r) => r.memberId));
+      const pendingByInvoice = new Map(pendingDueRows.map((r) => [r.invoiceId, Number(r.amount)]));
 
-      const dueCards: DueCardRow[] = rawDues.map((r) => {
-        const total = Number(r.totalAmount);
-        const due = Number(r.dueAmount);
+      const salesRows: SalesCardRow[] = rawSales.map((r) => {
+        const sub = r.memberId ? latestSub.get(r.memberId) : undefined;
         return {
           id: r.id,
           memberId: r.memberId,
@@ -668,13 +683,34 @@ export async function getReports(
           memberCode: r.memberCode,
           phone: r.phone,
           photoUrl: r.photoUrl,
-          planName: r.planName,
+          amount: Number(r.amount),
+          paidOn: r.paidOn,
+          mode: r.mode,
+          invoiceNumber: r.invoiceNumber,
+          stillDue: pendingByInvoice.get(r.id) ?? 0,
+          planName: sub?.planName ?? r.notes ?? null,
+          planType: sub?.isPt ? "pt" : "membership",
+        };
+      });
+
+      const dueCards: DueCardRow[] = rawDues.map((r) => {
+        const total = Number(r.totalAmount);
+        const due = Number(r.dueAmount);
+        const sub = latestSub.get(r.memberId);
+        return {
+          id: r.id,
+          memberId: r.memberId,
+          memberName: r.memberName,
+          memberCode: r.memberCode,
+          phone: r.phone,
+          photoUrl: r.photoUrl,
+          planName: sub?.planName ?? r.notes ?? null,
           purchasedOn: r.purchasedOn,
-          expiresOn: r.expiresOn,
+          expiresOn: sub?.end ?? null,
           totalAmount: total,
           paidAmount: Math.max(0, total - due),
           dueAmount: due,
-          isPt: Boolean(r.isPt),
+          isPt: sub?.isPt || ptMembers.has(r.memberId),
         };
       });
 

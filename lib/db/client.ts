@@ -43,7 +43,18 @@ export function getDb(): Db | null {
       idle_timeout: 20,
       prepare: false, // required for Supabase transaction pooler
     });
-    db = drizzle(client, { schema });
+    db = drizzle(client, {
+      schema,
+      logger:
+        process.env.DB_TRACE === "1"
+          ? {
+              logQuery(query) {
+                const t = (performance.now() % 100000).toFixed(0).padStart(6);
+                console.log(`[db ${t}] ${query.replace(/\s+/g, " ").slice(0, 120)}`);
+              },
+            }
+          : false,
+    });
   }
   return db;
 }
@@ -56,6 +67,9 @@ export async function withTenant<T>(
   const database = getDb();
   if (!database) throw new Error("DB_NOT_CONFIGURED");
 
+  const trace = process.env.DB_TRACE === "1";
+  const started = performance.now();
+  if (trace) console.log(`[tx ${(performance.now() % 100000).toFixed(0)}] START ${gymId.slice(0, 8)}`);
   return database.transaction(async (tx) => {
     // Queue the tenant context write without awaiting it separately.
     // postgres.js pipelines all queued statements on the connection in order,
@@ -65,7 +79,15 @@ export async function withTenant<T>(
     // Never leave an unhandled rejection; a failure aborts the transaction and
     // surfaces through the caller's own queries.
     Promise.resolve(tenantConfig).catch(() => {});
-    return fn(tx as unknown as Db);
+    try {
+      return await fn(tx as unknown as Db);
+    } finally {
+      if (trace) {
+        console.log(
+          `[tx ${(performance.now() % 100000).toFixed(0)}] END   ${gymId.slice(0, 8)} ${Math.round(performance.now() - started)}ms`
+        );
+      }
+    }
   });
 }
 

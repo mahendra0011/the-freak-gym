@@ -1,3 +1,4 @@
+import { unstable_cache } from "next/cache";
 import { and, asc, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { gyms, membershipPlans } from "@/lib/db/schema";
@@ -22,10 +23,20 @@ function monthsFor(days: number): number {
  * Falls back to the reviewed static list when the DB is not configured or the
  * gym has no active plans yet.
  */
+export const PUBLIC_PLANS_TAG = "public-plans";
+
+// Landing page pricing changes rarely but was hitting the remote DB twice on
+// EVERY visit (~600ms before TTFB). Cached 5 min and invalidated when the
+// owner saves/toggles a plan (app/actions/plans.ts).
 export async function getPublicPlans(): Promise<{
   plans: PublicPlan[];
   live: boolean;
 }> {
+  return getCachedPublicPlans();
+}
+
+const getCachedPublicPlans = unstable_cache(
+  async (): Promise<{ plans: PublicPlan[]; live: boolean }> => {
   const fallback: PublicPlan[] = staticPlans.map((p) => ({
     ...p,
     gstPercent: 18,
@@ -91,4 +102,7 @@ export async function getPublicPlans(): Promise<{
   } catch {
     return { plans: fallback, live: false };
   }
-}
+  },
+  ["public-plans"],
+  { revalidate: 300, tags: [PUBLIC_PLANS_TAG] }
+);

@@ -1690,3 +1690,14 @@ export async function updateMemberProfile(
     return { ok: true as const };
   });
 }
+
+export async function deleteSubscription(gymId: string, subscriptionId: string) {
+  return withTenant(gymId, async (tx) => {
+    const [deleted] = await tx
+      .delete(subscriptions)
+      .where(eq(subscriptions.id, subscriptionId))
+      .returning({ id: subscriptions.id, memberId: subscriptions.memberId });
+    if (!deleted) return { ok: false as const, error: "Membership not found" };
+    return { ok: true as const, memberId: deleted.memberId };
+  });
+}

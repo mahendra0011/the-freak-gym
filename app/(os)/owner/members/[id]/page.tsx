@@ -35,6 +35,7 @@ import { addDays, todayIST } from "@/lib/os/membership";
 import { formatDateIST, formatINR } from "@/lib/os/format";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import MemberActions from "@/components/os/members/MemberActions";
+import DeleteSubscriptionButton from "@/components/os/members/DeleteSubscriptionButton";
 import MemberAccessCard from "@/components/os/members/MemberAccessCard";
 import MemberDocForm from "@/components/os/members/MemberDocForm";
 import DocVerifyButton from "@/components/os/members/DocVerifyButton";
@@ -428,6 +429,7 @@ export default async function MemberProfilePage({
                     <span className="rounded-md border border-white/10 px-2.5 py-1 text-[10px] text-white/45">
                       {sub.autoRenew ? "Auto-renew on" : "Manual renewal"}
                     </span>
+                    <DeleteSubscriptionButton subscriptionId={sub.id} memberId={member.id} />
                   </div>
                 </li>
               ))}

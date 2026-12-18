@@ -321,6 +321,30 @@ export async function transferAction(input: {
   }
 }
 
+export async function deleteSubscriptionAction(
+  subscriptionId: string,
+  memberId?: string
+): Promise<MemberResult> {
+  const g = await memberGuard("members.edit");
+  if ("error" in g) return { ok: false, error: g.error };
+
+  const parsed = z.string().uuid("Invalid membership").safeParse(subscriptionId);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message };
+
+  try {
+    const { deleteSubscription } = await import("@/lib/os/members");
+    const res = await deleteSubscription(g.gymId, parsed.data);
+    if (!res.ok) return { ok: false, error: res.error };
+    revalidatePath("/owner/members");
+    if (memberId || res.memberId) {
+      revalidatePath(`/owner/members/${memberId ?? res.memberId}`);
+    }
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "Could not delete membership. Please try again." };
+  }
+}
+
 export async function upgradeAction(input: {
   memberId: string;
   newPlanId: string;

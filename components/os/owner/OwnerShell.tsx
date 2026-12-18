@@ -295,7 +295,7 @@ export default function OwnerShell({
           )}
         </div>
 
-        <nav data-lenis-prevent className="flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-2 py-3">
+        <nav data-lenis-prevent className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-2 py-3">
           {!rail && (
             <div className="mb-3 grid grid-cols-3 gap-1 rounded-xl border border-os-line bg-os-surface-inset/80 p-1">
               {(
@@ -465,7 +465,7 @@ export default function OwnerShell({
             onClick={() => setDrawerOpen(false)}
             className="absolute inset-0 bg-black/70 backdrop-blur-sm"
           />
-          <aside className="os-sidebar animate-slide-right absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col border-r border-os-line shadow-2xl">
+          <aside className="os-sidebar animate-slide-right absolute inset-y-0 left-0 flex h-full w-72 max-w-[85vw] flex-col overflow-hidden border-r border-os-line shadow-2xl">
             {navContent({ mobile: true })}
           </aside>
         </div>

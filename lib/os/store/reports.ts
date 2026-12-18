@@ -65,18 +65,6 @@ export async function getStoreDashboard(gymId: string, rangeDays = 7, canProfit 
   const today = todayIST();
   const from = addDays(today, -(range - 1));
   return withTenant(gymId, async (tx) => {
-    const [todayRow] = await rows<{ total: string; bills: string }>(
-      tx,
-      sql`select coalesce(sum(${sales.total}), 0) as total, count(*) as bills from ${sales}
-          where ${sales.gymId} = ${gymId} and ${sales.status}::text <> 'cancelled'
-            and (${sales.createdAt} at time zone 'Asia/Kolkata')::date = ${today}`
-    );
-    const [rangeRow] = await rows<{ total: string; bills: string }>(
-      tx,
-      sql`select coalesce(sum(${sales.total}), 0) as total, count(*) as bills from ${sales}
-          where ${sales.gymId} = ${gymId} and ${sales.status}::text <> 'cancelled'
-            and (${sales.createdAt} at time zone 'Asia/Kolkata')::date between ${from} and ${today}`
-    );
     const profitQuery = (fromD: string, toD: string) =>
       rows<{ profit: string }>(
         tx,
@@ -85,43 +73,103 @@ export async function getStoreDashboard(gymId: string, rangeDays = 7, canProfit 
             where ${sales.gymId} = ${gymId} and ${sales.status}::text <> 'cancelled'
               and (${sales.createdAt} at time zone 'Asia/Kolkata')::date between ${fromD} and ${toD}`
       );
-    const [todayProfitRow] = canProfit ? await profitQuery(today, today) : [];
-    const [rangeProfitRow] = canProfit ? await profitQuery(from, today) : [];
 
-    const [duesRow] = await rows<{ due: string; c: string }>(
-      tx,
-      sql`select coalesce(sum(${sales.due}), 0) as due, count(*) as c from ${sales}
-          where ${sales.gymId} = ${gymId} and ${sales.status} in ('due','partial') and ${sales.due} > 0`
-    );
-    const [payRow] = await rows<{ due: string; adv: string }>(
-      tx,
-      sql`select
-            coalesce((select sum(${purchases.due}) from ${purchases} where ${purchases.gymId} = ${gymId} and ${purchases.deletedAt} is null and ${purchases.status}::text <> 'cancelled'), 0) as due,
-            coalesce((select sum(sp.unallocated_amount) from supplier_payments sp where sp.gym_id = ${gymId} and sp.deleted_at is null), 0) as adv`
-    );
-    const [stockRow] = await rows<{ low: string; out: string }>(
-      tx,
-      sql`select
-            count(*) filter (where ${products.stock} <= ${products.reorderLevel}) as low,
-            count(*) filter (where ${products.stock} <= 0) as out
-          from ${products} where ${products.gymId} = ${gymId} and ${products.deletedAt} is null and ${products.status} = 'active'`
-    );
-    const exp = await expiringBatches(gymId, 90);
+    // Every widget read is independent — pipeline them in one wave instead of
+    // ~14 sequential round-trips (~10s on a remote DB, now ~1.5s).
+    const [
+      [todayRow],
+      [rangeRow],
+      [todayProfitRow],
+      [rangeProfitRow],
+      [duesRow],
+      [payRow],
+      [stockRow],
+      exp,
+      graphRows,
+      topRows,
+      modeRows,
+      recent,
+      [adjRow],
+    ] = await Promise.all([
+      rows<{ total: string; bills: string }>(
+        tx,
+        sql`select coalesce(sum(${sales.total}), 0) as total, count(*) as bills from ${sales}
+            where ${sales.gymId} = ${gymId} and ${sales.status}::text <> 'cancelled'
+              and (${sales.createdAt} at time zone 'Asia/Kolkata')::date = ${today}`
+      ),
+      rows<{ total: string; bills: string }>(
+        tx,
+        sql`select coalesce(sum(${sales.total}), 0) as total, count(*) as bills from ${sales}
+            where ${sales.gymId} = ${gymId} and ${sales.status}::text <> 'cancelled'
+              and (${sales.createdAt} at time zone 'Asia/Kolkata')::date between ${from} and ${today}`
+      ),
+      canProfit ? profitQuery(today, today) : Promise.resolve([] as { profit: string }[]),
+      canProfit ? profitQuery(from, today) : Promise.resolve([] as { profit: string }[]),
+      rows<{ due: string; c: string }>(
+        tx,
+        sql`select coalesce(sum(${sales.due}), 0) as due, count(*) as c from ${sales}
+            where ${sales.gymId} = ${gymId} and ${sales.status} in ('due','partial') and ${sales.due} > 0`
+      ),
+      rows<{ due: string; adv: string }>(
+        tx,
+        sql`select
+              coalesce((select sum(${purchases.due}) from ${purchases} where ${purchases.gymId} = ${gymId} and ${purchases.deletedAt} is null and ${purchases.status}::text <> 'cancelled'), 0) as due,
+              coalesce((select sum(sp.unallocated_amount) from supplier_payments sp where sp.gym_id = ${gymId} and sp.deleted_at is null), 0) as adv`
+      ),
+      rows<{ low: string; out: string }>(
+        tx,
+        sql`select
+              count(*) filter (where ${products.stock} <= ${products.reorderLevel}) as low,
+              count(*) filter (where ${products.stock} <= 0) as out
+            from ${products} where ${products.gymId} = ${gymId} and ${products.deletedAt} is null and ${products.status} = 'active'`
+      ),
+      expiringBatches(gymId, 90),
+      rows<{ d: string; total: string; bills: string }>(
+        tx,
+        sql`select to_char((${sales.createdAt} at time zone 'Asia/Kolkata')::date, 'YYYY-MM-DD') as d,
+                   coalesce(sum(${sales.total}), 0) as total, count(*) as bills
+            from ${sales}
+            where ${sales.gymId} = ${gymId} and ${sales.status}::text <> 'cancelled'
+              and (${sales.createdAt} at time zone 'Asia/Kolkata')::date between ${from} and ${today}
+            group by 1 order by 1`
+      ),
+      rows<{ productId: string; name: string; qty: string; revenue: string }>(
+        tx,
+        sql`select ${saleItems.productId} as "productId", coalesce(${saleItems.productName}, ${products.name}) as name,
+                   sum(${saleItems.qty}) as qty, sum(${saleItems.lineTotal}) as revenue
+            from ${saleItems} join ${sales} on ${sales.id} = ${saleItems.saleId}
+            left join ${products} on ${products.id} = ${saleItems.productId}
+            where ${sales.gymId} = ${gymId} and ${sales.status}::text <> 'cancelled'
+              and (${sales.createdAt} at time zone 'Asia/Kolkata')::date between ${from} and ${today}
+            group by 1, 2 order by qty desc limit 5`
+      ),
+      rows<{ mode: string; amount: string }>(
+        tx,
+        sql`select ${salePayments.mode}::text as mode, coalesce(sum(${salePayments.amount}), 0) as amount
+            from ${salePayments}
+            where ${salePayments.gymId} = ${gymId} and ${salePayments.reversedAt} is null
+              and (${salePayments.paidAt} at time zone 'Asia/Kolkata')::date between ${from} and ${today}
+            group by 1 order by 2 desc`
+      ),
+      rows<{ id: string; invoiceNo: string; customerName: string | null; total: string; status: string; createdAt: string }>(
+        tx,
+        sql`select ${sales.id} as id, ${sales.invoiceNo} as "invoiceNo", ${storeCustomers.name} as "customerName",
+                   ${sales.total} as total, ${sales.status}::text as status, ${sales.createdAt}::text as "createdAt"
+            from ${sales} left join ${storeCustomers} on ${storeCustomers.id} = ${sales.customerId}
+            where ${sales.gymId} = ${gymId} order by ${sales.createdAt} desc limit 10`
+      ),
+      rows<{ c: string }>(
+        tx,
+        sql`select count(*) as c from stock_adjustments where gym_id = ${gymId} and status = 'pending' and deleted_at is null`
+      ),
+    ]);
+
     const expiry = {
       expired: exp.filter((e) => e.expired).length,
       d30: exp.filter((e) => !e.expired && e.daysLeft <= 30).length,
       d60: exp.filter((e) => !e.expired && e.daysLeft > 30 && e.daysLeft <= 60).length,
       d90: exp.filter((e) => !e.expired && e.daysLeft > 60 && e.daysLeft <= 90).length,
     };
-    const graphRows = await rows<{ d: string; total: string; bills: string }>(
-      tx,
-      sql`select to_char((${sales.createdAt} at time zone 'Asia/Kolkata')::date, 'YYYY-MM-DD') as d,
-                 coalesce(sum(${sales.total}), 0) as total, count(*) as bills
-          from ${sales}
-          where ${sales.gymId} = ${gymId} and ${sales.status}::text <> 'cancelled'
-            and (${sales.createdAt} at time zone 'Asia/Kolkata')::date between ${from} and ${today}
-          group by 1 order by 1`
-    );
     const graphMap = new Map(graphRows.map((r) => [r.d, r]));
     const graph: DashboardData["graph"] = [];
     for (let i = range - 1; i >= 0; i--) {
@@ -129,35 +177,6 @@ export async function getStoreDashboard(gymId: string, rangeDays = 7, canProfit 
       const g = graphMap.get(d);
       graph.push({ date: d, total: n(g?.total), bills: Number(g?.bills ?? 0) });
     }
-    const topRows = await rows<{ productId: string; name: string; qty: string; revenue: string }>(
-      tx,
-      sql`select ${saleItems.productId} as "productId", coalesce(${saleItems.productName}, ${products.name}) as name,
-                 sum(${saleItems.qty}) as qty, sum(${saleItems.lineTotal}) as revenue
-          from ${saleItems} join ${sales} on ${sales.id} = ${saleItems.saleId}
-          left join ${products} on ${products.id} = ${saleItems.productId}
-          where ${sales.gymId} = ${gymId} and ${sales.status}::text <> 'cancelled'
-            and (${sales.createdAt} at time zone 'Asia/Kolkata')::date between ${from} and ${today}
-          group by 1, 2 order by qty desc limit 5`
-    );
-    const modeRows = await rows<{ mode: string; amount: string }>(
-      tx,
-      sql`select ${salePayments.mode}::text as mode, coalesce(sum(${salePayments.amount}), 0) as amount
-          from ${salePayments}
-          where ${salePayments.gymId} = ${gymId} and ${salePayments.reversedAt} is null
-            and (${salePayments.paidAt} at time zone 'Asia/Kolkata')::date between ${from} and ${today}
-          group by 1 order by 2 desc`
-    );
-    const recent = await rows<{ id: string; invoiceNo: string; customerName: string | null; total: string; status: string; createdAt: string }>(
-      tx,
-      sql`select ${sales.id} as id, ${sales.invoiceNo} as "invoiceNo", ${storeCustomers.name} as "customerName",
-                 ${sales.total} as total, ${sales.status}::text as status, ${sales.createdAt}::text as "createdAt"
-          from ${sales} left join ${storeCustomers} on ${storeCustomers.id} = ${sales.customerId}
-          where ${sales.gymId} = ${gymId} order by ${sales.createdAt} desc limit 10`
-    );
-    const [adjRow] = await rows<{ c: string }>(
-      tx,
-      sql`select count(*) as c from stock_adjustments where gym_id = ${gymId} and status = 'pending' and deleted_at is null`
-    );
     return {
       today,
       todaySales: n(todayRow?.total),

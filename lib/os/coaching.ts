@@ -300,45 +300,96 @@ export async function getCoaching(
   const today = todayIST();
 
   return withTenant(gymId, async (tx) => {
-    const [goal] = await tx
-      .select()
-      .from(memberGoals)
-      .where(eq(memberGoals.memberId, memberId))
-      .limit(1);
-
-    const [target] = await tx
-      .select()
-      .from(nutritionTargets)
-      .where(eq(nutritionTargets.memberId, memberId))
-      .orderBy(desc(nutritionTargets.validFrom))
-      .limit(1);
-
     const dayStart = new Date(`${today}T00:00:00+05:30`);
     const dayEnd = new Date(dayStart.getTime() + 86400000);
-    const todayLogs = await tx
-      .select()
-      .from(foodLogs)
-      .where(and(eq(foodLogs.memberId, memberId), gte(foodLogs.loggedAt, dayStart), lte(foodLogs.loggedAt, dayEnd)))
-      .orderBy(asc(foodLogs.loggedAt));
+    const since = new Date(Date.now() - 4 * 86400000);
+    const weekdayNum = new Date(`${today}T00:00:00`).getDay();
+    const dayIndex = (weekdayNum + 6) % 7; // Monday = 0
 
-    const [approved] = await tx
-      .select()
-      .from(dietPlans)
-      .where(and(eq(dietPlans.memberId, memberId), eq(dietPlans.status, "approved")))
-      .orderBy(desc(dietPlans.createdAt))
-      .limit(1);
-
-    const [draft] = await tx
-      .select({ id: dietPlans.id })
-      .from(dietPlans)
-      .where(and(eq(dietPlans.memberId, memberId), eq(dietPlans.status, "draft")))
-      .orderBy(desc(dietPlans.createdAt))
-      .limit(1);
+    // Previously 13 awaited queries one after another (~8s on a remote DB).
+    // All reads are independent, so they are now pipelined in a single wave;
+    // only the approved-plan meals depend on the plan row found above.
+    const [
+      [goal],
+      [target],
+      todayLogs,
+      [approved],
+      [draft],
+      setRows,
+      poolRows,
+      metrics,
+      prs,
+      [waterRow],
+      [stepRow],
+    ] = await Promise.all([
+      tx.select().from(memberGoals).where(eq(memberGoals.memberId, memberId)).limit(1),
+      tx
+        .select()
+        .from(nutritionTargets)
+        .where(eq(nutritionTargets.memberId, memberId))
+        .orderBy(desc(nutritionTargets.validFrom))
+        .limit(1),
+      tx
+        .select()
+        .from(foodLogs)
+        .where(and(eq(foodLogs.memberId, memberId), gte(foodLogs.loggedAt, dayStart), lte(foodLogs.loggedAt, dayEnd)))
+        .orderBy(asc(foodLogs.loggedAt)),
+      tx
+        .select()
+        .from(dietPlans)
+        .where(and(eq(dietPlans.memberId, memberId), eq(dietPlans.status, "approved")))
+        .orderBy(desc(dietPlans.createdAt))
+        .limit(1),
+      tx
+        .select({ id: dietPlans.id })
+        .from(dietPlans)
+        .where(and(eq(dietPlans.memberId, memberId), eq(dietPlans.status, "draft")))
+        .orderBy(desc(dietPlans.createdAt))
+        .limit(1),
+      // Recovery from last 4 days of sets
+      tx
+        .select({
+          exerciseName: workoutSets.exerciseName,
+          musclePrimary: exercises.musclePrimary,
+          muscleSecondary: exercises.muscleSecondary,
+          weightKg: workoutSets.weightKg,
+          reps: workoutSets.reps,
+          rpe: workoutSets.rpe,
+          at: workoutSessions.createdAt,
+        })
+        .from(workoutSets)
+        .innerJoin(workoutSessions, eq(workoutSessions.id, workoutSets.sessionId))
+        .leftJoin(exercises, eq(exercises.id, workoutSets.exerciseId))
+        .where(and(eq(workoutSessions.memberId, memberId), gte(workoutSessions.createdAt, since))),
+      tx.select().from(exercises),
+      tx
+        .select({ date: bodyMetrics.date, weightKg: bodyMetrics.weightKg })
+        .from(bodyMetrics)
+        .where(eq(bodyMetrics.memberId, memberId))
+        .orderBy(desc(bodyMetrics.date))
+        .limit(10),
+      tx
+        .select({ name: workoutSets.exerciseName })
+        .from(workoutSets)
+        .innerJoin(workoutSessions, eq(workoutSessions.id, workoutSets.sessionId))
+        .where(and(eq(workoutSessions.memberId, memberId), eq(workoutSets.isPr, true)))
+        .orderBy(desc(workoutSessions.createdAt))
+        .limit(5),
+      tx
+        .select({ glasses: hydrationLogs.glasses })
+        .from(hydrationLogs)
+        .where(and(eq(hydrationLogs.memberId, memberId), eq(hydrationLogs.date, today)))
+        .limit(1),
+      tx
+        .select({ steps: healthSamples.steps })
+        .from(healthSamples)
+        .where(and(eq(healthSamples.memberId, memberId), eq(healthSamples.date, today)))
+        .orderBy(desc(healthSamples.createdAt))
+        .limit(1),
+    ]);
 
     let approvedMealsToday: CoachingView["approvedMealsToday"] = [];
     if (approved) {
-      const weekday = new Date(`${today}T00:00:00`).getDay();
-      const dayIndex = (weekday + 6) % 7; // Monday = 0
       const meals = await tx
         .select()
         .from(dietPlanMeals)
@@ -351,23 +402,6 @@ export async function getCoaching(
         protein: m.protein,
       }));
     }
-
-    // Recovery from last 4 days of sets
-    const since = new Date(Date.now() - 4 * 86400000);
-    const setRows = await tx
-      .select({
-        exerciseName: workoutSets.exerciseName,
-        musclePrimary: exercises.musclePrimary,
-        muscleSecondary: exercises.muscleSecondary,
-        weightKg: workoutSets.weightKg,
-        reps: workoutSets.reps,
-        rpe: workoutSets.rpe,
-        at: workoutSessions.createdAt,
-      })
-      .from(workoutSets)
-      .innerJoin(workoutSessions, eq(workoutSessions.id, workoutSets.sessionId))
-      .leftJoin(exercises, eq(exercises.id, workoutSets.exerciseId))
-      .where(and(eq(workoutSessions.memberId, memberId), gte(workoutSessions.createdAt, since)));
 
     const logged: LoggedSet[] = setRows.map((s) => ({
       exerciseName: s.exerciseName,
@@ -383,7 +417,6 @@ export async function getCoaching(
     const readiness = logged.length > 0 ? readinessScore({ avgRecoveryPct: avgRecovery }) : null;
 
     // Today's workout from goal (or default 4-day)
-    const poolRows = await tx.select().from(exercises);
     const pool = poolRows.map((e) => ({
       name: e.name,
       musclePrimary: e.musclePrimary,
@@ -398,38 +431,9 @@ export async function getCoaching(
     const plan = activePreset
       ? generateWorkoutPlan(activePreset.daysPerWeek, activePreset.equipment, pool)
       : generateWorkoutPlan(goal?.daysPerWeek ?? 4, goal?.equipment ?? "gym", pool);
-    const weekday = new Date(`${today}T00:00:00`).getDay();
-    const dayIdx = (weekday + 6) % 7;
-    const todays = plan[dayIdx % plan.length] ?? null;
+    const todays = plan[dayIndex % plan.length] ?? null;
 
-    const metrics = await tx
-      .select({ date: bodyMetrics.date, weightKg: bodyMetrics.weightKg })
-      .from(bodyMetrics)
-      .where(eq(bodyMetrics.memberId, memberId))
-      .orderBy(desc(bodyMetrics.date))
-      .limit(10);
-
-    const prs = await tx
-      .select({ name: workoutSets.exerciseName })
-      .from(workoutSets)
-      .innerJoin(workoutSessions, eq(workoutSessions.id, workoutSets.sessionId))
-      .where(and(eq(workoutSessions.memberId, memberId), eq(workoutSets.isPr, true)))
-      .orderBy(desc(workoutSessions.createdAt))
-      .limit(5);
-
-    const [waterRow] = await tx
-      .select({ glasses: hydrationLogs.glasses })
-      .from(hydrationLogs)
-      .where(and(eq(hydrationLogs.memberId, memberId), eq(hydrationLogs.date, today)))
-      .limit(1);
     const waterTargetMl = Math.round(Number(target?.waterL ?? 2.5) * 1000);
-
-    const [stepRow] = await tx
-      .select({ steps: healthSamples.steps })
-      .from(healthSamples)
-      .where(and(eq(healthSamples.memberId, memberId), eq(healthSamples.date, today)))
-      .orderBy(desc(healthSamples.createdAt))
-      .limit(1);
 
     return {
       goal: goal ?? null,

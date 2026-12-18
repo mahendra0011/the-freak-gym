@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { withTenant } from "@/lib/db/client";
 import {
   attendance,
@@ -292,6 +292,35 @@ export async function resolveInjury(gymId: string, memberId: string, injuryId: s
       .where(and(eq(injuries.id, injuryId), eq(injuries.memberId, memberId)))
       .returning({ id: injuries.id });
     if (!updated.length) throw new WellnessError("Injury not found");
+  });
+}
+
+/**
+ * Latest active/recovering injury per member for a gym, in one query.
+ * Used by batch views (owner briefs) so they never do one query per member.
+ */
+export async function listActiveInjuriesByMember(gymId: string): Promise<Map<string, InjuryRow>> {
+  return withTenant(gymId, async (tx) => {
+    const rows = await tx
+      .select()
+      .from(injuries)
+      .where(inArray(injuries.status, ["active", "recovering"]))
+      .orderBy(desc(injuries.createdAt));
+    const map = new Map<string, InjuryRow>();
+    for (const row of rows) {
+      if (map.has(row.memberId)) continue;
+      map.set(row.memberId, {
+        id: row.id,
+        area: row.area,
+        description: row.description,
+        painLevel: row.painLevel,
+        status: row.status,
+        startedOn: row.startedOn,
+        expectedWeeks: row.expectedWeeks,
+        createdAt: row.createdAt.toISOString(),
+      });
+    }
+    return map;
   });
 }
 

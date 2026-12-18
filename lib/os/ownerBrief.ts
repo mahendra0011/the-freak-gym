@@ -3,7 +3,7 @@ import { withTenant } from "@/lib/db/client";
 import { attendance, bodyMetrics, memberGoals, members, users, workoutSessions } from "@/lib/db/schema";
 import { listChurnRisk } from "./insights";
 import { todayIST } from "./membership";
-import { getActiveInjuryPlan } from "./wellness";
+import { listActiveInjuriesByMember } from "./wellness";
 
 export type MemberBrief = {
   memberId: string;
@@ -34,7 +34,7 @@ export async function computeMemberBriefs(gymId: string, limit = 10): Promise<Me
   const d7 = addDaysISO(today, -7);
   const d14 = addDaysISO(today, -14);
 
-  const [churn, memberRows, attRows, lastAttRows, workoutRows] = await Promise.all([
+  const [churn, memberRows, attRows, lastAttRows, workoutRows, activeInjuries] = await Promise.all([
     listChurnRisk(gymId).catch(() => []),
     withTenant(gymId, (tx) =>
       tx
@@ -76,6 +76,7 @@ export async function computeMemberBriefs(gymId: string, limit = 10): Promise<Me
         .where(gte(workoutSessions.date, addDaysISO(today, -14)))
         .groupBy(workoutSessions.memberId)
     ),
+    listActiveInjuriesByMember(gymId).catch(() => new Map<string, never>()),
   ]);
 
   const churnById = new Map(churn.map((c) => [c.memberId, c]));
@@ -160,9 +161,11 @@ export async function computeMemberBriefs(gymId: string, limit = 10): Promise<Me
       }
     }
 
-    const injury = await getActiveInjuryPlan(gymId, m.memberId).catch(() => null);
-    if (injury) {
-      signals.push(`Active ${injury.plan.areaLabel.toLowerCase()} injury (pain ${injury.injury.painLevel}/10, week ${injury.weekNumber} of ${injury.totalWeeks})`);
+    const activeInjury = activeInjuries.get(m.memberId);
+    if (activeInjury) {
+      const injuryDays = Math.max(0, Math.floor((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${activeInjury.startedOn}T00:00:00Z`)) / 86400000));
+      const injuryWeek = Math.min(activeInjury.expectedWeeks, Math.floor(injuryDays / 7) + 1);
+      signals.push(`Active ${activeInjury.area} injury (pain ${activeInjury.painLevel}/10, week ${injuryWeek} of ${activeInjury.expectedWeeks})`);
       priority += 12;
       if (!suggestion) suggestion = "Check in on recovery and share the modified plan so they train around the injury.";
     }

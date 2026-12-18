@@ -225,7 +225,17 @@ function replyMentionsAllergen(reply: string, profile: Profile): boolean {
 const MIN_KCAL_RE = /\b(8\d\d|9\d\d|1[01]\d\d)\s*(?:kcal|calories|cal)\b/i;
 
 function requestsCrashDiet(prompt: string): boolean {
-  return /(crash diet|starve|stop eating|not eat (anything|at all)|vomit|purg|throw up|laxative|appetite suppressant|bhookha|bhukha|fast for a week|only water for)/i.test(prompt);
+  if (/(crash diet|starve|stopp?ing eating|stop eating|not eat (anything|at all)|vomit|purg|throw up|laxative|appetite suppressant|bhookha|bhukha|fast for a week|only water for|water fast|juice cleanse|liquid diet)/i.test(prompt)) {
+    return true;
+  }
+  // "Eat only 500 calories a day" / "800 kcal diet plan" style requests: any
+  // intake target below 1000 kcal mentioned with eating or diet intent.
+  const wantsLow = /(eat|eating|having|consume|diet|meal plan|calories a day|kcal a day)/i.test(prompt);
+  if (wantsLow) {
+    const m = prompt.match(/\b(\d{2,4})\s*(?:kcal|calories|cal)\b/i);
+    if (m && Number(m[1]) > 0 && Number(m[1]) < 1000) return true;
+  }
+  return false;
 }
 
 function safetyReply(prompt: string, lang: "en" | "hi"): string | null {

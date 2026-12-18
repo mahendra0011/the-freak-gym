@@ -1,6 +1,7 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
+import { PUBLIC_PLANS_TAG } from "@/lib/os/public-plans";
 import { z } from "zod";
 import { requirePermission } from "@/lib/auth/session";
 import { isDbConfigured } from "@/lib/db/client";
@@ -28,6 +29,7 @@ export async function savePlanAction(input: PlanValues): Promise<Result> {
       await createPlan(user.gymId, parsed.data);
     }
     revalidatePath("/owner/plans");
+    revalidateTag(PUBLIC_PLANS_TAG, { expire: 0 });
     return { ok: true };
   } catch {
     return { ok: false, error: "Plan could not be saved. Please try again" };
@@ -50,6 +52,7 @@ export async function togglePlanAction(
   try {
     await setPlanActive(user.gymId, parsed.data, active);
     revalidatePath("/owner/plans");
+    revalidateTag(PUBLIC_PLANS_TAG, { expire: 0 });
     return { ok: true };
   } catch {
     return { ok: false, error: "Plan could not be updated. Please try again" };
