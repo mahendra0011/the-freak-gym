@@ -147,7 +147,8 @@ export async function verifyAndRecordPayment({
     return { ok: false, error: "Could not verify payment amount with the provider" };
   }
 
-  return withTenant(gymId, async (tx) => {
+  let newlyPaid = 0;
+  const result = await withTenant(gymId, async (tx) => {
     // Fetch invoice to get amount and member
     const [invoice] = await tx
       .select()
@@ -204,6 +205,7 @@ export async function verifyAndRecordPayment({
       receivedBy,
       paidAt: new Date(),
     });
+    newlyPaid = charged;
 
     // Update invoice status
     const fullyPaid = alreadyPaid + charged >= Number(invoice.total) - 0.01;
@@ -218,6 +220,10 @@ export async function verifyAndRecordPayment({
 
     return { ok: true };
   });
+  // After commit, and only for a payment recorded by THIS call (checkout verify
+  // and the webhook can both fire; the loser sees "already recorded" and skips).
+  if (result.ok && newlyPaid > 0) void notifyInvoice(gymId, invoiceId, newlyPaid);
+  return result;
 }
 
 /**
@@ -238,7 +244,8 @@ export async function recordWebhookPayment({
   razorpayOrderId: string;
   amountPaise: number;
 }): Promise<{ ok: boolean; error?: string }> {
-  return withTenant(gymId, async (tx) => {
+  let newlyPaid = 0;
+  const result = await withTenant(gymId, async (tx) => {
     const [invoice] = await tx
       .select()
       .from(invoices)
@@ -281,6 +288,7 @@ export async function recordWebhookPayment({
       status: "paid",
       paidAt: new Date(),
     });
+    newlyPaid = amount;
 
     const [paidRows] = await tx
       .select({ total: sql<number>`coalesce(sum(${payments.amount}), 0)::float8` })
@@ -305,4 +313,12 @@ export async function recordWebhookPayment({
 
     return { ok: true };
   });
+  if (result.ok && newlyPaid > 0) void notifyInvoice(gymId, invoiceId, newlyPaid);
+  return result;
+}
+/** Fire-and-forget WhatsApp invoice. Lazy import keeps the PDF renderer out of this module's graph and avoids an import cycle. */
+function notifyInvoice(gymId: string, invoiceId: string, paid: number): void {
+  void import("@/lib/os/invoice-share")
+    .then((m) => m.sendInvoiceWhatsApp(gymId, invoiceId, paid))
+    .catch((err) => console.error("[invoice-share] load failed:", (err as Error)?.message));
 }
