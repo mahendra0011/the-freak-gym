@@ -7,6 +7,9 @@
  *   variable {{1}} = OTP code.
  * - WHATSAPP_APPROVAL_TEMPLATE: utility template with body variables
  *   {{1}} = member name, {{2}} = password, {{3}} = plan name.
+ * - WHATSAPP_INVOICE_TEMPLATE: utility template with a DOCUMENT header and 4 body
+ *   variables {{1}} = member name, {{2}} = amount paid, {{3}} = invoice no,
+ *   {{4}} = status line. Needed to send invoices outside the 24-hour window.
  * When a template is not configured, a plain text message is attempted
  * (delivered only if the recipient has an open 24-hour service window).
  */
@@ -149,5 +152,51 @@ export async function sendWhatsAppText(phone: string, body: string): Promise<Wha
     to: toWaNumber(phone),
     type: "text",
     text: { preview_url: false, body },
+  });
+}
+
+/**
+ * Send a PDF (or other file) by public link.
+ *
+ * If WHATSAPP_INVOICE_TEMPLATE is set it is sent as a template whose HEADER is
+ * a document and whose body variables are `bodyParams` (required to reach a
+ * member outside the 24-hour service window, which is the normal case after a
+ * payment). Without a template a plain document message is attempted, which
+ * Meta only delivers inside an open 24-hour window.
+ */
+export async function sendWhatsAppDocument(
+  phone: string,
+  input: { link: string; filename: string; caption: string; bodyParams?: string[] }
+): Promise<WhatsAppSendResult> {
+  const cfg = getConfig();
+  if (!cfg) return { sent: false, configured: false };
+  const to = toWaNumber(phone);
+  const template = process.env.WHATSAPP_INVOICE_TEMPLATE?.trim();
+  if (template) {
+    return postMessage({
+      to,
+      type: "template",
+      template: {
+        name: template,
+        language: { code: templateLanguage() },
+        components: [
+          {
+            type: "header",
+            parameters: [
+              { type: "document", document: { link: input.link, filename: input.filename } },
+            ],
+          },
+          {
+            type: "body",
+            parameters: (input.bodyParams ?? []).map((text) => ({ type: "text", text })),
+          },
+        ],
+      },
+    });
+  }
+  return postMessage({
+    to,
+    type: "document",
+    document: { link: input.link, filename: input.filename, caption: input.caption },
   });
 }

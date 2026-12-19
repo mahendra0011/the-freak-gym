@@ -366,7 +366,7 @@ export async function recordPayment(  gymId: string,
   staffId: string,
   input: { invoiceId: string; amount: number; mode: PaymentMode }
 ): Promise<{ invoiceNo: string }> {
-  return withTenant(gymId, async (tx) => {
+  const result = await withTenant(gymId, async (tx) => {
     const [invoice] = await tx
       .select()
       .from(invoices)
@@ -445,6 +445,9 @@ export async function recordPayment(  gymId: string,
 
     return { invoiceNo: invoice.invoiceNo };
   });
+  // Committed: send the member their invoice on WhatsApp (never throws).
+  void notifyInvoice(gymId, input.invoiceId, input.amount);
+  return result;
 }
 
 function parseInvoiceItems(raw: unknown): { desc: string; amount: number }[] {
@@ -631,4 +634,11 @@ export async function getPaymentById(
       items,
     };
   });
+}
+
+/** Fire-and-forget WhatsApp invoice. Lazy import keeps the PDF renderer out of this module's graph and avoids an import cycle. */
+function notifyInvoice(gymId: string, invoiceId: string, paid: number): void {
+  void import("./invoice-share")
+    .then((m) => m.sendInvoiceWhatsApp(gymId, invoiceId, paid))
+    .catch((err) => console.error("[invoice-share] load failed:", (err as Error)?.message));
 }
